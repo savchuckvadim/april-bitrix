@@ -410,7 +410,7 @@ s.snapshot
   (`buildVariantEntries`); участник, которого собрать нельзя, попадает в `skipped` и даёт блокер тем же текстом
   (`contractGenerateBlocker`). Режим
   `compare` («Только открытый вариант»), один участник и отсутствие вариантов единиц не дают: экран работает по живому
-  состоянию. Режим выбирают на этом же экране (`ComplectModeSelect` над договорами).
+  состоянию. Режим выбирают на этом же экране (`ComplectModeSelect` в итоге справа над кнопкой формирования).
 - Запросы собирает ядро без стора (`lib/build-contract-core.ts`: каталог, набор строк, значения единицы, общие данные);
   `buildSpecificationFormRequest` и `buildContractGenerateRequest` — обёртки над ним для живого состояния.
 - Состояние единиц — `contractDocument.units[key]` (форма, спецификация, номер, результат). `formStale` устаревает и их,
@@ -420,8 +420,43 @@ s.snapshot
 - Режим `single_contract`: общий договор на все наборы бэк пока не собирает, экран показывает единицы как при
   `multi_contract` и пояснение (`SINGLE_CONTRACT_NOTE`).
 - Экран: `features/contract-form` (`ContractUnitsSection`, карточка единицы, `SpecificationEditor` общий с живым договором),
-  выбор между списком и одиночным блоком и выбор режима (`ComplectModeSelect`) — `widgets/contract-document-screen`.
-  На экране отчёта о поставке (`widgets/supply-report-screen`) тот же компонент стоит вверху.
+  выбор между списком и одиночным блоком — `widgets/contract-document-screen`.
+- Итог справа (28.11.2026): состав низа итога задаёт `contractSummaryParts(hasUnits)` (`features/contract-form/lib/contract-summary.util.ts`):
+  выбор режима (`ComplectModeSelect`), поставщик, номер договора (`ContractNumberField`, только при одном договоре) и кнопка
+  формирования. Кнопка есть всегда: при единицах это `ContractGenerateAllButton` («Сформировать все договоры»), иначе
+  `ContractGenerateButton`. Активность и причина считает `contractGenerateButtonState` (блокер, идущее формирование, загрузка
+  форм единиц), в UI кнопка не прячется. До 28.11 при единицах итог кнопки не имел: «Сформировать все» стояла над карточками
+  договоров, поэтому в режимах «Все варианты» кнопка в итоге «как-то не всегда» появлялась. На экране отчёта о поставке
+  (`widgets/supply-report-screen`) тот же `ComplectModeSelect` стоит в итоге над поставщиком и кнопкой «Сформировать отчёт».
+- Итог на шаге «Документ» (хаб выбора типа) без кнопок: `FlowSummary` с `showBack={false}` `showNext={false}`; какие кнопки
+  перехода есть у итога, решает `flowSummaryButtons` (`features/flow-summary/lib`), соседей шага — `findFlowNeighbours`.
+- «Назад» на экранах вне шагов (реквизиты) — `ScreenBackButton` из `shared/ui/Screen`, возврат по истории (`nav.back`).
+- Отчёт о поставке (28.11.2026): `needProcess` («Запустить процесс поставки») по умолчанию `false`, значение живёт только в
+  `supplyReport` и не сохраняется; блоки итога отчёта — список в `SupplyReportAside`.
+- Форма «Поставка»: бэк отдаёт зависимые поля групп договора и счёта (`contract_number`, `contract_result`, `current_contract`,
+  `invoice_*`, `current_invoice`) с `isActive=false`, как отдавал Laravel; легаси включало их ответом «Да»
+  (`reducDependComponentInputs`). `visibleSupplyItems` теперь показывает зависимые поля, пока триггер (`is_contract_done`,
+  `is_invoice_done`) отвечает «Да», собственный `isActive` не смотрит; `groupSupplyItems` собирает блок «вопрос + поля под ним»
+  (`SupplyFieldGroup`). Обязательность зависимых полей берётся с бэка (по умолчанию нет; легаси делало их обязательными).
+  Дата и номер на бэке одно строковое поле «Дата и номер»; отдельного поля даты нет. Файл уходит base64 в `files[]` init-supply,
+  результат — select-вариантами бэка. Номер по умолчанию: `setSupplyValue` при «Да» подставляет в пустое поле номер из поля
+  сделки (`contract_number` / `invoice_number` по pbx-коду, портал заводит их сам) или номер экрана «Договор» (`supplyNumberDefaultPatch`).
+- Чек-лист готовности в итоге отчёта: чистые функции в `entities/supply-report-document/lib/supply-readiness.util.ts`
+  (`dealFieldsProgress` и `requisitesProgress` из `contract-document`, `supplyFormProgress`, `contactsProgress`,
+  `buildSupplyReadiness`), селектор `selectSupplyReadiness` собирает вход из стора, подписка — с `supplyReadinessEqual`.
+  Заполненность реквизита — `pushRqProgress` (`bx-rq`), общий с `validatePushRq` отбор полей `pushRqGroups`. Клик по строке
+  прокручивает к якорю (`SUPPLY_REPORT_ANCHOR` у обёрток карточек в `SupplyReportScreen`, `scrollToAnchor` из `shared`);
+  при замене карточки контактов якорь остаётся на обёртке. Пометки способа сохранения у блоков — `dealFieldsSaveNote`
+  (`contract-form`) и `SUPPLY_FORM_SAVE_NOTE` (`supply-report-form`).
+- Колонка итога (`ScreenSplit`, 28.11.2026): от `lg:` не выше окна (`max-h-[calc(100vh_-_var(--spacing)*20)]`, прокрутка внутри),
+  низ карточки (`[data-slot=card-footer]`) липнет к низу колонки: кнопка отправки или перехода всегда видна.
+- «Далее» на шаге «Цены» со сделкой сохраняет её: `dealSummaryActions` отдаёт `nextSavesDeal`, `useDealSummaryActions` — `onNext`
+  (`useDealSend().send`, тот же поток, что у «Сохранить сделку») и `nextBusyLabel` (кнопка в загрузке на время отправки);
+  переход делает `FlowSummary` по результату `onNext`. Ошибка и «не записано» — `DealSendStatus` в итоге. Отдельной «Сохранить
+  сделку» в итоге нет, остаётся в блоке «Текущий комплект» (без `navigateAfter`, сохраняет без ухода).
+- Поля сделки отчёта раскладываются строками: `SUPPLY_REPORT_DEAL_FIELD_LAYOUT` (`entities/contract-document/model/types.ts`) и
+  `buildDealFieldRows` (`lib/deal-field-rows.util.ts`). Нет поля в сделке — строка сжимается, поле не переходит в чужую пару;
+  поле вне раскладки идёт отдельной строкой в конце. `ContractDealFieldsCard` принимает `layout`, без него поля текут по сетке.
 
 ## Экран КП: превью, поля, падежи (06.11.2026)
 

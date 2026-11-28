@@ -1,4 +1,5 @@
 export { DealSendButton } from './ui/DealSendButton';
+export { DealSendStatus } from './ui/DealSendStatus';
 export { useDealSend } from './hooks/use-deal-send';
 export { useDealSummaryActions } from './hooks/use-deal-summary-actions';
 export { sendDeal } from './model/deal-send-thunk';

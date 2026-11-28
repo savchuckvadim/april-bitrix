@@ -14,7 +14,12 @@ export interface SupplyReportState {
     items: SupplyFormItem[];
     /** Файлы по коду поля (current_contract / current_invoice) */
     files: Record<string, SupplyFormFile>;
-    /** «Запустить процесс поставки» — после отчёта создать/обновить заявку RPA */
+    /**
+     * «Запустить процесс поставки» — после отчёта создать/обновить заявку RPA.
+     * По умолчанию выключено: заявку менеджер запускает осознанно. Значение
+     * живёт только в состоянии экрана и нигде не сохраняется (ни в слепке
+     * сделки, ни в настройках), поэтому каждый новый отчёт начинается с «выкл».
+     */
     needProcess: boolean;
     /** Открытая заявка RPA этой сделки; null — заявки нет, init-supply создаст */
     rpaId: number | null;
@@ -34,7 +39,7 @@ const initialState: SupplyReportState = {
     formError: null,
     items: [],
     files: {},
-    needProcess: true,
+    needProcess: false,
     rpaId: null,
     contacts: [],
     generate: initialGenerate,

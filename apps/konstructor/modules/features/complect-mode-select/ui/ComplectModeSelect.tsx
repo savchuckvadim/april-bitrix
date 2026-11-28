@@ -1,6 +1,6 @@
 'use client';
 
-import { SectionCard } from '@workspace/april-ui/surfaces';
+import { Label } from '@workspace/ui/components/label';
 import {
     Select,
     SelectContent,
@@ -14,8 +14,9 @@ import { COMPLECT_MODE_FIELD_TITLE, COMPLECT_MODE_OFFER_NOTE } from '../lib/comp
 /**
  * Какие варианты комплекта идут в договор и отчёт о поставке: только открытый,
  * все одним договором или все с отдельным договором на каждый. Одна настройка
- * сделки на оба экрана. Показывается, когда незакрытых вариантов два и больше.
- * Недоступный пункт отключён, причина написана под выбором.
+ * сделки на оба экрана. Поле стоит в итоге справа над кнопкой формирования и
+ * показывается, когда незакрытых вариантов два и больше. Недоступный пункт
+ * отключён, причина написана под выбором.
  */
 export const ComplectModeSelect = () => {
     const select = useComplectModeSelect();
@@ -23,9 +24,10 @@ export const ComplectModeSelect = () => {
     if (!select.isVisible) return null;
 
     return (
-        <SectionCard density="compact" title={COMPLECT_MODE_FIELD_TITLE}>
+        <div className="flex flex-col gap-1">
+            <Label>{COMPLECT_MODE_FIELD_TITLE}</Label>
             <Select value={select.mode} disabled={select.isBusy} onValueChange={select.setMode}>
-                <SelectTrigger size="sm" className="w-80 max-w-full" aria-label={COMPLECT_MODE_FIELD_TITLE}>
+                <SelectTrigger size="sm" className="w-full" aria-label={COMPLECT_MODE_FIELD_TITLE}>
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -44,6 +46,6 @@ export const ComplectModeSelect = () => {
             ) : null}
             <p className="text-xs text-muted-foreground">{select.note}</p>
             <p className="text-xs text-muted-foreground">{COMPLECT_MODE_OFFER_NOTE}</p>
-        </SectionCard>
+        </div>
     );
 };

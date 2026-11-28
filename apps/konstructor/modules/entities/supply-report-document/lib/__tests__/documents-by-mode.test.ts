@@ -14,6 +14,7 @@ import { selectDealProductRows } from '../../../offer-document/lib/select-deal-p
 import { rootStateWithVariantsAndTemplate } from '../../../offer-document/lib/__fixtures__/variants-state';
 import { buildProductRows } from '../../../row-set';
 import { buildInitSupplyRequest, supplyReportBlocker } from '../build-supply-report-request';
+import { withSupplyProcess } from '../__fixtures__/supply-process';
 
 /**
  * Один режим сделки (composition.mode) на все документы. КП идёт по открытому
@@ -79,7 +80,9 @@ describe.each(TOGETHER_MODES)('документы по режиму «Все в�
     });
 
     it('отчёт о поставке: нечитаемый слепок второго варианта блокирует отчёт с заявкой', () => {
-        const broken = stateOf(mode, [twoVariantRecords()[0]!, { ...twoVariantRecords()[1]!, rows: '{broken' }]);
+        const broken = withSupplyProcess(
+            stateOf(mode, [twoVariantRecords()[0]!, { ...twoVariantRecords()[1]!, rows: '{broken' }]),
+        );
         expect(supplyReportBlocker(broken)).toContain('Вариант «Юристу» нельзя включить в документ');
     });
 });

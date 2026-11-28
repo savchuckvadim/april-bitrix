@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react';
 import { Check, Send } from 'lucide-react';
 import { Button } from '@workspace/ui/components/button';
 import { useDealSend } from '../hooks/use-deal-send';
-import { DealSendWarnings } from './DealSendWarnings';
+import { DealSendStatus } from './DealSendStatus';
 
 export interface DealSendButtonProps extends Pick<ComponentProps<typeof Button>, 'variant' | 'size'> {
     /** После успешной отправки — на хаб документов (с «Цен»); в хабе не нужно. */
@@ -35,8 +35,7 @@ export const DealSendButton = ({
                 {deal.isDone ? <Check className="h-4 w-4" /> : <Send className="h-4 w-4" />}
                 {deal.label}
             </Button>
-            {deal.error ? <span className="text-xs text-destructive">{deal.error}</span> : null}
-            <DealSendWarnings warnings={deal.warnings} />
+            <DealSendStatus className="items-end" />
         </div>
     );
 };

@@ -12,6 +12,7 @@ import {
 import { Textarea } from '@workspace/ui/components/textarea';
 import {
     selectValueOf,
+    supplyFieldPlaceholder,
     textValueOf,
     type SupplyFormFile,
     type SupplyFormItem,
@@ -93,6 +94,7 @@ export const SupplyFieldInput = ({ item, file, onText, onSelect, onFile }: Suppl
                 id={id}
                 type={item.type === 'date' ? 'date' : 'text'}
                 value={textValueOf(item)}
+                placeholder={supplyFieldPlaceholder(item.code)}
                 disabled={item.isDisable}
                 onChange={event => onText(event.target.value)}
             />

@@ -5,6 +5,7 @@ import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { selectVariantStagesLoading } from '@/modules/entities/complect-variant';
 import { initContractDocument, selectContractUnits } from '@/modules/entities/contract-document';
 import { selectMainRow } from '@/modules/entities/row-set';
+import { contractSummaryParts } from '@/modules/features/contract-form';
 import { ROUTE_KONSTRUCTOR, useKonstructorNavigation } from '@/modules/shared/lib/routing';
 
 /**
@@ -37,6 +38,7 @@ export const useContractDocumentScreen = () => {
         hasMainRow,
         hasUnits: unitsCount > 0,
         unitsCount,
+        summary: contractSummaryParts(unitsCount > 0),
         toHub: () => nav.to(ROUTE_KONSTRUCTOR.DOCUMENT),
         toCreate: () => nav.to(ROUTE_KONSTRUCTOR.START),
     };

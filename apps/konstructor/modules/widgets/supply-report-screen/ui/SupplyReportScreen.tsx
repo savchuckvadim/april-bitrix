@@ -2,31 +2,26 @@
 
 import { ArrowLeft, PackageOpen } from 'lucide-react';
 import { EmptyState } from '@workspace/april-ui/feedback';
-import { SectionCard } from '@workspace/april-ui/surfaces';
 import { Button } from '@workspace/ui/components/button';
-import { SUPPLY_REPORT_DEAL_FIELDS } from '@/modules/entities/contract-document';
-import { BuildSummary } from '@/modules/features/build-summary';
-import { ComplectModeSelect } from '@/modules/features/complect-mode-select';
+import { SUPPLY_REPORT_DEAL_FIELDS, SUPPLY_REPORT_DEAL_FIELD_LAYOUT } from '@/modules/entities/contract-document';
 import {
     ContractDealFieldsCard,
     ContractRequisitesCard,
     ContractSpecificationCard,
 } from '@/modules/features/contract-form';
-import { ProviderChoice } from '@/modules/features/provider-select';
-import {
-    SupplyContactsCard,
-    SupplyReportFieldsCard,
-    SupplyReportGenerateButton,
-} from '@/modules/features/supply-report-form';
+import { SupplyContactsCard, SupplyReportFieldsCard } from '@/modules/features/supply-report-form';
 import { Screen, ScreenHeader, ScreenSplit } from '@/modules/shared';
 import { useSupplyReportScreen } from '../hooks/use-supply-report-screen';
+import { SUPPLY_REPORT_ANCHOR } from '../lib/supply-report-anchor.util';
+import { SupplyReportAside } from './SupplyReportAside';
 
 /**
  * Отчёт о поставке: поля сделки и поставки, реквизиты, форма для отдела
- * сервиса, контакты, спецификация; справа — сборка, поставщик, «Сформировать»
- * (+ процесс поставки RPA). Легаси DocumentSupplyReport. Вверху стоит выбор,
- * какие варианты комплекта идут в отчёт и заявку (при двух и более незакрытых
- * вариантах): та же настройка сделки, что на экране договора.
+ * сервиса, контакты, спецификация; справа — сборка, а под ней выбор вариантов,
+ * поставщик и «Сформировать» (+ процесс поставки RPA). Легаси
+ * DocumentSupplyReport. Выбор вариантов показывается, когда незакрытых
+ * вариантов два и больше, и определяет, какие варианты идут в отчёт и заявку:
+ * та же настройка сделки, что на экране договора.
  */
 export const SupplyReportScreen = () => {
     const screen = useSupplyReportScreen();
@@ -56,36 +51,27 @@ export const SupplyReportScreen = () => {
                     </Button>
                 }
             />
-            <ScreenSplit
-                aside={
-                    <SectionCard
-                        title="Сборка"
-                        tone="complect"
-                        accent
-                        footer={
-                            <div className="flex w-full flex-col gap-3">
-                                <ProviderChoice />
-                                <SupplyReportGenerateButton />
-                            </div>
-                        }
-                    >
-                        <BuildSummary />
-                    </SectionCard>
-                }
-            >
-                <ComplectModeSelect />
+            <ScreenSplit aside={<SupplyReportAside />}>
                 <div className="grid gap-4 xl:grid-cols-2">
-                    <ContractDealFieldsCard
-                        fields={SUPPLY_REPORT_DEAL_FIELDS}
-                        withContractNumber={false}
-                        title="Сделка и поставка"
-                    />
+                    <div id={SUPPLY_REPORT_ANCHOR.deal} className="grid scroll-mt-20">
+                        <ContractDealFieldsCard
+                            fields={SUPPLY_REPORT_DEAL_FIELDS}
+                            layout={SUPPLY_REPORT_DEAL_FIELD_LAYOUT}
+                            title="Сделка и поставка"
+                        />
+                    </div>
                     <div className="flex flex-col gap-4">
-                        <ContractRequisitesCard />
-                        <SupplyContactsCard />
+                        <div id={SUPPLY_REPORT_ANCHOR.requisites} className="grid scroll-mt-20">
+                            <ContractRequisitesCard />
+                        </div>
+                        <div id={SUPPLY_REPORT_ANCHOR.contacts} className="grid scroll-mt-20">
+                            <SupplyContactsCard />
+                        </div>
                     </div>
                 </div>
-                <SupplyReportFieldsCard />
+                <div id={SUPPLY_REPORT_ANCHOR.supply} className="grid scroll-mt-20">
+                    <SupplyReportFieldsCard />
+                </div>
                 <ContractSpecificationCard />
             </ScreenSplit>
         </Screen>

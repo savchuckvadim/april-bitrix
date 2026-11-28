@@ -1,20 +1,25 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
+import { Spinner } from '@workspace/april-ui/feedback';
 import { SectionCard } from '@workspace/april-ui/surfaces';
 import { Button } from '@workspace/ui/components/button';
 import { cn } from '@workspace/ui/lib/utils';
+import { ScreenBackButton } from '@/modules/shared';
 import { useFlowStepActions } from '../hooks/use-flow-step-actions';
+import { flowSummaryButtons } from '../lib/flow-summary-buttons.util';
 
 export interface FlowSummaryProps {
     title?: string;
     /** Действие экрана перед переходом; false — остаться на шаге. */
     onNext?: () => boolean | Promise<boolean>;
     nextDisabled?: boolean;
+    /** Идёт действие перед переходом (сохранение): вместо «Далее» подпись с загрузкой, повторное нажатие закрыто. */
+    nextBusyLabel?: string | null;
     /** Почему дальше нельзя или что произойдёт по кнопке. */
     hint?: ReactNode;
-    /** Кнопки над переходом: «Сохранить», «Комплект», «Цены». */
+    /** Блоки над переходом: «Создать сделку», статус отправки сделки. */
     actions?: ReactNode;
     /** «Назад» над карточкой; false — экран ставит её в свой заголовок (FlowBackButton). */
     showBack?: boolean;
@@ -32,6 +37,7 @@ export const FlowSummary = ({
     title = 'Итог',
     onNext,
     nextDisabled,
+    nextBusyLabel,
     hint,
     actions,
     showBack = true,
@@ -39,15 +45,16 @@ export const FlowSummary = ({
     children,
 }: FlowSummaryProps) => {
     const step = useFlowStepActions(onNext);
+    const buttons = flowSummaryButtons({
+        canGoBack: step.canGoBack,
+        nextLabel: step.nextLabel,
+        showBack,
+        showNext,
+    });
 
     return (
         <>
-            {showBack && step.canGoBack ? (
-                <Button variant="ghost" onClick={step.goBack} className="self-end">
-                    <ArrowLeft aria-hidden />
-                    Назад
-                </Button>
-            ) : null}
+            {buttons.back ? <ScreenBackButton onClick={step.goBack} className="self-end" /> : null}
             <SectionCard
                 title={title}
                 tone="complect"
@@ -56,18 +63,27 @@ export const FlowSummary = ({
                     <div className="flex w-full flex-col gap-2">
                         {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
                         {actions}
-                        {showNext && step.nextLabel ? (
+                        {buttons.nextLabel ? (
                             <Button
                                 onClick={step.goNext}
-                                disabled={nextDisabled}
+                                disabled={nextDisabled || Boolean(nextBusyLabel)}
                                 className={cn(
                                     'w-full',
                                     step.isComplectTone &&
                                         'bg-complect-current text-complect-current-foreground hover:bg-complect-current/90',
                                 )}
                             >
-                                Далее: {step.nextLabel}
-                                <ArrowRight aria-hidden />
+                                {nextBusyLabel ? (
+                                    <>
+                                        <Spinner size="sm" />
+                                        {nextBusyLabel}
+                                    </>
+                                ) : (
+                                    <>
+                                        Далее: {buttons.nextLabel}
+                                        <ArrowRight aria-hidden />
+                                    </>
+                                )}
                             </Button>
                         ) : null}
                     </div>

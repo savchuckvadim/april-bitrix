@@ -10,6 +10,7 @@ import {
     generateContractUnits,
     selectContractUnits,
 } from '@/modules/entities/contract-document';
+import { contractGenerateButtonState } from '../lib/contract-summary.util';
 
 /**
  * Список договорных единиц: по карточке на вариант комплекта, когда варианты
@@ -38,9 +39,12 @@ export const useContractUnits = () => {
         hasUnits: units.length > 0,
         isSingleContract,
         singleContractNote: SINGLE_CONTRACT_NOTE,
-        blocker,
-        isGenerating: progress.isGenerating,
-        isFormLoading: progress.isFormLoading,
+        button: contractGenerateButtonState({
+            scope: 'all',
+            blocker,
+            isGenerating: progress.isGenerating,
+            isFormLoading: progress.isFormLoading,
+        }),
         doneCount: progress.doneCount,
         generateAll: () =>
             void dispatch(runDocumentToDeal('Формирую договоры…', () => dispatch(generateContractUnits()))),

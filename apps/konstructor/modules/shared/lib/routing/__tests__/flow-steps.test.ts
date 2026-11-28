@@ -1,6 +1,56 @@
 import { describe, expect, it } from 'vitest';
-import { findCurrentFlowRoute, resolveFlowSteps } from '../flow-steps.util';
-import { ROUTE_KONSTRUCTOR } from '../routes';
+import { findCurrentFlowRoute, findFlowNeighbours, resolveFlowSteps } from '../flow-steps.util';
+import type { FlowSurface } from '../flow-surface';
+import { FLOW_STEPS, ROUTE_KONSTRUCTOR } from '../routes';
+
+const PUBLIC_SURFACE: FlowSurface = {
+    basePath: '/p/token',
+    steps: FLOW_STEPS.filter(step => step.route !== ROUTE_KONSTRUCTOR.DOCUMENT),
+    hasStartScreen: false,
+};
+
+describe('соседи шага', () => {
+    it('у первого шага нет предыдущего, но «Назад» ведёт на старт', () => {
+        const params = findFlowNeighbours('/params');
+        expect(params.prev).toBeNull();
+        expect(params.next?.route).toBe(ROUTE_KONSTRUCTOR.COMPLECT);
+        expect(params.canGoBack).toBe(true);
+    });
+
+    it('у средних шагов есть оба соседа', () => {
+        const prices = findFlowNeighbours('/prices');
+        expect(prices.prev?.route).toBe(ROUTE_KONSTRUCTOR.COMPLECT);
+        expect(prices.next?.route).toBe(ROUTE_KONSTRUCTOR.DOCUMENT);
+    });
+
+    it('у шага «Документ» (хаб и страницы документов) следующего нет', () => {
+        for (const pathname of ['/document', '/document/contract']) {
+            const document = findFlowNeighbours(pathname);
+            expect(document.prev?.route).toBe(ROUTE_KONSTRUCTOR.PRICES);
+            expect(document.next).toBeNull();
+            expect(document.canGoBack).toBe(true);
+        }
+    });
+
+    it('вне шагов соседей нет, «Назад» зависит от стартового экрана', () => {
+        expect(findFlowNeighbours('/requisites')).toEqual({ prev: null, next: null, canGoBack: true });
+        expect(findFlowNeighbours('/requisites', PUBLIC_SURFACE)).toEqual({
+            prev: null,
+            next: null,
+            canGoBack: false,
+        });
+    });
+
+    it('публичная версия: с первого шага назад некуда, последний шаг без «Далее»', () => {
+        const first = findFlowNeighbours('/p/token/params', PUBLIC_SURFACE);
+        expect(first.canGoBack).toBe(false);
+        expect(first.next?.route).toBe(ROUTE_KONSTRUCTOR.COMPLECT);
+
+        const last = findFlowNeighbours('/p/token/prices', PUBLIC_SURFACE);
+        expect(last.prev?.route).toBe(ROUTE_KONSTRUCTOR.COMPLECT);
+        expect(last.next).toBeNull();
+    });
+});
 
 describe('flow steps', () => {
     it('страница документа принадлежит шагу «Документ»', () => {

@@ -1,7 +1,6 @@
 'use client';
 
-import { ArrowLeft } from 'lucide-react';
-import { Button } from '@workspace/ui/components/button';
+import { ScreenBackButton } from '@/modules/shared';
 import { useFlowStepActions } from '../hooks/use-flow-step-actions';
 
 /**
@@ -12,10 +11,5 @@ export const FlowBackButton = () => {
     const step = useFlowStepActions();
     if (!step.canGoBack) return null;
 
-    return (
-        <Button variant="ghost" onClick={step.goBack}>
-            <ArrowLeft aria-hidden />
-            Назад
-        </Button>
-    );
+    return <ScreenBackButton onClick={step.goBack} />;
 };

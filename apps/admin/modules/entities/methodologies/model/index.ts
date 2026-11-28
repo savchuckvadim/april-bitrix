@@ -24,10 +24,15 @@ import type { CatalogKnowledgeKind } from './methodology-materials';
 export type MethodologyItem = MethodologyListItemDto;
 export type MethodologyDetail = MethodologyDetailDto;
 export type MethodologyConfig = MethodologyConfigDto;
-/** `badge`, `badgeMain` — поля пункта для фильтров разбора, в сгенерированном клиенте их ещё нет. */
+/**
+ * `badge`, `badgeMain` — поля пункта для фильтров разбора; `ending` — пункт о
+ * конце разговора (при обрыве связи не оценивается). В сгенерированном
+ * клиенте этих полей ещё нет.
+ */
 export type MethodologyCheckpoint = MethodologyCheckpointDto & {
     badge?: string;
     badgeMain?: boolean;
+    ending?: boolean;
 };
 export type MethodologyCap = MethodologyCapDto;
 export type MethodologyCondition = MethodologyConditionDto;
@@ -165,6 +170,9 @@ export const METHODOLOGIES_TEXT = {
             'Короткое название пункта в фильтрах списка разборов, до 28 знаков. Пусто — показывается формулировка пункта.',
         badgeMain: 'Основной бейдж',
         badgeMainHint: 'Виден в строке фильтров сразу; остальные добавляются из списка.',
+        ending: 'Конец разговора',
+        endingHint:
+            'Пункт относится к завершению разговора: итоговое резюме, договорённость об оплате, следующий шаг. Если связь оборвалась, он не оценивается.',
         remove: 'Удалить',
         already: 'уже в методике',
         pick: 'Добавить выбранные',

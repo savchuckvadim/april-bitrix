@@ -145,6 +145,15 @@ export const CheckpointsEditor = ({
                             />
                             {texts.badgeMain}
                         </label>
+                        <label className="flex items-center gap-2 pb-2 text-sm" title={texts.endingHint}>
+                            <Switch
+                                checked={checkpoint.ending === true}
+                                onCheckedChange={checked =>
+                                    update(index, { ending: checked ? true : undefined })
+                                }
+                            />
+                            {texts.ending}
+                        </label>
                         <div className="min-w-64 flex-1 space-y-1">
                             <Label>{texts.hint}</Label>
                             <Input

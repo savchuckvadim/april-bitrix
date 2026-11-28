@@ -43,6 +43,18 @@ export class BxDealBatchService {
     ) {
         return this.repo.contactItemsSetBtch(cmdCode, dealId, contactIds);
     }
+    /**
+     * `crm.deal.contact.add` в батче: контакт дописывается, остальные остаются.
+     * Вместо id контакта можно передать ссылку на результат соседней команды
+     * (`$result[cmd]` созданного в этом же батче контакта).
+     */
+    contactAdd(
+        cmdCode: string,
+        dealId: number | string,
+        contactId: number | string,
+    ) {
+        return this.repo.contactAddBtch(cmdCode, dealId, contactId);
+    }
     contactItemsGet(cmdCode: string, dealId: number | string) {
         return this.repo.contactItemsGetBtch(cmdCode, dealId);
     }

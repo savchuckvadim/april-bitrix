@@ -6,7 +6,10 @@ import {
     CrmUpdateRequestType,
     CrmListRequestType,
 } from '../../type/crm-request.type';
-import { IBXContact } from '../interface/bx-contact.interface';
+import {
+    IBXContact,
+    IBXContactFilter,
+} from '../interface/bx-contact.interface';
 
 export type ContactSchema = {
     [EBxMethod.GET]: {
@@ -14,7 +17,10 @@ export type ContactSchema = {
         response: IBXContact;
     };
     [EBxMethod.LIST]: {
-        request: CrmListRequestType<IBXContact>;
+        // фильтр шире Partial<IBXContact>: ID принимает массив (выборка IN)
+        request: Omit<CrmListRequestType<IBXContact>, 'filter'> & {
+            filter: IBXContactFilter;
+        };
         response: IBXContact[];
     };
     [EBxMethod.ADD]: {

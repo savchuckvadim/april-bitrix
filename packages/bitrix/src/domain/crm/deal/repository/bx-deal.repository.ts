@@ -218,6 +218,20 @@ export class BxDealRepository {
         );
     }
 
+    contactAddBtch(
+        cmdCode: string,
+        dealId: number | string,
+        contactId: number | string,
+    ) {
+        return this.bxApi.addCmdBatchType(
+            cmdCode,
+            EBxNamespace.CRM,
+            EBXEntity.DEAL,
+            EBxMethod.CONTACT_ADD,
+            { id: dealId, fields: { CONTACT_ID: contactId } },
+        );
+    }
+
     async contactItemsGet(dealId: number | string) {
         return this.bxApi.callType(
             EBxNamespace.CRM,

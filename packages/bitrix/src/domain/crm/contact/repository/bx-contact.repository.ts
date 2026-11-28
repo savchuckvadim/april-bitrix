@@ -4,7 +4,10 @@ import {
     EBxNamespace,
 } from '../../../../core/domain/consts/bitrix-api.enum';
 import { EBXEntity } from '../../../../core/domain/consts/bitrix-entities.enum';
-import { IBXContact } from '../interface/bx-contact.interface';
+import {
+    IBXContact,
+    IBXContactFilter,
+} from '../interface/bx-contact.interface';
 
 export class BxContactRepository {
     constructor(private readonly bxApi: BitrixBaseApi) {}
@@ -28,7 +31,7 @@ export class BxContactRepository {
         );
     }
 
-    async getList(filter: Partial<IBXContact>, select?: string[]) {
+    async getList(filter: IBXContactFilter, select?: string[]) {
         return this.bxApi.callType(
             EBxNamespace.CRM,
             EBXEntity.CONTACT,
@@ -39,7 +42,7 @@ export class BxContactRepository {
 
     async getListBtch(
         cmdCode: string,
-        filter: Partial<IBXContact>,
+        filter: IBXContactFilter,
         select?: string[],
     ) {
         return this.bxApi.addCmdBatchType(

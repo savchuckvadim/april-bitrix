@@ -3,7 +3,6 @@
 import { ArrowLeft, PackageOpen } from 'lucide-react';
 import { EmptyState } from '@workspace/april-ui/feedback';
 import { Button } from '@workspace/ui/components/button';
-import { ComplectModeSelect } from '@/modules/features/complect-mode-select';
 import {
     ContractDealFieldsCard,
     ContractRequisitesCard,
@@ -16,12 +15,14 @@ import { ContractSingleAside } from './ContractSingleAside';
 import { ContractUnitsAside } from './ContractUnitsAside';
 
 /**
- * Договор: поля сделки, реквизиты клиента, спецификация; справа — сводка
- * сборки, поставщик и «Сформировать». Легаси DocumentContract + Options.
- * Когда варианты комплекта продаются вместе, номер, спецификация и кнопка
- * переезжают в карточки договоров по вариантам, общие блоки остаются одни.
- * Над договорами стоит выбор, какие варианты в них идут (при двух и более
- * незакрытых вариантах): та же настройка сделки, что на экране отчёта о поставке.
+ * Договор: поля сделки, реквизиты клиента, спецификация; справа итог со
+ * сводкой сборки, а под ним варианты комплекта, поставщик, номер договора и
+ * «Сформировать договор». Легаси DocumentContract + Options.
+ * Когда варианты комплекта продаются вместе, спецификация и «Сформировать»
+ * каждого договора переезжают в карточки по вариантам, а в итоге вместо одной
+ * кнопки «Сформировать все договоры»; номер тогда стоит в карточке договора.
+ * Выбор вариантов в итоге виден при двух и более незакрытых вариантах: та же
+ * настройка сделки, что на экране отчёта о поставке.
  */
 export const ContractDocumentScreen = () => {
     const screen = useContractDocumentScreen();
@@ -52,13 +53,18 @@ export const ContractDocumentScreen = () => {
                 }
             />
             <ScreenSplit
-                aside={screen.hasUnits ? <ContractUnitsAside unitsCount={screen.unitsCount} /> : <ContractSingleAside />}
+                aside={
+                    screen.hasUnits ? (
+                        <ContractUnitsAside unitsCount={screen.unitsCount} parts={screen.summary} />
+                    ) : (
+                        <ContractSingleAside parts={screen.summary} />
+                    )
+                }
             >
                 <div className="grid gap-4 xl:grid-cols-2">
-                    <ContractDealFieldsCard withContractNumber={!screen.hasUnits} />
+                    <ContractDealFieldsCard />
                     <ContractRequisitesCard />
                 </div>
-                <ComplectModeSelect />
                 {screen.hasUnits ? <ContractUnitsSection /> : <ContractSpecificationCard />}
             </ScreenSplit>
         </Screen>

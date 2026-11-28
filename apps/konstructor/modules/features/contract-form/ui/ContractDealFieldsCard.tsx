@@ -8,15 +8,12 @@ import { ContractDealFieldInput } from './ContractDealFieldInput';
 export interface ContractDealFieldsCardProps {
     /** Состав полей: договор (по умолчанию) или отчёт о поставке */
     fields?: ContractDealField[];
-    /** Номер договора — только у договора */
-    withContractNumber?: boolean;
     title?: string;
 }
 
-/** Карточка Bitrix-полей документа (легаси DocumentPBXCard): даты, ответственный, email, номер. */
+/** Карточка Bitrix-полей документа (легаси DocumentPBXCard): даты, ответственный, email. Номер договора стоит в итоге экрана. */
 export const ContractDealFieldsCard = ({
     fields,
-    withContractNumber = true,
     title = 'Сделка',
 }: ContractDealFieldsCardProps) => {
     const form = useContractDealFields(fields);
@@ -34,15 +31,6 @@ export const ContractDealFieldsCard = ({
             message={form.saveError}
         >
             <div className="grid gap-3 sm:grid-cols-2">
-                {withContractNumber ? (
-                    <ContractDealFieldInput
-                        id="contract-number"
-                        label="Номер договора"
-                        type="string"
-                        value={form.contractNumber}
-                        onChange={form.setContractNumber}
-                    />
-                ) : null}
                 {form.fields.map(field => (
                     <ContractDealFieldInput
                         key={field.code}

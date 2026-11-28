@@ -4,4 +4,7 @@ export { useContractDealFields } from './hooks/use-contract-deal-fields';
 export { ContractSpecificationCard } from './ui/ContractSpecificationCard';
 export { ContractRequisitesCard } from './ui/ContractRequisitesCard';
 export { ContractGenerateButton } from './ui/ContractGenerateButton';
+export { ContractGenerateAllButton } from './ui/ContractGenerateAllButton';
+export { ContractNumberField } from './ui/ContractNumberField';
 export { ContractUnitsSection } from './ui/ContractUnitsSection';
+export { contractSummaryParts, type ContractSummaryParts } from './lib/contract-summary.util';

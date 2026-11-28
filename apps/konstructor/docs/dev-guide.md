@@ -410,7 +410,7 @@ s.snapshot
   (`buildVariantEntries`); участник, которого собрать нельзя, попадает в `skipped` и даёт блокер тем же текстом
   (`contractGenerateBlocker`). Режим
   `compare` («Только открытый вариант»), один участник и отсутствие вариантов единиц не дают: экран работает по живому
-  состоянию. Режим выбирают на этом же экране (`ComplectModeSelect` над договорами).
+  состоянию. Режим выбирают на этом же экране (`ComplectModeSelect` в итоге справа над кнопкой формирования).
 - Запросы собирает ядро без стора (`lib/build-contract-core.ts`: каталог, набор строк, значения единицы, общие данные);
   `buildSpecificationFormRequest` и `buildContractGenerateRequest` — обёртки над ним для живого состояния.
 - Состояние единиц — `contractDocument.units[key]` (форма, спецификация, номер, результат). `formStale` устаревает и их,
@@ -420,8 +420,17 @@ s.snapshot
 - Режим `single_contract`: общий договор на все наборы бэк пока не собирает, экран показывает единицы как при
   `multi_contract` и пояснение (`SINGLE_CONTRACT_NOTE`).
 - Экран: `features/contract-form` (`ContractUnitsSection`, карточка единицы, `SpecificationEditor` общий с живым договором),
-  выбор между списком и одиночным блоком и выбор режима (`ComplectModeSelect`) — `widgets/contract-document-screen`.
-  На экране отчёта о поставке (`widgets/supply-report-screen`) тот же компонент стоит вверху.
+  выбор между списком и одиночным блоком — `widgets/contract-document-screen`.
+- Итог справа (28.11.2026): состав низа итога задаёт `contractSummaryParts(hasUnits)` (`features/contract-form/lib/contract-summary.util.ts`):
+  выбор режима (`ComplectModeSelect`), поставщик, номер договора (`ContractNumberField`, только при одном договоре) и кнопка
+  формирования. Кнопка есть всегда: при единицах это `ContractGenerateAllButton` («Сформировать все договоры»), иначе
+  `ContractGenerateButton`. Активность и причина считает `contractGenerateButtonState` (блокер, идущее формирование, загрузка
+  форм единиц), в UI кнопка не прячется. До 28.11 при единицах итог кнопки не имел: «Сформировать все» стояла над карточками
+  договоров, поэтому в режимах «Все варианты» кнопка в итоге «как-то не всегда» появлялась. На экране отчёта о поставке
+  (`widgets/supply-report-screen`) тот же `ComplectModeSelect` стоит в итоге над поставщиком и кнопкой «Сформировать отчёт».
+- Итог на шаге «Документ» (хаб выбора типа) без кнопок: `FlowSummary` с `showBack={false}` `showNext={false}`; какие кнопки
+  перехода есть у итога, решает `flowSummaryButtons` (`features/flow-summary/lib`), соседей шага — `findFlowNeighbours`.
+- «Назад» на экранах вне шагов (реквизиты) — `ScreenBackButton` из `shared/ui/Screen`, возврат по истории (`nav.back`).
 
 ## Экран КП: превью, поля, падежи (06.11.2026)
 

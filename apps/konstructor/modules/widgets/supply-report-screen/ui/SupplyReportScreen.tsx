@@ -23,10 +23,11 @@ import { useSupplyReportScreen } from '../hooks/use-supply-report-screen';
 
 /**
  * Отчёт о поставке: поля сделки и поставки, реквизиты, форма для отдела
- * сервиса, контакты, спецификация; справа — сборка, поставщик, «Сформировать»
- * (+ процесс поставки RPA). Легаси DocumentSupplyReport. Вверху стоит выбор,
- * какие варианты комплекта идут в отчёт и заявку (при двух и более незакрытых
- * вариантах): та же настройка сделки, что на экране договора.
+ * сервиса, контакты, спецификация; справа — сборка, а под ней выбор вариантов,
+ * поставщик и «Сформировать» (+ процесс поставки RPA). Легаси
+ * DocumentSupplyReport. Выбор вариантов показывается, когда незакрытых
+ * вариантов два и больше, и определяет, какие варианты идут в отчёт и заявку:
+ * та же настройка сделки, что на экране договора.
  */
 export const SupplyReportScreen = () => {
     const screen = useSupplyReportScreen();
@@ -64,6 +65,7 @@ export const SupplyReportScreen = () => {
                         accent
                         footer={
                             <div className="flex w-full flex-col gap-3">
+                                <ComplectModeSelect />
                                 <ProviderChoice />
                                 <SupplyReportGenerateButton />
                             </div>
@@ -73,13 +75,8 @@ export const SupplyReportScreen = () => {
                     </SectionCard>
                 }
             >
-                <ComplectModeSelect />
                 <div className="grid gap-4 xl:grid-cols-2">
-                    <ContractDealFieldsCard
-                        fields={SUPPLY_REPORT_DEAL_FIELDS}
-                        withContractNumber={false}
-                        title="Сделка и поставка"
-                    />
+                    <ContractDealFieldsCard fields={SUPPLY_REPORT_DEAL_FIELDS} title="Сделка и поставка" />
                     <div className="flex flex-col gap-4">
                         <ContractRequisitesCard />
                         <SupplyContactsCard />

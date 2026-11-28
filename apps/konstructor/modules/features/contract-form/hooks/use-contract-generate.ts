@@ -7,6 +7,7 @@ import {
     generateContract,
     selectContractGenerate,
 } from '@/modules/entities/contract-document';
+import { contractGenerateButtonState } from '../lib/contract-summary.util';
 
 /**
  * «Сформировать договор»: contract/generate, затем в Битриксе — уход в
@@ -24,8 +25,12 @@ export const useContractGenerate = () => {
         dispatch(runDocumentToDeal('Формирую договор…', () => dispatch(generateContract())));
 
     return {
-        blocker,
-        isGenerating: generate.status === 'generating',
+        button: contractGenerateButtonState({
+            scope: 'single',
+            blocker,
+            isGenerating: generate.status === 'generating',
+            isFormLoading: false,
+        }),
         isDone: generate.status === 'done',
         error: generate.status === 'error' ? generate.error : null,
         link: generate.link,

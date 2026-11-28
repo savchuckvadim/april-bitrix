@@ -42,11 +42,11 @@
 | `/complect` | шаг 2: комплект + наполнение (инфоблоки, ЭР, LT, доп. пакеты LT-other, консалтинг/СТАР/академия); справа — селект ОД и итог | `widgets/complect-builder`, `features/main-supply-select` |
 | `/prices` | шаг 3: цены, товары, сравнение | `widgets/deal-price-table` поверх `widgets/price-table` |
 | `/prices` (сервисный отдел) | в шапке — период «Текущий / Следующий»: второй ведёт слепок со смартом service_offer, сохранение пишет поля и строки в элемент смарта (deal-send target) | `features/service-period` |
-| `/document` | шаг 4 / хаб: выбор документа | `widgets/document-hub` |
+| `/document` | шаг 4 / хаб: выбор документа; итог справа только со сводкой, без кнопок | `widgets/document-hub` |
 | `/document/[kind]` | шаг 5: `offer` → `widgets/offer-document-screen` (КП: шаблон, получатель, счёт, PDF-превью, «Сформировать» → generate-multi → редирект в сделку); `contract` → `widgets/contract-document-screen` (поля сделки, реквизиты, спецификация с бэка, contract/generate); `supply-report` → `widgets/supply-report-screen` (поля сделки и поставки, форма для отдела сервиса, контакты, generate-document + init-supply/RPA) | `widgets/document-screen` |
 | `/settings` | шаблоны документов (Word) | `entities/offer-template-word` |
 | `/settings/pdf` | стили КП в PDF: превью, гаммы, выбор для КП (вход — «Все стили» на экране КП) | `widgets/pdf-style-shop` |
-| `/requisites` | реквизиты клиента: выбор, новый реквизит, основные поля, адреса, банк | `widgets/requisites` (страница `pages/bx-rq` — обёртка) |
+| `/requisites` | реквизиты клиента: выбор, новый реквизит, основные поля, адреса, банк; «Назад» в заголовке возвращает на экран, откуда пришли | `widgets/requisites` (страница `pages/bx-rq` — обёртка) |
 | `/offer/**` | не используется, **не удалять** (решение владельца) | как было |
 | `/p/<token>` → `/p/<token>/params` · `complect` · `prices` | публичная версия по ссылке из админки: те же шаги без документов и Битрикса, см. [public-link.md](public-link.md) | `modules/public-app` |
 

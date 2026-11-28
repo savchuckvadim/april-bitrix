@@ -15,7 +15,6 @@ export const useContractDealFields = (definitions: ContractDealField[] = CONTRAC
     const values = useAppSelector(selectContractDealFields);
     const savingField = useAppSelector(state => state.contractDocument.savingField);
     const saveError = useAppSelector(state => state.contractDocument.saveError);
-    const contractNumber = useAppSelector(state => state.contractDocument.contractNumber);
     const hasDeal = useAppSelector(state => Boolean(state.app.dealId));
 
     return {
@@ -26,7 +25,5 @@ export const useContractDealFields = (definitions: ContractDealField[] = CONTRAC
         hasDeal,
         setValue: (code: string, value: string) => dispatch(contractDocumentActions.setDealField({ code, value })),
         save: (code: string) => void dispatch(saveContractDealField(code)),
-        contractNumber,
-        setContractNumber: (value: string) => dispatch(contractDocumentActions.setContractNumber(value)),
     };
 };

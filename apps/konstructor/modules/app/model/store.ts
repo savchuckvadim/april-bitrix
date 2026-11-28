@@ -25,6 +25,8 @@ import { offerDocumentReducer } from '@/modules/entities/offer-document';
 import { offerPdfReducer } from '@/modules/entities/offer-pdf/model/OfferPdfSlice';
 import { contractDocumentReducer } from '@/modules/entities/contract-document';
 import { supplyReportReducer } from '@/modules/entities/supply-report-document';
+// прямым путём: стору нужен только редьюсер, thunk и хук сущности в его бандл не входят
+import { crmContactReducer } from '@/modules/entities/crm-contact/model/CrmContactSlice';
 import { appSettingsReducer } from '@/modules/entities/app-settings';
 import { zakupkiReducer } from '@/modules/entities/zakupki';
 import { serviceOfferReducer } from '@/modules/entities/service-offer';
@@ -60,6 +62,8 @@ const rootReducer = combineReducers({
     contractDocument: contractDocumentReducer,
     // отчёт о поставке: форма для отдела сервиса, файлы, заявка RPA
     supplyReport: supplyReportReducer,
+    // контакты сделки и компании: страница «Контакты» и отчёт о поставке
+    crmContact: crmContactReducer,
     // портальные настройки приложения (флаги вроде «3 КП для торгов»)
     appSettings: appSettingsReducer,
     // «3 КП для торгов»: поставщики 1/2 и генерация

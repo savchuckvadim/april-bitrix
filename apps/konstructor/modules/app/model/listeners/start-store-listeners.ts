@@ -31,6 +31,8 @@ import { loadOfferPdfManagerPrefs } from '@/modules/entities/offer-pdf/model/Off
 import { offerPdfActions } from '@/modules/entities/offer-pdf/model/OfferPdfSlice';
 import { contractDocumentActions } from '@/modules/entities/contract-document';
 import { supplyReportActions } from '@/modules/entities/supply-report-document';
+// прямым путём: слушателям нужны только действия слайса, thunk и хук сущности в бандл оболочки не входят
+import { crmContactActions } from '@/modules/entities/crm-contact/model/CrmContactSlice';
 import { fetchAppSettings } from '@/modules/entities/app-settings';
 import { zakupkiActions } from '@/modules/entities/zakupki';
 import { initServiceOffer, serviceOfferActions } from '@/modules/entities/service-offer';
@@ -136,6 +138,8 @@ function setupAppDataListener(listenerMiddleware: ListenerMiddlewareInstance) {
             void listenerApi.dispatch(loadOfferPdfManagerPrefs());
             listenerApi.dispatch(contractDocumentActions.reset());
             listenerApi.dispatch(supplyReportActions.reset());
+            // контакты сделки и компании читаются заново
+            listenerApi.dispatch(crmContactActions.reset());
             listenerApi.dispatch(zakupkiActions.reset());
             listenerApi.dispatch(serviceOfferActions.reset());
             // портальные настройки приложения (swrCache): флаги экранов

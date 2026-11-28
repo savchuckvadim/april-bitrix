@@ -1,6 +1,7 @@
 import { Bitrix } from '@bitrix/index';
 import type { IBXContact } from '@workspace/bitrix';
-import type { AppThunk } from '@/modules/app/model/store';
+import { readFieldValue } from '@workspace/pbx';
+import type { AppThunk, RootState } from '@/modules/app/model/store';
 import { SUPPLY_REPORT_DEAL_FIELDS, fetchContractForm, initDealDocumentFields } from '../../contract-document';
 import { saveSnapshot } from '../../snapshot';
 import { SupplyReportHelper } from '../lib/api/supply-report-helper';
@@ -12,6 +13,7 @@ import {
 } from '../lib/build-supply-report-request';
 import { fileToBase64, toSupplyContact } from '../lib/supply-contacts.util';
 import { withSelectDefaults } from '../lib/supply-form.util';
+import { supplyNumberDefaultPatch, type SupplyNumberSources } from '../lib/supply-number-defaults.util';
 import { buildSupplyRpaFilter, pickSupplyRpaId } from '../lib/supply-rpa.util';
 import type { InitSupplyFile, SupplyFormItem } from './dto';
 import { supplyReportActions } from './SupplyReportSlice';
@@ -105,10 +107,36 @@ export const findSupplyRpa = (): AppThunk<Promise<void>> => async (dispatch, get
     }
 };
 
+/** Значение поля сделки как строка: строка или число, всё остальное — пусто. */
+const dealText = (value: unknown): string =>
+    typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '';
+
+/**
+ * Номера, которые уже известны: поля сделки `contract_number` и `invoice_number`
+ * (портал заводит их сам, нет поля — пусто) и номер договора с экрана «Договор».
+ */
+const supplyNumberSourcesOf = (state: RootState): SupplyNumberSources => {
+    const portalFields = state.portal.current?.bitrixDeal?.bitrixfields ?? null;
+    const deal = state.app.bitrix.deal;
+    return {
+        dealContractNumber: dealText(readFieldValue(portalFields, deal, 'contract_number')),
+        enteredContractNumber: state.contractDocument.contractNumber,
+        dealInvoiceNumber: dealText(readFieldValue(portalFields, deal, 'invoice_number')),
+    };
+};
+
+/**
+ * Значение поля формы. Ответ «Да» на «Создавался ли Договор / Счет» открывает
+ * группу, и в её пустое поле «Дата и номер» подставляется номер, который уже
+ * есть в сделке; менеджер его правит.
+ */
 export const setSupplyValue =
     (code: string, value: SupplyFormItem['value']): AppThunk<void> =>
-    dispatch => {
+    (dispatch, getState) => {
         dispatch(supplyReportActions.setValue({ code, value }));
+        const state = getState();
+        const patch = supplyNumberDefaultPatch(state.supplyReport.items, code, supplyNumberSourcesOf(state));
+        if (patch) dispatch(supplyReportActions.setValue(patch));
     };
 
 /** Файл формы (договор / счёт) → base64 в состояние; null — снять файл. */

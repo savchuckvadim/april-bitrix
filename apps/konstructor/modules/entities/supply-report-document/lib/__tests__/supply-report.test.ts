@@ -37,8 +37,9 @@ describe('supply-form.util', () => {
             items: [option('yes', 'Да'), option('no', 'Нет')],
             value: null,
         }),
-        item('contract_number', { component: 'contract', order: 6 }),
-        item('current_contract', { type: 'file', component: 'contract', order: 7, value: null }),
+        // бэк отдаёт зависимые поля группы с isActive=false: открывает их ответ «Да»
+        item('contract_number', { component: 'contract', order: 6, isActive: false }),
+        item('current_contract', { type: 'file', component: 'contract', order: 7, value: null, isActive: false }),
         item('only_proxima', { supplies: ['proxima'], order: 8 }),
         item('hidden', { isActive: false, order: 9 }),
         item('situation_comments', { type: 'text', isRequired: true, order: 10 }),

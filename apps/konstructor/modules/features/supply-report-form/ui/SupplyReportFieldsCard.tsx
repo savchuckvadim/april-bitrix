@@ -1,13 +1,12 @@
 'use client';
 
-import { RefreshCw } from 'lucide-react';
 import { Spinner } from '@workspace/april-ui/feedback';
 import { SectionCard } from '@workspace/april-ui/surfaces';
-import { Button } from '@workspace/ui/components/button';
 import { useSupplyForm } from '../hooks/use-supply-form';
-import { SupplyFieldInput } from './SupplyFieldInput';
+import { SupplyFieldGroup } from './SupplyFieldGroup';
+import { SupplyFormField } from './SupplyFormField';
 
-/** Форма отчёта о поставке (легаси DocumentSupplyCard): 15 полей для отдела сервиса. */
+/** Форма отчёта о поставке (легаси DocumentSupplyCard): поля для отдела сервиса, договор и счёт группами. */
 export const SupplyReportFieldsCard = () => {
     const form = useSupplyForm();
 
@@ -16,12 +15,6 @@ export const SupplyReportFieldsCard = () => {
             title="Поставка"
             description="Что передаём в отдел сервиса: продажа, договор, счёт, ситуация у клиента."
             tone="complect"
-            actions={
-                <Button variant="ghost" size="sm" onClick={form.reload} disabled={form.isLoading}>
-                    <RefreshCw className="h-4 w-4" />
-                    Обновить состав
-                </Button>
-            }
             state={form.error ? 'error' : undefined}
             message={form.error}
         >
@@ -32,16 +25,17 @@ export const SupplyReportFieldsCard = () => {
                 </div>
             ) : (
                 <div className="grid gap-3 sm:grid-cols-2">
-                    {form.items.map(item => (
-                        <SupplyFieldInput
-                            key={item.code}
-                            item={item}
-                            file={form.files[item.code]}
-                            onText={value => form.setText(item.code, value)}
-                            onSelect={optionCode => form.setSelect(item, optionCode)}
-                            onFile={file => form.pickFile(item.code, file)}
-                        />
-                    ))}
+                    {form.blocks.map(block =>
+                        block.kind === 'group' ? (
+                            <SupplyFieldGroup
+                                key={block.trigger.code}
+                                trigger={block.trigger}
+                                dependents={block.dependents}
+                            />
+                        ) : (
+                            <SupplyFormField key={block.item.code} item={block.item} />
+                        ),
+                    )}
                 </div>
             )}
         </SectionCard>

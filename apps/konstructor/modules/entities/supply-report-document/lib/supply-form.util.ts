@@ -26,20 +26,32 @@ export const textValueOf = (item: SupplyFormItem): string =>
 const isTrigger = (code: string): boolean =>
     (SUPPLY_TRIGGER_CODES as readonly string[]).includes(code);
 
-/**
- * Какие поля формы показывать (легаси getSupplyData + reducDependComponentInputs):
- * активные, применимые к типу клиента; не-select — ещё и к договору/поставке;
- * зависимые поля группы (`component`) видны, пока триггер группы «Да».
- */
-export const visibleSupplyItems = (items: SupplyFormItem[], scope: SupplyFormScope): SupplyFormItem[] => {
+/** Группа открыта, пока её триггер («Создавался ли …») отвечает «Да»; группы без триггера в карте нет. */
+const openTriggerGroups = (items: readonly SupplyFormItem[]): Map<string, boolean> => {
     const triggerOpen = new Map<string, boolean>();
     for (const item of items) {
         if (isTrigger(item.code) && item.component) {
             triggerOpen.set(item.component, selectValueOf(item)?.code === 'yes');
         }
     }
+    return triggerOpen;
+};
+
+/** Зависимое поле группы с триггером: не сам триггер и не поле группы без триггера. */
+const isDependent = (item: SupplyFormItem, triggerOpen: ReadonlyMap<string, boolean>): boolean =>
+    Boolean(item.component) && !isTrigger(item.code) && triggerOpen.has(item.component as string);
+
+/**
+ * Какие поля формы показывать (легаси getSupplyData + reducDependComponentInputs):
+ * активные, применимые к типу клиента; не-select — ещё и к договору/поставке;
+ * зависимые поля группы (`component`) видны, пока триггер группы «Да».
+ * Бэк отдаёт зависимые поля с isActive=false: легаси включало их при «Да», здесь
+ * то же — собственный isActive зависимого поля не учитывается, решает триггер.
+ */
+export const visibleSupplyItems = (items: SupplyFormItem[], scope: SupplyFormScope): SupplyFormItem[] => {
+    const triggerOpen = openTriggerGroups(items);
     return items
-        .filter(item => item.isActive)
+        .filter(item => item.isActive || isDependent(item, triggerOpen))
         .filter(item => !item.includes?.length || item.includes.includes(scope.clientType as never))
         .filter(item => {
             if (item.type === 'select') return true;
@@ -52,6 +64,38 @@ export const visibleSupplyItems = (items: SupplyFormItem[], scope: SupplyFormSco
             return triggerOpen.get(item.component) === true;
         })
         .sort((a, b) => a.order - b.order);
+};
+
+/** Блок формы на экране: одиночное поле или вопрос-триггер с зависимыми полями под ним. */
+export type SupplyFormBlock =
+    | { kind: 'field'; item: SupplyFormItem }
+    | { kind: 'group'; trigger: SupplyFormItem; dependents: SupplyFormItem[] };
+
+/**
+ * Видимые поля → блоки экрана. Зависимые поля группы («Создавался ли Договор» →
+ * файл, номер, результат) уходят под свой триггер и в основном порядке не
+ * повторяются; порядок блоков и порядок внутри группы — по `order` бэка. Закрытая
+ * группа («Нет») — триггер без зависимых; зависимое поле без видимого триггера
+ * остаётся обычным полем.
+ */
+export const groupSupplyItems = (visible: readonly SupplyFormItem[]): SupplyFormBlock[] => {
+    const triggers = new Set(
+        visible.filter(item => isTrigger(item.code) && item.component).map(item => item.component as string),
+    );
+    const belongsToTrigger = (item: SupplyFormItem): boolean =>
+        !isTrigger(item.code) && Boolean(item.component) && triggers.has(item.component as string);
+
+    return visible.flatMap((item): SupplyFormBlock[] => {
+        if (belongsToTrigger(item)) return [];
+        if (!isTrigger(item.code) || !item.component) return [{ kind: 'field', item }];
+        return [
+            {
+                kind: 'group',
+                trigger: item,
+                dependents: visible.filter(other => belongsToTrigger(other) && other.component === item.component),
+            },
+        ];
+    });
 };
 
 /** Подписи обязательных видимых полей без значения. */

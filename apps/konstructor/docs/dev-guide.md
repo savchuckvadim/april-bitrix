@@ -433,6 +433,14 @@ s.snapshot
 - «Назад» на экранах вне шагов (реквизиты) — `ScreenBackButton` из `shared/ui/Screen`, возврат по истории (`nav.back`).
 - Отчёт о поставке (28.11.2026): `needProcess` («Запустить процесс поставки») по умолчанию `false`, значение живёт только в
   `supplyReport` и не сохраняется; блоки итога отчёта — список в `SupplyReportAside`.
+- Форма «Поставка»: бэк отдаёт зависимые поля групп договора и счёта (`contract_number`, `contract_result`, `current_contract`,
+  `invoice_*`, `current_invoice`) с `isActive=false`, как отдавал Laravel; легаси включало их ответом «Да»
+  (`reducDependComponentInputs`). `visibleSupplyItems` теперь показывает зависимые поля, пока триггер (`is_contract_done`,
+  `is_invoice_done`) отвечает «Да», собственный `isActive` не смотрит; `groupSupplyItems` собирает блок «вопрос + поля под ним»
+  (`SupplyFieldGroup`). Обязательность зависимых полей берётся с бэка (по умолчанию нет; легаси делало их обязательными).
+  Дата и номер на бэке одно строковое поле «Дата и номер»; отдельного поля даты нет. Файл уходит base64 в `files[]` init-supply,
+  результат — select-вариантами бэка. Номер по умолчанию: `setSupplyValue` при «Да» подставляет в пустое поле номер из поля
+  сделки (`contract_number` / `invoice_number` по pbx-коду, портал заводит их сам) или номер экрана «Договор» (`supplyNumberDefaultPatch`).
 - Поля сделки отчёта раскладываются строками: `SUPPLY_REPORT_DEAL_FIELD_LAYOUT` (`entities/contract-document/model/types.ts`) и
   `buildDealFieldRows` (`lib/deal-field-rows.util.ts`). Нет поля в сделке — строка сжимается, поле не переходит в чужую пару;
   поле вне раскладки идёт отдельной строкой в конце. `ContractDealFieldsCard` принимает `layout`, без него поля текут по сетке.

@@ -44,6 +44,7 @@ const nextConfig: NextConfig = {
         '@workspace/theme',
         '@workspace/bitrix',
         '@workspace/bx',
+        '@workspace/crm-contacts',
         '@workspace/pbx',
         '@workspace/pbx-data',
         '@workspace/nest-konstructor-api',

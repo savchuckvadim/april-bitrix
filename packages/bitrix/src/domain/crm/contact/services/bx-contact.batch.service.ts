@@ -1,6 +1,9 @@
 import { BxContactRepository } from '../repository/bx-contact.repository';
 import { BitrixBaseApi } from '../../../../core';
-import { IBXContact } from '../interface/bx-contact.interface';
+import {
+    IBXContact,
+    IBXContactFilter,
+} from '../interface/bx-contact.interface';
 
 export class BxContactBatchService {
     private repo!: BxContactRepository;
@@ -19,7 +22,7 @@ export class BxContactBatchService {
         return this.repo.getBtch(cmdCode, contactId);
     }
 
-    getList(cmdCode: string, filter: Partial<IBXContact>, select?: string[]) {
+    getList(cmdCode: string, filter: IBXContactFilter, select?: string[]) {
         return this.repo.getListBtch(cmdCode, filter, select);
     }
 

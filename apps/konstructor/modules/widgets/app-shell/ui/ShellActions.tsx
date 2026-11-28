@@ -1,6 +1,6 @@
 'use client';
 
-import { House, Landmark, RefreshCcw, Settings } from 'lucide-react';
+import { House, Landmark, RefreshCcw, Settings, UsersRound } from 'lucide-react';
 import { IconAction } from '@workspace/april-ui/actions';
 import { ThemeTogglePanel } from '@workspace/theme';
 import { useAppShell } from '../hooks/use-app-shell';
@@ -28,6 +28,15 @@ export const ShellActions = () => {
                 hint="Реквизиты клиента для договора и счёта"
                 pressed={shell.isRequisites}
                 onClick={shell.toRequisites}
+                size="md"
+                side="bottom"
+            />
+            <IconAction
+                icon={UsersRound}
+                label="Контакты"
+                hint="Контакты сделки и компании: карточки, таблица, новый контакт"
+                pressed={shell.isContacts}
+                onClick={shell.toContacts}
                 size="md"
                 side="bottom"
             />

@@ -1,7 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { SupplyFormItem } from './dto';
 import type {
-    SupplyContact,
     SupplyFormFile,
     SupplyFormStatus,
     SupplyGenerateResult,
@@ -23,7 +22,6 @@ export interface SupplyReportState {
     needProcess: boolean;
     /** Открытая заявка RPA этой сделки; null — заявки нет, init-supply создаст */
     rpaId: number | null;
-    contacts: SupplyContact[];
     generate: SupplyGenerateResult;
 }
 
@@ -41,7 +39,6 @@ const initialState: SupplyReportState = {
     files: {},
     needProcess: false,
     rpaId: null,
-    contacts: [],
     generate: initialGenerate,
 };
 
@@ -78,9 +75,6 @@ export const supplyReportSlice = createSlice({
         },
         setRpaId(state: SupplyReportState, action: PayloadAction<number | null>) {
             state.rpaId = action.payload;
-        },
-        setContacts(state: SupplyReportState, action: PayloadAction<SupplyContact[]>) {
-            state.contacts = action.payload;
         },
         generateStarted(state: SupplyReportState) {
             state.generate = { ...initialGenerate, status: 'generating' };

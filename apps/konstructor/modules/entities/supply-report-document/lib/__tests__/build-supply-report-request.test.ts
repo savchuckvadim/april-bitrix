@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { CrmContact } from '@workspace/crm-contacts';
 import { rootStateWith } from '../../../document-payload/lib/__fixtures__/root-state';
 import { catalog, compositionOf, garantRowOf, syncedGeneral } from '../../../document-payload/lib/__fixtures__/two-garant-set';
 import { COMPLECT_MODE, type ComplectVariantRecordDto } from '../../../complect-variant/model/dto';
@@ -122,5 +123,87 @@ describe('отчёт о поставке: участники-варианты', 
     it('читаемые участники не блокируют отчёт', () => {
         const state = together([recordOf(1, 102, 'buh'), recordOf(2, 104, 'ur')]);
         expect(supplyReportBlocker(state)).toBeNull();
+    });
+});
+
+/** Контакты сделки и компании: в отчёт с признаками, в заявку RPA только ID. */
+describe('отчёт о поставке: контакты сделки и компании', () => {
+    const lprField = {
+        bitrixCamelId: 'ORK_LPR',
+        bitrixId: 'ORK_LPR',
+        code: 'ork_is_lpr',
+        entity_id: 1,
+        id: 1,
+        name: 'ОРК Принятие решений',
+        parent_type: 'contact',
+        title: 'ОРК Принятие решений',
+        type: 'enumeration',
+        items: [{ bitrixId: 103, bitrixfield_id: 1, code: 'lpr', id: 1, name: 'ЛПР', title: 'ЛПР' }],
+    };
+    const contact = (id: number, origin: CrmContact['origin'], traits: CrmContact['traits'] = {}): CrmContact => ({
+        id,
+        lastName: `Фам${id}`,
+        name: 'Имя',
+        secondName: '',
+        post: 'Директор',
+        comments: '',
+        phones: [{ id: `p${id}`, value: `+7900000000${id}`, type: 'WORK' }],
+        emails: [],
+        traits,
+        origin,
+    });
+    /** Состояние с контактами в слайсе и признаками в слепке портала. */
+    const withContacts = <T extends ReturnType<typeof rootStateWith>>(
+        base: T,
+        items: CrmContact[],
+        status: 'ready' | 'loading' = 'ready',
+    ): T => ({
+        ...base,
+        crmContact: { ...base.crmContact, items, status },
+        portal: {
+            ...base.portal,
+            current: { ...base.portal.current, contact: { bitrixfields: [lprField] } } as never,
+        },
+    });
+
+    const main = garantRowOf('general_main', 'main', 'buh', compositionOf('buh', { infoblocks: ['rus', 'reg'], regions: ['stv'] }));
+
+    it('в отчёт идут контакты и сделки, и компании; признаки в форме field/current', () => {
+        const state = withContacts(rootStateWith(syncedGeneral([main])), [
+            contact(1, 'deal', { ork_is_lpr: 'lpr' }),
+            contact(2, 'company'),
+        ]);
+        const request = buildSupplyReportGenerateRequest(state);
+        expect(request?.bxContacts).toEqual([
+            {
+                contact: { NAME: 'Фам1 Имя', POST: 'Директор', COMMENTS: '', PHONE: [{ VALUE: '+79000000001' }] },
+                fields: [
+                    {
+                        field: { code: 'ork_is_lpr', title: 'ОРК Принятие решений' },
+                        current: { code: 'lpr', title: 'ЛПР' },
+                    },
+                ],
+            },
+            {
+                contact: { NAME: 'Фам2 Имя', POST: 'Директор', COMMENTS: '', PHONE: [{ VALUE: '+79000000002' }] },
+                fields: [],
+            },
+        ]);
+    });
+
+    it('у клиента нет контактов: bxContacts пуст, отчёт не блокируется', () => {
+        const state = withContacts(rootStateWith(syncedGeneral([main])), []);
+        expect(buildSupplyReportGenerateRequest(state)?.bxContacts).toEqual([]);
+    });
+
+    it('в заявку RPA уходят ID всех контактов', () => {
+        const state = withContacts(together([recordOf(1, 102, 'buh')]), [contact(7, 'deal'), contact(8, 'company')]);
+        expect(buildInitSupplyRequest(state, 'https://file', [])?.bxContacts).toEqual([{ ID: '7' }, { ID: '8' }]);
+    });
+
+    it('пока контакты загружаются, отчёт не формируется', () => {
+        const state = withContacts(rootStateWith(syncedGeneral([main])), [], 'loading');
+        expect(supplyReportBlocker(state)).toBe('Контакты ещё загружаются');
+        expect(buildSupplyReportGenerateRequest(state)).toBeNull();
     });
 });

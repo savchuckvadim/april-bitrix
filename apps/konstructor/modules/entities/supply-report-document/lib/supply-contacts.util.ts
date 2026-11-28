@@ -1,26 +1,43 @@
-import type { IBXContact } from '@workspace/bitrix';
-import type { SupplyContact } from '../model/types';
+import {
+    contactFullName,
+    traitsReportItems,
+    type ContactTraitField,
+    type ContactTraitReportItem,
+    type CrmContact,
+} from '@workspace/crm-contacts';
 
-/** Контакт Bitrix → то, что печатает отчёт (имя, должность, телефоны, комментарий). */
-export const toSupplyContact = (contact: IBXContact): SupplyContact => ({
-    ID: String(contact.ID ?? ''),
-    NAME: [contact.LAST_NAME, contact.NAME, contact.SECOND_NAME].filter(Boolean).join(' ').trim(),
-    LAST_NAME: contact.LAST_NAME ?? '',
-    POST: contact.POST ?? '',
-    COMMENTS: contact.COMMENTS ?? '',
-    PHONE: (contact.PHONE ?? []).map(phone => phone.VALUE).filter(Boolean),
-});
-
-/** Контакт в легаси-форме bxContacts отчёта (карточка + поля ОРК; полей ОРК в новой модели нет). */
-export const toReportContact = (contact: SupplyContact) => ({
+/** Контакт в форме `bxContacts` отчёта: карточка Битрикса и признаки (`fields`), которые читает бэк. */
+export type ReportContact = {
     contact: {
-        NAME: contact.NAME,
-        POST: contact.POST,
-        COMMENTS: contact.COMMENTS,
-        PHONE: contact.PHONE.map(VALUE => ({ VALUE })),
+        NAME: string;
+        POST: string;
+        COMMENTS: string;
+        PHONE: Array<{ VALUE: string }>;
+    };
+    fields: ContactTraitReportItem[];
+};
+
+/**
+ * Контакт сделки или компании → то, что печатает отчёт: ФИО, должность,
+ * телефоны, комментарий и заданные признаки. Бэк собирает из признаков
+ * статус контакта («Принятие решений: ЛПР»), отметку «Основной пользователь»
+ * и частоту звонков.
+ */
+export const toReportContact = (
+    contact: CrmContact,
+    traitFields: readonly ContactTraitField[],
+): ReportContact => ({
+    contact: {
+        NAME: contactFullName(contact),
+        POST: contact.post,
+        COMMENTS: contact.comments,
+        PHONE: contact.phones.map(phone => ({ VALUE: phone.value })).filter(phone => phone.VALUE),
     },
-    fields: [] as never[],
+    fields: traitsReportItems(contact, traitFields),
 });
+
+/** Контакт в форме `bxContacts` заявки RPA: только ID. */
+export const toRpaContact = (contact: CrmContact): { ID: string } => ({ ID: String(contact.id) });
 
 /** Файл формы → base64 без data:-префикса (так его ждёт init-supply). */
 export const fileToBase64 = (file: File): Promise<string> =>

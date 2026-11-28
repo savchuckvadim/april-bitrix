@@ -5,6 +5,7 @@ export * from './base/bitrix-base-api';
 export * from './base/bitrix-call-observer';
 export * from './base/bitrix-server-mode';
 export * from './lib/batch-result.util';
+export * from './lib/exclusive-batch.util';
 export * from './lib/portal-url.util';
 export * from './lib/small-frame.util';
 

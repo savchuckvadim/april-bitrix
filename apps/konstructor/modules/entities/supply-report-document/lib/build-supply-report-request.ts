@@ -11,6 +11,7 @@ import {
     missingRequisites,
     toContractBxRq,
 } from '../../contract-document';
+import { selectCrmContacts, selectCrmTraitFields } from '../../crm-contact/model/selectors';
 import { selectClientType } from '../../deal';
 import { buildDocBody, setComposition, toDocRows } from '../../document-payload';
 import { selectModeVariantsPayload, skippedVariantsBlocker, toOfferClientType } from '../../offer-document';
@@ -21,7 +22,7 @@ import { APP_DEP } from '@/modules/app/model/AppSlice';
 import type { InitSupplyFile, InitSupplyRequest, SupplyFormRequest, SupplyReportGenerateRequest } from '../model/dto';
 import { RPA_ARM_COMPLECT_CODE, SUPPLY_REPORT_COMPANY_CODES } from '../model/types';
 import { buildPbxEntityItems, buildPresentPbxEntityItems } from './pbx-entity-items.util';
-import { toReportContact } from './supply-contacts.util';
+import { toReportContact, toRpaContact } from './supply-contacts.util';
 import { missingSupplyFields, visibleSupplyItems, type SupplyFormScope } from './supply-form.util';
 
 const CLIENT_TYPE_NAME: Record<string, string> = {
@@ -103,6 +104,8 @@ export const supplyReportBlocker = (state: RootState): string | null =>
     contractRequestBlocker(state) ??
     // стадии вариантов ещё в пути — кто переезжает в отдел сервиса, пока неизвестно
     (selectVariantStagesLoading(state) ? 'Варианты КП ещё загружаются' : null) ??
+    // контакты идут в отчёт и в заявку: без них отчёт ушёл бы без людей
+    (state.crmContact.status === 'loading' ? 'Контакты ещё загружаются' : null) ??
     (state.supplyReport.needProcess ? skippedVariantsBlocker(selectModeVariantsPayload(state).skipped) : null);
 
 /** Чего не хватает: обязательные поля сделки, реквизиты, обязательные поля формы. */
@@ -134,6 +137,12 @@ const companyItemsOf = (state: RootState) =>
         entity: state.app.bitrix.company,
         codes: SUPPLY_REPORT_COMPANY_CODES,
     });
+
+/** Контакты сделки и компании с признаками: в отчёт идут все, у кого они есть. */
+const reportContactsOf = (state: RootState) => {
+    const traitFields = selectCrmTraitFields(state);
+    return selectCrmContacts(state).map(contact => toReportContact(contact, traitFields));
+};
 
 /** Поля формы в payload: только видимые менеджеру (легаси слал всё, бэк читал по коду). */
 const supplyItemsOf = (state: RootState, scope: SupplyFormScope) =>
@@ -186,7 +195,7 @@ export const buildSupplyReportGenerateRequest = (state: RootState): SupplyReport
         bxrq: rq ? toContractBxRq(rq) : emptyContractBxRq(),
         contractSpecificationState: { items: state.contractDocument.specification },
         bxCompanyItems: companyItemsOf(state),
-        bxContacts: state.supplyReport.contacts.map(toReportContact),
+        bxContacts: reportContactsOf(state),
         bxDealItems: dealItemsOf(state),
         // generate ждёт свободную форму — интерфейс без индексной сигнатуры разворачиваем
         supplyReport: supplyItemsOf(state, scope).map(item => ({ ...item })),
@@ -230,7 +239,7 @@ export const buildInitSupplyRequest = (
         dealId,
         // «следующий период» сервисного отдела — заявка знает свой смарт
         serviceSmartId: selectServiceSmartId(state),
-        bxContacts: state.supplyReport.contacts.map(contact => ({ ID: contact.ID })),
+        bxContacts: selectCrmContacts(state).map(toRpaContact),
         contract: body.contract,
         contractType: body.contractType,
         regions: buildDocRegions(catalog, composition),

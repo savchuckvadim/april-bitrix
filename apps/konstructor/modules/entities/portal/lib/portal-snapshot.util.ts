@@ -8,8 +8,11 @@ import type { Portal } from '../model/dto';
 import { PortalHelper } from './api/portal-helper';
 import { KONSTRUCTOR_PORTAL_QUERY, portalFromParts } from './portal-parts.util';
 
-/** Версия схемы слепка в кэше: меняем, когда меняется форма FrontPortalDto. */
-const PORTAL_CACHE_VERSION = 2;
+/**
+ * Версия схемы слепка в кэше: меняем, когда меняется форма FrontPortalDto или
+ * состав запрашиваемых частей (3: добавлена часть contact).
+ */
+const PORTAL_CACHE_VERSION = 3;
 
 const helper = new PortalHelper();
 

@@ -1,8 +1,8 @@
 import { Bitrix } from '@bitrix/index';
-import type { IBXContact } from '@workspace/bitrix';
 import { readFieldValue } from '@workspace/pbx';
 import type { AppThunk, RootState } from '@/modules/app/model/store';
 import { SUPPLY_REPORT_DEAL_FIELDS, fetchContractForm, initDealDocumentFields } from '../../contract-document';
+import { fetchCrmContacts } from '../../crm-contact/model/CrmContactThunk';
 import { saveSnapshot } from '../../snapshot';
 import { SupplyReportHelper } from '../lib/api/supply-report-helper';
 import {
@@ -11,7 +11,7 @@ import {
     buildSupplyReportGenerateRequest,
     supplyReportBlocker,
 } from '../lib/build-supply-report-request';
-import { fileToBase64, toSupplyContact } from '../lib/supply-contacts.util';
+import { fileToBase64 } from '../lib/supply-contacts.util';
 import { withSelectDefaults } from '../lib/supply-form.util';
 import { supplyNumberDefaultPatch, type SupplyNumberSources } from '../lib/supply-number-defaults.util';
 import { buildSupplyRpaFilter, pickSupplyRpaId } from '../lib/supply-rpa.util';
@@ -32,7 +32,8 @@ const SUPPLY_REPORT_NO_CONTENT =
 
 /**
  * Вход на экран отчёта: поля сделки по pbx-кодам, спецификация (её читает
- * отчёт), форма отчёта с бэка, контакты сделки и открытая заявка RPA.
+ * отчёт), форма отчёта с бэка, контакты сделки и компании (слайс crm-contact) и
+ * открытая заявка RPA.
  * Форма запрашивается один раз на сделку — менеджер её заполняет.
  */
 export const initSupplyReport = (): AppThunk<Promise<void>> => async (dispatch, getState) => {
@@ -45,7 +46,8 @@ export const initSupplyReport = (): AppThunk<Promise<void>> => async (dispatch, 
     if (state.supplyReport.formStatus === 'idle' || state.supplyReport.formStatus === 'error') {
         tasks.push(dispatch(fetchSupplyForm()));
     }
-    if (!state.supplyReport.contacts.length) tasks.push(dispatch(fetchSupplyContacts()));
+    // уже загруженное для этой сделки и компании не перечитывается
+    tasks.push(dispatch(fetchCrmContacts()));
     if (state.supplyReport.rpaId === null) tasks.push(dispatch(findSupplyRpa()));
     await Promise.all(tasks);
 };
@@ -62,23 +64,6 @@ export const fetchSupplyForm = (): AppThunk<Promise<void>> => async (dispatch, g
         dispatch(supplyReportActions.formLoaded(withSelectDefaults(response.supply)));
     } catch (error) {
         dispatch(supplyReportActions.formFailed(errorText(error, 'форма отчёта не загружена')));
-    }
-};
-
-/** Контакты сделки (CONTACT_IDS) — в отчёт и в заявку RPA. Ошибка — просто без контактов. */
-export const fetchSupplyContacts = (): AppThunk<Promise<void>> => async (dispatch, getState) => {
-    const ids = (getState().app.bitrix.deal?.CONTACT_IDS ?? []).map(Number).filter(id => id > 0);
-    if (!ids.length) return;
-    try {
-        const bitrix = Bitrix.getService();
-        const contacts = await Promise.all(ids.map(id => bitrix.contact.get(id) as Promise<IBXContact | null>));
-        dispatch(
-            supplyReportActions.setContacts(
-                contacts.flatMap(contact => (contact ? [toSupplyContact(contact)] : [])),
-            ),
-        );
-    } catch (error) {
-        console.warn('supply-report: контакты сделки не загружены', error);
     }
 };
 

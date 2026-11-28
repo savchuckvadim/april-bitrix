@@ -1,33 +1,54 @@
 'use client';
 
+import { UsersRound } from 'lucide-react';
 import { SectionCard } from '@workspace/april-ui/surfaces';
-import { useAppSelector } from '@/modules/app/lib/hooks/redux';
-import { selectSupplyContacts } from '@/modules/entities/supply-report-document';
+import { Badge } from '@workspace/ui/components/badge';
+import { Button } from '@workspace/ui/components/button';
+import { useSupplyContacts } from '../hooks/use-supply-contacts';
 
-/** Контакты сделки — попадают в отчёт и в заявку RPA; правятся в карточке Bitrix. */
+/**
+ * Контакты клиента для отчёта и заявки RPA: сколько их, откуда (сделка,
+ * компания) и чего не хватает. Править контакты нельзя прямо здесь: кнопка
+ * ведёт на страницу «Контакты».
+ */
 export const SupplyContactsCard = () => {
-    const contacts = useAppSelector(selectSupplyContacts);
+    const card = useSupplyContacts();
 
     return (
         <SectionCard
-            title="Контакты сделки"
-            description="Из карточки сделки Bitrix; в отчёт идут имя, должность, телефоны и комментарий."
+            title="Контакты клиента"
+            description="Контакты сделки и компании идут в отчёт и в заявку: имя, должность, телефоны, комментарий и признаки."
             tone="complect"
             density="compact"
+            actions={
+                <Button variant="outline" size="sm" onClick={card.toContacts}>
+                    <UsersRound className="h-4 w-4" />
+                    Контакты
+                </Button>
+            }
+            state={card.state}
+            message={card.message}
         >
-            {contacts.length ? (
-                <ul className="flex flex-col gap-2 text-sm">
-                    {contacts.map(contact => (
-                        <li key={contact.ID} className="flex flex-col">
-                            <span className="font-medium">{contact.NAME || `Контакт ${contact.ID}`}</span>
-                            <span className="text-xs text-muted-foreground">
-                                {[contact.POST, ...contact.PHONE].filter(Boolean).join(' · ')}
-                            </span>
-                        </li>
-                    ))}
-                </ul>
+            {card.isLoading ? (
+                <p className="text-sm text-muted-foreground">Загружаю контакты…</p>
+            ) : card.isFailed ? (
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="text-muted-foreground">Контакты не загружены.</span>
+                    <Button variant="ghost" size="sm" onClick={card.reload}>
+                        Повторить
+                    </Button>
+                </div>
+            ) : card.isEmpty ? (
+                <p className="text-sm text-muted-foreground">У сделки и компании нет контактов.</p>
             ) : (
-                <p className="text-sm text-muted-foreground">У сделки нет контактов.</p>
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <span className="font-medium">{card.countText}</span>
+                    {card.sourceParts.map(part => (
+                        <Badge key={part} variant="outline">
+                            {part}
+                        </Badge>
+                    ))}
+                </div>
             )}
         </SectionCard>
     );

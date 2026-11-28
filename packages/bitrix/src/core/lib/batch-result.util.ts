@@ -40,3 +40,16 @@ export const flattenBatchResults = (raw: unknown): Record<string, unknown> => {
     }
     return flat;
 };
+
+/**
+ * Значение одной команды батча → массив строк.
+ *
+ * Форма зависит от транспорта: во фрейме значение бывает голым массивом,
+ * через обёртку — `{ result: [...] }`; пустое или битое значение даёт пустой
+ * массив.
+ */
+export const batchRows = (raw: unknown): unknown[] => {
+    if (Array.isArray(raw)) return raw;
+    const wrapped = (raw as { result?: unknown } | null | undefined)?.result;
+    return Array.isArray(wrapped) ? wrapped : [];
+};

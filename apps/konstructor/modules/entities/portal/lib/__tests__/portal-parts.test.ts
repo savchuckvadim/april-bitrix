@@ -49,7 +49,7 @@ const parts = {
 describe('портал конструктора из частей', () => {
     it('запрашиваются только нужные части; смарты — двух типов и без полей', () => {
         expect(KONSTRUCTOR_PORTAL_QUERY).toEqual({
-            parts: ['bitrixDeal', 'company', 'rpas', 'smarts'],
+            parts: ['bitrixDeal', 'company', 'contact', 'rpas', 'smarts'],
             smartTypes: ['service_offer', 'complect_variant'],
             withoutFields: ['smarts'],
         });

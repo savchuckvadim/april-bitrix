@@ -24,6 +24,7 @@
         "@workspace/april-ui": "workspace:*",
         "@workspace/bitrix": "workspace:*",
         "@workspace/bx": "workspace:*",
+        "@workspace/crm-contacts": "workspace:*",
         "@workspace/nest-api": "workspace:*",
         "@workspace/nest-konstructor-api": "workspace:*",
         "@workspace/pbx": "workspace:*",

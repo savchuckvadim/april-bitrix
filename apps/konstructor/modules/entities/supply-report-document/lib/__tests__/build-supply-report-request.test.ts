@@ -5,6 +5,7 @@ import { COMPLECT_MODE, type ComplectVariantRecordDto } from '../../../complect-
 import { createSet } from '../../../row-set';
 import { recordOf, snapshotRowsOf, variantItems } from '../../../offer-document/lib/__fixtures__/variant-records';
 import { rootStateWithVariants } from '../../../offer-document/lib/__fixtures__/variants-state';
+import { withSupplyProcess } from '../__fixtures__/supply-process';
 import {
     buildInitSupplyRequest,
     buildSupplyReportGenerateRequest,
@@ -95,7 +96,7 @@ describe('отчёт о поставке: участники-варианты', 
     });
 
     it('нечитаемый слепок участника блокирует отчёт с заявкой и называет вариант', () => {
-        const state = together([recordOf(1, 102, 'buh', '{broken')]);
+        const state = withSupplyProcess(together([recordOf(1, 102, 'buh', '{broken')]));
         expect(supplyReportBlocker(state)).toBe(
             'Вариант «Юристу» нельзя включить в документ: слепок не читается. ' +
                 'Откройте вариант и сохраните его заново или отклоните его',
@@ -104,15 +105,17 @@ describe('отчёт о поставке: участники-варианты', 
     });
 
     it('участник без главной строки блокирует отчёт с заявкой', () => {
-        const state = together([recordOf(1, 102, 'buh', snapshotRowsOf(createSet('general', 'general')))]);
+        const state = withSupplyProcess(
+            together([recordOf(1, 102, 'buh', snapshotRowsOf(createSet('general', 'general')))]),
+        );
         const blocker = supplyReportBlocker(state);
         expect(blocker).toContain('Вариант «Юристу» нельзя включить в документ');
         expect(blocker).toContain('нет главной строки комплекта');
     });
 
-    it('без заявки варианты не уходят никуда и отчёт не блокируется', () => {
-        const base = together([recordOf(1, 102, 'buh', '{broken')]);
-        const state = { ...base, supplyReport: { ...base.supplyReport, needProcess: false } };
+    it('без заявки (галка выключена, это умолчание) варианты не уходят никуда и отчёт не блокируется', () => {
+        const state = together([recordOf(1, 102, 'buh', '{broken')]);
+        expect(state.supplyReport.needProcess).toBe(false);
         expect(supplyReportBlocker(state)).toBeNull();
     });
 

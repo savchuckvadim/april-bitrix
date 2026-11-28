@@ -2,24 +2,17 @@
 
 import { ArrowLeft, PackageOpen } from 'lucide-react';
 import { EmptyState } from '@workspace/april-ui/feedback';
-import { SectionCard } from '@workspace/april-ui/surfaces';
 import { Button } from '@workspace/ui/components/button';
 import { SUPPLY_REPORT_DEAL_FIELDS } from '@/modules/entities/contract-document';
-import { BuildSummary } from '@/modules/features/build-summary';
-import { ComplectModeSelect } from '@/modules/features/complect-mode-select';
 import {
     ContractDealFieldsCard,
     ContractRequisitesCard,
     ContractSpecificationCard,
 } from '@/modules/features/contract-form';
-import { ProviderChoice } from '@/modules/features/provider-select';
-import {
-    SupplyContactsCard,
-    SupplyReportFieldsCard,
-    SupplyReportGenerateButton,
-} from '@/modules/features/supply-report-form';
+import { SupplyContactsCard, SupplyReportFieldsCard } from '@/modules/features/supply-report-form';
 import { Screen, ScreenHeader, ScreenSplit } from '@/modules/shared';
 import { useSupplyReportScreen } from '../hooks/use-supply-report-screen';
+import { SupplyReportAside } from './SupplyReportAside';
 
 /**
  * Отчёт о поставке: поля сделки и поставки, реквизиты, форма для отдела
@@ -57,24 +50,7 @@ export const SupplyReportScreen = () => {
                     </Button>
                 }
             />
-            <ScreenSplit
-                aside={
-                    <SectionCard
-                        title="Сборка"
-                        tone="complect"
-                        accent
-                        footer={
-                            <div className="flex w-full flex-col gap-3">
-                                <ComplectModeSelect />
-                                <ProviderChoice />
-                                <SupplyReportGenerateButton />
-                            </div>
-                        }
-                    >
-                        <BuildSummary />
-                    </SectionCard>
-                }
-            >
+            <ScreenSplit aside={<SupplyReportAside />}>
                 <div className="grid gap-4 xl:grid-cols-2">
                     <ContractDealFieldsCard fields={SUPPLY_REPORT_DEAL_FIELDS} title="Сделка и поставка" />
                     <div className="flex flex-col gap-4">

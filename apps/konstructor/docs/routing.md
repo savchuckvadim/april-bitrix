@@ -47,6 +47,7 @@
 | `/settings` | шаблоны документов (Word) | `entities/offer-template-word` |
 | `/settings/pdf` | стили КП в PDF: превью, гаммы, выбор для КП (вход — «Все стили» на экране КП) | `widgets/pdf-style-shop` |
 | `/requisites` | реквизиты клиента: выбор, новый реквизит, основные поля, адреса, банк | `widgets/requisites` (страница `pages/bx-rq` — обёртка) |
+| `/contacts` | контакты сделки и компании без повторов (пометка источника): до 5 — карточки, больше — таблица с правкой в ячейках; создание и правка с признаками; вход — иконка в шапке и кнопка «Контакты» в отчёте о поставке | `widgets/contacts` (страница `pages/contacts` — обёртка), данные — `entities/crm-contact`, UI — `@workspace/crm-contacts` |
 | `/offer/**` | не используется, **не удалять** (решение владельца) | как было |
 | `/p/<token>` → `/p/<token>/params` · `complect` · `prices` | публичная версия по ссылке из админки: те же шаги без документов и Битрикса, см. [public-link.md](public-link.md) | `modules/public-app` |
 
@@ -93,7 +94,7 @@ app/
     (flow)/
       layout.tsx        FlowNav (Параметры · Комплект · Цены · Документ)
       params · complect · prices · document · document/[kind]
-    settings (+ settings/pdf) · requisites
+    settings (+ settings/pdf) · requisites · contacts
   p/[token]/
     layout.tsx          PublicProviders · PublicApp (свой стор и гейт, noindex)
     params · complect · prices

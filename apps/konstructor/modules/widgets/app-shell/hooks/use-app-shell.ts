@@ -20,11 +20,13 @@ export const useAppShell = () => {
     return {
         isSettings: isAt(ROUTE_KONSTRUCTOR.SETTINGS),
         isRequisites: isAt(ROUTE_KONSTRUCTOR.REQUISITES),
+        isContacts: isAt(ROUTE_KONSTRUCTOR.CONTACTS),
         isReloading: isLoading,
         // «Домой» — на вход: он сам решит, где сейчас «дом» сделки
         toHome: () => nav.to(ROUTE_KONSTRUCTOR.ENTRY),
         toSettings: () => nav.to(ROUTE_KONSTRUCTOR.SETTINGS),
         toRequisites: () => nav.to(ROUTE_KONSTRUCTOR.REQUISITES),
+        toContacts: () => nav.to(ROUTE_KONSTRUCTOR.CONTACTS),
         reload,
     };
 };

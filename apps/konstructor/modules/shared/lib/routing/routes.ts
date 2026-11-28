@@ -16,6 +16,8 @@ export enum ROUTE_KONSTRUCTOR {
     /** Витрина стилей PDF-КП — раздел шаблонов */
     PDF_STYLES = 'pdf-styles',
     REQUISITES = 'requisites',
+    /** Контакты сделки и компании клиента */
+    CONTACTS = 'contacts',
 }
 
 export const KONSTRUCTOR_ROUTE_PATH: Record<ROUTE_KONSTRUCTOR, string> = {
@@ -31,6 +33,7 @@ export const KONSTRUCTOR_ROUTE_PATH: Record<ROUTE_KONSTRUCTOR, string> = {
     [ROUTE_KONSTRUCTOR.SETTINGS]: '/settings',
     [ROUTE_KONSTRUCTOR.PDF_STYLES]: '/settings/pdf',
     [ROUTE_KONSTRUCTOR.REQUISITES]: '/requisites',
+    [ROUTE_KONSTRUCTOR.CONTACTS]: '/contacts',
 };
 
 export type FlowRoute =

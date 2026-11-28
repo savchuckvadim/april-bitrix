@@ -7,6 +7,7 @@ import {
     selectCrmContactScope,
     selectCrmContacts,
     selectCrmContactsFill,
+    selectCrmContactsLoadState,
     selectCrmTraitFields,
 } from '../model/selectors';
 
@@ -22,6 +23,7 @@ export const useCrmContacts = () => {
     const contacts = useAppSelector(selectCrmContacts);
     const traitFields = useAppSelector(selectCrmTraitFields);
     const fill = useAppSelector(selectCrmContactsFill);
+    const loadState = useAppSelector(selectCrmContactsLoadState);
 
     useEffect(() => {
         if (portalReady) void dispatch(fetchCrmContacts());
@@ -34,8 +36,9 @@ export const useCrmContacts = () => {
         hidden: state.hidden,
         error: state.error,
         // пока слепок портала не пришёл, загрузка ещё не началась
-        isLoading: !portalReady || state.status === 'idle' || state.status === 'loading',
-        isFailed: state.status === 'error',
+        loadState,
+        isLoading: loadState === 'loading',
+        isFailed: loadState === 'failed',
         hasScope: dealId !== null || companyId !== null,
         reload: () => void dispatch(fetchCrmContacts({ force: true })),
     };

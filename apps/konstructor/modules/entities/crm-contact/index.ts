@@ -5,8 +5,10 @@ export {
     selectCrmContactScope,
     selectCrmContacts,
     selectCrmContactsFill,
+    selectCrmContactsLoadState,
     selectCrmTraitFields,
 } from './model/selectors';
+export { crmContactsLoadState, type CrmContactsLoadState } from './lib/crm-contacts-load-state.util';
 export { useCrmContacts } from './hooks/use-crm-contacts';
 export {
     contactsCountText,

@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { contactsFillStats, type ContactsFillStats, type CrmContact } from '@workspace/crm-contacts';
 import { SUPPLY_REPORT_DEAL_FIELDS, dealFieldsProgress } from '../../../contract-document';
+import { contactsGapParts } from '../../../crm-contact/lib/contacts-fill-view.util';
 import type { SupplyFormItem } from '../../model/dto';
-import type { SupplyContact } from '../../model/types';
 import {
     buildSupplyReadiness,
-    contactsProgress,
-    contactsWord,
     supplyFormProgress,
     supplyReadinessEqual,
     type SupplyReadinessInput,
@@ -28,20 +27,29 @@ const item = (code: string, over: Partial<SupplyFormItem> = {}): SupplyFormItem 
         ...over,
     }) as SupplyFormItem;
 
-const contact = (id: string, phones: string[]): SupplyContact => ({
-    ID: id,
-    NAME: id,
-    LAST_NAME: '',
-    POST: '',
-    COMMENTS: '',
-    PHONE: phones,
+const contact = (id: number, phones: string[], post = 'Директор'): CrmContact => ({
+    id,
+    lastName: '',
+    name: String(id),
+    secondName: '',
+    post,
+    comments: '',
+    phones: phones.map(value => ({ id: null, value, type: 'WORK' })),
+    emails: [],
+    traits: {},
+    origin: 'deal',
+});
+
+const fill = (over: Partial<ContactsFillStats> = {}): ContactsFillStats => ({
+    ...contactsFillStats([]),
+    ...over,
 });
 
 const READY: SupplyReadinessInput = {
     deal: { filled: 9, total: 9 },
     requisites: { filled: 6, total: 6 },
     supply: { filled: 2, total: 2 },
-    contacts: { total: 2, withoutPhone: 0 },
+    contacts: { loadState: 'ready', fill: fill({ total: 2 }) },
 };
 
 const rowsById = (input: SupplyReadinessInput) =>
@@ -83,11 +91,11 @@ describe('заполненность блоков отчёта о поставк
         expect(supplyFormProgress([item('contract_number')], {})).toEqual({ filled: 0, total: 0 });
     });
 
-    it('контакты: число и сколько без телефона, пустой телефон не считается', () => {
+    it('заполненность контактов: пустой телефон не считается, должность считается отдельно', () => {
         expect(
-            contactsProgress([contact('1', ['+7 900']), contact('2', []), contact('3', ['  '])]),
-        ).toEqual({ total: 3, withoutPhone: 2 });
-        expect(contactsProgress([])).toEqual({ total: 0, withoutPhone: 0 });
+            contactsFillStats([contact(1, ['+7 900']), contact(2, []), contact(3, ['  '], '  ')]),
+        ).toMatchObject({ total: 3, withoutPhone: 2, withoutPost: 1 });
+        expect(contactsFillStats([])).toMatchObject({ total: 0, withoutPhone: 0, withoutPost: 0 });
     });
 });
 
@@ -120,32 +128,50 @@ describe('чек-лист готовности отчёта', () => {
         expect(ids).toEqual(['deal', 'requisites', 'contacts']);
     });
 
-    it('контакты: нет контактов, есть без телефона, всё в порядке', () => {
-        expect(rowsById({ ...READY, contacts: { total: 0, withoutPhone: 0 } }).contacts).toMatchObject({
+    it('контакты: нет контактов, есть пробелы, всё в порядке', () => {
+        const contacts = (input: SupplyReadinessInput['contacts']) => rowsById({ ...READY, contacts: input }).contacts;
+        expect(contacts({ loadState: 'ready', fill: fill() })).toMatchObject({
             isDone: false,
             text: 'контактов нет',
         });
-        expect(rowsById({ ...READY, contacts: { total: 3, withoutPhone: 1 } }).contacts).toMatchObject({
+        expect(contacts({ loadState: 'ready', fill: fill({ total: 3, withoutPhone: 1 }) })).toMatchObject({
             isDone: false,
-            text: '3 контакта, без телефона: 1',
+            text: '3 контакта, без телефона 1',
         });
-        expect(rowsById({ ...READY, contacts: { total: 1, withoutPhone: 0 } }).contacts).toMatchObject({
+        expect(contacts({ loadState: 'ready', fill: fill({ total: 3, withoutPhone: 1, withoutPost: 2 }) })).toMatchObject({
+            isDone: false,
+            text: '3 контакта, без телефона 1, без должности 2',
+        });
+        expect(contacts({ loadState: 'ready', fill: fill({ total: 1 }) })).toMatchObject({
             isDone: true,
             text: '1 контакт',
         });
     });
 
-    it('склонение числа контактов', () => {
-        expect([1, 2, 5, 11, 12, 21, 22, 25].map(contactsWord)).toEqual([
-            '1 контакт',
-            '2 контакта',
-            '5 контактов',
-            '11 контактов',
-            '12 контактов',
-            '21 контакт',
-            '22 контакта',
-            '25 контактов',
-        ]);
+    it('контакты: пока грузятся или не загрузились, число не называется и строка не готова', () => {
+        const stale = fill({ total: 4 });
+        expect(rowsById({ ...READY, contacts: { loadState: 'loading', fill: stale } }).contacts).toMatchObject({
+            isDone: false,
+            text: 'загружаются',
+        });
+        expect(rowsById({ ...READY, contacts: { loadState: 'failed', fill: stale } }).contacts).toMatchObject({
+            isDone: false,
+            text: 'не загружены',
+        });
+    });
+
+    it('контакты: строка и карточка читают одну заполненность и называют пробелы одними словами', () => {
+        const contacts = [contact(1, ['+7 900']), contact(2, [], ''), contact(3, ['+7 901'], '')];
+        const stats = contactsFillStats(contacts);
+        const row = rowsById({ ...READY, contacts: { loadState: 'ready', fill: stats } }).contacts;
+
+        expect(contactsGapParts(stats)).toEqual(['без телефона 1', 'без должности 2']);
+        expect(row?.text).toBe('3 контакта, ' + contactsGapParts(stats).join(', '));
+        // карточка предупреждает ровно тогда, когда строка не готова
+        expect(row?.isDone).toBe(false);
+        const complete = contactsFillStats([contact(1, ['+7 900']), contact(2, ['+7 901'])]);
+        expect(contactsGapParts(complete)).toEqual([]);
+        expect(rowsById({ ...READY, contacts: { loadState: 'ready', fill: complete } }).contacts?.isDone).toBe(true);
     });
 
     it('сравнение чек-листов: одинаковые строки равны, любое изменение заметно', () => {

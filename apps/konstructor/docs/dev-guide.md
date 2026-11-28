@@ -15,7 +15,7 @@
 | `documentProvider` | `entities/provider` | Поставщик → налог | `documentProvider` |
 | `offerDocument` | `entities/offer-document` | Шапка КП: получатель (pbx op_inn/op_name/op_position, падежи с бэка), счёт (2 вопроса, оба «Нет» по умолчанию; дата `first_pay_date` и номер `invoice_number` пишутся в сделку по blur; пустой номер перед формированием берётся у нумератора, `takeInvoiceNumber`), статус генерации | `document.current.recipient`, `documentInvoice` |
 | `contractDocument` | `entities/contract-document` | Договор: поля сделки (pbx-коды, запись в Bitrix по blur), спецификация с бэка (`contract/specification-form`), статус генерации | `documentContract`, `documentContractBase`, `documentContractSpecification`, `pbxDeal` |
-| `supplyReport` | `entities/supply-report-document` | Отчёт о поставке: 15 полей формы (`document-supply-report/form`), файлы договора/счёта (base64), контакты сделки, открытая заявка RPA, статус генерации | `documentContractSupply`, `pbxContact`, `documentContract.isSupplyReport` |
+| `supplyReport` | `entities/supply-report-document` | Отчёт о поставке: 15 полей формы (`document-supply-report/form`), файлы договора/счёта (base64), открытая заявка RPA, статус генерации | `documentContractSupply`, `pbxContact`, `documentContract.isSupplyReport` |
 | `appSettings` | `entities/app-settings` | Портальные настройки приложения (`GET app-settings/konstructor?domain`, swrCache): флаги экранов, сейчас `zakupkiEnabled` | хардкод по домену (`withZoffer`) |
 | `zakupki` | `entities/zakupki` | «3 КП для торгов»: настройки двух поставщиков (свои/портала, `zakupki-settings`), черновик правок, генерация `zakupki-offer/create` | `zoffer` |
 | `compositionView` | `features/composition-editor` | Личная настройка: вид наполнения (`cards / flat / dense / summary`) и видимость весов. При старте — копия из localStorage, затем app-cache (Redis + `app_cache`, ключ `composition-view`) как источник истины | — |
@@ -431,6 +431,10 @@ s.snapshot
 - Итог на шаге «Документ» (хаб выбора типа) без кнопок: `FlowSummary` с `showBack={false}` `showNext={false}`; какие кнопки
   перехода есть у итога, решает `flowSummaryButtons` (`features/flow-summary/lib`), соседей шага — `findFlowNeighbours`.
 - «Назад» на экранах вне шагов (реквизиты) — `ScreenBackButton` из `shared/ui/Screen`, возврат по истории (`nav.back`).
+- Контакты отчёта (28.11.2026): единственный источник — слайс `crmContact` (`entities/crm-contact`, пакет `@workspace/crm-contacts`),
+  `supplyReport` их не хранит. Карточка `SupplyContactsCard` и строка «Контакты» чек-листа читают одно и то же:
+  `selectCrmContactsFill` (заполненность) и `selectCrmContactsLoadState` (идёт загрузка, отказ, готово; чистая
+  `crmContactsLoadState`), слова для числа и пробелов — `contactsCountText` и `contactsGapParts`.
 - Отчёт о поставке (28.11.2026): `needProcess` («Запустить процесс поставки») по умолчанию `false`, значение живёт только в
   `supplyReport` и не сохраняется; блоки итога отчёта — список в `SupplyReportAside`.
 - Форма «Поставка»: бэк отдаёт зависимые поля групп договора и счёта (`contract_number`, `contract_result`, `current_contract`,
@@ -442,8 +446,8 @@ s.snapshot
   результат — select-вариантами бэка. Номер по умолчанию: `setSupplyValue` при «Да» подставляет в пустое поле номер из поля
   сделки (`contract_number` / `invoice_number` по pbx-коду, портал заводит их сам) или номер экрана «Договор» (`supplyNumberDefaultPatch`).
 - Чек-лист готовности в итоге отчёта: чистые функции в `entities/supply-report-document/lib/supply-readiness.util.ts`
-  (`dealFieldsProgress` и `requisitesProgress` из `contract-document`, `supplyFormProgress`, `contactsProgress`,
-  `buildSupplyReadiness`), селектор `selectSupplyReadiness` собирает вход из стора, подписка — с `supplyReadinessEqual`.
+  (`dealFieldsProgress` и `requisitesProgress` из `contract-document`, `supplyFormProgress`,
+  `buildSupplyReadiness`; контакты приходят готовыми из слайса `crmContact`), селектор `selectSupplyReadiness` собирает вход из стора, подписка — с `supplyReadinessEqual`.
   Заполненность реквизита — `pushRqProgress` (`bx-rq`), общий с `validatePushRq` отбор полей `pushRqGroups`. Клик по строке
   прокручивает к якорю (`SUPPLY_REPORT_ANCHOR` у обёрток карточек в `SupplyReportScreen`, `scrollToAnchor` из `shared`);
   при замене карточки контактов якорь остаётся на обёртке. Пометки способа сохранения у блоков — `dealFieldsSaveNote`

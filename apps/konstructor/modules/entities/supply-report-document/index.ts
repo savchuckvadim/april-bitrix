@@ -34,9 +34,9 @@ export { buildSupplyRpaFilter, pickSupplyRpaId } from './lib/supply-rpa.util';
 export { fileToBase64, toReportContact, toRpaContact, type ReportContact } from './lib/supply-contacts.util';
 export {
     buildSupplyReadiness,
-    contactsProgress,
     supplyFormProgress,
     supplyReadinessEqual,
+    type ContactsReadinessInput,
     type SupplyReadinessId,
     type SupplyReadinessRow,
 } from './lib/supply-readiness.util';

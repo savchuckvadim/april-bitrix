@@ -1,6 +1,8 @@
+import type { ContactsFillStats } from '@workspace/crm-contacts';
 import type { FillProgress } from '../../contract-document';
+import { contactsCountText, contactsGapParts } from '../../crm-contact/lib/contacts-fill-view.util';
+import type { CrmContactsLoadState } from '../../crm-contact/lib/crm-contacts-load-state.util';
 import type { SupplyFormItem } from '../model/dto';
-import type { SupplyContact } from '../model/types';
 import { missingSupplyFields } from './supply-form.util';
 
 /** Блоки экрана «Отчёт о поставке», которые считаются в чек-листе итога. */
@@ -10,16 +12,19 @@ export type SupplyReadinessId = 'deal' | 'requisites' | 'contacts' | 'supply';
 export interface SupplyReadinessRow {
     id: SupplyReadinessId;
     label: string;
-    /** Блок готов: обязательные поля заполнены (у контактов есть контакты и у каждого телефон) */
+    /** Блок готов: обязательные поля заполнены (у контактов они есть, и у каждого телефон и должность) */
     isDone: boolean;
-    /** Текст строки: «заполнено 3 из 9», «не выбраны», «2 контакта, без телефона: 1» */
+    /** Текст строки: «заполнено 3 из 9», «не выбраны», «2 контакта, без телефона 1» */
     text: string;
 }
 
-/** Контакты сделки в чек-листе: сколько их и у скольких нет телефона. */
-export interface ContactsProgress {
-    total: number;
-    withoutPhone: number;
+/**
+ * Контакты в чек-листе: те же загрузка и заполненность, что показывает карточка
+ * контактов (слайс crm-contact), без собственного подсчёта.
+ */
+export interface ContactsReadinessInput {
+    loadState: CrmContactsLoadState;
+    fill: ContactsFillStats;
 }
 
 export interface SupplyReadinessInput {
@@ -29,7 +34,7 @@ export interface SupplyReadinessInput {
     requisites: FillProgress | null;
     /** Обязательные видимые поля формы «Поставка» */
     supply: FillProgress;
-    contacts: ContactsProgress;
+    contacts: ContactsReadinessInput;
 }
 
 const LABEL: Record<SupplyReadinessId, string> = {
@@ -41,18 +46,10 @@ const LABEL: Record<SupplyReadinessId, string> = {
 
 export const SUPPLY_REQUISITES_NOT_CHOSEN = 'не выбраны';
 export const SUPPLY_CONTACTS_EMPTY = 'контактов нет';
+export const SUPPLY_CONTACTS_LOADING = 'загружаются';
+export const SUPPLY_CONTACTS_FAILED = 'не загружены';
 
 const fillText = ({ filled, total }: FillProgress): string => `заполнено ${filled} из ${total}`;
-
-/** «1 контакт», «2 контакта», «5 контактов». */
-export const contactsWord = (count: number): string => {
-    const tail = count % 100;
-    if (tail >= 11 && tail <= 14) return `${count} контактов`;
-    const last = count % 10;
-    if (last === 1) return `${count} контакт`;
-    if (last >= 2 && last <= 4) return `${count} контакта`;
-    return `${count} контактов`;
-};
 
 /** Обязательные видимые поля формы «Поставка»: сколько их и сколько заполнено. */
 export const supplyFormProgress = (
@@ -62,12 +59,6 @@ export const supplyFormProgress = (
     const required = visible.filter(item => item.isRequired);
     return { filled: required.length - missingSupplyFields([...required], files).length, total: required.length };
 };
-
-/** Контакты сделки: общее число и сколько без телефона. */
-export const contactsProgress = (contacts: readonly SupplyContact[]): ContactsProgress => ({
-    total: contacts.length,
-    withoutPhone: contacts.filter(contact => !contact.PHONE.some(phone => phone.trim())).length,
-});
 
 const progressRow = (id: SupplyReadinessId, progress: FillProgress): SupplyReadinessRow[] =>
     progress.total > 0
@@ -79,17 +70,25 @@ const requisitesRow = (progress: FillProgress | null): SupplyReadinessRow[] =>
         ? [{ id: 'requisites', label: LABEL.requisites, isDone: false, text: SUPPLY_REQUISITES_NOT_CHOSEN }]
         : progressRow('requisites', progress);
 
-const contactsRow = ({ total, withoutPhone }: ContactsProgress): SupplyReadinessRow => ({
-    id: 'contacts',
-    label: LABEL.contacts,
-    isDone: total > 0 && withoutPhone === 0,
-    text:
-        total === 0
-            ? SUPPLY_CONTACTS_EMPTY
-            : withoutPhone > 0
-              ? `${contactsWord(total)}, без телефона: ${withoutPhone}`
-              : contactsWord(total),
-});
+/**
+ * Строка «Контакты»: число контактов и пробелы теми же словами, что в карточке
+ * («3 контакта, без телефона 1, без должности 2»). Готова, когда контакты есть и
+ * карточка не предупреждает о пробелах. Пока контакты грузятся или не
+ * загрузились, строка не готова и числа не называет.
+ */
+const contactsRow = ({ loadState, fill }: ContactsReadinessInput): SupplyReadinessRow => {
+    const row = (isDone: boolean, text: string): SupplyReadinessRow => ({
+        id: 'contacts',
+        label: LABEL.contacts,
+        isDone,
+        text,
+    });
+    if (loadState === 'loading') return row(false, SUPPLY_CONTACTS_LOADING);
+    if (loadState === 'failed') return row(false, SUPPLY_CONTACTS_FAILED);
+    if (fill.total === 0) return row(false, SUPPLY_CONTACTS_EMPTY);
+    const gaps = contactsGapParts(fill);
+    return row(gaps.length === 0, [contactsCountText(fill.total), ...gaps].join(', '));
+};
 
 /**
  * Чек-лист готовности отчёта: по каждому блоку с обязательными полями строка

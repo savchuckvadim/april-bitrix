@@ -7,11 +7,19 @@ import {
     type ContactsFillStats,
 } from '@workspace/crm-contacts';
 import type { RootState } from '@/modules/app/model/store';
+import { crmContactsLoadState, type CrmContactsLoadState } from '../lib/crm-contacts-load-state.util';
 import type { CrmContactScope, CrmContactStatus } from './types';
 
 export const selectCrmContacts = (state: RootState): CrmContact[] => state.crmContact.items;
 
 export const selectCrmContactStatus = (state: RootState): CrmContactStatus => state.crmContact.status;
+
+/**
+ * Загрузка контактов для экрана: общий источник карточки контактов и чек-листа
+ * отчёта. Слепок портала приходит отдельно, пока его нет, контакты не грузятся.
+ */
+export const selectCrmContactsLoadState = (state: RootState): CrmContactsLoadState =>
+    crmContactsLoadState(Boolean(state.portal.current), state.crmContact.status);
 
 /** Сделка и компания, чьи контакты собираются: из placement и из карточки сделки. */
 export const selectCrmContactScope = createSelector(

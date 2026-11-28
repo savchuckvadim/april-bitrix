@@ -1,5 +1,6 @@
 // Глубокие импорты файлов-констант: баррель pbx-data тянет class-энтити
 import { PBX_SALES_KONSTRUCTOR_FIELD_CODES } from '@workspace/pbx-data/entities/field/type/sales/konstructor/pbx-sales-konstructor-field.type';
+import type { DealFieldRowLayout } from '../lib/deal-field-rows.util';
 import type { ContractFormField, ContractSpecificationItem } from './dto';
 
 /**
@@ -73,6 +74,20 @@ export const SUPPLY_REPORT_DEAL_FIELDS: ContractDealField[] = [
         required: true,
         payloadKey: null,
     },
+];
+
+/**
+ * Раскладка полей отчёта о поставке строками (решение владельца 28.11): пары
+ * «с / по» и «ответственный / телефон» стоят рядом в одной строке, последняя
+ * строка — одно поле. Строки собирает `buildDealFieldRows` из доступных
+ * полей, экран только рисует.
+ */
+export const SUPPLY_REPORT_DEAL_FIELD_LAYOUT: DealFieldRowLayout = [
+    [CODES.first_pay_date, CODES.supply_date],
+    [CODES.contract_start, CODES.contract_end],
+    [CODES.contract_present_start, CODES.contract_present_end],
+    [CODES.garant_client_assigned_name, CODES.garant_client_assigned_phone],
+    [CODES.garant_client_email],
 ];
 
 /** Все поля сделки, которые правят экраны документов (для записи в Bitrix по коду). */

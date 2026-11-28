@@ -431,6 +431,11 @@ s.snapshot
 - Итог на шаге «Документ» (хаб выбора типа) без кнопок: `FlowSummary` с `showBack={false}` `showNext={false}`; какие кнопки
   перехода есть у итога, решает `flowSummaryButtons` (`features/flow-summary/lib`), соседей шага — `findFlowNeighbours`.
 - «Назад» на экранах вне шагов (реквизиты) — `ScreenBackButton` из `shared/ui/Screen`, возврат по истории (`nav.back`).
+- Отчёт о поставке (28.11.2026): `needProcess` («Запустить процесс поставки») по умолчанию `false`, значение живёт только в
+  `supplyReport` и не сохраняется; блоки итога отчёта — список в `SupplyReportAside`.
+- Поля сделки отчёта раскладываются строками: `SUPPLY_REPORT_DEAL_FIELD_LAYOUT` (`entities/contract-document/model/types.ts`) и
+  `buildDealFieldRows` (`lib/deal-field-rows.util.ts`). Нет поля в сделке — строка сжимается, поле не переходит в чужую пару;
+  поле вне раскладки идёт отдельной строкой в конце. `ContractDealFieldsCard` принимает `layout`, без него поля текут по сетке.
 
 ## Экран КП: превью, поля, падежи (06.11.2026)
 

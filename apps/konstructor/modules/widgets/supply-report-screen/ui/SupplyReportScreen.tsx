@@ -3,7 +3,7 @@
 import { ArrowLeft, PackageOpen } from 'lucide-react';
 import { EmptyState } from '@workspace/april-ui/feedback';
 import { Button } from '@workspace/ui/components/button';
-import { SUPPLY_REPORT_DEAL_FIELDS } from '@/modules/entities/contract-document';
+import { SUPPLY_REPORT_DEAL_FIELDS, SUPPLY_REPORT_DEAL_FIELD_LAYOUT } from '@/modules/entities/contract-document';
 import {
     ContractDealFieldsCard,
     ContractRequisitesCard,
@@ -52,7 +52,11 @@ export const SupplyReportScreen = () => {
             />
             <ScreenSplit aside={<SupplyReportAside />}>
                 <div className="grid gap-4 xl:grid-cols-2">
-                    <ContractDealFieldsCard fields={SUPPLY_REPORT_DEAL_FIELDS} title="Сделка и поставка" />
+                    <ContractDealFieldsCard
+                        fields={SUPPLY_REPORT_DEAL_FIELDS}
+                        layout={SUPPLY_REPORT_DEAL_FIELD_LAYOUT}
+                        title="Сделка и поставка"
+                    />
                     <div className="flex flex-col gap-4">
                         <ContractRequisitesCard />
                         <SupplyContactsCard />

@@ -1,5 +1,6 @@
 'use client';
 
+import { ToneBadge } from '@workspace/april-ui/badges';
 import { SectionCard } from '@workspace/april-ui/surfaces';
 import type { ContractDealField, DealFieldRowLayout } from '@/modules/entities/contract-document';
 import { useContractDealFields } from '../hooks/use-contract-deal-fields';
@@ -28,10 +29,10 @@ export const ContractDealFieldsCard = ({
     return (
         <SectionCard
             title={title}
-            description={
-                form.hasDeal
-                    ? 'Поля сделки Bitrix: записываются при уходе с поля.'
-                    : 'Сделки ещё нет — значения уйдут только в документ.'
+            actions={
+                <ToneBadge tone={form.saveNote.tone} variant="soft" size="sm" title={form.saveNote.title}>
+                    {form.saveNote.text}
+                </ToneBadge>
             }
             tone="complect"
             state={form.saveError ? 'error' : undefined}

@@ -10,6 +10,7 @@ import {
     type ContractDealField,
     type DealFieldRowLayout,
 } from '@/modules/entities/contract-document';
+import { dealFieldsSaveNote } from '../lib/deal-fields-save-note.util';
 
 /**
  * Поля сделки Bitrix для документа: правка в состоянии, запись в Bitrix по blur.
@@ -35,6 +36,7 @@ export const useContractDealFields = (
         saveError,
         // без сделки запись в Bitrix невозможна — поля только для документа
         hasDeal,
+        saveNote: dealFieldsSaveNote(hasDeal),
         setValue: (code: string, value: string) => dispatch(contractDocumentActions.setDealField({ code, value })),
         save: (code: string) => void dispatch(saveContractDealField(code)),
     };

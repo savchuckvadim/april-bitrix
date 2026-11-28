@@ -12,6 +12,7 @@ import {
 import { SupplyContactsCard, SupplyReportFieldsCard } from '@/modules/features/supply-report-form';
 import { Screen, ScreenHeader, ScreenSplit } from '@/modules/shared';
 import { useSupplyReportScreen } from '../hooks/use-supply-report-screen';
+import { SUPPLY_REPORT_ANCHOR } from '../lib/supply-report-anchor.util';
 import { SupplyReportAside } from './SupplyReportAside';
 
 /**
@@ -52,17 +53,25 @@ export const SupplyReportScreen = () => {
             />
             <ScreenSplit aside={<SupplyReportAside />}>
                 <div className="grid gap-4 xl:grid-cols-2">
-                    <ContractDealFieldsCard
-                        fields={SUPPLY_REPORT_DEAL_FIELDS}
-                        layout={SUPPLY_REPORT_DEAL_FIELD_LAYOUT}
-                        title="Сделка и поставка"
-                    />
+                    <div id={SUPPLY_REPORT_ANCHOR.deal} className="grid scroll-mt-20">
+                        <ContractDealFieldsCard
+                            fields={SUPPLY_REPORT_DEAL_FIELDS}
+                            layout={SUPPLY_REPORT_DEAL_FIELD_LAYOUT}
+                            title="Сделка и поставка"
+                        />
+                    </div>
                     <div className="flex flex-col gap-4">
-                        <ContractRequisitesCard />
-                        <SupplyContactsCard />
+                        <div id={SUPPLY_REPORT_ANCHOR.requisites} className="grid scroll-mt-20">
+                            <ContractRequisitesCard />
+                        </div>
+                        <div id={SUPPLY_REPORT_ANCHOR.contacts} className="grid scroll-mt-20">
+                            <SupplyContactsCard />
+                        </div>
                     </div>
                 </div>
-                <SupplyReportFieldsCard />
+                <div id={SUPPLY_REPORT_ANCHOR.supply} className="grid scroll-mt-20">
+                    <SupplyReportFieldsCard />
+                </div>
                 <ContractSpecificationCard />
             </ScreenSplit>
         </Screen>

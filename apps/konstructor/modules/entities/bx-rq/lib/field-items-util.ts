@@ -89,31 +89,54 @@ const PUSH_BANK_CODES: string[] = [
     'bank_kc',
 ];
 
+/** Группа обязательных для документа полей реквизита: основные поля, один адрес, банк. */
+interface PushRqGroup {
+    /** Подпись группы в тексте недостающего; null у основных полей */
+    title: string | null;
+    fields: RqItem[];
+}
+
+const pickByCodes = (fields: RqItem[], codes: string[]): RqItem[] =>
+    fields.filter(field => codes.includes(field.code));
+
+/** Обязательные для документа поля реквизита по группам; общий источник проверки и подсчёта заполненности. */
+const pushRqGroups = (currentClientType: RQ_TYPE, rq: RqRecord): PushRqGroup[] => {
+    const resolvedType: ResolvedRQType = getResolvedType(currentClientType);
+    return [
+        {
+            title: null,
+            fields: pickByCodes(
+                rq.fields.filter(field => field.includes.includes(resolvedType)),
+                PUSH_BASE_CODES,
+            ),
+        },
+        ...rq.address.items.map(ad => ({
+            title: addressTitle(ad.type_id),
+            fields: pickByCodes(ad.fields, PUSH_ADDRESS_CODES),
+        })),
+        { title: 'Банк', fields: pickByCodes(rq.bank.current?.fields ?? [], PUSH_BANK_CODES) },
+    ];
+};
+
 /** Названия незаполненных полей, без которых документ не собрать. */
 export const validatePushRq = (
     currentClientType: RQ_TYPE,
     rq: RqRecord,
-): string[] => {
-    const resolvedType: ResolvedRQType = getResolvedType(currentClientType);
-    const missing = (fields: RqItem[], codes: string[]) =>
-        fields
-            .filter(field => codes.includes(field.code) && !field.value)
-            .map(field => field.name);
+): string[] =>
+    pushRqGroups(currentClientType, rq).flatMap(({ title, fields }) => {
+        const gaps = fields.filter(field => !field.value).map(field => field.name);
+        // адрес и банк — одной строкой каждый: «Юридический адрес: Город, Улица»
+        if (title === null) return gaps;
+        return gaps.length ? [`${title}: ${gaps.join(', ')}`] : [];
+    });
 
-    // адрес и банк — одной строкой каждый: «Юридический адрес: Город, Улица»
-    const grouped = (title: string, gaps: string[]) =>
-        gaps.length ? [`${title}: ${gaps.join(', ')}`] : [];
-
-    return [
-        ...missing(
-            rq.fields.filter(field => field.includes.includes(resolvedType)),
-            PUSH_BASE_CODES,
-        ),
-        ...rq.address.items.flatMap(ad =>
-            grouped(addressTitle(ad.type_id), missing(ad.fields, PUSH_ADDRESS_CODES)),
-        ),
-        ...grouped('Банк', missing(rq.bank.current?.fields ?? [], PUSH_BANK_CODES)),
-    ];
+/** Сколько обязательных для документа полей реквизита есть и сколько из них заполнено. */
+export const pushRqProgress = (
+    currentClientType: RQ_TYPE,
+    rq: RqRecord,
+): { filled: number; total: number } => {
+    const fields = pushRqGroups(currentClientType, rq).flatMap(group => group.fields);
+    return { filled: fields.filter(field => Boolean(field.value)).length, total: fields.length };
 };
 
 export const getFieldValuByCode = (

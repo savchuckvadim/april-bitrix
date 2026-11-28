@@ -29,5 +29,12 @@ export { contractGenerateBlocker, selectContractUnits } from './lib/select-contr
 export { buildContractLt } from './lib/contract-lt.util';
 export { buildDealFieldRows, type DealFieldRowLayout } from './lib/deal-field-rows.util';
 export { buildDocRegions } from './lib/doc-regions.util';
-export { missingDealFields, missingRequisites, toBitrixDate } from './lib/contract-validation';
+export {
+    dealFieldsProgress,
+    missingDealFields,
+    missingRequisites,
+    requisitesProgress,
+    toBitrixDate,
+    type FillProgress,
+} from './lib/contract-validation';
 export { emptyContractBxRq, toContractBxRq } from './lib/to-contract-bx-rq.util';

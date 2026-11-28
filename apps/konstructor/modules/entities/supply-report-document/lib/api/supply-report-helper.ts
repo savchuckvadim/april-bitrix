@@ -1,13 +1,12 @@
 import {
     getKonstructor,
     getKonstructorDocumentSupplyReport,
-    type DocumentSupplyReportGenerateDto,
     type DocumentSupplyReportGenerateResponseDto,
     type InitSupplyResponseDto,
     type SupplyReportFormRequestDto,
     type SupplyReportFormResponseDto,
 } from '@workspace/nest-konstructor-api';
-import type { InitSupplyRequest } from '../../model/dto';
+import type { InitSupplyRequest, SupplyReportGenerateRequest } from '../../model/dto';
 
 /** Единственное место со сгенерированным клиентом отчёта о поставке и init-supply. */
 export class SupplyReportHelper {
@@ -19,8 +18,8 @@ export class SupplyReportHelper {
         return this.report.documentSupplyReportForm(request);
     }
 
-    /** DOCX отчёта + комментарий в таймлайн */
-    async generate(request: DocumentSupplyReportGenerateDto): Promise<DocumentSupplyReportGenerateResponseDto> {
+    /** Отчёт (Word или PDF по `format`) + комментарий в таймлайн */
+    async generate(request: SupplyReportGenerateRequest): Promise<DocumentSupplyReportGenerateResponseDto> {
         return this.report.documentSupplyReportGenerateDocument(request);
     }
 

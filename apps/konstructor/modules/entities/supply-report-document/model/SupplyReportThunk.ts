@@ -12,11 +12,13 @@ import {
     supplyReportBlocker,
 } from '../lib/build-supply-report-request';
 import { fileToBase64 } from '../lib/supply-contacts.util';
+import { readStoredSupplyReportFormat, storeSupplyReportFormat } from '../lib/supply-report-format-storage.util';
 import { withSelectDefaults } from '../lib/supply-form.util';
 import { supplyNumberDefaultPatch, type SupplyNumberSources } from '../lib/supply-number-defaults.util';
 import { buildSupplyRpaFilter, pickSupplyRpaId } from '../lib/supply-rpa.util';
 import type { InitSupplyFile, SupplyFormItem } from './dto';
 import { supplyReportActions } from './SupplyReportSlice';
+import type { SupplyReportFormat } from './types';
 
 const helper = new SupplyReportHelper();
 
@@ -134,6 +136,23 @@ export const pickSupplyFile =
         }
         const base64 = await fileToBase64(file);
         dispatch(supplyReportActions.setFile({ code, file: { filename: file.name, base64 } }));
+    };
+
+/**
+ * Формат, который менеджер выбирал раньше: читается из браузера при открытии
+ * экрана. Ничего не сохранено — остаётся текущий (по умолчанию Word).
+ */
+export const restoreSupplyReportFormat = (): AppThunk<void> => dispatch => {
+    const stored = readStoredSupplyReportFormat();
+    if (stored) dispatch(supplyReportActions.setFormat(stored));
+};
+
+/** Выбор формата на экране: в состояние и в браузер, чтобы помнился между сессиями. */
+export const chooseSupplyReportFormat =
+    (format: SupplyReportFormat): AppThunk<void> =>
+    dispatch => {
+        dispatch(supplyReportActions.setFormat(format));
+        storeSupplyReportFormat(format);
     };
 
 /**

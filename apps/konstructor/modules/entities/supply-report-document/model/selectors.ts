@@ -10,3 +10,4 @@ export const selectSupplyFiles = (state: WithSupplyReport) => state.supplyReport
 export const selectSupplyGenerate = (state: WithSupplyReport) => state.supplyReport.generate;
 export const selectSupplyNeedProcess = (state: WithSupplyReport) => state.supplyReport.needProcess;
 export const selectSupplyRpaId = (state: WithSupplyReport) => state.supplyReport.rpaId;
+export const selectSupplyReportFormat = (state: WithSupplyReport) => state.supplyReport.format;

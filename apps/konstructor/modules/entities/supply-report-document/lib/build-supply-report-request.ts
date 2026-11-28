@@ -201,6 +201,7 @@ export const buildSupplyReportGenerateRequest = (state: RootState): SupplyReport
         supplyReport: supplyItemsOf(state, scope).map(item => ({ ...item })),
         contractProviderState: { current: { rq: { fullname: provider.name } } },
         isSupplyReport: true,
+        format: state.supplyReport.format,
         rpa_id: state.supplyReport.rpaId ? String(state.supplyReport.rpaId) : undefined,
     };
 };

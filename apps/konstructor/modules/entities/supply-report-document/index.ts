@@ -5,9 +5,11 @@ export * from './model/selectors';
 export {
     fetchSupplyForm,
     findSupplyRpa,
+    chooseSupplyReportFormat,
     generateSupplyReport,
     initSupplyReport,
     pickSupplyFile,
+    restoreSupplyReportFormat,
     setSupplyValue,
 } from './model/SupplyReportThunk';
 export {
@@ -28,6 +30,13 @@ export {
     withSelectDefaults,
     type SupplyFormBlock,
 } from './lib/supply-form.util';
+export {
+    SUPPLY_REPORT_FORMAT_OPTIONS,
+    SUPPLY_REPORT_FORMAT_TITLE,
+    parseSupplyReportFormat,
+    supplyReportFormatNote,
+    supplyReportLinkLabel,
+} from './lib/supply-report-format.util';
 export { supplyFieldPlaceholder } from './lib/supply-number-defaults.util';
 export { buildPbxEntityItems, buildPresentPbxEntityItems, type PbxEntityItem } from './lib/pbx-entity-items.util';
 export { buildSupplyRpaFilter, pickSupplyRpaId } from './lib/supply-rpa.util';

@@ -15,7 +15,7 @@
 | `documentProvider` | `entities/provider` | Поставщик → налог | `documentProvider` |
 | `offerDocument` | `entities/offer-document` | Шапка КП: получатель (pbx op_inn/op_name/op_position, падежи с бэка), счёт (2 вопроса, оба «Нет» по умолчанию; дата `first_pay_date` и номер `invoice_number` пишутся в сделку по blur; пустой номер перед формированием берётся у нумератора, `takeInvoiceNumber`), статус генерации | `document.current.recipient`, `documentInvoice` |
 | `contractDocument` | `entities/contract-document` | Договор: поля сделки (pbx-коды, запись в Bitrix по blur), спецификация с бэка (`contract/specification-form`), статус генерации | `documentContract`, `documentContractBase`, `documentContractSpecification`, `pbxDeal` |
-| `supplyReport` | `entities/supply-report-document` | Отчёт о поставке: 15 полей формы (`document-supply-report/form`), файлы договора/счёта (base64), открытая заявка RPA, статус генерации | `documentContractSupply`, `pbxContact`, `documentContract.isSupplyReport` |
+| `supplyReport` | `entities/supply-report-document` | Отчёт о поставке: 15 полей формы (`document-supply-report/form`), файлы договора/счёта (base64), формат отчёта (Word или PDF), открытая заявка RPA, статус генерации | `documentContractSupply`, `pbxContact`, `documentContract.isSupplyReport` |
 | `appSettings` | `entities/app-settings` | Портальные настройки приложения (`GET app-settings/konstructor?domain`, swrCache): флаги экранов, сейчас `zakupkiEnabled` | хардкод по домену (`withZoffer`) |
 | `zakupki` | `entities/zakupki` | «3 КП для торгов»: настройки двух поставщиков (свои/портала, `zakupki-settings`), черновик правок, генерация `zakupki-offer/create` | `zoffer` |
 | `compositionView` | `features/composition-editor` | Личная настройка: вид наполнения (`cards / flat / dense / summary`) и видимость весов. При старте — копия из localStorage, затем app-cache (Redis + `app_cache`, ключ `composition-view`) как источник истины | — |
@@ -452,6 +452,12 @@ s.snapshot
   прокручивает к якорю (`SUPPLY_REPORT_ANCHOR` у обёрток карточек в `SupplyReportScreen`, `scrollToAnchor` из `shared`);
   при замене карточки контактов якорь остаётся на обёртке. Пометки способа сохранения у блоков — `dealFieldsSaveNote`
   (`contract-form`) и `SUPPLY_FORM_SAVE_NOTE` (`supply-report-form`).
+- Формат отчёта о поставке «Word / PDF» (28.11.2026): `supplyReport.format` (`docx` по умолчанию, `pdf`), поле `format` запроса
+  `generate-document` описано руками в `model/dto.ts` (в сгенерированных типах его пока нет; `docx` — Word и PDF через LibreOffice,
+  `pdf` — сразу PDF без Word). Переключатель `SupplyReportFormatSelect` стоит в итоге рядом с «Вариантами». Выбор помнится в
+  `localStorage` (`lib/supply-report-format-storage.util.ts`, ключ `konstructor:supply-report-format`, чтение при открытии экрана
+  `restoreSupplyReportFormat`, запись `chooseSupplyReportFormat`), в слепок сделки не попадает и переживает `reset` новой сделки.
+  Смена формата сбрасывает готовый отчёт (`setFormat`): ссылка собрана в прежнем формате.
 - Колонка итога (`ScreenSplit`, 28.11.2026): от `lg:` не выше окна (`max-h-[calc(100vh_-_var(--spacing)*20)]`, прокрутка внутри),
   низ карточки (`[data-slot=card-footer]`) липнет к низу колонки: кнопка отправки или перехода всегда видна.
 - «Далее» на шаге «Цены» со сделкой сохраняет её: `dealSummaryActions` отдаёт `nextSavesDeal`, `useDealSummaryActions` — `onNext`

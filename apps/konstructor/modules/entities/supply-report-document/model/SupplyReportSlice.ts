@@ -1,9 +1,11 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { SupplyFormItem } from './dto';
-import type {
-    SupplyFormFile,
-    SupplyFormStatus,
-    SupplyGenerateResult,
+import {
+    SUPPLY_REPORT_DEFAULT_FORMAT,
+    type SupplyFormFile,
+    type SupplyFormStatus,
+    type SupplyGenerateResult,
+    type SupplyReportFormat,
 } from './types';
 
 export interface SupplyReportState {
@@ -20,6 +22,12 @@ export interface SupplyReportState {
      * сделки, ни в настройках), поэтому каждый новый отчёт начинается с «выкл».
      */
     needProcess: boolean;
+    /**
+     * Формат отчёта: Word или сразу PDF. Выбор менеджера запоминается в браузере
+     * (lib/supply-report-format-storage.util.ts) и переживает новую сделку;
+     * в слепок сделки не попадает.
+     */
+    format: SupplyReportFormat;
     /** Открытая заявка RPA этой сделки; null — заявки нет, init-supply создаст */
     rpaId: number | null;
     generate: SupplyGenerateResult;
@@ -38,6 +46,7 @@ const initialState: SupplyReportState = {
     items: [],
     files: {},
     needProcess: false,
+    format: SUPPLY_REPORT_DEFAULT_FORMAT,
     rpaId: null,
     generate: initialGenerate,
 };
@@ -73,6 +82,14 @@ export const supplyReportSlice = createSlice({
         setNeedProcess(state: SupplyReportState, action: PayloadAction<boolean>) {
             state.needProcess = action.payload;
         },
+        /** Другой формат: готовый отчёт собран в прежнем, его ссылка устарела */
+        setFormat(state: SupplyReportState, action: PayloadAction<SupplyReportFormat>) {
+            if (state.format === action.payload) return;
+            state.format = action.payload;
+            if (state.generate.status === 'done' || state.generate.status === 'error') {
+                state.generate = initialGenerate;
+            }
+        },
         setRpaId(state: SupplyReportState, action: PayloadAction<number | null>) {
             state.rpaId = action.payload;
         },
@@ -96,9 +113,9 @@ export const supplyReportSlice = createSlice({
                 state.generate = initialGenerate;
             }
         },
-        /** Новая сделка в плейсменте (setAppData-слушатель) — всё заново */
-        reset() {
-            return initialState;
+        /** Новая сделка в плейсменте (setAppData-слушатель) — всё заново, кроме формата: он выбор менеджера */
+        reset(state: SupplyReportState) {
+            return { ...initialState, format: state.format };
         },
     },
 });

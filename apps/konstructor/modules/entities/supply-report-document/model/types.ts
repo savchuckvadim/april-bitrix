@@ -4,6 +4,15 @@ import { PBX_SALES_EVENT_FIELD_CODES } from '@workspace/pbx-data/entities/field/
 export type SupplyFormStatus = 'idle' | 'loading' | 'ready' | 'error';
 export type SupplyGenerateStatus = 'idle' | 'generating' | 'done' | 'error';
 
+/**
+ * Формат отчёта о поставке (поле `format` запроса generate-document):
+ * `docx` — Word и PDF из него через LibreOffice, `pdf` — сразу PDF без Word.
+ */
+export const SUPPLY_REPORT_FORMAT = { DOCX: 'docx', PDF: 'pdf' } as const;
+export type SupplyReportFormat = (typeof SUPPLY_REPORT_FORMAT)[keyof typeof SUPPLY_REPORT_FORMAT];
+/** Без выбора менеджера отчёт собирается как раньше: Word */
+export const SUPPLY_REPORT_DEFAULT_FORMAT: SupplyReportFormat = SUPPLY_REPORT_FORMAT.DOCX;
+
 /** Приложенный менеджером файл формы (договор / счёт): храним base64 — так уходит на бэк. */
 export interface SupplyFormFile {
     filename: string;

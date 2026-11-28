@@ -9,6 +9,7 @@ import type {
     SupplyReportSelectItemDto,
 } from '@workspace/nest-konstructor-api';
 import type { SalesFlowFields } from '@/modules/app/lib/sales-flow.util';
+import type { SupplyReportFormat } from './types';
 
 /**
  * Алиасы generated DTO (паттерн CLAUDE.md): слайс, thunk и UI знают только
@@ -17,7 +18,12 @@ import type { SalesFlowFields } from '@/modules/app/lib/sales-flow.util';
 export type SupplyFormItem = SupplyReportDto;
 export type SupplyFormSelectItem = SupplyReportSelectItemDto;
 export type SupplyFormRequest = SupplyReportFormRequestDto;
-export type SupplyReportGenerateRequest = DocumentSupplyReportGenerateDto;
+/**
+ * Запрос `generate-document`. Необязательное поле `format` (Word или сразу PDF,
+ * без него бэк собирает Word) сгенерированный клиент пока не знает; после
+ * `pnpm run generate` расширение можно убрать.
+ */
+export type SupplyReportGenerateRequest = DocumentSupplyReportGenerateDto & { format?: SupplyReportFormat };
 export type SupplyReportGenerateResult = SupplyReportGenerateResultDto;
 /**
  * Запрос `init-supply`. Необязательное поле `salesFlow` (сообщить о запуске

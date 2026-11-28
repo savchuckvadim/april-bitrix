@@ -21,6 +21,30 @@ const together = (records: ComplectVariantRecordDto[]) =>
 const oneByOne = (records: ComplectVariantRecordDto[], openVariantSmartId: number | null) =>
     rootStateWithVariants(records, variantItems, undefined, { mode: COMPLECT_MODE.compare, openVariantSmartId });
 
+/** Формат отчёта: Word по умолчанию, PDF по выбору менеджера уходит в запрос сборки. */
+describe('отчёт о поставке: формат в запросе generate-document', () => {
+    const main = garantRowOf('general_main', 'main', 'buh', compositionOf('buh', { infoblocks: ['rus', 'reg'], regions: ['stv'] }));
+    const stateWith = (format?: 'docx' | 'pdf') => {
+        const state = rootStateWith(syncedGeneral([main]));
+        return format ? { ...state, supplyReport: { ...state.supplyReport, format } } : state;
+    };
+
+    it('по умолчанию Word', () => {
+        expect(buildSupplyReportGenerateRequest(stateWith())?.format).toBe('docx');
+    });
+
+    it('выбранный PDF уходит в запрос', () => {
+        expect(buildSupplyReportGenerateRequest(stateWith('pdf'))?.format).toBe('pdf');
+        expect(buildSupplyReportGenerateRequest(stateWith('docx'))?.format).toBe('docx');
+    });
+
+    it('формат не уходит в заявку init-supply: он нужен только сборке отчёта', () => {
+        const request = buildInitSupplyRequest(withSupplyProcess(stateWith('pdf')), 'https://file', []);
+        expect(request).not.toBeNull();
+        expect(request).not.toHaveProperty('format');
+    });
+});
+
 /** Отчёт о поставке по общему набору: регионы и группы инфоблоков — по наполнению всех комплектов. */
 describe('отчёт о поставке: наполнение общего набора', () => {
     const main = garantRowOf('general_main', 'main', 'buh', compositionOf('buh', { infoblocks: ['rus', 'reg'], regions: ['stv'] }));

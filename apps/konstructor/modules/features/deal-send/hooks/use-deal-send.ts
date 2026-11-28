@@ -6,6 +6,7 @@ import { selectMainRow } from '@/modules/entities/row-set';
 import { ROUTE_KONSTRUCTOR, useKonstructorNavigation } from '@/modules/shared/lib/routing';
 import { dealSendLabel } from '../lib/deal-send-label.util';
 import { sendDeal } from '../model/deal-send-thunk';
+import { useDealSendStatus } from './use-deal-send-status';
 
 /**
  * Кнопка «Сохранить / Создать сделку»: отправка полей и строк в Bitrix,
@@ -18,8 +19,7 @@ export const useDealSend = (options: { navigateAfter?: boolean } = {}) => {
     const hasMainRow = Boolean(useAppSelector(selectMainRow));
     const status = useAppSelector(state => state.dealSend.status);
     const phase = useAppSelector(state => state.dealSend.phase);
-    const error = useAppSelector(state => state.dealSend.error);
-    const warnings = useAppSelector(state => state.dealSend.warnings);
+    const sendStatus = useDealSendStatus();
     // сервисный отдел после сохранения остаётся на ценах (легаси), продажи — к документам
     const staysOnPrices = useAppSelector(state => state.app.department === APP_DEP.SERVICE);
 
@@ -35,8 +35,8 @@ export const useDealSend = (options: { navigateAfter?: boolean } = {}) => {
         label: dealSendLabel({ hasDeal: Boolean(dealId), isSending, phase }),
         isSending,
         isDone: status === 'done',
-        error: status === 'error' ? error : null,
-        warnings,
+        error: sendStatus.error,
+        warnings: sendStatus.warnings,
         send,
     };
 };

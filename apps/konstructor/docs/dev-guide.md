@@ -448,6 +448,12 @@ s.snapshot
   прокручивает к якорю (`SUPPLY_REPORT_ANCHOR` у обёрток карточек в `SupplyReportScreen`, `scrollToAnchor` из `shared`);
   при замене карточки контактов якорь остаётся на обёртке. Пометки способа сохранения у блоков — `dealFieldsSaveNote`
   (`contract-form`) и `SUPPLY_FORM_SAVE_NOTE` (`supply-report-form`).
+- Колонка итога (`ScreenSplit`, 28.11.2026): от `lg:` не выше окна (`max-h-[calc(100vh_-_var(--spacing)*20)]`, прокрутка внутри),
+  низ карточки (`[data-slot=card-footer]`) липнет к низу колонки: кнопка отправки или перехода всегда видна.
+- «Далее» на шаге «Цены» со сделкой сохраняет её: `dealSummaryActions` отдаёт `nextSavesDeal`, `useDealSummaryActions` — `onNext`
+  (`useDealSend().send`, тот же поток, что у «Сохранить сделку») и `nextBusyLabel` (кнопка в загрузке на время отправки);
+  переход делает `FlowSummary` по результату `onNext`. Ошибка и «не записано» — `DealSendStatus` в итоге. Отдельной «Сохранить
+  сделку» в итоге нет, остаётся в блоке «Текущий комплект» (без `navigateAfter`, сохраняет без ухода).
 - Поля сделки отчёта раскладываются строками: `SUPPLY_REPORT_DEAL_FIELD_LAYOUT` (`entities/contract-document/model/types.ts`) и
   `buildDealFieldRows` (`lib/deal-field-rows.util.ts`). Нет поля в сделке — строка сжимается, поле не переходит в чужую пару;
   поле вне раскладки идёт отдельной строкой в конце. `ContractDealFieldsCard` принимает `layout`, без него поля текут по сетке.

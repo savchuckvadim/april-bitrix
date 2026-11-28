@@ -6,25 +6,41 @@ export interface DealSummaryActionsInput {
 }
 
 export interface DealSummaryActions {
-    /** Кнопка «Сохранить / Создать сделку» в карточке «Итог» */
+    /** Кнопка «Создать сделку» в карточке «Итог» (сделки ещё нет) */
     showDealSend: boolean;
-    /** Вид кнопки: сделка есть — запасное действие рядом с «Далее», сделки нет — главное */
-    dealSendVariant: 'default' | 'outline';
     /** «Далее: Документ»: документам нужна сделка, поэтому без неё кнопки нет */
     showNext: boolean;
+    /** «Далее» сначала сохраняет сделку и идёт на «Документ» только после успешного сохранения */
+    nextSavesDeal: boolean;
 }
 
 /**
- * Что стоит под суммой в «Итоге» шага «Цены»: со сделкой — «Сохранить сделку»
- * рядом с «Далее», чтобы сохранение не забывали; без сделки (карточка компании
- * без открытой сделки) — «Создать сделку» вместо «Далее». Нечего отправлять —
- * кнопки сделки нет и «Далее» остаётся, как было.
+ * Что стоит под суммой в «Итоге» шага «Цены»: со сделкой остаётся одна кнопка
+ * «Далее», она сама сохраняет сделку и ведёт к документам (отдельной «Сохранить
+ * сделку» в итоге нет, сохранение без ухода живёт в блоке «Текущий комплект»);
+ * без сделки (карточка компании без открытой сделки) — «Создать сделку» вместо
+ * «Далее». Нечего отправлять — кнопки сделки нет и «Далее» остаётся, как было,
+ * просто переходом.
  */
 export const dealSummaryActions = ({
     hasDeal,
     canSend,
 }: DealSummaryActionsInput): DealSummaryActions => ({
-    showDealSend: canSend,
-    dealSendVariant: hasDeal ? 'outline' : 'default',
+    showDealSend: canSend && !hasDeal,
     showNext: hasDeal || !canSend,
+    nextSavesDeal: hasDeal && canSend,
 });
+
+export interface DealNextBusyInput {
+    nextSavesDeal: boolean;
+    isSending: boolean;
+    /** Подпись отправки («Отправляю…», «Записываю в сделку…») */
+    label: string;
+}
+
+/**
+ * Подпись «Далее» на время сохранения: кнопка в загрузке и нажатие закрыто. Пока
+ * сохранение не идёт или «Далее» ничего не сохраняет — null, кнопка обычная.
+ */
+export const dealNextBusyLabel = ({ nextSavesDeal, isSending, label }: DealNextBusyInput): string | null =>
+    nextSavesDeal && isSending ? label : null;

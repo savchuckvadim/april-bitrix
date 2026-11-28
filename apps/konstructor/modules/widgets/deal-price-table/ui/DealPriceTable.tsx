@@ -1,7 +1,7 @@
 'use client';
 
 import { ComplectVariantPanel } from '@/modules/features/complect-variant-select';
-import { DealSendButton } from '@/modules/features/deal-send';
+import { DealSendButton, DealSendStatus } from '@/modules/features/deal-send';
 import { SaveToLibraryButton } from '@/modules/features/save-to-library';
 import { ServicePeriodSwitch } from '@/modules/features/service-period';
 import { PriceTableWidget } from '@/modules/widgets/price-table';
@@ -11,10 +11,11 @@ import { SnapshotWarnings } from './SnapshotWarnings';
 
 /**
  * Шаг «Цены» во фрейме сделки: общая таблица плюс всё, что связано со сделкой —
- * вспоминание слепка, варианты КП, поставщик и «Сохранить сделку» (поля,
- * товары и слепок предложения — одним действием). Та же кнопка стоит в «Итоге»
- * под суммой: со сделкой рядом с «Далее: Документ», без сделки вместо него
- * («Создать сделку»).
+ * вспоминание слепка, варианты КП, поставщик и «Сохранить сделку» в блоке
+ * «Текущий комплект» (поля, товары и слепок предложения — одним действием, без
+ * ухода с шага). В «Итоге» со сделкой «Далее: Документ» сама сохраняет сделку и
+ * переходит к документам, если сохранение удалось; без сделки вместо «Далее»
+ * стоит «Создать сделку».
  */
 export const DealPriceTable = () => {
     const table = useDealPriceTable();
@@ -30,19 +31,18 @@ export const DealPriceTable = () => {
                 actions: (
                     <>
                         <SaveToLibraryButton />
-                        <DealSendButton navigateAfter />
+                        <DealSendButton />
                     </>
                 ),
             }}
             summary={{
                 showNext: table.summary.showNext,
+                onNext: table.summary.onNext,
+                nextBusyLabel: table.summary.nextBusyLabel,
                 actions: table.summary.showDealSend ? (
-                    <DealSendButton
-                        navigateAfter
-                        size="default"
-                        variant={table.summary.dealSendVariant}
-                        className="w-full"
-                    />
+                    <DealSendButton navigateAfter size="default" className="w-full" />
+                ) : table.summary.nextSavesDeal ? (
+                    <DealSendStatus />
                 ) : null,
             }}
         />

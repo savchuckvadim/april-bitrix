@@ -1,0 +1,35 @@
+{
+    "name": "@workspace/crm-contacts",
+    "version": "1.0.0",
+    "private": true,
+    "type": "module",
+    "description": "Контакты CRM для экранов приложений: объединение источников (сделка, компания), признаки по слепку портала, разница мультиполей для update, карточки, таблица с правкой на месте, форма. Без стора, всё через пропсы.",
+    "main": "index.ts",
+    "types": "index.ts",
+    "exports": {
+        ".": "./index.ts",
+        "./ui": "./ui.ts"
+    },
+    "scripts": {
+        "lint": "eslint . --max-warnings 0",
+        "typecheck": "tsc --noEmit",
+        "test": "vitest run"
+    },
+    "dependencies": {
+        "@workspace/april-ui": "workspace:*",
+        "@workspace/pbx": "workspace:*",
+        "@workspace/ui": "workspace:*",
+        "lucide-react": "^0.475.0",
+        "react": "^19.0.0",
+        "react-dom": "^19.0.0"
+    },
+    "devDependencies": {
+        "@types/node": "^20",
+        "@types/react": "^19",
+        "@types/react-dom": "^19",
+        "@workspace/eslint-config": "workspace:*",
+        "@workspace/typescript-config": "workspace:*",
+        "typescript": "^5.7.3",
+        "vitest": "^3.2.4"
+    }
+}

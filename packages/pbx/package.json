@@ -6,6 +6,8 @@
     "private": true,
     "exports": {
         ".": "./src/index.ts",
+        "./resolve": "./src/lib/resolve.ts",
+        "./portal-types": "./src/entities/portal/type/portal-type.ts",
         "./base": "./base.js",
         "./next-js": "./next.js",
         "./react-internal": "./react-internal.js"

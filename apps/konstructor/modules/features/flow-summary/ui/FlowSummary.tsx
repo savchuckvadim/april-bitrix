@@ -1,11 +1,13 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { SectionCard } from '@workspace/april-ui/surfaces';
 import { Button } from '@workspace/ui/components/button';
 import { cn } from '@workspace/ui/lib/utils';
+import { ScreenBackButton } from '@/modules/shared';
 import { useFlowStepActions } from '../hooks/use-flow-step-actions';
+import { flowSummaryButtons } from '../lib/flow-summary-buttons.util';
 
 export interface FlowSummaryProps {
     title?: string;
@@ -39,15 +41,16 @@ export const FlowSummary = ({
     children,
 }: FlowSummaryProps) => {
     const step = useFlowStepActions(onNext);
+    const buttons = flowSummaryButtons({
+        canGoBack: step.canGoBack,
+        nextLabel: step.nextLabel,
+        showBack,
+        showNext,
+    });
 
     return (
         <>
-            {showBack && step.canGoBack ? (
-                <Button variant="ghost" onClick={step.goBack} className="self-end">
-                    <ArrowLeft aria-hidden />
-                    Назад
-                </Button>
-            ) : null}
+            {buttons.back ? <ScreenBackButton onClick={step.goBack} className="self-end" /> : null}
             <SectionCard
                 title={title}
                 tone="complect"
@@ -56,7 +59,7 @@ export const FlowSummary = ({
                     <div className="flex w-full flex-col gap-2">
                         {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
                         {actions}
-                        {showNext && step.nextLabel ? (
+                        {buttons.nextLabel ? (
                             <Button
                                 onClick={step.goNext}
                                 disabled={nextDisabled}
@@ -66,7 +69,7 @@ export const FlowSummary = ({
                                         'bg-complect-current text-complect-current-foreground hover:bg-complect-current/90',
                                 )}
                             >
-                                Далее: {step.nextLabel}
+                                Далее: {buttons.nextLabel}
                                 <ArrowRight aria-hidden />
                             </Button>
                         ) : null}

@@ -1,6 +1,6 @@
 import type { StepNavItem } from '@workspace/april-ui/navigation';
 import { BITRIX_FLOW_SURFACE, type FlowSurface } from './flow-surface';
-import { KONSTRUCTOR_ROUTE_PATH, type FlowRoute } from './routes';
+import { KONSTRUCTOR_ROUTE_PATH, type FlowRoute, type FlowStep } from './routes';
 
 const isUnder = (pathname: string, path: string): boolean =>
     pathname === path || pathname.startsWith(`${path}/`);
@@ -13,6 +13,28 @@ export const findCurrentFlowRoute = (
     surface.steps.find(step =>
         isUnder(pathname, `${surface.basePath}${KONSTRUCTOR_ROUTE_PATH[step.route]}`),
     )?.route ?? null;
+
+export interface FlowNeighbours {
+    prev: FlowStep | null;
+    next: FlowStep | null;
+    /** Есть куда вернуться: предыдущий шаг или стартовый экран перед первым */
+    canGoBack: boolean;
+}
+
+/**
+ * Соседи шага, которому принадлежит адрес. Вне шагов (старт, настройки)
+ * соседей нет; у первого шага нет предыдущего, у последнего следующего.
+ */
+export const findFlowNeighbours = (
+    pathname: string,
+    surface: FlowSurface = BITRIX_FLOW_SURFACE,
+): FlowNeighbours => {
+    const current = findCurrentFlowRoute(pathname, surface);
+    const index = surface.steps.findIndex(step => step.route === current);
+    const prev = index > 0 ? (surface.steps[index - 1] ?? null) : null;
+    const next = index >= 0 ? (surface.steps[index + 1] ?? null) : null;
+    return { prev, next, canGoBack: Boolean(prev) || surface.hasStartScreen };
+};
 
 /**
  * Состояния шагов для степпера: до текущего — пройдены, после — впереди.

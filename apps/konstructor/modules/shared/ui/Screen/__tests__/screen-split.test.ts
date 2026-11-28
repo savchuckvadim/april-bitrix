@@ -5,10 +5,14 @@ import { ScreenSplit } from '../ScreenSplit';
 
 const render = () =>
     renderToStaticMarkup(
-        createElement(ScreenSplit, { aside: createElement('div', null, 'итог') }, createElement('div', null, 'экран')),
+        createElement(ScreenSplit, {
+            aside: createElement('div', null, 'итог'),
+            children: createElement('div', null, 'экран'),
+        }),
     );
 
-const asideClass = (html: string): string => /<aside class="([^"]*)"/.exec(html)?.[1] ?? '';
+/** Класс колонки итога из разметки; атрибут в HTML экранирует «&», возвращаем как в исходнике. */
+const asideClass = (html: string): string => (/<aside class="([^"]*)"/.exec(html)?.[1] ?? '').replace(/&amp;/g, '&');
 
 describe('колонка итога ScreenSplit', () => {
     it('липнет под степпером и не выше окна: высота ограничена, прокрутка внутри колонки', () => {

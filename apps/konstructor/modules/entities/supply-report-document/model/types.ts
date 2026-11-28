@@ -10,16 +10,6 @@ export interface SupplyFormFile {
     base64: string;
 }
 
-/** Контакт сделки для отчёта (crm.contact.get) */
-export interface SupplyContact {
-    ID: string;
-    NAME: string;
-    LAST_NAME: string;
-    POST: string;
-    COMMENTS: string;
-    PHONE: string[];
-}
-
 export interface SupplyGenerateResult {
     status: SupplyGenerateStatus;
     error: string | null;

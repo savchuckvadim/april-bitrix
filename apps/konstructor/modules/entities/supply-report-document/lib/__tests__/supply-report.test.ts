@@ -4,7 +4,8 @@ import type { SupplyFormItem } from '../../model/dto';
 import { buildPbxEntityItems, buildPresentPbxEntityItems } from '../pbx-entity-items.util';
 import { missingSupplyFields, selectItemToValue, visibleSupplyItems, withSelectDefaults } from '../supply-form.util';
 import { buildSupplyRpaFilter, pickSupplyRpaId } from '../supply-rpa.util';
-import { toReportContact, toSupplyContact } from '../supply-contacts.util';
+import { toTraitFields, type CrmContact } from '@workspace/crm-contacts';
+import { toReportContact, toRpaContact } from '../supply-contacts.util';
 
 const option = (code: string, name: string) => ({ id: 0, code, name, title: name });
 const item = (code: string, over: Partial<SupplyFormItem> = {}): SupplyFormItem =>
@@ -121,15 +122,63 @@ describe('supply-rpa.util', () => {
 });
 
 describe('supply-contacts.util', () => {
-    it('контакт Bitrix → отчёт: ФИО, должность, телефоны', () => {
-        const contact = toSupplyContact({
-            ID: 9,
-            NAME: 'Иван',
-            LAST_NAME: 'Петров',
-            POST: 'Бухгалтер',
-            PHONE: [{ VALUE: '+7 900', TYPE: 'WORK' }],
+    const traitFields = toTraitFields([
+        {
+            bitrixCamelId: 'ORK_LPR',
+            bitrixId: 'ORK_LPR',
+            code: 'ork_is_lpr',
+            entity_id: 1,
+            id: 1,
+            name: 'ОРК Принятие решений',
+            parent_type: 'contact',
+            title: 'ОРК Принятие решений',
+            type: 'enumeration',
+            items: [
+                { bitrixId: 103, bitrixfield_id: 1, code: 'lpr', id: 1, name: 'ЛПР', title: 'ЛПР' },
+                { bitrixId: 101, bitrixfield_id: 1, code: 'none', id: 2, name: 'Не решает', title: 'Не решает' },
+            ],
+        },
+    ]);
+    const contact: CrmContact = {
+        id: 9,
+        lastName: 'Петров',
+        name: 'Иван',
+        secondName: '',
+        post: 'Бухгалтер',
+        comments: 'звонить после обеда',
+        phones: [
+            { id: '1', value: '+7 900', type: 'WORK' },
+            { id: '2', value: '', type: 'WORK' },
+        ],
+        emails: [{ id: '3', value: 'a@b.ru', type: 'WORK' }],
+        traits: { ork_is_lpr: 'lpr' },
+        origin: 'company',
+    };
+
+    it('контакт → отчёт: ФИО, должность, телефоны, комментарий и заданные признаки', () => {
+        expect(toReportContact(contact, traitFields)).toEqual({
+            contact: {
+                NAME: 'Петров Иван',
+                POST: 'Бухгалтер',
+                COMMENTS: 'звонить после обеда',
+                PHONE: [{ VALUE: '+7 900' }],
+            },
+            // форма, которую читает бэк: field.code/title и current.code/title
+            fields: [
+                {
+                    field: { code: 'ork_is_lpr', title: 'ОРК Принятие решений' },
+                    current: { code: 'lpr', title: 'ЛПР' },
+                },
+            ],
         });
-        expect(contact).toMatchObject({ ID: '9', NAME: 'Петров Иван', POST: 'Бухгалтер', PHONE: ['+7 900'] });
-        expect(toReportContact(contact).contact.PHONE).toEqual([{ VALUE: '+7 900' }]);
+    });
+
+    it('признак не задан: в fields его нет', () => {
+        expect(toReportContact({ ...contact, traits: { ork_is_lpr: '' } }, traitFields).fields).toEqual([]);
+        expect(toReportContact(contact, []).fields).toEqual([]);
+    });
+
+    it('в заявку RPA уходит только ID строкой', () => {
+        expect(toRpaContact(contact)).toEqual({ ID: '9' });
     });
 });

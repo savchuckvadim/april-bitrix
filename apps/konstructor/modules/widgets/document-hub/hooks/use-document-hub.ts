@@ -18,8 +18,8 @@ import {
 } from '@/modules/shared/lib/routing';
 
 /**
- * Хаб сделки и шаг «Документ»: какой документ делать; сводка сборки с
- * переходами к комплекту и ценам — в саммари справа.
+ * Хаб сделки и шаг «Документ»: какой документ делать; сводка сборки в
+ * саммари справа без кнопок.
  */
 export const useDocumentHub = () => {
     const nav = useKonstructorNavigation();
@@ -53,8 +53,6 @@ export const useDocumentHub = () => {
         hasMainRow,
         compositionWarnings,
         documents: DOCUMENT_KINDS,
-        toComplect: () => nav.to(ROUTE_KONSTRUCTOR.COMPLECT),
-        toPrices: () => nav.to(ROUTE_KONSTRUCTOR.PRICES),
         toCreate: () => nav.to(ROUTE_KONSTRUCTOR.START),
         openDocument: (kind: DocumentKind) => nav.toDocument(kind),
     };

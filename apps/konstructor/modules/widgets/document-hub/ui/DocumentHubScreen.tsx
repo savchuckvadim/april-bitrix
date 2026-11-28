@@ -1,17 +1,20 @@
 'use client';
 
-import { Boxes, Calculator, PackageOpen } from 'lucide-react';
+import { PackageOpen } from 'lucide-react';
 import { ActionTile } from '@workspace/april-ui/actions';
 import { EmptyState } from '@workspace/april-ui/feedback';
 import { Button } from '@workspace/ui/components/button';
 import { BuildSummary } from '@/modules/features/build-summary';
 import { FlowBackButton, FlowSummary } from '@/modules/features/flow-summary';
-import { DealSendButton } from '@/modules/features/deal-send';
 import { ServicePeriodSwitch } from '@/modules/features/service-period';
 import { Screen, ScreenHeader, ScreenSplit } from '@/modules/shared';
 import { useDocumentHub } from '../hooks/use-document-hub';
 
-/** Хаб сделки / шаг 4: выбор документа, справа — сводка сборки. */
+/**
+ * Хаб сделки / шаг 4: выбор документа, справа — сводка сборки. Пока менеджер
+ * выбирает тип документа, в итоге нет кнопок: «Далее» на последнем шаге некуда
+ * вести, «Назад» стоит в заголовке, а сохранение сделки живёт на шаге «Цены».
+ */
 export const DocumentHubScreen = () => {
     const hub = useDocumentHub();
 
@@ -42,25 +45,7 @@ export const DocumentHubScreen = () => {
             />
             <ScreenSplit
                 aside={
-                    <FlowSummary
-                        title="Сборка"
-                        showBack={false}
-                        actions={
-                            <div className="grid grid-cols-2 gap-2">
-                                <div className="col-span-2 flex justify-end">
-                                    <DealSendButton className="w-full" />
-                                </div>
-                                <Button variant="outline" onClick={hub.toComplect}>
-                                    <Boxes aria-hidden />
-                                    Комплект
-                                </Button>
-                                <Button variant="outline" onClick={hub.toPrices}>
-                                    <Calculator aria-hidden />
-                                    Цены
-                                </Button>
-                            </div>
-                        }
-                    >
+                    <FlowSummary title="Сборка" showBack={false} showNext={false}>
                         <BuildSummary />
                     </FlowSummary>
                 }

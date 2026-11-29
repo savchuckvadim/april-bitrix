@@ -3,22 +3,29 @@
 import * as React from 'react';
 import {
     allHighlights,
+    conversationOf,
     groupHighlights,
     playingSegmentIndex,
+    seekTargetOf,
     segmentLabels,
     segmentTones,
     selectedHighlights,
     type CallPageDto,
     type CallPageHighlightDto,
     type CallPageHighlightKind,
+    type CallPageSeekTarget,
     type CallPageSegmentDto,
     type CallPageSelection,
 } from '@/modules/entities/call-page';
 
-/** Запрос плееру: поставить запись на секунду (key растёт на каждый запрос). */
+/**
+ * Запрос плееру: поставить запись на секунду (key растёт на каждый запрос).
+ * У разговора из нескольких записей `time` — секунда внутри записи `record`.
+ */
 export interface CallPageSeek {
     time: number;
     key: number;
+    record?: number;
 }
 
 const NOTHING: CallPageSelection = { kind: null, highlightId: null };
@@ -60,10 +67,13 @@ export function useCallPageSelection(data: CallPageDto) {
         [data.transcript, currentSec],
     );
 
+    /** Разговор из нескольких записей; у обычного звонка — null. */
+    const conversation = React.useMemo(() => conversationOf(data.call), [data.call]);
+
     const seekTo = React.useCallback(
-        (time: number | null) => {
-            if (time === null || !data.call.hasAudio) return;
-            setSeek(previous => ({ time, key: (previous?.key ?? 0) + 1 }));
+        (target: CallPageSeekTarget | null) => {
+            if (target === null || !data.call.hasAudio) return;
+            setSeek(previous => ({ ...target, key: (previous?.key ?? 0) + 1 }));
         },
         [data.call.hasAudio],
     );
@@ -87,9 +97,9 @@ export function useCallPageSelection(data: CallPageDto) {
         (highlight: CallPageHighlightDto) => {
             setSelection({ kind: highlight.kind, highlightId: highlight.id });
             setFocusIndex(highlight.segmentIndexes[0] ?? null);
-            seekTo(highlight.startSec);
+            seekTo(seekTargetOf(highlight, conversation));
         },
-        [seekTo],
+        [seekTo, conversation],
     );
 
     const openHighlightById = React.useCallback(
@@ -102,13 +112,14 @@ export function useCallPageSelection(data: CallPageDto) {
 
     /** Нажатие на реплику: слушать с неё. */
     const openSegment = React.useCallback(
-        (segment: CallPageSegmentDto) => seekTo(segment.startSec),
-        [seekTo],
+        (segment: CallPageSegmentDto) => seekTo(seekTargetOf(segment, conversation)),
+        [seekTo, conversation],
     );
 
     const clear = React.useCallback(() => setSelection(NOTHING), []);
 
     return {
+        conversation,
         groups,
         selection,
         tones,

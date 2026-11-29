@@ -1,19 +1,17 @@
 import type {
+    CallPageCallDto as CallPageCallResponseDto,
     CallPageDto as CallPageResponseDto,
     CallPageFactDto as CallPageFactResponseDto,
-    CallPageHighlightDto,
+    CallPageHighlightDto as CallPageHighlightResponseDto,
     CallPageSectionDto as CallPageSectionResponseDto,
-    CallPageSegmentDto,
+    CallPageSegmentDto as CallPageSegmentResponseDto,
 } from '@workspace/nest-kpi-report-sales-api';
 
 export type {
-    CallPageCallDto,
     CallPageCheckpointDto,
-    CallPageHighlightDto,
     CallPageMethodologyDto,
     CallPageObjectionDto,
     CallPageScoreDto,
-    CallPageSegmentDto,
 } from '@workspace/nest-kpi-report-sales-api';
 
 /**
@@ -31,11 +29,74 @@ export type CallPageFactDto = CallPageFactResponseDto & CallPageHighlightLink;
 export type CallPageSectionDto = CallPageSectionResponseDto &
     CallPageHighlightLink;
 
+/**
+ * Одна запись разговора из нескольких записей: связь прервалась, менеджер
+ * перезвонил. Ось разговора общая: записи идут подряд от 0 до длительности
+ * разговора, пауза между звонками в ось не входит.
+ */
+export interface CallPageConversationRecord {
+    /** Порядковый номер записи в разговоре, с 1. */
+    order: number;
+    /** Когда началась запись (ISO 8601); null — время неизвестно. */
+    startedAt: string | null;
+    /** Длительность записи, секунд. */
+    durationSec: number;
+    /** С какой секунды общей оси начинается запись. */
+    offsetSec: number;
+    /**
+     * Сколько секунд прошло между концом прошлой записи и началом этой; null —
+     * у первой записи и при неизвестном времени.
+     */
+    gapSec: number | null;
+    /** Есть ли у записи звук. */
+    hasAudio: boolean;
+}
+
+/** Разговор из нескольких записей; у обычного звонка поля нет. */
+export interface CallPageConversation {
+    /**
+     * Порядковый номер ранней записи, по ссылке на которую пришли; иначе null.
+     */
+    openedRecord: number | null;
+    records: CallPageConversationRecord[];
+}
+
+/**
+ * Место в разговоре из нескольких записей: у реплики и у подсветки. Секунды
+ * `startSec` / `endSec` — на общей оси разговора, а `recordStartSec` — от
+ * начала самой записи. Нет полей — обычный звонок.
+ */
+interface CallPageRecordPlace {
+    /** Порядковый номер записи, в которой это место. */
+    record?: number;
+    /** Секунда от начала этой записи. */
+    recordStartSec?: number;
+}
+
+/** Шапка страницы; `conversation` есть только у разговора из нескольких записей. */
+export type CallPageCallDto = CallPageCallResponseDto & {
+    conversation?: CallPageConversation;
+};
+
+/** Реплика расшифровки; у разговора из нескольких записей — с номером записи. */
+export type CallPageSegmentDto = CallPageSegmentResponseDto &
+    CallPageRecordPlace;
+
+/** Место разбора; у разговора из нескольких записей — с номером записи. */
+export type CallPageHighlightDto = CallPageHighlightResponseDto &
+    CallPageRecordPlace;
+
 /** Ответ страницы звонка с полями, которых может не быть у старого сервера. */
 export interface CallPageDto
-    extends Omit<CallPageResponseDto, 'facts' | 'sections'> {
+    extends Omit<
+        CallPageResponseDto,
+        'call' | 'facts' | 'sections' | 'transcript' | 'highlights'
+    > {
+    call: CallPageCallDto;
     facts: CallPageFactDto[];
     sections: CallPageSectionDto[];
+    transcript: CallPageSegmentDto[];
+    highlights: CallPageHighlightDto[];
     /** Подсветки разделов разбора: бейджами над расшифровкой не выводятся. */
     sectionHighlights?: CallPageHighlightDto[];
 }

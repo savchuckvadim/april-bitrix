@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { callsListOverflowPage } from '@/modules/entities/calls-list';
+import { callsListCallsCount, callsListOverflowPage } from '@/modules/entities/calls-list';
 import { useCallsListData } from '../hooks/use-calls-list-data';
 import { useCallsListQuery } from '../hooks/use-calls-list-query';
 import { useCallsListTypesLock } from '../hooks/use-calls-list-types-lock';
@@ -18,7 +18,8 @@ import { CallsListFrame } from './CallsListFrame';
  * панель бейджей (если сервер её прислал), таблица и страницы (считает
  * сервер). Фильтры, бейджи и страница — в адресе; открыть разбор — ссылкой
  * строки. Только руководителям и суперпользователю (иначе бэк отвечает 403 —
- * «Раздел доступен руководителям»).
+ * «Раздел доступен руководителям»). Число в шапке — звонков под фильтры, без
+ * ранних записей разговоров из нескольких записей; страницы — по всем строкам.
  */
 export const CallsListPage = () => {
     const list = useCallsListQuery();
@@ -41,7 +42,7 @@ export const CallsListPage = () => {
     }, [loading, data, query, update]);
 
     return (
-        <CallsListFrame total={data && !periodInvalid ? data.total : null}>
+        <CallsListFrame total={data && !periodInvalid ? callsListCallsCount(data) : null}>
             <div className="space-y-3">
                 <CallsListFilters
                     query={query}

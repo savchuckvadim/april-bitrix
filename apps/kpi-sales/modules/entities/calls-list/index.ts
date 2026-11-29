@@ -10,5 +10,6 @@ export * from './lib/calls-list-url-sync';
 export * from './lib/calls-list-badges';
 export * from './lib/calls-list-timing';
 export * from './lib/calls-list-format';
+export * from './lib/calls-list-conversation';
 export * from './lib/calls-list-error';
 export { fetchCallsList } from './lib/api/calls-list-api';

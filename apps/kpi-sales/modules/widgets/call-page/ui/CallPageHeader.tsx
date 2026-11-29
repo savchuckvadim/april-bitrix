@@ -1,6 +1,7 @@
 import { ToneBadge } from '@workspace/april-ui/badges';
 import { ThemeTogglePanel } from '@workspace/theme';
 import {
+    conversationOf,
     formatCallDate,
     formatDuration,
     formatScore,
@@ -9,6 +10,7 @@ import {
     type CallPageScoreDto,
 } from '@/modules/entities/call-page';
 import { callTypeReviewTarget } from '../lib/call-review-targets';
+import { CallConversationNote } from './CallConversationNote';
 import { CallReviewMarkButton } from './review/CallReviewMarkButton';
 
 interface CallPageHeaderProps {
@@ -23,9 +25,12 @@ const LINK = 'text-sm text-primary hover:underline';
  * Битрикс24 и крупно — оценка звонка (видна с первого взгляда, решение
  * владельца 17.11.2026). Оценки разделов — в сводке под шапкой. Справа —
  * переключатель темы, как на остальных страницах (18.11.2026). В режиме
- * руководителя у типа звонка — «Не так».
+ * руководителя у типа звонка — «Не так». Разговор из нескольких записей —
+ * ещё пояснение под датой (длительность — всего разговора, дата — начало
+ * первой записи: так их отдаёт бэкенд).
  */
 export const CallPageHeader = ({ call, score }: CallPageHeaderProps) => {
+    const conversation = conversationOf(call);
     const details = [
         formatCallDate(call.startedAt),
         formatDuration(call.durationSec),
@@ -55,6 +60,7 @@ export const CallPageHeader = ({ call, score }: CallPageHeaderProps) => {
                         {details.join(' · ')}
                     </p>
                 )}
+                {conversation && <CallConversationNote conversation={conversation} />}
                 {call.callTypeReason && (
                     <p className="text-sm text-muted-foreground">
                         {call.callTypeReason}

@@ -24,6 +24,7 @@ import {
     INFOBLOCK_NAME_TO_CODE,
     INFOBLOCK_WEIGHT_BY_CODE,
     LEGACY_COMPLECT_LT,
+    LEGACY_FREEBLOCK_ALIASES,
     LT_CODE_WEIGHT,
     LT_NUMBER_TO_CODE,
     LT_PACKAGE_BY_WEIGHT,
@@ -447,6 +448,8 @@ export const catalogFromOldInit = (raw: unknown): Catalog => {
         });
     });
     FREEBLOCK_INDEX_TO_CODE.forEach((code, index) => {
+        // алиас старого кода (pbcaonsalting) отдельным блоком каталога не заводится
+        if (LEGACY_FREEBLOCK_ALIASES[code]) return;
         addInfoblock({
             code,
             name: `Бесплатный блок ${index}`,

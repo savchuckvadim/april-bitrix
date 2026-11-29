@@ -16,7 +16,7 @@ import {
     infoblockCodeByName,
 } from '../../../catalog';
 import type { Composition, LtOtherPacket } from '../../../composition';
-import { defaultComposition } from '../../../composition';
+import { defaultComposition, normalizeFreeBlockCodes } from '../../../composition';
 import type { KRow, RowPrice, RowSet } from '../../../row-set';
 import type { RestoredState } from '../../model/types';
 import type {
@@ -173,10 +173,8 @@ export const mapV1Composition = (
         lt: byLtNumber(legacy.lt),
         ltInPacket: byLtNumber(legacy.ltInPacket),
         ltOther: [],
-        freeBlocks: byIndex(
-            legacy.freeBlocks,
-            FREEBLOCK_INDEX_TO_CODE,
-            'freeBlocks',
+        freeBlocks: normalizeFreeBlockCodes(
+            byIndex(legacy.freeBlocks, FREEBLOCK_INDEX_TO_CODE, 'freeBlocks'),
         ),
         consalting:
             consaltingIndex !== undefined

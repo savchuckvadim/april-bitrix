@@ -178,7 +178,8 @@ describe('консалтинг', () => {
             ctxFor('buh'),
         );
         expect(result.composition.consalting).toBe('sovex');
-        expect(result.composition.freeBlocks).toContain('pbcaonsalting');
+        expect(result.composition.freeBlocks).toContain('bcaonsalting');
+        expect(result.composition.freeBlocks).not.toContain('pbcaonsalting');
         expect(result.composition.freeBlocks).toContain('orallyconsalting');
         expect(result.composition.freeBlocks).not.toContain('twoconsalting');
     });
@@ -187,7 +188,7 @@ describe('консалтинг', () => {
         const composition = compositionFor('buh');
         const result = applyAction(
             composition,
-            { kind: 'toggleFreeBlock', code: 'pbcaonsalting', checked: true },
+            { kind: 'toggleFreeBlock', code: 'twoconsalting', checked: true },
             ctxFor('buh'),
         );
         expect(

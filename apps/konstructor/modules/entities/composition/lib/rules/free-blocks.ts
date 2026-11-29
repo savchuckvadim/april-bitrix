@@ -6,7 +6,7 @@ import {
     type RuleResult,
 } from '../../model/types';
 import { addUnique, remove } from '../utils';
-import { isConsaltingFreeblock } from './consalting';
+import { isConsaltingLockedFreeblock } from './consalting';
 import {
     ARBITRATION_CODES,
     ARBITRATION_FREE,
@@ -16,8 +16,8 @@ import {
 
 /**
  * Бесплатные блоки (legacy fillingFreeblocksWithUncheck / CHANGE_FREE):
- * - консалтинговые блоки (ПК Премиум: база знаний / 2 заключения / устные
- *   консультации) включаются только выбором консалтинга;
+ * - консалтинговые блоки (2 заключения / устные консультации, а пока выбран
+ *   консалтинг и база знаний) меняются только выбором консалтинга;
  * - онлайн-архивы судебной практики в PROF привязаны к инфоблокам: пока
  *   арбитражная практика в составе — online2 не снять, пока «суды общей
  *   юрисдикции» — online1 не снять (в универсале тумблер свободный);
@@ -36,13 +36,13 @@ export const applyFreeBlockToggle = (
     checked: boolean,
     ctx: CompositionCtx,
 ): RuleResult => {
-    if (isConsaltingFreeblock(code)) {
+    if (isConsaltingLockedFreeblock(composition, code)) {
         return {
             composition,
             violations: [
                 violation(
                     'freeblock/consalting-only',
-                    'Блок добавляется только в составе консалтинга',
+                    'Блок входит в консалтинг и меняется выбором консалтинга',
                 ),
             ],
             autoFixes: [],

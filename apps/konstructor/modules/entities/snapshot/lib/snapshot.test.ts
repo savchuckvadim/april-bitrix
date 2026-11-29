@@ -112,6 +112,29 @@ describe('v2: сериализация и восстановление', () => {
     });
 });
 
+describe('бесплатные блоки v1: ПК Премиум база знаний', () => {
+    it('индексы 3 и 8 дают один bcaonsalting', () => {
+        const legacy = JSON.parse(record.currentComplect as string) as object;
+        const withBothKnowledgeBases = {
+            ...record,
+            currentComplect: JSON.stringify({ ...legacy, freeBlocks: [0, 3, 8, 9] }),
+        };
+        const restored = mapV1(parseV1(withBothKnowledgeBases), catalog);
+        const main = restored.general.rows.find(row => row.role === 'main')!;
+        expect(main.composition!.freeBlocks).toEqual(['praim', 'bcaonsalting', 'twoconsalting']);
+    });
+
+    it('индекс 8 без индекса 3 читается как bcaonsalting', () => {
+        const legacy = JSON.parse(record.currentComplect as string) as object;
+        const restored = mapV1(
+            parseV1({ ...record, currentComplect: JSON.stringify({ ...legacy, freeBlocks: [0, 8] }) }),
+            catalog,
+        );
+        const main = restored.general.rows.find(row => row.role === 'main')!;
+        expect(main.composition!.freeBlocks).toEqual(['praim', 'bcaonsalting']);
+    });
+});
+
 describe('регионы в слепках', () => {
     const regionsRecord = (regions: object): V1Record => ({ ...record, regions: JSON.stringify(regions) });
     const mainOf = (restored: ReturnType<typeof mapV1>) =>

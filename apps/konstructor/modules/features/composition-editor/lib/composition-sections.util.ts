@@ -1,4 +1,4 @@
-import type { Catalog, KInfogroup } from '@/modules/entities/catalog';
+import type { Catalog, KInfoblock, KInfogroup } from '@/modules/entities/catalog';
 import {
     isIskraService,
     ltServiceCount,
@@ -7,8 +7,9 @@ import {
     type CompositionAction,
     type LtPlacement,
 } from '@/modules/entities/composition';
+import { describeFreeBlock, type FreeBlockInfo } from './free-block-info.util';
 
-export type SectionKind = 'infoblock' | 'er' | 'erPacket' | 'lt';
+export type SectionKind = 'infoblock' | 'er' | 'erPacket' | 'lt' | 'freeBlock';
 
 export interface CompositionSectionItem {
     code: string;
@@ -35,6 +36,8 @@ export interface CompositionSectionItemView extends CompositionSectionItem {
     mark: WeightMarkValue;
     /** Только у пунктов Legal Tech */
     lt: LtItemInfo | null;
+    /** Только у бесплатных блоков */
+    freeBlock: FreeBlockInfo | null;
 }
 
 export interface CompositionSectionView extends Omit<CompositionSection, 'items'> {
@@ -56,19 +59,32 @@ const TOGGLE_KIND = {
     er: 'toggleEr',
     erPacket: 'toggleErPacket',
     lt: 'toggleLt',
+    freeBlock: 'toggleFreeBlock',
 } as const;
 
-/** Вид группы каталога; бесплатные блоки в редакторе не выбираются. */
+/** Вид группы каталога; группы консалтинга, СТАР и Legal Tech выбираются своими блоками. */
 const kindOfGroup = (group: KInfogroup): SectionKind | null => {
     if (group.code === 'per') return 'erPacket';
     if (group.type === 'er') return 'er';
     if (group.type === 'infoblocks') return 'infoblock';
+    if (group.type === 'free') return 'freeBlock';
     return null;
 };
 
 /**
+ * Пункт категории. Бесплатные блоки веса не имеют и входят в группу целиком;
+ * бесплатные блоки других групп (бесплатные ЭР) в выборе не участвуют.
+ */
+const sectionItemOf = (block: KInfoblock | undefined, kind: SectionKind): CompositionSectionItem[] => {
+    if (!block) return [];
+    if (kind === 'freeBlock') return [{ code: block.code, name: block.name, weight: null }];
+    return block.isFree ? [] : [{ code: block.code, name: block.name, weight: block.weight }];
+};
+
+/**
  * Категории наполнения по группам каталога (легаси CheckboxesContainer) +
- * Legal Tech отдельной категорией. Пустые категории не показываются.
+ * Legal Tech отдельной категорией. Группа бесплатных блоков идёт своей
+ * категорией под названием из каталога. Пустые категории не показываются.
  */
 export const buildCompositionSections = (
     catalog: Catalog,
@@ -81,12 +97,7 @@ export const buildCompositionSections = (
             code: group.code,
             title: group.name,
             kind,
-            items: group.infoblockCodes.flatMap(code => {
-                const block = catalog.infoblocks[code];
-                return block && !block.isFree
-                    ? [{ code: block.code, name: block.name, weight: block.weight }]
-                    : [];
-            }),
+            items: group.infoblockCodes.flatMap(code => sectionItemOf(catalog.infoblocks[code], kind)),
         });
     }
     sections.push({
@@ -123,6 +134,8 @@ export const isSectionItemChecked = (
                 composition.lt.includes(code) ||
                 composition.ltInPacket.includes(code)
             );
+        case 'freeBlock':
+            return composition.freeBlocks.includes(code);
     }
 };
 
@@ -183,6 +196,7 @@ export const describeSection = (
             // «в пакете» — не вес, а состояние: остаётся и при скрытых весах
             mark: showWeights || mark === 'in-packet' ? mark : null,
             lt,
+            freeBlock: section.kind === 'freeBlock' ? describeFreeBlock(composition, item.code) : null,
         };
     });
     const checkedItems = items.filter(item => item.checked);
@@ -194,7 +208,8 @@ export const describeSection = (
         ...section,
         items,
         checkedItems,
-        weight: showWeights && section.kind !== 'lt' ? weight : null,
+        // LT и бесплатные блоки в вес комплекта не входят
+        weight: showWeights && section.kind !== 'lt' && section.kind !== 'freeBlock' ? weight : null,
     };
 };
 

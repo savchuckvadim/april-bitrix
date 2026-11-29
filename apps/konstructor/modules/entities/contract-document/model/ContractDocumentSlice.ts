@@ -1,4 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { setContractFormMonths } from '../lib/contract-quantity-field.util';
 import type { ContractFormField, ContractSpecificationItem } from './dto';
 import {
     initialContractGenerate,
@@ -108,6 +109,15 @@ export const contractDocumentSlice = createSlice({
         saveFailed(state: ContractDocumentState, action: PayloadAction<string>) {
             state.savingField = null;
             state.saveError = action.payload;
+        },
+        /**
+         * Срок договора в месяцах, правка в окне подтверждения: поле формы
+         * «Количество месяцев действия договора» у живого договора и всех единиц.
+         * Срок один на экран, как и даты договора. Поля в форме нет — ничего не меняется.
+         */
+        contractMonthsSet(state: ContractDocumentState, action: PayloadAction<string>) {
+            setContractFormMonths(state.contractForm, action.payload);
+            for (const unit of Object.values(state.units)) setContractFormMonths(unit.contractForm, action.payload);
         },
         setContractNumber(state: ContractDocumentState, action: PayloadAction<string>) {
             state.contractNumber = action.payload;

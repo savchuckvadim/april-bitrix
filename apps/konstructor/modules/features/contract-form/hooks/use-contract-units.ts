@@ -10,12 +10,16 @@ import {
     generateContractUnits,
     selectContractUnits,
 } from '@/modules/entities/contract-document';
+import { useContractConfirm } from '@/modules/features/contract-confirm';
 import { contractGenerateButtonState } from '../lib/contract-summary.util';
+
+const ALL_CONTRACTS = { scope: 'all' } as const;
 
 /**
  * Список договорных единиц: по карточке на вариант комплекта, когда варианты
  * продаются вместе. «Сформировать все» ведёт себя как кнопка одиночного
- * договора: экран загрузки на всё время, во фрейме после успеха всех договоров
+ * договора: окно подтверждения со сроком и суммой каждого договора, по «ОК,
+ * делаем» экран загрузки на всё время, во фрейме после успеха всех договоров
  * окно уходит в сделку (документы уже в таймлайне).
  */
 export const useContractUnits = () => {
@@ -34,6 +38,10 @@ export const useContractUnits = () => {
         };
     }, [units, unitStates]);
 
+    const generateAll = () =>
+        void dispatch(runDocumentToDeal('Формирую договоры…', () => dispatch(generateContractUnits())));
+    const confirm = useContractConfirm(ALL_CONTRACTS, generateAll);
+
     return {
         units,
         hasUnits: units.length > 0,
@@ -46,7 +54,6 @@ export const useContractUnits = () => {
             isFormLoading: progress.isFormLoading,
         }),
         doneCount: progress.doneCount,
-        generateAll: () =>
-            void dispatch(runDocumentToDeal('Формирую договоры…', () => dispatch(generateContractUnits()))),
+        confirm,
     };
 };

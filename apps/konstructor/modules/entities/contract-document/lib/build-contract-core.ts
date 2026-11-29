@@ -52,6 +52,8 @@ export interface ContractSharedData {
 export interface ContractGenerateCoreInput extends ContractFormCoreInput {
     shared: ContractSharedData;
     values: ContractUnitValues;
+    /** Срок договора в месяцах: выбранный в окне подтверждения (см. contract-term-plan.util) */
+    contractMonths: number;
 }
 
 /**
@@ -132,6 +134,7 @@ export const buildContractGenerateCore = (input: ContractGenerateCoreInput): Con
         total: body.total,
         ...dealValuesOf(shared.dealFields),
         contractNumber: values.contractNumber.trim(),
+        contractMonths: input.contractMonths,
         clientType: shared.clientType,
         // без реквизита бэк ставит прочерки во всех строках клиента
         bxrq: shared.rq ? toContractBxRq(shared.rq) : emptyContractBxRq(),

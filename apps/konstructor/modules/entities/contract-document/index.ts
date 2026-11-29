@@ -26,6 +26,29 @@ export {
     type ContractUnitSummary,
 } from './lib/contract-units';
 export { contractGenerateBlocker, selectContractUnits } from './lib/select-contract-units';
+export {
+    selectContractTermPlans,
+    type ContractTermPlans,
+    type ContractUnitTermPlan,
+} from './lib/select-contract-term-plans';
+export {
+    buildContractTermPlan,
+    type ContractTermPlan,
+    type ContractTermPlanInput,
+    type ContractTermProvider,
+    type ContractTermVariant,
+} from './lib/contract-term-plan.util';
+export {
+    MAX_CONTRACT_MONTHS,
+    monthsBetweenDates,
+    parseMonthsInput,
+    resolveContractTerm,
+    type ContractDatesProblem,
+    type ContractDatesTerm,
+    type ContractTerm,
+    type ContractTermSource,
+} from './lib/contract-months.util';
+export { CONTRACT_QUANTITY_FIELD_CODE } from './lib/contract-quantity-field.util';
 export { buildContractLt } from './lib/contract-lt.util';
 export { buildDealFieldRows, type DealFieldRowLayout } from './lib/deal-field-rows.util';
 export { buildDocRegions } from './lib/doc-regions.util';

@@ -31,6 +31,12 @@ export interface ContractDealField {
 
 const CODES = PBX_SALES_KONSTRUCTOR_FIELD_CODES;
 
+/** pbx-коды дат договора: по ним считается срок договора в месяцах. */
+export const CONTRACT_DATE_CODES = {
+    start: CODES.contract_start,
+    end: CODES.contract_end,
+} as const;
+
 export const CONTRACT_DEAL_FIELDS: ContractDealField[] = [
     { code: CODES.contract_create_date, label: 'Договор от', type: 'date', required: false, payloadKey: 'contractCreateDate' },
     { code: CODES.contract_start, label: 'Действие договора с', type: 'date', required: true, payloadKey: 'contractStart' },

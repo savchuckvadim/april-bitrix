@@ -2,7 +2,25 @@ import { describe, expect, it } from 'vitest';
 import {
     AI_OWNER_REPORT_MANAGER_COLUMNS,
     aiOwnerReportPeriodLabel,
+    aiOwnerReportPreliminaryLabel,
 } from '../ai-owner-report.texts';
+
+describe('aiOwnerReportPreliminaryLabel', () => {
+    it('месяц словами и дата «по»', () => {
+        expect(aiOwnerReportPreliminaryLabel('2026-11', '2026-11-29')).toBe(
+            'ноябрь 2026 — по 29.11, предварительно',
+        );
+        expect(aiOwnerReportPreliminaryLabel('2026-12', '2026-12-02')).toBe(
+            'декабрь 2026 — по 02.12, предварительно',
+        );
+    });
+
+    it('дата не в виде ГГГГ-ММ-ДД — без даты', () => {
+        expect(aiOwnerReportPreliminaryLabel('2026-11', 'вчера')).toBe(
+            'ноябрь 2026 — предварительно',
+        );
+    });
+});
 
 describe('aiOwnerReportPeriodLabel', () => {
     it('ключ периода словами по виду', () => {

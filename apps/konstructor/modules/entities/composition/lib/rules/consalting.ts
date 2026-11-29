@@ -8,8 +8,8 @@ import { addUnique, remove } from '../utils';
  * - выбор эксклюзивен: sovex («Советы экспертов») ИЛИ pkpremium («ПК Премиум»);
  * - sovex → freeBlocks + [bcaonsalting, orallyconsalting] − [twoconsalting];
  * - pkpremium → freeBlocks + [bcaonsalting, twoconsalting, orallyconsalting];
- * - null → снимаются «2 заключения» и «устные консультации», а база знаний
- *   остаётся, если она есть в бесплатных блоках по умолчанию комплекта.
+ * - null → снимаются «2 заключения», «устные консультации» и база знаний;
+ *   блоки из бесплатных блоков по умолчанию комплекта остаются.
  *
  * База знаний у обеих услуг прайса та же, что в бесплатных блоках комплекта
  * («База знаний службы правового консалтинга»), поэтому отдельного блока
@@ -44,12 +44,14 @@ export const applyConsalting = (
 ): RuleResult => {
     const autoFixes: string[] = [];
     let freeBlocks = composition.freeBlocks;
+    // блоки, которые комплект держит по умолчанию (база знаний у «Бухгалтера»,
+    // устные консультации у «Компании PRO»), смена консалтинга не снимает
+    const keptByComplect = (block: string) => ctx.complect.defaults.freeBlocks.includes(block);
     for (const block of CONSALTING_ONLY_FREEBLOCKS) {
-        freeBlocks = remove(freeBlocks, block);
+        if (!keptByComplect(block)) freeBlocks = remove(freeBlocks, block);
     }
-    // базу знаний прежнего консалтинга снимаем, если комплект не держит её сам
-    const keptByComplect = ctx.complect.defaults.freeBlocks.includes(KNOWLEDGE_BASE_FREEBLOCK);
-    if (composition.consalting !== null && !keptByComplect) {
+    // базу знаний снимаем, только если её давал прежний консалтинг
+    if (composition.consalting !== null && !keptByComplect(KNOWLEDGE_BASE_FREEBLOCK)) {
         freeBlocks = remove(freeBlocks, KNOWLEDGE_BASE_FREEBLOCK);
     }
 

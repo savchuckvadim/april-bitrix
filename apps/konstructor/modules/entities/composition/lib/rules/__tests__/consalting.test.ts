@@ -95,6 +95,16 @@ describe('снятие консалтинга', () => {
         expect(sovex.freeBlocks).not.toContain('twoconsalting');
     });
 
+    it('устные консультации по умолчанию комплекта остаются после снятия консалтинга', () => {
+        const proDefaults = compositionFor('companyPro').freeBlocks;
+        expect(proDefaults).toContain('orallyconsalting');
+        for (const code of ['pkpremium', 'sovex']) {
+            const cleared = setConsalting(setConsalting(compositionFor('companyPro'), code), null);
+            expect(cleared.freeBlocks).toEqual(expect.arrayContaining(proDefaults));
+            expect(cleared.freeBlocks).not.toContain('twoconsalting');
+        }
+    });
+
     it('без прежнего консалтинга выбранная вручную база знаний не снимается', () => {
         const manual = compositionFor('expert', {
             freeBlocks: [...compositionFor('expert').freeBlocks, KB],

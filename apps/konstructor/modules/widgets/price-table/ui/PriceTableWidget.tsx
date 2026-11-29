@@ -24,7 +24,7 @@ export interface PriceTableWidgetProps {
     beforeSets?: ReactNode;
     header?: TableHeaderSlots;
     /** Карточка «Итог»: блоки под суммой, показ «Далее» и действие перед переходом (по умолчанию — только «Далее») */
-    summary?: Pick<FlowSummaryProps, 'actions' | 'showNext' | 'onNext' | 'nextBusyLabel'>;
+    summary?: Pick<FlowSummaryProps, 'actions' | 'showNext' | 'onNext'>;
 }
 
 /**

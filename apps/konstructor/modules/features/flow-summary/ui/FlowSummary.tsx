@@ -2,7 +2,6 @@
 
 import type { ReactNode } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { Spinner } from '@workspace/april-ui/feedback';
 import { SectionCard } from '@workspace/april-ui/surfaces';
 import { Button } from '@workspace/ui/components/button';
 import { cn } from '@workspace/ui/lib/utils';
@@ -15,8 +14,6 @@ export interface FlowSummaryProps {
     /** Действие экрана перед переходом; false — остаться на шаге. */
     onNext?: () => boolean | Promise<boolean>;
     nextDisabled?: boolean;
-    /** Идёт действие перед переходом (сохранение): вместо «Далее» подпись с загрузкой, повторное нажатие закрыто. */
-    nextBusyLabel?: string | null;
     /** Почему дальше нельзя или что произойдёт по кнопке. */
     hint?: ReactNode;
     /** Блоки над переходом: «Создать сделку», статус отправки сделки. */
@@ -37,7 +34,6 @@ export const FlowSummary = ({
     title = 'Итог',
     onNext,
     nextDisabled,
-    nextBusyLabel,
     hint,
     actions,
     showBack = true,
@@ -66,24 +62,15 @@ export const FlowSummary = ({
                         {buttons.nextLabel ? (
                             <Button
                                 onClick={step.goNext}
-                                disabled={nextDisabled || Boolean(nextBusyLabel)}
+                                disabled={nextDisabled}
                                 className={cn(
                                     'w-full',
                                     step.isComplectTone &&
                                         'bg-complect-current text-complect-current-foreground hover:bg-complect-current/90',
                                 )}
                             >
-                                {nextBusyLabel ? (
-                                    <>
-                                        <Spinner size="sm" />
-                                        {nextBusyLabel}
-                                    </>
-                                ) : (
-                                    <>
-                                        Далее: {buttons.nextLabel}
-                                        <ArrowRight aria-hidden />
-                                    </>
-                                )}
+                                Далее: {buttons.nextLabel}
+                                <ArrowRight aria-hidden />
                             </Button>
                         ) : null}
                     </div>

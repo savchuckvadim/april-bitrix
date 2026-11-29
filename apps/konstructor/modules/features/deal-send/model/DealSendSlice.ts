@@ -15,6 +15,18 @@ export interface DealSendState {
      * повтор не завёл вторую сделку; сбрасывается, когда сделка создана.
      */
     requestKey: string | null;
+    /**
+     * Причина последнего сбоя, который ещё висит объявлением на экранах
+     * документов: сбрасывается успешной отправкой или закрытием объявления.
+     * Новая отправка его не трогает, поэтому «Пересохранить» не прячет объявление
+     * до результата.
+     */
+    failure: string | null;
+    /**
+     * «Далее» нажали, пока шла отправка: сразу после неё уйдёт ещё одна, с
+     * актуальным состоянием сборки (две отправки подряд не теряют правки).
+     */
+    resaveQueued: boolean;
     /** Последняя отправка: куда ушло и что не записалось в сделку */
     lastDealId: number | null;
     lastCreated: boolean;
@@ -26,6 +38,8 @@ const initialState: DealSendState = {
     phase: null,
     error: null,
     requestKey: null,
+    failure: null,
+    resaveQueued: false,
     lastDealId: null,
     lastCreated: false,
     warnings: [],
@@ -56,6 +70,7 @@ const dealSendSlice = createSlice({
         ) {
             state.status = 'done';
             state.phase = null;
+            state.failure = null;
             state.lastDealId = action.payload.dealId;
             state.lastCreated = action.payload.created;
             state.warnings = action.payload.warnings;
@@ -64,6 +79,19 @@ const dealSendSlice = createSlice({
             state.status = 'error';
             state.phase = null;
             state.error = action.payload;
+            state.failure = action.payload;
+        },
+        /** Объявление «Сделка не сохранена» закрыто менеджером */
+        failureDismissed(state: DealSendState) {
+            state.failure = null;
+        },
+        /** Отправка уже идёт: ещё одна встанет в очередь за ней */
+        resaveQueued(state: DealSendState) {
+            state.resaveQueued = true;
+        },
+        /** Очередная отправка взята в работу */
+        resaveTaken(state: DealSendState) {
+            state.resaveQueued = false;
         },
         reset(state: DealSendState) {
             state.status = 'idle';

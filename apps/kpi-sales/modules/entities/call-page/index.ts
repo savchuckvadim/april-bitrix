@@ -3,3 +3,7 @@ export * from './lib/call-page-format';
 export * from './lib/call-page-highlights';
 export * from './lib/call-page-places';
 export * from './lib/call-page-tone';
+export * from './lib/call-page-conversation';
+export * from './lib/call-page-conversation.texts';
+export * from './lib/call-page-conversation-view';
+export * from './lib/call-page-audio';

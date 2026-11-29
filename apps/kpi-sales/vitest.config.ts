@@ -8,6 +8,10 @@ export default defineConfig({
     // чей импорт доходит до CSS april-ui (ToneBadge → GlassSurface.css).
     // Стили тестам не нужны — в среде node CSS всё равно не применяется.
     css: { postcss: {} },
+    // tsconfig держит `jsx: preserve` (JSX собирает Next), поэтому esbuild
+    // по умолчанию берёт классический React.createElement и тест, который
+    // рисует компонент (react-dom/server), падает с «React is not defined».
+    esbuild: { jsx: 'automatic' },
     resolve: {
         alias: {
             '@workspace/ui': path.resolve(__dirname, '../../packages/ui/src'),

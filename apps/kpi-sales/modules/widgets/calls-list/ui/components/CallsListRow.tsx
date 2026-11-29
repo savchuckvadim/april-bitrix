@@ -5,10 +5,15 @@ import { formatDuration, formatScore, scoreTone } from '@/modules/entities/call-
 import {
     CALLS_LIST_TEXT,
     callsListRowHref,
+    callsListRowKind,
+    conversationRecordsCount,
     formatCallsListMoment,
     type CallsListItem,
 } from '@/modules/entities/calls-list';
 import { CallsListCellLink } from './CallsListCellLink';
+import { CallsListConversationMark } from './CallsListConversationMark';
+import { CallsListEarlyCells } from './CallsListEarlyCells';
+import { CallsListOpenCell } from './CallsListOpenCell';
 import { CallsListReviewsCell } from './CallsListReviewsCell';
 import { CallsListRowBadges } from './CallsListRowBadges';
 
@@ -18,12 +23,16 @@ const T = CALLS_LIST_TEXT.table;
  * Строка списка: дата и время, сотрудник, клиент (под ним бейджи звонка),
  * тип, длительность, оценка AI (цвет как на витрине), отзывы руководителей,
  * «Открыть». Каждая ячейка — ссылка на разбор (личная ссылка руководителя с
- * `?from=calls`).
+ * `?from=calls`). Разговор из нескольких записей: у главной записи под
+ * длительностью пометка «разговор из N записей»; ранняя запись приглушена, без
+ * оценки, бейджей и отзывов — «Часть разговора» и «Разбор всего разговора».
  */
 export const CallsListRow = ({ item }: { item: CallsListItem }) => {
     const href = callsListRowHref(item.url);
+    const early = callsListRowKind(item) === 'early';
+    const recordsCount = conversationRecordsCount(item);
     return (
-        <TableRow className={cn(href && 'cursor-pointer')}>
+        <TableRow className={cn(href && 'cursor-pointer', early && 'opacity-60')}>
             <TableCell className="whitespace-nowrap tabular-nums">
                 <CallsListCellLink href={href}>
                     {formatCallsListMoment(item.startedAt)}
@@ -37,7 +46,7 @@ export const CallsListRow = ({ item }: { item: CallsListItem }) => {
             <TableCell className="min-w-48 max-w-80">
                 <CallsListCellLink href={href}>
                     <span className="line-clamp-2">{item.client ?? T.noValue}</span>
-                    <CallsListRowBadges badges={item.badges} />
+                    {!early && <CallsListRowBadges badges={item.badges} />}
                 </CallsListCellLink>
             </TableCell>
             <TableCell>
@@ -54,31 +63,30 @@ export const CallsListRow = ({ item }: { item: CallsListItem }) => {
             <TableCell className="whitespace-nowrap tabular-nums">
                 <CallsListCellLink href={href}>
                     {formatDuration(item.durationSec) ?? T.noValue}
+                    {recordsCount !== null && (
+                        <CallsListConversationMark recordsCount={recordsCount} />
+                    )}
                 </CallsListCellLink>
             </TableCell>
-            <TableCell>
-                <CallsListCellLink href={href}>
-                    <ToneBadge tone={scoreTone(item.aiScore)} variant="soft">
-                        {formatScore(item.aiScore)}
-                    </ToneBadge>
-                </CallsListCellLink>
-            </TableCell>
-            <TableCell className="min-w-40">
-                <CallsListCellLink href={href}>
-                    <CallsListReviewsCell reviews={item.reviews} />
-                </CallsListCellLink>
-            </TableCell>
-            <TableCell className="whitespace-nowrap text-right">
-                {href ? (
-                    <a href={href} title={T.openTitle} className="text-sm text-primary hover:underline">
-                        {T.openLink}
-                    </a>
-                ) : (
-                    <span title={T.noLinkTitle} className="text-xs text-muted-foreground">
-                        {T.noLink}
-                    </span>
-                )}
-            </TableCell>
+            {early ? (
+                <CallsListEarlyCells href={href} />
+            ) : (
+                <>
+                    <TableCell>
+                        <CallsListCellLink href={href}>
+                            <ToneBadge tone={scoreTone(item.aiScore)} variant="soft">
+                                {formatScore(item.aiScore)}
+                            </ToneBadge>
+                        </CallsListCellLink>
+                    </TableCell>
+                    <TableCell className="min-w-40">
+                        <CallsListCellLink href={href}>
+                            <CallsListReviewsCell reviews={item.reviews} />
+                        </CallsListCellLink>
+                    </TableCell>
+                    <CallsListOpenCell href={href} />
+                </>
+            )}
         </TableRow>
     );
 };

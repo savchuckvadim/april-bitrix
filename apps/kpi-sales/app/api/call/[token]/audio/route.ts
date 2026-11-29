@@ -1,4 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
+import {
+    audioRecordParam,
+    audioRecordQuery,
+} from '@/modules/entities/call-page/lib/call-page-audio';
 import { PRIVATE_HEADERS, backendBase } from '../../../../_lib/backend';
 
 /** Заголовки записи, которые пересылаем браузеру как есть. */
@@ -13,6 +17,8 @@ const PASS_HEADERS = [
  * Запись разговора для страницы звонка: браузер видит только наш origin.
  * Заголовок Range (перемотка) уходит в бэкенд, ответ пересылается потоком —
  * файл в память не складывается. Адреса бэкенда и Битрикса наружу не идут.
+ * Разговор из нескольких записей: `?record=N` (целое от 1) уходит в бэкенд —
+ * звук записи с этим номером; любое другое значение не пересылается.
  */
 export async function GET(
     req: NextRequest,
@@ -20,9 +26,10 @@ export async function GET(
 ) {
     const { token } = await params;
     const range = req.headers.get('range');
+    const record = audioRecordParam(req.nextUrl.searchParams);
     try {
         const upstream = await fetch(
-            `${backendBase()}/api/ai-analytics/call-page/${encodeURIComponent(token)}/audio`,
+            `${backendBase()}/api/ai-analytics/call-page/${encodeURIComponent(token)}/audio${audioRecordQuery(record)}`,
             {
                 cache: 'no-store',
                 headers: range ? { range } : {},

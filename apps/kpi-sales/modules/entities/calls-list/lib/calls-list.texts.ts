@@ -6,7 +6,11 @@ import type {
     CallsListReviewFilter,
     CallsListSort,
 } from '../model/types';
+import { pluralRu } from '@/modules/entities/ai-analytics/lib/ai-readiness.data';
 import { CALLS_LIST_MAX_DAYS } from './calls-list.const';
+
+/** После «из» — родительный: из 2 записей, из 21 записи. */
+const RECORD_FORMS = ['записи', 'записей', 'записей'] as const;
 
 export const CALLS_LIST_TEXT = {
     title: 'Разборы звонков',
@@ -87,6 +91,15 @@ export const CALLS_LIST_TEXT = {
         addFilterAria: 'Добавить фильтр по бейджу',
         addFilterMany: (count: number) => `Добавлено: ${count}`,
         rowMore: (count: number) => `+${count}`,
+    },
+    /** Разговор из нескольких записей: связь прервалась, менеджер перезвонил. */
+    conversation: {
+        mark: (count: number) =>
+            `разговор из ${count} ${pluralRu(count, RECORD_FORMS)}`,
+        markHint:
+            'Связь прерывалась, разговор продолжился следующим звонком. Длительность — всего разговора.',
+        early: 'Часть разговора',
+        earlyLink: 'Разбор всего разговора',
     },
 } as const;
 

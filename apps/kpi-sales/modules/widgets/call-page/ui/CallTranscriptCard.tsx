@@ -5,8 +5,9 @@ import { SectionCard } from '@workspace/april-ui/surfaces';
 import { AudioPlayer } from '@workspace/ui/components/audio-player';
 import type { CallPageDto } from '@/modules/entities/call-page';
 import type { CallPageSelectionState } from '../model/use-call-page-selection';
+import { CallConversationPlayer } from './CallConversationPlayer';
 import { CallHighlightBar } from './CallHighlightBar';
-import { CallTranscriptSegment } from './CallTranscriptSegment';
+import { CallTranscriptList } from './CallTranscriptList';
 
 interface CallTranscriptCardProps {
     data: CallPageDto;
@@ -23,7 +24,12 @@ const describe = (data: CallPageDto): string => {
     return 'Нажмите на бейдж — места разбора подсветятся в тексте. Нажатие на место ведёт к реплике и включает запись.';
 };
 
-/** Запись разговора, бейджи мест разбора и расшифровка по репликам. */
+/**
+ * Запись разговора, бейджи мест разбора и расшифровка по репликам. У разговора
+ * из нескольких записей плеер один, но звук — той записи, что звучит, а время
+ * и ползунок идут по общей оси (CallConversationPlayer); в расшифровке между
+ * записями разделители.
+ */
 export const CallTranscriptCard = ({
     data,
     audioSrc,
@@ -35,9 +41,18 @@ export const CallTranscriptCard = ({
     return (
         <SectionCard title="Запись и расшифровка" description={describe(data)}>
             <div className="space-y-3">
-                {canPlay && (
+                {canPlay && state.conversation === null && (
                     <AudioPlayer
                         src={audioSrc}
+                        seekTo={state.seek}
+                        onTimeChange={state.setCurrentSec}
+                        onError={() => setAudioFailed(true)}
+                    />
+                )}
+                {canPlay && state.conversation !== null && (
+                    <CallConversationPlayer
+                        records={state.conversation.records}
+                        audioSrc={audioSrc}
                         seekTo={state.seek}
                         onTimeChange={state.setCurrentSec}
                         onError={() => setAudioFailed(true)}
@@ -65,20 +80,11 @@ export const CallTranscriptCard = ({
                         Текста разговора нет.
                     </p>
                 ) : (
-                    <ol className="max-h-[70vh] space-y-0.5 overflow-y-auto pr-1">
-                        {data.transcript.map(segment => (
-                            <CallTranscriptSegment
-                                key={segment.index}
-                                segment={segment}
-                                tone={state.tones.get(segment.index) ?? null}
-                                labels={state.labels.get(segment.index) ?? []}
-                                playing={state.playingIndex === segment.index}
-                                focused={state.focusIndex === segment.index}
-                                playable={canPlay && segment.startSec !== null}
-                                onOpen={state.openSegment}
-                            />
-                        ))}
-                    </ol>
+                    <CallTranscriptList
+                        transcript={data.transcript}
+                        state={state}
+                        canPlay={canPlay}
+                    />
                 )}
             </div>
         </SectionCard>

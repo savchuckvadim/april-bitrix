@@ -11,11 +11,13 @@ import {
     selectAiIsLeader,
     selectAiRequester,
     type AiOwnerReportKind,
+    type AiOwnerReportPreliminaryPeriod,
 } from '@/modules/entities/ai-analytics';
 import {
     AI_OWNER_REPORT_KIND_LABELS,
     AI_OWNER_REPORT_TEXT,
     aiOwnerReportPeriodLabel,
+    aiOwnerReportPreliminaryLabel,
     aiOwnerReportSendMessage,
 } from '../lib/ai-owner-report.texts';
 import {
@@ -69,6 +71,20 @@ export const useAiOwnerReport = () => {
     }, [dispatch, hasRequester, isLeader, kind, periodKey]);
 
     const data = section.status === 'ready' ? section.data : null;
+    /*
+     * Предварительный период (текущий месяц по вчера) приходит в каждом готовом
+     * ответе; помним последний, чтобы пункт не пропадал из выбора и не терял
+     * подпись, пока собирается следующий отчёт.
+     */
+    const [preliminary, setPreliminary] = useState<AiOwnerReportPreliminaryPeriod | null>(
+        null,
+    );
+    useEffect(() => {
+        if (data?.preliminaryPeriod !== undefined) setPreliminary(data.preliminaryPeriod);
+    }, [data]);
+    const preliminaryKey = kind === 'month' ? (preliminary?.periodKey ?? null) : null;
+    /** PDF и отправка — только у отчёта закрытого периода. */
+    const exportable = data !== null && data.preliminary !== true;
     const kindOptions = useMemo<MicroSelectOption[]>(
         () =>
             Object.values(AI_OWNER_REPORT_KINDS).map(value => ({
@@ -81,13 +97,18 @@ export const useAiOwnerReport = () => {
         const keys = new Set<string>(data?.availablePeriods ?? []);
         if (data?.kind === kind) keys.add(data.periodKey);
         if (periodKey) keys.add(periodKey);
+        if (preliminaryKey) keys.add(preliminaryKey);
+        const labelOf = (key: string): string =>
+            key === preliminaryKey && preliminary
+                ? aiOwnerReportPreliminaryLabel(preliminary.periodKey, preliminary.to)
+                : aiOwnerReportPeriodLabel(kind, key);
         return [
             { value: AI_OWNER_REPORT_LATEST, label: AI_OWNER_REPORT_TEXT.latestOption },
             ...[...keys]
                 .sort((a, b) => b.localeCompare(a))
-                .map(key => ({ value: key, label: aiOwnerReportPeriodLabel(kind, key) })),
+                .map(key => ({ value: key, label: labelOf(key) })),
         ];
-    }, [data, kind, periodKey]);
+    }, [data, kind, periodKey, preliminary, preliminaryKey]);
 
     const changeKind = useCallback((value: string) => {
         if (value in AI_OWNER_REPORT_KINDS) {
@@ -154,6 +175,7 @@ export const useAiOwnerReport = () => {
         changePeriod,
         rebuild,
         retry: rebuild,
+        exportable,
         downloadPdf,
         pdfLoading: pdfState.loading,
         pdfError: pdfState.error,

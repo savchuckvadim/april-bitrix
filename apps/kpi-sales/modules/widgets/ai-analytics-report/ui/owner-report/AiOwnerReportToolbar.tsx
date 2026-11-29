@@ -45,7 +45,10 @@ export const AiOwnerReportToolbar = ({
                 disabled={loading}
                 className="min-w-44"
             />
-            {report.data && (
+            {report.data && !report.exportable && (
+                <span className="text-xs text-muted-foreground">{T.preliminaryNoExport}</span>
+            )}
+            {report.exportable && (
                 <Button
                     variant="outline"
                     size="sm"
@@ -60,7 +63,7 @@ export const AiOwnerReportToolbar = ({
                     {T.pdf.label}
                 </Button>
             )}
-            {canSend && report.data && (
+            {canSend && report.exportable && (
                 <HintTooltip title={T.send.title} lines={[...T.send.lines]}>
                     <Button
                         variant="outline"

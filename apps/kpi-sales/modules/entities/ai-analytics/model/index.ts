@@ -343,7 +343,26 @@ export type AiBrief = AiBriefDto;
 
 /* ---------- Отчёт собственнику за период (owner-report, очередь + WS) ---------- */
 
-export type AiOwnerReport = AiOwnerReportDto;
+/**
+ * Предварительный отчёт за текущий месяц (по вчерашний день). Полей ещё нет в
+ * сгенерированном клиенте — описаны здесь; у старого ответа их нет.
+ */
+export interface AiOwnerReportPreliminaryFields {
+    /** Отчёт предварительный: месяц не закончен, данные по `preliminaryTo`. */
+    preliminary?: boolean;
+    /** По какой день включительно собран предварительный отчёт (ГГГГ-ММ-ДД). */
+    preliminaryTo?: string;
+    /** Какой предварительный период доступен сегодня; null — первое число месяца. */
+    preliminaryPeriod?: AiOwnerReportPreliminaryPeriod | null;
+}
+
+/** Предварительный период, доступный сегодня: ключ месяца и дата «по». */
+export interface AiOwnerReportPreliminaryPeriod {
+    periodKey: string;
+    to: string;
+}
+
+export type AiOwnerReport = AiOwnerReportDto & AiOwnerReportPreliminaryFields;
 export type AiOwnerReportText = AiOwnerReportTextDto;
 export type AiOwnerReportTile = AiOwnerReportTileDto;
 /** Оценка значения для цвета: good | warn | bad | neutral. */

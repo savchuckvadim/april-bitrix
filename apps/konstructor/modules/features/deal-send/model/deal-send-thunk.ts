@@ -57,10 +57,8 @@ const awaitWrite = async (
  * кладётся в приложение — дальше оно работает как внутри этой сделки. Итог
  * записи полей ждём по operationId: «готово» означает, что поля легли в сделку.
  */
-export const sendDeal = (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
+const performDealSend = (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
     const state = getState();
-    // повторное нажатие, пока идёт отправка, второй запрос не запускает
-    if (state.dealSend.status === 'sending') return false;
     const { domain, dealId, bitrix } = state.app;
     const general = state.rowSet.general;
     const mainRow = findMainRow(general);
@@ -154,4 +152,35 @@ export const sendDeal = (): AppThunk<Promise<boolean>> => async (dispatch, getSt
         );
         return false;
     }
+};
+
+/**
+ * «Сохранить сделку»: отправка (см. performDealSend). Повторное нажатие, пока
+ * идёт отправка, второй запрос не запускает. Если за время отправки менеджер
+ * ещё раз попросил сохранить (`resaveQueued`, см. saveDealInBackground), сразу
+ * после неё уходит следующая, уже по актуальному состоянию.
+ */
+export const sendDeal = (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
+    if (getState().dealSend.status === 'sending') return false;
+    let saved = await dispatch(performDealSend());
+    while (getState().dealSend.resaveQueued) {
+        dispatch(dealSendActions.resaveTaken());
+        saved = await dispatch(performDealSend());
+    }
+    return saved;
+};
+
+/**
+ * Сохранение сделки в фоне («Далее: Документ», «Пересохранить»): вызывающий
+ * не ждёт результата. Отправка уже идёт — встаёт в очередь за ней. Сбой
+ * остаётся в `dealSend.failure` и висит объявлением на экранах документов.
+ */
+export const saveDealInBackground = (): AppThunk<void> => (dispatch, getState) => {
+    if (getState().dealSend.status === 'sending') {
+        dispatch(dealSendActions.resaveQueued());
+        return;
+    }
+    dispatch(sendDeal()).catch((error: unknown) => {
+        dispatch(dealSendActions.failed(error instanceof Error ? error.message : 'сделка не отправлена'));
+    });
 };

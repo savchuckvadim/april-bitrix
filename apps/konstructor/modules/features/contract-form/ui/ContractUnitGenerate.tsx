@@ -3,6 +3,7 @@
 import { Check, FileSignature } from 'lucide-react';
 import { Button } from '@workspace/ui/components/button';
 import type { ContractUnit } from '@/modules/entities/contract-document';
+import { ContractConfirmDialog } from '@/modules/features/contract-confirm';
 import { useContractUnit } from '../hooks/use-contract-unit';
 import { ContractGenerateStatus } from './ContractGenerateStatus';
 
@@ -24,13 +25,14 @@ export const ContractUnitGenerate = ({ unit }: ContractUnitGenerateProps) => {
             <Button
                 variant="outline"
                 className="self-start"
-                onClick={contract.run}
+                onClick={contract.confirm.open}
                 disabled={contract.isDisabled}
                 title={contract.blocker ?? undefined}
             >
                 {contract.isDone ? <Check className="h-4 w-4" /> : <FileSignature className="h-4 w-4" />}
                 {contract.isGenerating ? 'Формирую…' : 'Сформировать'}
             </Button>
+            <ContractConfirmDialog confirm={contract.confirm} />
             <ContractGenerateStatus
                 blocker={null}
                 error={contract.error}

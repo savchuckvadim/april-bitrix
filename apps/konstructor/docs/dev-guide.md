@@ -460,10 +460,26 @@ s.snapshot
   Смена формата сбрасывает готовый отчёт (`setFormat`): ссылка собрана в прежнем формате.
 - Колонка итога (`ScreenSplit`, 28.11.2026): от `lg:` не выше окна (`max-h-[calc(100vh_-_var(--spacing)*20)]`, прокрутка внутри),
   низ карточки (`[data-slot=card-footer]`) липнет к низу колонки: кнопка отправки или перехода всегда видна.
-- «Далее» на шаге «Цены» со сделкой сохраняет её: `dealSummaryActions` отдаёт `nextSavesDeal`, `useDealSummaryActions` — `onNext`
-  (`useDealSend().send`, тот же поток, что у «Сохранить сделку») и `nextBusyLabel` (кнопка в загрузке на время отправки);
-  переход делает `FlowSummary` по результату `onNext`. Ошибка и «не записано» — `DealSendStatus` в итоге. Отдельной «Сохранить
-  сделку» в итоге нет, остаётся в блоке «Текущий комплект» (без `navigateAfter`, сохраняет без ухода).
+- «Далее» на шаге «Цены» со сделкой ведёт на «Документ» сразу, сохранение идёт в фоне (29.11.2026): `dealSummaryActions` отдаёт
+  `nextSavesDeal`, `useDealSummaryActions` — `onNext`, который запускает `saveDealInBackground` и возвращает `true` (`FlowSummary`
+  переходит без ожидания). `sendDeal` один на все кнопки: повторное нажатие во время отправки второй запрос не запускает, а
+  `saveDealInBackground` в этот момент ставит `dealSend.resaveQueued` — сразу после идущей отправки уходит одна повторная по
+  свежему состоянию (любое число нажатий схлопывается в одну). Сбой лежит в `dealSend.failure` (его сбрасывают успешная отправка и
+  закрытие объявления; новая отправка не трогает) и висит объявлением «Сделка не сохранена: причина» с «Пересохранить» на шаге
+  «Документ»: `DealSaveFailureNotice` стоит в слоте `notice` липкой плашки шагов (`FlowLayout` → `FlowNav`), подключает его
+  `FrameFlowLayout` (публичная версия сделки не знает). Ошибка и «не записано» — `DealSendStatus` в итоге «Цен». Отдельной
+  «Сохранить сделку» в итоге нет, остаётся в блоке «Текущий комплект» (без `navigateAfter`, сохраняет без ухода).
+- Окно подтверждения договора (29.11.2026, `features/contract-confirm`): «Сформировать договор», «Сформировать все договоры» и
+  «Сформировать» у договора варианта открывают окно, запрос уходит только по «ОК, делаем». Срок и суммы считает
+  `entities/contract-document/lib/contract-term-plan.util.ts` (`buildContractTermPlan`), тексты окна —
+  `features/contract-confirm/lib/contract-confirm-view.util.ts`, хук `useContractConfirm` держит открытие и подтверждение, окно
+  `ContractConfirmDialog` только рисует. Планы всех договоров экрана — `selectContractTermPlans` (кэшируется), тот же расчёт
+  кладёт `contractMonths` в запрос `contract/generate` (поле описано руками в `model/dto.ts`, `ContractMonthsFields`).
+  Три варианта: бюджетная организация + договор услуг (срок по датам `contract_start`/`contract_end`, иначе по полю формы
+  `contractQuantity`, иначе по количеству товара), лицензия и абонемент (срок `contract.durationMonths` вида договора каталога,
+  даты на него не влияют), остальные клиенты (аванс по количеству товара). Счёт месяцев по датам: `lib/contract-months.util.ts`,
+  дата «по» входит в договор, неполный месяц округляется вверх. Поле формы `contractQuantity` новая форма бэка пока не отдаёт:
+  как только появится, окно покажет и будет править его (`contractDocumentActions.contractMonthsSet`).
 - Поля сделки отчёта раскладываются строками: `SUPPLY_REPORT_DEAL_FIELD_LAYOUT` (`entities/contract-document/model/types.ts`) и
   `buildDealFieldRows` (`lib/deal-field-rows.util.ts`). Нет поля в сделке — строка сжимается, поле не переходит в чужую пару;
   поле вне раскладки идёт отдельной строкой в конце. `ContractDealFieldsCard` принимает `layout`, без него поля текут по сетке.

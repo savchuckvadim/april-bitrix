@@ -9,12 +9,13 @@ import {
     selectContractUnitState,
     type ContractUnit,
 } from '@/modules/entities/contract-document';
+import { useContractConfirm } from '@/modules/features/contract-confirm';
 
 const IDLE_GENERATE = initialContractGenerate();
 
 /**
  * Карточка договорной единицы: номер договора, состояние формирования и
- * кнопка «Сформировать» только для этого варианта. Во фрейме окно остаётся на
+ * кнопка «Сформировать» только для этого варианта (с окном подтверждения). Во фрейме окно остаётся на
  * месте: договоры других вариантов менеджер формирует следом, ссылка на готовый
  * лежит в карточке.
  */
@@ -25,6 +26,9 @@ export const useContractUnit = (unit: ContractUnit) => {
     const isAppBusy = useAppSelector(current => current.app.busy !== null);
     const generate = state?.generate ?? IDLE_GENERATE;
     const isGenerating = generate.status === 'generating';
+    const confirm = useContractConfirm({ scope: 'unit', unitKey: unit.key }, () =>
+        void dispatch(generateContractUnit(unit.key)),
+    );
 
     return {
         contractNumber: state?.contractNumber ?? '',
@@ -39,6 +43,6 @@ export const useContractUnit = (unit: ContractUnit) => {
         link: generate.link,
         documentName: generate.documentName,
         savedToDisk: generate.savedToDisk,
-        run: () => void dispatch(generateContractUnit(unit.key)),
+        confirm,
     };
 };

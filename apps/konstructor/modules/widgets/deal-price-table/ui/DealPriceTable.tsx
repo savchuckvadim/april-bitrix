@@ -13,9 +13,9 @@ import { SnapshotWarnings } from './SnapshotWarnings';
  * Шаг «Цены» во фрейме сделки: общая таблица плюс всё, что связано со сделкой —
  * вспоминание слепка, варианты КП, поставщик и «Сохранить сделку» в блоке
  * «Текущий комплект» (поля, товары и слепок предложения — одним действием, без
- * ухода с шага). В «Итоге» со сделкой «Далее: Документ» сама сохраняет сделку и
- * переходит к документам, если сохранение удалось; без сделки вместо «Далее»
- * стоит «Создать сделку».
+ * ухода с шага). В «Итоге» со сделкой «Далее: Документ» сразу ведёт к документам
+ * и сохраняет сделку в фоне (сбой висит объявлением на экранах документов);
+ * без сделки вместо «Далее» стоит «Создать сделку».
  */
 export const DealPriceTable = () => {
     const table = useDealPriceTable();
@@ -38,7 +38,6 @@ export const DealPriceTable = () => {
             summary={{
                 showNext: table.summary.showNext,
                 onNext: table.summary.onNext,
-                nextBusyLabel: table.summary.nextBusyLabel,
                 actions: table.summary.showDealSend ? (
                     <DealSendButton navigateAfter size="default" className="w-full" />
                 ) : table.summary.nextSavesDeal ? (

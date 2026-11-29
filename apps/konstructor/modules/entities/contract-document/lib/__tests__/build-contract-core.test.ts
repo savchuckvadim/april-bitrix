@@ -164,6 +164,8 @@ describe('ядро сборки договора и обёртки живого 
                 rq: requisite,
             },
             values: { contractNumber: ' 12/3 ', specification: [specificationItem] },
+            // фикстура: абонемент на год, срок договора — срок абонемента
+            contractMonths: 12,
         });
         // отдел продаж по умолчанию: обёртка добавляет к ядру только salesFlow
         expect(withoutTimestamps(request)).toEqual(withoutTimestamps({ ...viaCore, salesFlow: true }));
@@ -179,6 +181,7 @@ describe('ядро сборки договора и обёртки живого 
             contractNumber: '12/3',
             contractStart: '2026-11-01',
             contractEnd: '2027-11-01',
+            contractMonths: 12,
             garantClientEmail: 'client@example.com',
             contractCreateDate: '',
             contractSpecificationState: { items: [specificationItem] },

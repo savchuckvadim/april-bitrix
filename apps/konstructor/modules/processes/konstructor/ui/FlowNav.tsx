@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { StepNav } from '@workspace/april-ui/navigation';
 import { cn } from '@workspace/ui/lib/utils';
 import { useFlowNav } from '../hooks/use-flow-nav';
@@ -7,14 +8,17 @@ import { useFlowNav } from '../hooks/use-flow-nav';
 export interface FlowNavProps {
     /** Вкладка карточки CRM: ниже полоса, мельче шаги */
     compact?: boolean;
+    /** Объявление под шагами: липнет вместе с плашкой (например, «Сделка не сохранена») */
+    notice?: ReactNode;
 }
 
 /**
  * Степпер шагов сборки: липкий под шапкой приложения, на её ширину и с теми же
  * полями — края не зависят от ширины экрана шага (она у шагов разная). Во
- * вкладке карточки CRM — компактный: ниже полоса, мельче шаги.
+ * вкладке карточки CRM — компактный: ниже полоса, мельче шаги. Объявления
+ * экранов (`notice`) стоят в той же липкой плашке под шагами.
  */
-export const FlowNav = ({ compact: isSmall = false }: FlowNavProps) => {
+export const FlowNav = ({ compact: isSmall = false, notice }: FlowNavProps) => {
     const flow = useFlowNav();
 
     return (
@@ -32,6 +36,7 @@ export const FlowNav = ({ compact: isSmall = false }: FlowNavProps) => {
                 size={isSmall ? 'compact' : 'default'}
                 stretch
             />
+            {notice}
         </div>
     );
 };

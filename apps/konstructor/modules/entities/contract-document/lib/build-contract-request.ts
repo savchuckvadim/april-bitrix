@@ -12,7 +12,11 @@ import {
     type ContractSharedData,
     type ContractUnitValues,
 } from './build-contract-core';
+import { contractMonthsOf, contractTermPlanOf } from './contract-term-of-state';
 import type { ContractUnit } from './contract-units';
+
+/** Подпись к кнопке, когда срок договора определить нельзя. */
+export const CONTRACT_TERM_BLOCKER = 'Не определён срок договора: заполните даты договора';
 
 /**
  * Почему договор сейчас не собрать — подпись к заблокированной кнопке; null —
@@ -24,6 +28,7 @@ export const contractRequestBlocker = (state: RootState): string | null => {
     if (!state.app.dealId) return 'Сначала сохраните сделку — договор прикрепляется к ней';
     if (!findMainRow(state.rowSet.general)) return 'Нет главной строки: соберите комплект';
     if (!state.documentProvider.current) return 'Выберите поставщика';
+    if (contractMonthsOf(state) === null) return CONTRACT_TERM_BLOCKER;
     return null;
 };
 
@@ -77,7 +82,8 @@ const withSalesFlow = (state: RootState, request: ContractGenerateRequest | null
 export const buildContractGenerateRequest = (state: RootState): ContractGenerateRequest | null => {
     if (contractRequestBlocker(state)) return null;
     const shared = sharedDataOf(state);
-    if (!shared) return null;
+    const contractMonths = contractMonthsOf(state);
+    if (!shared || contractMonths === null) return null;
     const { contractNumber, specification } = state.contractDocument;
     return withSalesFlow(
         state,
@@ -85,6 +91,7 @@ export const buildContractGenerateRequest = (state: RootState): ContractGenerate
             ...coreInputOf(state, state.rowSet.general),
             shared,
             values: { contractNumber, specification },
+            contractMonths,
         }),
     );
 };
@@ -107,6 +114,15 @@ export const buildUnitContractGenerateRequest = (
     values: ContractUnitValues,
 ): ContractGenerateRequest | null => {
     const shared = sharedDataOf(state);
-    if (!shared) return null;
-    return withSalesFlow(state, buildContractGenerateCore({ ...coreInputOf(state, unit.general), shared, values }));
+    const plan = contractTermPlanOf(state, unit.general, state.contractDocument.units[unit.key]?.contractForm ?? []);
+    if (!shared || !plan || plan.months === null) return null;
+    return withSalesFlow(
+        state,
+        buildContractGenerateCore({
+            ...coreInputOf(state, unit.general),
+            shared,
+            values,
+            contractMonths: plan.months,
+        }),
+    );
 };

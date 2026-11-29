@@ -15,8 +15,8 @@ import {
 import { recordOf } from '@/modules/entities/offer-document/lib/__fixtures__/variant-records';
 import { rootStateWithVariants } from '@/modules/entities/offer-document/lib/__fixtures__/variants-state';
 import type { DealSendRequest } from '../lib/build-deal-send.util';
-import { dealSendReducer } from './DealSendSlice';
-import { sendDeal } from './deal-send-thunk';
+import { dealSendActions, dealSendReducer } from './DealSendSlice';
+import { saveDealInBackground, sendDeal } from './deal-send-thunk';
 
 /**
  * «Сохранить сделку» при вариантах комплекта: строки всех участников, когда
@@ -120,5 +120,145 @@ describe('сохранение сделки при вариантах компл
 
         expect(saved).toBe(true);
         expect(mocks.send).toHaveBeenCalledTimes(1);
+    });
+});
+
+/** Ответ бэка, который завершается по команде теста: отправка «висит», пока её не отпустят. */
+const deferredResponse = () => {
+    let resolve!: (response: DealSendResponseDto) => void;
+    let reject!: (error: Error) => void;
+    const promise = new Promise<DealSendResponseDto>((done, fail) => {
+        resolve = done;
+        reject = fail;
+    });
+    return { promise, resolve, reject };
+};
+
+const OK_RESPONSE: DealSendResponseDto = { dealId: 129487, created: false, skipped: [] };
+
+describe('сохранение сделки в фоне: «Далее: Документ» не ждёт результата', () => {
+    const newStore = () => makeStore(stateOf(COMPLECT_MODE.compare, [recordOf(1, OPEN_ID, 'ur')]));
+    const settled = (store: ReturnType<typeof newStore>) =>
+        vi.waitFor(() => expect(store.getState().dealSend.status).not.toBe('sending'));
+
+    beforeEach(() => {
+        for (const mock of Object.values(mocks)) mock.mockReset();
+        mocks.send.mockResolvedValue(OK_RESPONSE);
+        mocks.saveSnapshot.mockImplementation(() => async () => true);
+    });
+
+    it('успех: отправка ушла, объявления о сбое нет', async () => {
+        const store = newStore();
+        store.dispatch(saveDealInBackground());
+        // вызывающий не ждёт: отправка уже идёт
+        expect(store.getState().dealSend.status).toBe('sending');
+        await settled(store);
+        expect(store.getState().dealSend).toMatchObject({ status: 'done', failure: null, resaveQueued: false });
+        expect(mocks.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('сбой: причина остаётся объявлением, исключения наружу не летит', async () => {
+        mocks.send.mockRejectedValue(new Error('Network Error'));
+        const store = newStore();
+        store.dispatch(saveDealInBackground());
+        await settled(store);
+        expect(store.getState().dealSend).toMatchObject({ status: 'error', failure: 'Network Error' });
+    });
+
+    it('«Пересохранить» после сбоя: объявление висит до результата и уходит по успеху', async () => {
+        mocks.send.mockRejectedValueOnce(new Error('Network Error'));
+        const store = newStore();
+        store.dispatch(saveDealInBackground());
+        await settled(store);
+
+        const retry = deferredResponse();
+        mocks.send.mockReturnValueOnce(retry.promise);
+        store.dispatch(saveDealInBackground());
+        // повтор идёт, объявление ещё на месте
+        expect(store.getState().dealSend).toMatchObject({ status: 'sending', failure: 'Network Error' });
+        retry.resolve(OK_RESPONSE);
+        await settled(store);
+        expect(store.getState().dealSend).toMatchObject({ status: 'done', failure: null });
+    });
+
+    it('закрытое объявление не возвращается без нового сбоя', async () => {
+        mocks.send.mockRejectedValueOnce(new Error('Network Error'));
+        const store = newStore();
+        store.dispatch(saveDealInBackground());
+        await settled(store);
+        store.dispatch(dealSendActions.failureDismissed());
+        expect(store.getState().dealSend.failure).toBeNull();
+
+        mocks.send.mockRejectedValueOnce(new Error('Снова сбой'));
+        store.dispatch(saveDealInBackground());
+        await settled(store);
+        expect(store.getState().dealSend.failure).toBe('Снова сбой');
+    });
+
+    it('нажатия подряд: вторая отправка встаёт в очередь, параллельных запросов нет', async () => {
+        const first = deferredResponse();
+        mocks.send.mockReturnValueOnce(first.promise);
+        const store = newStore();
+
+        store.dispatch(saveDealInBackground());
+        store.dispatch(saveDealInBackground());
+        store.dispatch(saveDealInBackground());
+        expect(mocks.send).toHaveBeenCalledTimes(1);
+        expect(store.getState().dealSend.resaveQueued).toBe(true);
+
+        first.resolve(OK_RESPONSE);
+        await vi.waitFor(() => expect(mocks.send).toHaveBeenCalledTimes(2));
+        await settled(store);
+        // три нажатия схлопнулись в одну повторную отправку по свежему состоянию
+        expect(mocks.send).toHaveBeenCalledTimes(2);
+        expect(store.getState().dealSend).toMatchObject({ status: 'done', resaveQueued: false });
+    });
+
+    it('первая отправка упала, повторная по очереди удалась: объявление уходит', async () => {
+        const first = deferredResponse();
+        mocks.send.mockReturnValueOnce(first.promise);
+        const store = newStore();
+
+        store.dispatch(saveDealInBackground());
+        store.dispatch(saveDealInBackground());
+        first.reject(new Error('Network Error'));
+        await vi.waitFor(() => expect(mocks.send).toHaveBeenCalledTimes(2));
+        await settled(store);
+        expect(store.getState().dealSend).toMatchObject({ status: 'done', failure: null, resaveQueued: false });
+    });
+
+    it('первая отправка удалась, повторная по очереди упала: объявление появляется', async () => {
+        const first = deferredResponse();
+        mocks.send.mockReturnValueOnce(first.promise).mockRejectedValueOnce(new Error('Сбой повторной'));
+        const store = newStore();
+
+        store.dispatch(saveDealInBackground());
+        store.dispatch(saveDealInBackground());
+        first.resolve(OK_RESPONSE);
+        await vi.waitFor(() => expect(store.getState().dealSend.failure).toBe('Сбой повторной'));
+        await settled(store);
+        expect(store.getState().dealSend).toMatchObject({ status: 'error', resaveQueued: false });
+    });
+
+    it('кнопка «Сохранить сделку» во время фоновой отправки второй запрос не запускает', async () => {
+        const first = deferredResponse();
+        mocks.send.mockReturnValueOnce(first.promise);
+        const store = newStore();
+
+        store.dispatch(saveDealInBackground());
+        expect(await store.dispatch(sendDeal())).toBe(false);
+        expect(mocks.send).toHaveBeenCalledTimes(1);
+        first.resolve(OK_RESPONSE);
+        await settled(store);
+        expect(mocks.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('сбой проверки до отправки (нет главной строки) тоже становится объявлением', async () => {
+        const empty = stateOf(COMPLECT_MODE.compare, []);
+        const store = makeStore({ ...empty, rowSet: { ...empty.rowSet, general: { ...empty.rowSet.general, rows: [] } } });
+        store.dispatch(saveDealInBackground());
+        await settled(store);
+        expect(store.getState().dealSend.failure).toBe('Нечего отправлять: нет главной строки');
+        expect(mocks.send).not.toHaveBeenCalled();
     });
 });

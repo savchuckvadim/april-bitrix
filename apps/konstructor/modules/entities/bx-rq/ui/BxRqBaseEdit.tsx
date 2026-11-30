@@ -35,7 +35,7 @@ export const BxRqBaseEdit = () => {
                 {!card.isEmpty ? (
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                         {card.fields.map(field => (
-                            <RqFieldValue key={field.code} field={field} />
+                            <RqFieldValue key={field.code} field={field} note={card.notes[field.code]} />
                         ))}
                         {card.isSimpleBankCommentMode ? (
                             <RqFieldValue

@@ -6,6 +6,8 @@ import { SectionCard } from '@workspace/april-ui/surfaces';
 import { Badge } from '@workspace/ui/components/badge';
 import { Button } from '@workspace/ui/components/button';
 import { ContractDealFieldInput, useContractDealFields } from '@/modules/features/contract-form';
+import { BlockedHint } from '@/modules/shared/ui/BlockedHint/BlockedHint';
+import { BlockerNote } from '@/modules/shared/ui/BlockerNote/BlockerNote';
 import { useZakupki, ZAKUPKI_DEAL_FIELDS } from '../hooks/use-zakupki';
 import { ZakupkiProviderColumn } from './ZakupkiProviderColumn';
 
@@ -100,15 +102,17 @@ export const ZakupkiCard = () => {
                                 ))}
                             </div>
                             <div className="flex flex-col gap-1">
-                                <Button
-                                    variant="outline"
-                                    onClick={() => void zakupki.run()}
-                                    disabled={Boolean(zakupki.blocker) || zakupki.isGenerating}
-                                >
-                                    {zakupki.isDone ? <Check className="h-4 w-4" /> : <Files className="h-4 w-4" />}
-                                    {zakupki.isGenerating ? 'Формирую…' : 'Сформировать 3 КП'}
-                                </Button>
-                                {zakupki.blocker ? <p className="text-xs text-muted-foreground">{zakupki.blocker}</p> : null}
+                                <BlockedHint reason={zakupki.blocker}>
+                                    <Button
+                                        variant="outline"
+                                        onClick={() => void zakupki.run()}
+                                        disabled={Boolean(zakupki.blocker) || zakupki.isGenerating}
+                                    >
+                                        {zakupki.isDone ? <Check className="h-4 w-4" /> : <Files className="h-4 w-4" />}
+                                        {zakupki.isGenerating ? 'Формирую…' : 'Сформировать 3 КП'}
+                                    </Button>
+                                </BlockedHint>
+                                <BlockerNote reason={zakupki.blocker} />
                                 {zakupki.generateError ? <p className="text-xs text-destructive">{zakupki.generateError}</p> : null}
                                 {zakupki.isDone ? (
                                     <p className="text-xs text-muted-foreground">

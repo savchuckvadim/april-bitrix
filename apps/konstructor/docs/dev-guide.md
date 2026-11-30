@@ -392,9 +392,19 @@ s.snapshot
   `syncCurrentInn` только от реквизита с ИНН.
 - Счёт требует верный ИНН в текущем реквизите: `invoiceInnBlocker` (`entities/offer-document/lib/invoice-inn.util.ts`)
   стоит в `offerGenerateBlocker` для Word и PDF; превью и КП без счёта он не закрывает. Проблем две
-  (`invoiceInnProblem`): ИНН нет или он не сходится по контрольной сумме (`normalizeInn`; форма реквизитов
-  её не проверяет, а бэк печатает в счёт ИНН из «Кому»). Рядом с блокером рисуется `RequisitesLink`
-  (`shared/ui`), `selectInvoiceInnMissing` подсвечивает пустой ИНН в шапке.
+  (`invoiceInnProblem`): ИНН нет или он не сходится по контрольной сумме (`normalizeInn`; бэк печатает
+  в счёт ИНН из «Кому»). Рядом с блокером рисуется `RequisitesLink` (`shared/ui`),
+  `selectInvoiceInnMissing` подсвечивает пустой ИНН в шапке.
+- Проверка ИНН общая: `shared/lib/inn-validate.util.ts` (`isValidInn`, `normalizeInn`, `digitsOf`; алгоритм
+  как в back `normalize.util.ts`). Форма реквизитов проверяет ИНН по мере ввода:
+  `entities/bx-rq/lib/rq-inn-check.util.ts` — `checkRqInn` (строка под полем, `ui/RqInnHint.tsx`; длина по
+  типу реквизита черновика, проп `recordType` окна), `rqInnError` (сохранение с ошибкой закрыто в
+  `BxRqEditModal.validateBeforeSave`), `rqFieldNotes` (красная строка под сохранённым ИНН на карточке,
+  `useBaseCard().notes`).
+- Неактивные кнопки формирования: `shared/ui/BlockedHint` (подсказка при наведении на обёртку кнопки,
+  с `RequisitesLink`, когда `isRequisitesBlocker`) и `shared/ui/BlockerNote` (плашка `bg-warning/10`
+  под кнопкой). Стоят у КП Word и PDF, «3 КП», договора (общая кнопка и кнопки вариантов) и отчёта о
+  поставке.
 - Тип клиента известен до работы с документами: фича `features/client-type-prompt`. Когда загружены
   компания, портал и реквизиты, слушатель `app/model/listeners/client-type-detect.listener.ts` один раз
   за загрузку сделки смотрит на тип клиента. Поле пустое и все реквизиты компании одного однозначного типа

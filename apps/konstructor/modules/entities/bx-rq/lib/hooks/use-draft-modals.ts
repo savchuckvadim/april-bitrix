@@ -27,6 +27,7 @@ export const useDraftModals = () => {
         base: baseDraft
             ? {
                   type: 'base' as const,
+                  recordType: baseDraft.type,
                   isOpen: true,
                   title:
                       baseDraft.bx_id > 0

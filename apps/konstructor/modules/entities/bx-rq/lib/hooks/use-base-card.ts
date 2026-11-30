@@ -5,6 +5,7 @@ import { useClientType } from '@/modules/entities/deal/lib/hooks/use-client-type
 import { bxrqActions } from '../../model/BxRqSlice';
 import { filterFieldItems, isFieldsEmpty } from '../field-items-util';
 import { getBankCommentValue } from '../get-bank-comment-value-util';
+import { rqFieldNotes } from '../rq-inn-check.util';
 import { getRqFillPercent } from '../rq-util';
 
 /**
@@ -23,6 +24,8 @@ export const useBaseCard = () => {
 
     return {
         fields,
+        // ИНН с ошибкой виден сразу на карточке: со счётом он не уйдёт
+        notes: current ? rqFieldNotes(fields, current.type) : {},
         isEmpty: isFieldsEmpty(fields),
         isTemplate: !current || current.bx_id <= 0,
         percent: getRqFillPercent(current, clientType).base,

@@ -1,4 +1,4 @@
-import { digitsOf } from './inn-validate.util';
+import { digitsOf } from '@/modules/shared/lib/inn-validate.util';
 
 /**
  * Пул ИНН (`op_inn_pool`): множественное строковое поле. Битрикс отдаёт его

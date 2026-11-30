@@ -3,9 +3,13 @@
 import { Check, FileText } from 'lucide-react';
 import { Button } from '@workspace/ui/components/button';
 import { DocumentLinks } from '@/modules/shared/ui/DocumentLinks/DocumentLinks';
+import { RequisitesLink } from '@/modules/shared/ui/RequisitesLink/RequisitesLink';
 import { useOfferGenerate } from '../hooks/use-offer-generate';
 
-/** «Сформировать КП»: блокер, результат (очередь или ссылки). */
+/**
+ * «Сформировать КП»: блокер (если он снимается в реквизитах — со ссылкой туда),
+ * результат (очередь или ссылки).
+ */
 export const OfferGenerateButton = () => {
     const generate = useOfferGenerate();
 
@@ -20,6 +24,7 @@ export const OfferGenerateButton = () => {
                 {generate.isGenerating ? 'Формирую…' : 'Сформировать КП'}
             </Button>
             {generate.blocker ? <p className="text-xs text-muted-foreground">{generate.blocker}</p> : null}
+            {generate.needsRequisites ? <RequisitesLink /> : null}
             {generate.error ? <p className="text-xs text-destructive">{generate.error}</p> : null}
             {generate.isQueued ? (
                 <p className="text-xs text-muted-foreground">

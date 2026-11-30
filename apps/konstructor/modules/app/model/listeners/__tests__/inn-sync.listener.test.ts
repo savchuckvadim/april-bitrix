@@ -279,7 +279,7 @@ describe('смена типа клиента', () => {
         expect(api.set).not.toHaveBeenCalled();
     });
 
-    it('у нового типа реквизитов нет: ИНН в шапке остаётся из компании, запись не нужна', async () => {
+    it('у нового типа реквизитов нет: ИНН прежнего реквизита из шапки уходит, запись не нужна', async () => {
         const store = makeStore();
         api.update.mockImplementation(async () => {
             store.dispatch(bxrqActions.setCurrentRqItems({ clientType: RQ_TYPE.IP }));
@@ -287,8 +287,18 @@ describe('смена типа клиента', () => {
 
         await store.dispatch(updateClientChoice('clientType', 'ip'));
 
-        expect(headerInn(store)).toBe(INN_OLD);
+        // в компании по-прежнему лежит ИНН организации, но он принадлежит её реквизиту
+        expect(headerInn(store)).toBeNull();
         await new Promise(resolve => setTimeout(resolve, 20));
         expect(api.set).not.toHaveBeenCalled();
+    });
+
+    it('вернули прежний тип: ИНН его реквизита снова в шапке', async () => {
+        const store = makeStore();
+        store.dispatch(bxrqActions.setCurrentRqItems({ clientType: RQ_TYPE.IP }));
+        expect(headerInn(store)).toBeNull();
+
+        store.dispatch(bxrqActions.setCurrentRqItems({ clientType: RQ_TYPE.ORGANIZATION, currentRqId: 1 }));
+        expect(headerInn(store)).toBe(INN_OLD);
     });
 });

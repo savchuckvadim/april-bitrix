@@ -21,7 +21,7 @@ export const ZakupkiCard = () => {
     return (
         <SectionCard
             title="3 КП для торгов"
-            description="Три предложения одним пакетом: наше и два от других поставщиков с наценкой."
+            description="Три предложения одним пакетом в Word: наше и два от других поставщиков с наценкой."
             tone="complect"
             actions={
                 zakupki.settings ? (

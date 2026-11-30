@@ -3,11 +3,14 @@
 import { Check, FileText } from 'lucide-react';
 import { Button } from '@workspace/ui/components/button';
 import { DocumentLinks } from '@/modules/shared/ui/DocumentLinks/DocumentLinks';
+import { RequisitesLink } from '@/modules/shared/ui/RequisitesLink/RequisitesLink';
+import { isRequisitesBlocker } from '../../offer-document';
 import { useOfferPdfDocument } from '../model/OfferPdfDocumentContext';
 
 /**
  * «Сформировать PDF»: блокер формирования (в том числе обязательный тип
- * клиента), результат — предупреждения бэка и ссылки на все файлы КП и счетов.
+ * клиента и ИНН для счёта — со ссылкой на реквизиты), результат —
+ * предупреждения бэка и ссылки на все файлы КП и счетов.
  */
 export const OfferPdfGenerateButton = () => {
     const { generateBlocker, generate, outcome, runGenerate } = useOfferPdfDocument();
@@ -24,6 +27,7 @@ export const OfferPdfGenerateButton = () => {
                 {isGenerating ? 'Формирую…' : 'Сформировать PDF'}
             </Button>
             {generateBlocker ? <p className="text-xs text-muted-foreground">{generateBlocker}</p> : null}
+            {isRequisitesBlocker(generateBlocker) ? <RequisitesLink /> : null}
             {generate.error ? <p className="text-xs text-destructive">{generate.error}</p> : null}
             {outcome ? <DocumentLinks warnings={outcome.warnings} links={outcome.links} /> : null}
             {generate.result?.savedToDeal ? (

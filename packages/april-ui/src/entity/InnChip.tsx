@@ -18,8 +18,9 @@ const ECHO_CLASS =
     'relative before:pointer-events-none before:absolute before:-inset-1 before:rounded-md before:animate-echo-ring motion-reduce:before:animate-none';
 
 /**
- * ИНН сущности в шапке: значение с карандашом или «Записать ИНН». Без
- * `onEdit` — просто значение (где ИНН не правят, например в конструкторе).
+ * ИНН сущности в шапке: значение с карандашом или «Записать ИНН». Что
+ * открывает `onEdit`, решает приложение: «Звонки» — свой редактор, конструктор
+ * — экран реквизитов. Без `onEdit` — просто значение.
  */
 export const InnChip = ({ value, onEdit, echoWhenEmpty = false }: InnChipProps) => {
     if (!onEdit) {

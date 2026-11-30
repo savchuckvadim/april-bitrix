@@ -16,10 +16,14 @@ export interface RecipientInputProps {
     cased?: string;
     casedLoading?: boolean;
     placeholder?: string;
+    /** Значение приходит из другого места и здесь не правится. */
+    disabled?: boolean;
+    /** Короткая строка под полем: откуда значение. */
+    hint?: string;
     className?: string;
 }
 
-/** Поле получателя: подпись, ввод и падёжная строка под ним. */
+/** Поле получателя: подпись, ввод и строка под ним — падеж или пояснение. */
 export const RecipientInput = ({
     id,
     label,
@@ -29,12 +33,21 @@ export const RecipientInput = ({
     cased,
     casedLoading,
     placeholder,
+    disabled,
+    hint,
     className,
 }: RecipientInputProps) => (
     <div className={className}>
         <div className="flex flex-col gap-1">
             <Label htmlFor={id}>{label}</Label>
-            <BlurCommitInput id={id} value={value} placeholder={placeholder} onCommit={onChange} onBlur={onBlur} />
+            <BlurCommitInput
+                id={id}
+                value={value}
+                placeholder={placeholder}
+                disabled={disabled}
+                onCommit={onChange}
+                onBlur={onBlur}
+            />
         </div>
         {cased !== undefined ? (
             <p className="mt-1 flex min-h-4 items-center gap-1 text-xs text-muted-foreground">
@@ -48,5 +61,6 @@ export const RecipientInput = ({
                 ) : null}
             </p>
         ) : null}
+        {hint ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null}
     </div>
 );

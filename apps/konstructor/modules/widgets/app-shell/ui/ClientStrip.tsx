@@ -15,7 +15,8 @@ export interface ClientStripProps {
 
 /**
  * Полоска клиента как в «Звонках»: прогноз, статус, тип клиента, ИНН. Поля нет
- * на портале — его блок не рисуется.
+ * на портале — его блок не рисуется. ИНН ведёт на экран реквизитов: там его
+ * записывают и правят.
  */
 export const ClientStrip = ({ prospect, status, clientType, inn }: ClientStripProps) => (
     <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
@@ -39,6 +40,8 @@ export const ClientStrip = ({ prospect, status, clientType, inn }: ClientStripPr
                 ariaLabel="Тип клиента"
             />
         ) : null}
-        {inn !== undefined ? <InnChip value={inn} /> : null}
+        {inn ? (
+            <InnChip value={inn.value} onEdit={inn.edit} echoWhenEmpty={inn.isRequired} />
+        ) : null}
     </div>
 );

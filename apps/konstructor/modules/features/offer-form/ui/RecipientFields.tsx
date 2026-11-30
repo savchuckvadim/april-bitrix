@@ -7,7 +7,8 @@ import { RecipientInput } from './RecipientInput';
 
 /**
  * «Кому»: компания и ИНН в одной строке, должность и ФИО в другой; падежи
- * (склоняет бэк) стоят мелкой строкой под полем, пояснение — в подсказке.
+ * (склоняет бэк) стоят мелкой строкой под полем, пояснение — в подсказке. ИНН
+ * при сохранённом реквизите берётся из него: поле закрыто, правка — в реквизитах.
  */
 export const RecipientFields = () => {
     const form = useOfferRecipient();
@@ -40,6 +41,8 @@ export const RecipientFields = () => {
                         value={recipient.inn}
                         onChange={value => form.setField('inn', value)}
                         placeholder="10 или 12 цифр"
+                        disabled={form.isInnFromRequisite}
+                        hint={form.isInnFromRequisite ? 'из реквизитов' : undefined}
                     />
                 </div>
                 <div className="grid gap-2 sm:grid-cols-2">

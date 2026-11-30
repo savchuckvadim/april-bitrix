@@ -1,13 +1,7 @@
 import { getCrmUrl } from '@workspace/bitrix';
-import {
-    findFieldItemByBitrixId,
-    findPortalField,
-    readFieldValue,
-    ufKey,
-} from '@workspace/pbx';
+import { findFieldItemByBitrixId, findPortalField, ufKey } from '@workspace/pbx';
 import type { ProspectCode, ProspectItem } from '@workspace/april-ui/entity';
-import { resolveCurrentInn } from '@/modules/entities/client-inn/lib/resolve-current-inn.util';
-import { CLIENT_CHOICE_CODE, CLIENT_INN_CODE } from './client-card-fields';
+import { CLIENT_CHOICE_CODE } from './client-card-fields';
 
 type PortalFields = Parameters<typeof findPortalField>[0];
 
@@ -18,8 +12,11 @@ export interface ClientCardInput {
     dealId: number | null;
     /** Поля компании из слепка портала (portal.company.bitrixfields). */
     companyFields: PortalFields;
-    /** ИНН текущего реквизита (client-inn); нет реквизита или ИНН пуст — null. */
-    requisiteInn?: string | null;
+    /**
+     * Текущий ИНН клиента (client-inn, `selectCurrentInn`): null — не заполнен;
+     * не передан — записать некуда, блока в шапке нет.
+     */
+    inn?: string | null;
 }
 
 export interface ClientChoice {
@@ -36,9 +33,9 @@ export interface ClientCard {
     /** Тип клиента (op_client_type компании); null — поля нет на портале. */
     clientType: (ClientChoice & { currentName: string | null }) | null;
     /**
-     * Текущий ИНН: ИНН текущего реквизита, без него op_inn компании.
-     * undefined — ИНН негде показать (поля нет на портале, реквизит без ИНН);
-     * null — поле есть, ИНН не заполнен.
+     * Текущий ИНН: ИНН текущего реквизита, без него op_inn компании, если он
+     * не остался от другого реквизита. undefined — компании нет, ИНН записать
+     * некуда; null — не заполнен.
      */
     inn: string | null | undefined;
 }
@@ -73,7 +70,7 @@ const readChoice = (
  * docs/pbx-fields-system.md); поля нет на портале — блок не показывается.
  */
 export const resolveClientCard = (input: ClientCardInput): ClientCard => {
-    const { domain, company, deal, dealId, companyFields, requisiteInn = null } = input;
+    const { domain, company, deal, dealId, companyFields, inn } = input;
     const raw = (company ?? null) as Record<string, unknown> | null;
 
     const prospect = raw
@@ -85,10 +82,6 @@ export const resolveClientCard = (input: ClientCardInput): ClientCard => {
     const clientType = raw
         ? readChoice(companyFields, raw, CLIENT_CHOICE_CODE.clientType)
         : null;
-    const innValue = raw
-        ? readFieldValue(companyFields, raw, CLIENT_INN_CODE)
-        : undefined;
-    const hasInnField = Boolean(findPortalField(companyFields, CLIENT_INN_CODE));
 
     const id = dealId ?? (deal ? Number(deal.ID) : null);
 
@@ -113,10 +106,6 @@ export const resolveClientCard = (input: ClientCardInput): ClientCard => {
             : null,
         status,
         clientType,
-        inn: resolveCurrentInn({
-            requisiteInn,
-            companyInn: typeof innValue === 'string' ? innValue.trim() || null : null,
-            hasInnField,
-        }).value,
+        inn,
     };
 };

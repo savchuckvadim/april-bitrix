@@ -4,6 +4,7 @@ import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { runDocumentToDeal } from '@/modules/app/model/document-run.thunk';
 import {
     generateOfferDocument,
+    isRequisitesBlocker,
     offerDocumentActions,
     offerWordGenerateBlocker,
     selectOfferGenerate,
@@ -26,6 +27,8 @@ export const useOfferGenerate = () => {
 
     return {
         blocker,
+        // блокер снимается на экране реквизитов: рядом с ним ссылка туда
+        needsRequisites: isRequisitesBlocker(blocker),
         isGenerating: generate.status === 'generating',
         isDone: generate.status === 'done',
         isQueued: generate.status === 'done' && Boolean(generate.operationId),

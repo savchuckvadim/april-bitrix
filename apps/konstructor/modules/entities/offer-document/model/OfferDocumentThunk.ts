@@ -1,10 +1,13 @@
 import type { AppThunk } from '@/modules/app/model/store';
 import { RqHelper } from '../../bx-rq';
+// прямой путь, мимо барреля: нужны только селекторы ИНН
+import { selectCurrentInn, selectOtherRequisiteInns } from '../../client-inn/model/selectors';
 import { initializeWordTemplates } from '../../offer-template-word';
 import { saveSnapshot } from '../../snapshot';
 import { OfferDocumentHelper } from '../lib/api/offer-document-helper';
 import { buildOfferMultiGenerateRequest, offerWordGenerateBlocker } from '../lib/build-offer-request';
 import { resolveInvoiceDefaults, resolveRecipientDefaults } from '../lib/document-defaults.util';
+import { initialRecipientInn } from '../lib/recipient-inn.util';
 import { peekInvoiceNumber, takeInvoiceNumber } from './InvoiceNumberThunk';
 import { offerDocumentActions } from './OfferDocumentSlice';
 import type { OfferRecipientCaseField } from './types';
@@ -47,7 +50,9 @@ export const declineRecipientCase =
  * Вход на экран КП: дефолты получателя и счёта из сделки/компании (один раз
  * на сделку), падежи, Word-шаблоны пользователя. Повторный вход ничего не
  * перетирает — менеджер мог уже править шапку. Значение нумератора счёта
- * спрашивается на каждом входе: счётчик мог сдвинуться.
+ * спрашивается на каждом входе: счётчик мог сдвинуться. ИНН получателя —
+ * текущий ИНН клиента (тот же, что в шапке); дальше поле ведёт слушатель
+ * `recipient-inn.listener`.
  */
 export const initOfferDocument = (): AppThunk<Promise<void>> => async (dispatch, getState) => {
     const state = getState();
@@ -62,9 +67,17 @@ export const initOfferDocument = (): AppThunk<Promise<void>> => async (dispatch,
         dealFields: portal?.bitrixDeal?.bitrixfields ?? null,
         companyFields: portal?.company?.bitrixfields ?? null,
     };
+    const recipient = resolveRecipientDefaults(input);
     dispatch(
         offerDocumentActions.setDefaults({
-            recipient: resolveRecipientDefaults(input),
+            recipient: {
+                ...recipient,
+                inn: initialRecipientInn({
+                    currentInn: selectCurrentInn(state) ?? null,
+                    storedInn: recipient.inn,
+                    otherRequisiteInns: selectOtherRequisiteInns(state),
+                }),
+            },
             invoice: resolveInvoiceDefaults(input),
         }),
     );

@@ -52,6 +52,7 @@ import { setupClientTypeDetectListener } from './client-type-detect.listener';
 import { setupInnSyncListener } from './inn-sync.listener';
 import { setupInvoicePeekListener } from './invoice-peek.listener';
 import { setupProviderTaxListener } from './provider-tax.listener';
+import { setupRecipientInnListener } from './recipient-inn.listener';
 
 /** Типизированная регистрация: без `as unknown as` на каждом слушателе. */
 const typed = (listenerMiddleware: ListenerMiddlewareInstance) =>
@@ -77,6 +78,7 @@ export function startStoreListeners(
     setupRqListener(listenerMiddleware);
     setupClientTypeDetectListener(listenerMiddleware);
     setupInnSyncListener(listenerMiddleware);
+    setupRecipientInnListener(listenerMiddleware);
     setupTemplateIdListener(listenerMiddleware);
     setupRememberedDocumentListener(listenerMiddleware);
     setupOfferPdfManagerPrefsListener(listenerMiddleware);

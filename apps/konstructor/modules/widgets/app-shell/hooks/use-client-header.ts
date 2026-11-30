@@ -9,17 +9,22 @@ import {
     updateClientChoice,
     type ClientChoiceField,
 } from '@/modules/entities/client-card';
+import { selectInvoiceInnMissing } from '@/modules/entities/offer-document';
+import { ROUTE_KONSTRUCTOR, useKonstructorNavigation } from '@/modules/shared/lib/routing';
 import { buildClientIdentity } from '../lib/client-identity.util';
 
 /**
  * Клиент в шапке — те же блоки, что у шапки «Звонков»: компания и сделка
  * ссылками на CRM, прогноз (шкала), статус и тип клиента (чипы), ИНН. Прогноз,
  * статус и тип правятся прямо здесь и пишутся в компанию Битрикса; по типу
- * клиента выбираются реквизиты.
+ * клиента выбираются реквизиты. ИНН правят в реквизитах: нажатие на него
+ * открывает их экран, а когда для счёта ИНН не хватает, блок это подсвечивает.
  */
 export const useClientHeader = () => {
     const dispatch = useAppDispatch();
+    const nav = useKonstructorNavigation();
     const card = useAppSelector(selectClientCard);
+    const isInnRequired = useAppSelector(selectInvoiceInnMissing);
     const small = useSmallDisplay();
     const [previewCode, setPreview] = useState<string | null>(null);
     const [pending, setPending] = useState<ClientChoiceField | null>(null);
@@ -60,6 +65,13 @@ export const useClientHeader = () => {
                   select: (code: string) => void update('clientType', code),
               }
             : null,
-        inn: card.inn,
+        inn:
+            card.inn === undefined
+                ? null
+                : {
+                      value: card.inn,
+                      isRequired: isInnRequired,
+                      edit: () => nav.to(ROUTE_KONSTRUCTOR.REQUISITES),
+                  },
     };
 };

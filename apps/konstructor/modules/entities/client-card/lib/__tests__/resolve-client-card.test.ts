@@ -55,13 +55,12 @@ describe('resolveClientCard', () => {
         );
     });
 
-    it('прогноз, статус и ИНН — по pbx-кодам через слепок портала', () => {
+    it('прогноз, статус и тип клиента — по pbx-кодам через слепок портала', () => {
         const card = resolveClientCard(base);
         expect(card.prospect?.current).toBe('green');
         expect(card.status?.currentName).toBe('Действующий');
         expect(card.clientType?.current).toBe('ip');
         expect(card.clientType?.items.map(item => item.code)).toEqual(['commerc', 'ip']);
-        expect(card.inn).toBe('7701234567');
     });
 
     it('полей нет на портале — блоки не показываются', () => {
@@ -69,25 +68,12 @@ describe('resolveClientCard', () => {
         expect(card.prospect).toBeNull();
         expect(card.status).toBeNull();
         expect(card.clientType).toBeNull();
-        expect(card.inn).toBeUndefined();
     });
 
-    it('ИНН текущего реквизита ведёт: ИНН из компании уступает ему место в шапке', () => {
-        const card = resolveClientCard({ ...base, requisiteInn: '5001007329' });
-        expect(card.inn).toBe('5001007329');
-    });
-
-    it('у реквизита нет ИНН: шапка показывает ИНН компании', () => {
-        expect(resolveClientCard({ ...base, requisiteInn: null }).inn).toBe('7701234567');
-    });
-
-    it('ИНН нигде нет: поле на портале есть — «не заполнен», поля нет — блока нет', () => {
-        const empty = {
-            ...base,
-            company: { ID: 7, TITLE: 'ООО Ромашка' } as unknown as ClientCardInput['company'],
-        };
-        expect(resolveClientCard(empty).inn).toBeNull();
-        expect(resolveClientCard({ ...empty, companyFields: [] as Fields }).inn).toBeUndefined();
+    it('ИНН — текущий ИНН клиента, как его отдал client-inn; сам op_inn компании карточка не читает', () => {
+        expect(resolveClientCard({ ...base, inn: '5001007329' }).inn).toBe('5001007329');
+        expect(resolveClientCard({ ...base, inn: null }).inn).toBeNull();
+        expect(resolveClientCard(base).inn).toBeUndefined();
     });
 
     it('без домена ссылок нет (dev вне фрейма), текст остаётся', () => {

@@ -7,6 +7,7 @@ import {
     offerDocumentActions,
     saveOfferInvoiceField,
     selectHasComparisonSets,
+    selectInvoiceInnMissing,
     selectInvoiceRequested,
     selectOfferInvoice,
     selectOfferInvoicePeek,
@@ -18,13 +19,15 @@ import {
 /**
  * Счёт к КП: «Сделать счёт?», «Сделать счета для всех товаров?» (только когда
  * в КП есть наборы для сравнения), «Оплатить счёт до» и номер. Дата и номер
- * видны, когда просят хоть один счёт, и по blur пишутся в сделку.
+ * видны, когда просят хоть один счёт, и по blur пишутся в сделку. Счёту нужен
+ * ИНН клиента в текущем реквизите: пока его нет, блок об этом говорит.
  */
 export const useOfferInvoice = () => {
     const dispatch = useAppDispatch();
     const invoice = useAppSelector(selectOfferInvoice);
     const withComparisonSets = useAppSelector(selectHasComparisonSets);
     const requested = useAppSelector(selectInvoiceRequested);
+    const isInnMissing = useAppSelector(selectInvoiceInnMissing);
     const peek = useAppSelector(selectOfferInvoicePeek);
     const saveError = useAppSelector(selectOfferInvoiceSaveError);
 
@@ -36,6 +39,7 @@ export const useOfferInvoice = () => {
         })),
         // дата и номер нужны, пока просят хоть один счёт
         detailsVisible: requested,
+        isInnMissing,
         invoiceDate: invoice.invoiceDate,
         invoiceNumber: invoice.invoiceNumber,
         // пустой номер: подпись, что сейчас хранит нумератор (или что номер присвоит он)

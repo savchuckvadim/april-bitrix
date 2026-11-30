@@ -7,11 +7,12 @@ import type { KonstructorAppSettings } from './dto';
 
 const helper = new AppSettingsHelper();
 const CACHE_VERSION = 1;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Настройки приложения с бэка через swrCache: старое — сразу, свежее —
- * в фоне (как слепок портала). Ошибка без кэша — дефолты реестра.
+ * в фоне на каждом старте. Запись в кэше считается устаревшей всегда: флаг,
+ * включённый владельцем в админке, виден уже при следующем открытии приложения
+ * (раньше он ждал суточного срока кэша). Ошибка без кэша — дефолты реестра.
  */
 export const fetchAppSettings =
     (domain: string): AppThunk<Promise<void>> =>
@@ -20,7 +21,7 @@ export const fetchAppSettings =
         try {
             const { value } = await resolveSwrCache<KonstructorAppSettings>({
                 key: { name: 'app-settings', domain, version: CACHE_VERSION },
-                staleAfterMs: DAY_MS,
+                staleAfterMs: 0,
                 fetcher: () => helper.fetch(domain),
                 onUpdate: fresh => dispatch(appSettingsActions.loaded(toAppConfig(fresh))),
             });

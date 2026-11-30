@@ -120,7 +120,8 @@ export const OfferDocumentScreenBody = ({
                                     <OfferWordLetterCard />
                                 </>
                             )}
-                            {zakupkiEnabled && !isPdf ? <ZakupkiCard /> : null}
+                            {/* «3 КП» собираются в Word сами по себе: от способа сборки основного КП блок не зависит */}
+                            {zakupkiEnabled ? <ZakupkiCard /> : null}
                         </TabsContent>
                         <TabsContent value="preview">
                             <SectionCard

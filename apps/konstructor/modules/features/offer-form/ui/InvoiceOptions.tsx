@@ -16,7 +16,8 @@ import { PresentationQuestion } from './PresentationQuestion';
  * а в конце «Документы в продолжение презентации?» (когда у сделки есть
  * презентации). Вопросы о счёте стоят в одну строку, дата и номер — в другую;
  * подсказка нумератора спрятана за значком. Счёт просят, а ИНН клиента в
- * реквизитах нет — под вопросами строка со ссылкой на реквизиты.
+ * реквизитах нет или записан с ошибкой — под вопросами строка со ссылкой на
+ * реквизиты.
  */
 export const InvoiceOptions = () => {
     const invoice = useOfferInvoice();
@@ -36,10 +37,10 @@ export const InvoiceOptions = () => {
                         </label>
                     ))}
                 </div>
-                {invoice.isInnMissing ? (
+                {invoice.innNotice ? (
                     <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-warning">
-                        <span>Счёту нужен ИНН клиента из реквизитов.</span>
-                        <RequisitesLink label="Заполнить реквизиты" />
+                        <span>{invoice.innNotice}</span>
+                        <RequisitesLink />
                     </div>
                 ) : null}
                 {invoice.detailsVisible ? (

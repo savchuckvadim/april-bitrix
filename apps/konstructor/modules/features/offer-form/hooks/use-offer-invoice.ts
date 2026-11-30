@@ -3,11 +3,12 @@
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import {
     INVOICE_ANSWER_TITLE,
+    INVOICE_INN_NOTICE,
     invoiceNumberHint,
     offerDocumentActions,
     saveOfferInvoiceField,
     selectHasComparisonSets,
-    selectInvoiceInnMissing,
+    selectInvoiceInnProblem,
     selectInvoiceRequested,
     selectOfferInvoice,
     selectOfferInvoicePeek,
@@ -20,14 +21,15 @@ import {
  * Счёт к КП: «Сделать счёт?», «Сделать счета для всех товаров?» (только когда
  * в КП есть наборы для сравнения), «Оплатить счёт до» и номер. Дата и номер
  * видны, когда просят хоть один счёт, и по blur пишутся в сделку. Счёту нужен
- * ИНН клиента в текущем реквизите: пока его нет, блок об этом говорит.
+ * верный ИНН клиента в текущем реквизите: пока его нет или он записан с
+ * ошибкой, блок об этом говорит.
  */
 export const useOfferInvoice = () => {
     const dispatch = useAppDispatch();
     const invoice = useAppSelector(selectOfferInvoice);
     const withComparisonSets = useAppSelector(selectHasComparisonSets);
     const requested = useAppSelector(selectInvoiceRequested);
-    const isInnMissing = useAppSelector(selectInvoiceInnMissing);
+    const innProblem = useAppSelector(selectInvoiceInnProblem);
     const peek = useAppSelector(selectOfferInvoicePeek);
     const saveError = useAppSelector(selectOfferInvoiceSaveError);
 
@@ -39,7 +41,8 @@ export const useOfferInvoice = () => {
         })),
         // дата и номер нужны, пока просят хоть один счёт
         detailsVisible: requested,
-        isInnMissing,
+        // что не так с ИНН для счёта: строка со ссылкой на реквизиты
+        innNotice: innProblem ? INVOICE_INN_NOTICE[innProblem] : null,
         invoiceDate: invoice.invoiceDate,
         invoiceNumber: invoice.invoiceNumber,
         // пустой номер: подпись, что сейчас хранит нумератор (или что номер присвоит он)

@@ -38,10 +38,15 @@ export { managerFromBxUser } from './lib/manager.util';
 export { CLIENT_TYPE_REQUIRED_BLOCKER, clientTypeBlocker, toOfferClientType } from './lib/client-type.util';
 export { selectHasComparisonSets, selectInvoiceRequested, selectOfferRequestInvoice } from './lib/select-invoice';
 export {
+    INVOICE_INN_INVALID_BLOCKER,
+    INVOICE_INN_NOTICE,
     INVOICE_INN_REQUIRED_BLOCKER,
     invoiceInnBlocker,
+    invoiceInnProblem,
     isRequisitesBlocker,
     selectInvoiceInnMissing,
+    selectInvoiceInnProblem,
+    type InvoiceInnProblem,
 } from './lib/invoice-inn.util';
 export { initialRecipientInn, nextRecipientInn, type RecipientInnInput } from './lib/recipient-inn.util';
 export { invoiceNumberHint } from './lib/invoice-number.util';

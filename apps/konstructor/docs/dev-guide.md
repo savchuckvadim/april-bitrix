@@ -390,9 +390,11 @@ s.snapshot
   (`app/model/listeners/recipient-inn.listener.ts`, правило `nextRecipientInn`; первый вход —
   `initialRecipientInn`). Запись `op_inn` и пула в сделку и компанию по-прежнему делает
   `syncCurrentInn` только от реквизита с ИНН.
-- Счёт требует ИНН в текущем реквизите: `invoiceInnBlocker` (`entities/offer-document/lib/invoice-inn.util.ts`)
-  стоит в `offerGenerateBlocker` для Word и PDF; превью и КП без счёта он не закрывает. Рядом с этим
-  блокером рисуется `RequisitesLink` (`shared/ui`), `selectInvoiceInnMissing` подсвечивает ИНН в шапке.
+- Счёт требует верный ИНН в текущем реквизите: `invoiceInnBlocker` (`entities/offer-document/lib/invoice-inn.util.ts`)
+  стоит в `offerGenerateBlocker` для Word и PDF; превью и КП без счёта он не закрывает. Проблем две
+  (`invoiceInnProblem`): ИНН нет или он не сходится по контрольной сумме (`normalizeInn`; форма реквизитов
+  её не проверяет, а бэк печатает в счёт ИНН из «Кому»). Рядом с блокером рисуется `RequisitesLink`
+  (`shared/ui`), `selectInvoiceInnMissing` подсвечивает пустой ИНН в шапке.
 - Тип клиента известен до работы с документами: фича `features/client-type-prompt`. Когда загружены
   компания, портал и реквизиты, слушатель `app/model/listeners/client-type-detect.listener.ts` один раз
   за загрузку сделки смотрит на тип клиента. Поле пустое и все реквизиты компании одного однозначного типа

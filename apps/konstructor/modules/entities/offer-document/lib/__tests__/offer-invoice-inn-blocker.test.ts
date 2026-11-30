@@ -13,7 +13,12 @@ import { recordOf, variantItems } from '../__fixtures__/variant-records';
 import { rootStateWithVariants, rootStateWithVariantsAndTemplate } from '../__fixtures__/variants-state';
 import { offerBlocker, offerGenerateBlocker, offerRequestBlocker } from '../build-offer-request';
 import { CLIENT_TYPE_REQUIRED_BLOCKER } from '../client-type.util';
-import { INVOICE_INN_REQUIRED_BLOCKER, selectInvoiceInnMissing } from '../invoice-inn.util';
+import {
+    INVOICE_INN_INVALID_BLOCKER,
+    INVOICE_INN_REQUIRED_BLOCKER,
+    selectInvoiceInnMissing,
+    selectInvoiceInnProblem,
+} from '../invoice-inn.util';
 
 const INN = '7707083893';
 
@@ -85,6 +90,17 @@ describe('счёт требует ИНН клиента в текущем рек
         const state = withRequisite(withInvoice(wordState()), '  ');
         expect(offerGenerateBlocker(state, 'word')).toBe(INVOICE_INN_REQUIRED_BLOCKER);
         expect(selectInvoiceInnMissing(state)).toBe(true);
+    });
+
+    it('ИНН в реквизите с опечаткой (не сходится контрольная сумма) — формирование закрыто своим текстом', () => {
+        const state = withRequisite(withInvoice(wordState()), '7707083894');
+        expect(offerGenerateBlocker(state, 'word')).toBe(INVOICE_INN_INVALID_BLOCKER);
+        expect(offerGenerateBlocker(withRequisite(withInvoice(pdfState()), '7707083894'), 'pdf')).toBe(
+            INVOICE_INN_INVALID_BLOCKER,
+        );
+        expect(selectInvoiceInnProblem(state)).toBe('invalid');
+        // в шапке ИНН есть: подсвечивать «Записать ИНН» нечего
+        expect(selectInvoiceInnMissing(state)).toBe(false);
     });
 
     it('в реквизите есть ИНН — счёт формируется', () => {

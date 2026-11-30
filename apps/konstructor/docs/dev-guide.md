@@ -16,8 +16,8 @@
 | `offerDocument` | `entities/offer-document` | Шапка КП: получатель (pbx op_inn/op_name/op_position, падежи с бэка), счёт (2 вопроса, оба «Нет» по умолчанию; дата `first_pay_date` и номер `invoice_number` пишутся в сделку по blur; пустой номер перед формированием берётся у нумератора, `takeInvoiceNumber`), статус генерации | `document.current.recipient`, `documentInvoice` |
 | `contractDocument` | `entities/contract-document` | Договор: поля сделки (pbx-коды, запись в Bitrix по blur), спецификация с бэка (`contract/specification-form`), статус генерации | `documentContract`, `documentContractBase`, `documentContractSpecification`, `pbxDeal` |
 | `supplyReport` | `entities/supply-report-document` | Отчёт о поставке: 15 полей формы (`document-supply-report/form`), файлы договора/счёта (base64), формат отчёта (Word или PDF), открытая заявка RPA, статус генерации | `documentContractSupply`, `pbxContact`, `documentContract.isSupplyReport` |
-| `appSettings` | `entities/app-settings` | Портальные настройки приложения (`GET app-settings/konstructor?domain`, swrCache): флаги экранов, сейчас `zakupkiEnabled` | хардкод по домену (`withZoffer`) |
-| `zakupki` | `entities/zakupki` | «3 КП для торгов»: настройки двух поставщиков (свои/портала, `zakupki-settings`), черновик правок, генерация `zakupki-offer/create` | `zoffer` |
+| `appSettings` | `entities/app-settings` | Портальные настройки приложения (`GET app-settings/konstructor?domain`, swrCache со `staleAfterMs: 0`: старое сразу, свежее в фоне на каждом старте): флаги экранов, сейчас `zakupkiEnabled` | хардкод по домену (`withZoffer`) |
+| `zakupki` | `entities/zakupki` | «3 КП для торгов»: настройки двух поставщиков (свои/портала, `zakupki-settings`), черновик правок, генерация `zakupki-offer/create`. Карточка `ZakupkiCard` стоит во вкладке «Настройка» экрана КП при обоих способах сборки (Word и PDF) | `zoffer` |
 | `compositionView` | `features/composition-editor` | Личная настройка: вид наполнения (`cards / flat / dense / summary`) и видимость весов. При старте — копия из localStorage, затем app-cache (Redis + `app_cache`, ключ `composition-view`) как источник истины | — |
 | `serviceOffer` | `entities/service-offer` | Сервисный отдел: период «текущий» (слепок сделки) / «следующий» (слепок со serviceSmartId, смарт service_offer), smartId; отправка в смарт — через deal-send `target` | `serviceOffer`, `service-department/*` |
 | `portal` | `entities/portal` | pbx PortalModel: **`bitrixfields` — источник UF-id** (решение B4) | `bitrixFields` из init |
@@ -382,6 +382,17 @@ s.snapshot
 - Тип клиента: `entities/deal` `resolveClientType` / `selectClientType(state)` — компания → сделка;
   в шапке чип `clientType` (`entities/client-card`, пишет `op_client_type` компании). Все сборщики
   документов берут тип из `selectClientType`.
+- Текущий ИНН клиента: `entities/client-inn`, селектор `selectCurrentInn` (правило в
+  `lib/resolve-current-inn.util.ts`). ИНН текущего сохранённого реквизита ведёт; `op_inn` компании
+  запасной, пока он не принадлежит другому сохранённому реквизиту (`collectOtherRqInns`, `isForeignInn`):
+  после смены типа клиента на тип без реквизитов ИНН прежнего реквизита текущим не считается. За
+  селектором идут шапка (`selectClientCard`, чип ведёт на `/requisites`) и поле «Кому» экрана КП
+  (`app/model/listeners/recipient-inn.listener.ts`, правило `nextRecipientInn`; первый вход —
+  `initialRecipientInn`). Запись `op_inn` и пула в сделку и компанию по-прежнему делает
+  `syncCurrentInn` только от реквизита с ИНН.
+- Счёт требует ИНН в текущем реквизите: `invoiceInnBlocker` (`entities/offer-document/lib/invoice-inn.util.ts`)
+  стоит в `offerGenerateBlocker` для Word и PDF; превью и КП без счёта он не закрывает. Рядом с этим
+  блокером рисуется `RequisitesLink` (`shared/ui`), `selectInvoiceInnMissing` подсвечивает ИНН в шапке.
 - Тип клиента известен до работы с документами: фича `features/client-type-prompt`. Когда загружены
   компания, портал и реквизиты, слушатель `app/model/listeners/client-type-detect.listener.ts` один раз
   за загрузку сделки смотрит на тип клиента. Поле пустое и все реквизиты компании одного однозначного типа

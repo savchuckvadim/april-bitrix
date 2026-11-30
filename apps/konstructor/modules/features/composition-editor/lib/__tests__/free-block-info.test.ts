@@ -77,6 +77,10 @@ describe('категория бесплатных блоков', () => {
     const sections = buildCompositionSections(catalog);
     const free = sections.find(section => section.kind === 'freeBlock')!;
 
+    it('порядок: инфоблоки, ЭР напротив пакетов ЭР, бесплатные блоки напротив Legal Tech', () => {
+        expect(sections.map(section => section.code)).toEqual(['npa', 'la', 'c', 'sp', 'er', 'per', 'freeBlocks', 'lt']);
+    });
+
     it('название группы каталога, все блоки группы, включая консалтинговые', () => {
         expect(free.title).toBe('Без дополнительной оплаты');
         expect(free.items.map(item => item.code)).toEqual(

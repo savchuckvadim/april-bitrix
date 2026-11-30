@@ -82,6 +82,19 @@ const sectionItemOf = (block: KInfoblock | undefined, kind: SectionKind): Compos
 };
 
 /**
+ * Порядок категорий по виду: инфоблоки, ЭР, пакеты ЭР, бесплатные блоки,
+ * Legal Tech. В две колонки ЭР встают напротив пакетов ЭР, бесплатные блоки —
+ * напротив Legal Tech. Внутри вида — порядок групп каталога.
+ */
+const SECTION_ORDER: Readonly<Record<SectionKind, number>> = {
+    infoblock: 0,
+    er: 1,
+    erPacket: 2,
+    freeBlock: 3,
+    lt: 4,
+};
+
+/**
  * Категории наполнения по группам каталога (легаси CheckboxesContainer) +
  * Legal Tech отдельной категорией. Группа бесплатных блоков идёт своей
  * категорией под названием из каталога. Пустые категории не показываются.
@@ -110,7 +123,9 @@ export const buildCompositionSections = (
             weight: service.weight > 1 ? service.weight : null,
         })),
     });
-    return sections.filter(section => section.items.length > 0);
+    return sections
+        .filter(section => section.items.length > 0)
+        .sort((a, b) => SECTION_ORDER[a.kind] - SECTION_ORDER[b.kind]);
 };
 
 /** Отмечен ли пункт: ЭР и LT считаются и выбранными сами, и через пакет. */

@@ -1,6 +1,7 @@
 'use client';
 
 import { ExternalLink } from 'lucide-react';
+import { BlockerNote } from '@/modules/shared/ui/BlockerNote/BlockerNote';
 
 export interface ContractGenerateStatusProps {
     /** Почему формирование заблокировано */
@@ -24,7 +25,7 @@ export const ContractGenerateStatus = ({
     savedToDisk,
 }: ContractGenerateStatusProps) => (
     <>
-        {blocker ? <p className="text-xs text-muted-foreground">{blocker}</p> : null}
+        <BlockerNote reason={blocker} />
         {error ? <p className="text-xs text-destructive">{error}</p> : null}
         {isDone && link ? (
             <a

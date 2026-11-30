@@ -1,6 +1,6 @@
 import type { RootState } from '@/modules/app/model/store';
-// прямые пути, мимо барреля: селектор и проверку читают блокеры и слушатели оболочки
-import { normalizeInn } from '../../client-inn/lib/inn-validate.util';
+import { normalizeInn } from '@/modules/shared/lib/inn-validate.util';
+// прямой путь, мимо барреля: селектор читают блокеры и слушатели оболочки
 import { selectCurrentRequisiteInn } from '../../client-inn/model/selectors';
 import { selectInvoiceRequested } from './select-invoice';
 

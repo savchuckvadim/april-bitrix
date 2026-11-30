@@ -3,17 +3,18 @@
 import { Check, ExternalLink, Truck } from 'lucide-react';
 import { Button } from '@workspace/ui/components/button';
 import { Checkbox } from '@workspace/ui/components/checkbox';
+import { BlockedHint } from '@/modules/shared/ui/BlockedHint/BlockedHint';
+import { BlockerNote } from '@/modules/shared/ui/BlockerNote/BlockerNote';
 import { useSupplyGenerate } from '../hooks/use-supply-generate';
 
 /** «Сформировать отчёт»: процесс поставки по галке, блокер, незаполненное, результат. */
 export const SupplyReportGenerateButton = () => {
     const generate = useSupplyGenerate();
     // незаполненное не мешает собрать отчёт — на его месте будут пустые строки
-    const hint =
-        generate.blocker ??
-        (generate.missing.length
+    const missingHint =
+        !generate.blocker && generate.missing.length
             ? `Не заполнено (в отчёте останутся пустые места): ${generate.missing.join('; ')}`
-            : null);
+            : null;
 
     return (
         <div className="flex flex-col gap-2">
@@ -27,15 +28,18 @@ export const SupplyReportGenerateButton = () => {
             {generate.needProcess && generate.existingRpaId ? (
                 <p className="text-xs text-muted-foreground">Заявка № {generate.existingRpaId} будет обновлена</p>
             ) : null}
-            <Button
-                className="w-full"
-                onClick={() => void generate.run()}
-                disabled={Boolean(generate.blocker) || generate.isGenerating}
-            >
-                {generate.isDone ? <Check className="h-4 w-4" /> : <Truck className="h-4 w-4" />}
-                {generate.isGenerating ? 'Формирую…' : 'Сформировать отчёт'}
-            </Button>
-            {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+            <BlockedHint reason={generate.blocker}>
+                <Button
+                    className="w-full"
+                    onClick={() => void generate.run()}
+                    disabled={Boolean(generate.blocker) || generate.isGenerating}
+                >
+                    {generate.isDone ? <Check className="h-4 w-4" /> : <Truck className="h-4 w-4" />}
+                    {generate.isGenerating ? 'Формирую…' : 'Сформировать отчёт'}
+                </Button>
+            </BlockedHint>
+            <BlockerNote reason={generate.blocker} />
+            {missingHint ? <p className="text-xs text-muted-foreground">{missingHint}</p> : null}
             {generate.error ? <p className="text-xs text-destructive">{generate.error}</p> : null}
             {generate.isDone && generate.createdRpaId ? (
                 <p className="text-xs text-muted-foreground">Заявка RPA № {generate.createdRpaId}</p>

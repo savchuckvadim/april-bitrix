@@ -19,10 +19,12 @@ import {
     SelectValue,
 } from '@workspace/ui/components/select';
 import { Textarea } from '@workspace/ui/components/textarea';
-import { BANK_RQ_ITEM_CODE, type RqItem } from '../model/types';
+import { BANK_RQ_ITEM_CODE, RQ_ITEM_CODE, type RQ_TYPE, type RqItem } from '../model/types';
 import { Loader2 } from 'lucide-react';
 import { isFieldRequired } from '../lib/utils/is-field-required';
 import { useBxRqEditBase } from '../lib/hooks/use-bx-rq';
+import { checkRqInn, rqInnError } from '../lib/rq-inn-check.util';
+import { RqInnHint } from './RqInnHint';
 import { MicroPreloader } from '@/modules/shared/';
 import { ComponentPreloader } from '@/modules/shared';
 import { createPortal } from 'react-dom';
@@ -33,6 +35,8 @@ interface BxRqEditModalProps {
     isOpen: boolean;
     isLoading?: boolean;
     type: 'base' | 'address' | 'bank';
+    /** Тип реквизита: по нему ИНН проверяется на число цифр. */
+    recordType?: RQ_TYPE;
     onSave: () => void;
     onCancel: () => void;
     onFieldChange: (code: string, value: string) => void;
@@ -49,6 +53,7 @@ export const BxRqEditModal = ({
     isOpen,
     isLoading = false,
     type,
+    recordType,
     onSave,
     onCancel,
     onFieldChange,
@@ -90,13 +95,10 @@ export const BxRqEditModal = ({
     const validateBeforeSave = () => {
         const nextErrors: Record<string, string> = {};
 
-        const innField = fields.find(field => field.code === 'inn');
-        if (innField) {
-            const innValue = getFieldValue(innField).trim();
-            if (innValue && innValue.length > 15) {
-                nextErrors[innField.code] = 'ИНН не должен быть длиннее 15 символов';
-            }
-        }
+        // ИНН с ошибкой не сохраняем: со счётом он всё равно не уйдёт
+        const innField = fields.find(field => field.code === RQ_ITEM_CODE.INN);
+        const innError = innField ? rqInnError(getFieldValue(innField), recordType) : null;
+        if (innField && innError) nextErrors[innField.code] = innError;
 
         if (type === 'bank') {
             const bankNameField = fields.find(
@@ -224,7 +226,8 @@ export const BxRqEditModal = ({
                     </div>
                 );
 
-            default:
+            default: {
+                const innCheck = field.code === RQ_ITEM_CODE.INN ? checkRqInn(value, recordType) : null;
                 return (
                     <div key={field.code} className="space-y-2">
                         <Label htmlFor={field.code}>
@@ -236,7 +239,6 @@ export const BxRqEditModal = ({
                         <Input
                             id={field.code}
                             type="text"
-                            // defaultValue={value}
                             value={value}
                             onChange={e =>
                                 handleFieldChange(field.code, e.target.value)
@@ -245,13 +247,16 @@ export const BxRqEditModal = ({
                                 handleFieldBlur(field.code, e.target.value)
                             }
                             placeholder={`Введите ${field.name.toLowerCase()}`}
-                        // disabled={field.isDisable}
+                            aria-invalid={Boolean(fieldError) || innCheck?.tone === 'error' || undefined}
                         />
-                        {fieldError && (
+                        {fieldError ? (
                             <p className="text-sm text-red-500">{fieldError}</p>
+                        ) : (
+                            <RqInnHint check={innCheck} />
                         )}
                     </div>
                 );
+            }
         }
     };
     const modalRoot =

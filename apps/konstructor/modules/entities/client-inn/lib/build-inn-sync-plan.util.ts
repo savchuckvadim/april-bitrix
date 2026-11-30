@@ -3,7 +3,7 @@ import { findUfKey } from '@workspace/pbx';
 import { PBX_SALES_KONSTRUCTOR_FIELD_CODES } from '@workspace/pbx-data/entities/field/type/sales/konstructor/pbx-sales-konstructor-field.type';
 import type { InnCarrier, InnSetEntity, InnSyncPlan } from '../model/types';
 import { addInnToPool, isInnInPool, readInnPool } from './inn-pool.util';
-import { digitsOf, normalizeInn } from './inn-validate.util';
+import { digitsOf, normalizeInn } from '@/modules/shared/lib/inn-validate.util';
 
 const INN_CODE: string = PBX_SALES_KONSTRUCTOR_FIELD_CODES.op_inn;
 const INN_POOL_CODE: string = PBX_SALES_KONSTRUCTOR_FIELD_CODES.op_inn_pool;

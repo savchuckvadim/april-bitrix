@@ -1,4 +1,4 @@
-import { digitsOf } from './inn-validate.util';
+import { digitsOf } from '@/modules/shared/lib/inn-validate.util';
 
 export type CurrentInnSource = 'requisite' | 'company';
 

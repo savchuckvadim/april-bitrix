@@ -5,5 +5,7 @@ export { default as Table } from './Table/Table';
 export { default as ColorPicker } from './ColorPicker/ColorPicker';
 export { Info } from './Info/Info';
 export { RequisitesLink } from './RequisitesLink/RequisitesLink';
+export { BlockerNote } from './BlockerNote/BlockerNote';
+export { BlockedHint } from './BlockedHint/BlockedHint';
 
 export * from './Preloader';

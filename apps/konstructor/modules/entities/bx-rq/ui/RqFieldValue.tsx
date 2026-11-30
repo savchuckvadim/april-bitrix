@@ -8,6 +8,8 @@ export interface RqFieldValueProps {
     label?: string;
     value?: string;
     multiline?: boolean;
+    /** Что не так со значением: строка под ним. */
+    note?: string | null;
 }
 
 const textOf = (field: RqItem): string => {
@@ -17,7 +19,7 @@ const textOf = (field: RqItem): string => {
 };
 
 /** Подпись и значение поля реквизита в режиме просмотра. */
-export const RqFieldValue = ({ field, label, value, multiline }: RqFieldValueProps) => {
+export const RqFieldValue = ({ field, label, value, multiline, note }: RqFieldValueProps) => {
     const text = field ? textOf(field) : (value ?? '');
     return (
         <div className="space-y-1">
@@ -31,6 +33,7 @@ export const RqFieldValue = ({ field, label, value, multiline }: RqFieldValuePro
             >
                 {text || <span className="text-muted-foreground">Не заполнено</span>}
             </div>
+            {note ? <p className="text-xs text-destructive">{note}</p> : null}
         </div>
     );
 };

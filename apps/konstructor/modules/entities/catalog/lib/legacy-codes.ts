@@ -131,7 +131,7 @@ export const FREEBLOCK_INDEX_TO_CODE: readonly string[] = [
     'freesud', // 5 Судебная практика: приложение к конс. блокам (isLa)
     'online1', // 6 Онлайн-архив «Практика мировых судей» (isLa)
     'online2', // 7 Онлайн-архив «Определения арбитражных судов» (isLa)
-    'pbcaonsalting', // 8 ПК Премиум: База знаний
+    'pbcaonsalting', // 8 ПК Премиум: База знаний (читается как bcaonsalting, см. LEGACY_FREEBLOCK_ALIASES)
     'twoconsalting', // 9 2 экспертных заключения в месяц
     'orallyconsalting', // 10 Неограниченные устные консультации
     'ltsemi', // 11 Интернет-семинары (в новом каталоге — инфоблок группы Legal Tech)
@@ -141,10 +141,15 @@ export const FREEBLOCK_INDEX_TO_CODE: readonly string[] = [
  * Коды бесплатных блоков, которые раньше давала эта таблица и которых нет в
  * каталоге: в документ они попадали кодом вместо названия. Слепки, уже
  * сохранённые с ними, чинит normalizeComposition.
+ *
+ * pbcaonsalting («ПК Премиум: База знаний») — та же база знаний, что и
+ * bcaonsalting: по прайсу у ПК Премиум и Советов экспертов она одна. Отдельным
+ * блоком её больше не ставят, старые слепки читаются как bcaonsalting.
  */
 export const LEGACY_FREEBLOCK_ALIASES: Readonly<Record<string, string>> = {
     bcaonsalting_free: 'bcaonsalting',
     ltsemi_free: 'ltsemi',
+    pbcaonsalting: 'bcaonsalting',
 };
 
 /** Легаси-number LT-сервиса → code (числа в lt/ltInPacket — это number, не индекс) */

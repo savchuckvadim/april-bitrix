@@ -193,10 +193,19 @@ const normalizeRegionLists = (
 };
 
 /**
+ * Старые коды бесплатных блоков (bcaonsalting_free, ltsemi_free, pbcaonsalting)
+ * кодами каталога, без повторов: слепок с обоими кодами базы знаний даёт один
+ * блок.
+ */
+export const normalizeFreeBlockCodes = (codes: readonly string[]): string[] => [
+    ...new Set(codes.map(code => LEGACY_FREEBLOCK_ALIASES[code] ?? code)),
+];
+
+/**
  * Состав из старого слепка v2: недостающие списки получают пустое значение,
  * пакеты убираются из отдельных ЭР (раньше init клал их и туда — вес считался
  * дважды), состав пакетов — без повторов, старые коды бесплатных блоков
- * (bcaonsalting_free, ltsemi_free) — кодами каталога.
+ * (bcaonsalting_free, ltsemi_free, pbcaonsalting) — кодами каталога.
  */
 export const normalizeComposition = (
     composition: Composition,
@@ -206,6 +215,6 @@ export const normalizeComposition = (
     ers: composition.ers.filter(code => !composition.erPackets.includes(code)),
     ersInPacket: [...new Set(composition.ersInPacket)],
     // старые коды бесплатных блоков из слепков v1 → коды каталога
-    freeBlocks: [...new Set(composition.freeBlocks.map(code => LEGACY_FREEBLOCK_ALIASES[code] ?? code))],
+    freeBlocks: normalizeFreeBlockCodes(composition.freeBlocks),
     ...normalizeRegionLists(composition),
 });

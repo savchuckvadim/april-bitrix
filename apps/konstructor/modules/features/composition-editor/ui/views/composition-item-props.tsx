@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { REGION_ROOT_CODE } from '@/modules/entities/composition';
 import type { CompositionEditorState } from '../../hooks/use-composition-editor';
 import type { CompositionSectionItemView, SectionKind } from '../../lib/composition-sections.util';
+import { FreeBlockNote } from '../FreeBlockNote';
 import { LtItemControls } from '../LtItemControls';
 import { RegionsButton } from '../RegionsButton';
 import { RegionsSummaryLine } from '../RegionsSummaryLine';
@@ -38,9 +39,13 @@ export const compositionItemProps = (
 ): CompositionItemProps => ({
     name: item.name,
     checked: item.checked,
-    disabled: item.lt?.locked,
+    disabled: item.lt?.locked || item.freeBlock?.locked,
     onToggle: next => editor.toggleItem(kind, item.code, next),
-    mark: <WeightMark value={item.mark} kind={editor.view.markKind} />,
+    mark: item.freeBlock ? (
+        <FreeBlockNote note={item.freeBlock.note} />
+    ) : (
+        <WeightMark value={item.mark} kind={editor.view.markKind} />
+    ),
     trailing: item.lt ? (
         <LtItemControls
             lt={item.lt}

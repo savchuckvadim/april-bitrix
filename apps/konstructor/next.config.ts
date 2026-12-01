@@ -1,3 +1,5 @@
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import type { NextConfig } from 'next';
 
 // Проверяем наличие обязательных переменных окружения
@@ -24,8 +26,23 @@ for (const envVar of requiredEnvVars) {
 const DEFAULT_BASE_PATH = process.env.NODE_ENV === 'production' ? '/konstructor' : '';
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || DEFAULT_BASE_PATH;
 
+// pdf.js (превью PDF через react-pdf) в обычной сборке требует свежий браузер:
+// Promise.withResolvers и другое из ES2024. У клиентов на Windows 7 потолок —
+// Chrome 109, превью там падало «Promise.withResolvers is not a function».
+// Прод-сборка подменяет pdf.js на его legacy-сборку (с полифилами) той версии,
+// на которой стоит react-pdf; воркер тоже legacy — см.
+// modules/shared/lib/pdf-worker.ts. Dev (turbopack) идёт на обычной сборке.
+const requireFromApp = createRequire(path.join(process.cwd(), 'package.json'));
+const PDFJS_LEGACY_BUILD = requireFromApp.resolve('pdfjs-dist/legacy/build/pdf.mjs', {
+    paths: [path.dirname(requireFromApp.resolve('react-pdf/package.json'))],
+});
+
 const nextConfig: NextConfig = {
     basePath: basePath || undefined,
+    webpack: config => {
+        config.resolve.alias = { ...config.resolve.alias, 'pdfjs-dist$': PDFJS_LEGACY_BUILD };
+        return config;
+    },
     env: {
         LOG_FILE_PATH: process.env.LOG_FILE_PATH,
         IN_BITRIX: process.env.IN_BITRIX,

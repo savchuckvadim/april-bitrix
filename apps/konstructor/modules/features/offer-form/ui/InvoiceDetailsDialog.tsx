@@ -8,6 +8,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@workspace/ui/components/dialog';
+import { Checkbox } from '@workspace/ui/components/checkbox';
 import { Input } from '@workspace/ui/components/input';
 import { Label } from '@workspace/ui/components/label';
 import { RequisitesLink } from '@/modules/shared/ui/RequisitesLink/RequisitesLink';
@@ -19,7 +20,8 @@ export interface InvoiceDetailsDialogProps {
 
 /**
  * Окно счёта: срок оплаты и номер (пишутся в сделку, когда уходите с поля) и,
- * если с ИНН клиента что-то не так, строка со ссылкой на реквизиты.
+ * если с ИНН клиента что-то не так, строка со ссылкой на реквизиты и галочка
+ * «Разрешить счёт без ИНН».
  */
 export const InvoiceDetailsDialog = ({ invoice }: InvoiceDetailsDialogProps) => (
     <GlassDialog
@@ -38,6 +40,22 @@ export const InvoiceDetailsDialog = ({ invoice }: InvoiceDetailsDialogProps) => 
                 <span>{invoice.innNotice}</span>
                 <RequisitesLink />
             </div>
+        ) : null}
+        {invoice.canAllowWithoutInn ? (
+            <label className="flex items-start gap-2 text-sm">
+                <Checkbox
+                    className="mt-0.5"
+                    checked={invoice.withoutInn}
+                    onCheckedChange={checked => invoice.setWithoutInn(checked === true)}
+                />
+                <span className="flex flex-col gap-0.5">
+                    Разрешить счёт без ИНН
+                    <span className="text-xs text-muted-foreground">
+                        Счёт сформируется, даже если ИНН в реквизитах нет или он с ошибкой. В счёт попадёт ИНН из
+                        «Кому», если он там есть.
+                    </span>
+                </span>
+            </label>
         ) : null}
         <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">

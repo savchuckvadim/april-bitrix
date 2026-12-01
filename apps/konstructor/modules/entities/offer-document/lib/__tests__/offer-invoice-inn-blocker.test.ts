@@ -18,6 +18,7 @@ import {
     INVOICE_INN_REQUIRED_BLOCKER,
     selectInvoiceInnMissing,
     selectInvoiceInnProblem,
+    selectInvoiceInnProblemIgnoringPermission,
 } from '../invoice-inn.util';
 
 const INN = '7707083893';
@@ -108,6 +109,22 @@ describe('счёт требует ИНН клиента в текущем рек
         expect(offerGenerateBlocker(state, 'word')).toBeNull();
         expect(offerGenerateBlocker(withRequisite(withInvoice(pdfState()), INN), 'pdf')).toBeNull();
         expect(selectInvoiceInnMissing(state)).toBe(false);
+    });
+
+    it('счёт разрешили без ИНН: формирование открыто, шапка не подсвечивает, окно счёта видит проблему', () => {
+        const allowed = (state: RootState): RootState => ({
+            ...state,
+            offerDocument: offerDocumentReducer(state.offerDocument, offerDocumentActions.setInvoiceWithoutInn(true)),
+        });
+        const missing = allowed(withInvoice(wordState()));
+        expect(offerGenerateBlocker(missing, 'word')).toBeNull();
+        expect(offerGenerateBlocker(allowed(withInvoice(pdfState())), 'pdf')).toBeNull();
+        expect(selectInvoiceInnMissing(missing)).toBe(false);
+        expect(selectInvoiceInnProblemIgnoringPermission(missing)).toBe('missing');
+
+        const invalid = allowed(withRequisite(withInvoice(wordState()), '7707083894'));
+        expect(offerGenerateBlocker(invalid, 'word')).toBeNull();
+        expect(selectInvoiceInnProblemIgnoringPermission(invalid)).toBe('invalid');
     });
 
     it('КП без счёта ИНН не требует', () => {

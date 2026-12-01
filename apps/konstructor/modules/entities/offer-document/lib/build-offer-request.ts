@@ -15,7 +15,7 @@ import type { OfferLetterFields, OfferSalesFlowFields } from '../model/types';
 // прямой путь, мимо барреля: блокер читает только селектор ИНН
 import { selectCurrentRequisiteInn } from '../../client-inn/model/selectors';
 import { clientTypeBlocker, toOfferClientType } from './client-type.util';
-import { invoiceInnBlocker } from './invoice-inn.util';
+import { invoiceInnBlocker, selectInvoiceInnChecked } from './invoice-inn.util';
 import { offerLetterFields, selectOfferWithLetter } from './offer-letter';
 import { presentationBlocker } from './presentation-choice.util';
 import { selectInvoiceRequested, selectOfferRequestInvoice } from './select-invoice';
@@ -65,14 +65,14 @@ export const offerRequestBlocker = (state: RootState): string | null => offerBlo
  * Почему КП в заданном формате нельзя сформировать — подпись к кнопке
  * «Сформировать»; null — можно. К блокерам offerBlocker добавляются тип клиента
  * (он обязателен, по нему бэк подбирает шаблон счёта), ИНН в текущем реквизите,
- * когда просят счёт, и выбор презентации: на «Да» при нескольких презентациях
+ * когда просят счёт и не разрешили его без ИНН, и выбор презентации: на «Да» при нескольких презентациях
  * КП без выбора не уходит. Превью этими блокерами не закрывается: оно
  * собирается по offerBlocker.
  */
 export const offerGenerateBlocker = (state: RootState, format: OfferBlockerFormat): string | null =>
     offerBlocker(state, format) ??
     clientTypeBlocker(selectClientType(state)) ??
-    invoiceInnBlocker(selectInvoiceRequested(state), selectCurrentRequisiteInn(state)) ??
+    invoiceInnBlocker(selectInvoiceInnChecked(state), selectCurrentRequisiteInn(state)) ??
     presentationBlocker(state.offerDocument.presentation);
 
 /** Блокер формирования КП в Word (кнопка и thunk). */

@@ -9,6 +9,7 @@ import {
     saveOfferInvoiceField,
     selectHasComparisonSets,
     selectInvoiceInnProblem,
+    selectInvoiceInnProblemIgnoringPermission,
     selectInvoiceRequested,
     selectOfferInvoice,
     selectOfferInvoicePeek,
@@ -22,7 +23,8 @@ import {
  * в КП есть наборы для сравнения), «Оплатить счёт до» и номер. Дата и номер
  * видны, когда просят хоть один счёт, и по blur пишутся в сделку. Счёту нужен
  * верный ИНН клиента в текущем реквизите: пока его нет или он записан с
- * ошибкой, блок об этом говорит.
+ * ошибкой, блок об этом говорит. Менеджер может разрешить счёт без ИНН:
+ * блокер снимается, бэк печатает ИНН из «Кому», если он там есть.
  */
 export const useOfferInvoice = () => {
     const dispatch = useAppDispatch();
@@ -30,6 +32,8 @@ export const useOfferInvoice = () => {
     const withComparisonSets = useAppSelector(selectHasComparisonSets);
     const requested = useAppSelector(selectInvoiceRequested);
     const innProblem = useAppSelector(selectInvoiceInnProblem);
+    const rawInnProblem = useAppSelector(selectInvoiceInnProblemIgnoringPermission);
+    const withoutInn = useAppSelector(state => state.offerDocument.invoiceWithoutInn);
     const peek = useAppSelector(selectOfferInvoicePeek);
     const saveError = useAppSelector(selectOfferInvoiceSaveError);
 
@@ -43,6 +47,10 @@ export const useOfferInvoice = () => {
         detailsVisible: requested,
         // что не так с ИНН для счёта: строка со ссылкой на реквизиты
         innNotice: innProblem ? INVOICE_INN_NOTICE[innProblem] : null,
+        // галочка «без ИНН» видна, пока с ИНН проблема или разрешение уже стоит
+        canAllowWithoutInn: Boolean(rawInnProblem) || withoutInn,
+        withoutInn,
+        setWithoutInn: (value: boolean) => dispatch(offerDocumentActions.setInvoiceWithoutInn(value)),
         invoiceDate: invoice.invoiceDate,
         invoiceNumber: invoice.invoiceNumber,
         // пустой номер: подпись, что сейчас хранит нумератор (или что номер присвоит он)

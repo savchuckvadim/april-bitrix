@@ -46,6 +46,7 @@ export {
     isRequisitesBlocker,
     selectInvoiceInnMissing,
     selectInvoiceInnProblem,
+    selectInvoiceInnProblemIgnoringPermission,
     type InvoiceInnProblem,
 } from './lib/invoice-inn.util';
 export { initialRecipientInn, nextRecipientInn, type RecipientInnInput } from './lib/recipient-inn.util';

@@ -26,6 +26,8 @@ export interface OfferDocumentState {
     /** Падеж запрошен у бэка и ещё не пришёл */
     caseLoading: OfferRecipientCaseField[];
     invoice: OfferInvoiceForm;
+    /** Менеджер разрешил счёт без ИНН клиента в реквизитах: блокер ИНН снят */
+    invoiceWithoutInn: boolean;
     /** Что хранит нумератор счёта у выбранного поставщика (подсказка под номером) */
     invoicePeek: OfferInvoicePeek;
     /** Дата или номер счёта не записались в сделку; null — записалось или писать нечего */
@@ -49,6 +51,7 @@ const initialState: OfferDocumentState = {
     recipientInnManual: false,
     caseLoading: [],
     invoice: DEFAULT_INVOICE,
+    invoiceWithoutInn: false,
     invoicePeek: INITIAL_INVOICE_PEEK,
     invoiceSaveError: null,
     presentation: INITIAL_PRESENTATION,
@@ -66,6 +69,7 @@ export const offerDocumentSlice = createSlice({
             state.recipient = action.payload.recipient;
             state.recipientInnManual = false;
             state.invoice = { ...DEFAULT_INVOICE, ...action.payload.invoice };
+            state.invoiceWithoutInn = false;
             state.initialized = true;
             state.generate = initialGenerate;
         },
@@ -95,6 +99,9 @@ export const offerDocumentSlice = createSlice({
         },
         setInvoiceAnswer(state: OfferDocumentState, action: PayloadAction<{ answer: OfferInvoiceAnswer; value: boolean }>) {
             state.invoice[action.payload.answer] = action.payload.value;
+        },
+        setInvoiceWithoutInn(state: OfferDocumentState, action: PayloadAction<boolean>) {
+            state.invoiceWithoutInn = action.payload;
         },
         setInvoiceDate(state: OfferDocumentState, action: PayloadAction<string>) {
             state.invoice.invoiceDate = action.payload;

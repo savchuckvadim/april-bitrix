@@ -7,14 +7,18 @@ const toRuDate = (value: string): string | null => {
 export interface InvoiceSummaryInput {
     invoiceNumber: string;
     invoiceDate: string;
+    /** Счёт разрешён без ИНН клиента */
+    withoutInn?: boolean;
 }
 
 /**
  * Строка счёта в «Сборке», пока счёт просят: номер (или что его присвоит
  * нумератор) и срок оплаты (или что он не указан).
  */
-export const invoiceSummaryLine = ({ invoiceNumber, invoiceDate }: InvoiceSummaryInput): string => {
+export const invoiceSummaryLine = ({ invoiceNumber, invoiceDate, withoutInn }: InvoiceSummaryInput): string => {
     const number = invoiceNumber.trim() ? `№ ${invoiceNumber.trim()}` : 'номер присвоит нумератор';
     const date = toRuDate(invoiceDate);
-    return `${number} · ${date ? `оплатить до ${date}` : 'срок оплаты не указан'}`;
+    const parts = [number, date ? `оплатить до ${date}` : 'срок оплаты не указан'];
+    if (withoutInn) parts.push('без проверки ИНН');
+    return parts.join(' · ');
 };

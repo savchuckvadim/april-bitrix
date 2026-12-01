@@ -13,6 +13,7 @@ import { BuildSummary } from '@/modules/features/build-summary';
 import {
     InvoiceAside,
     OfferGenerateButton,
+    OfferPdfGenerateAction,
     RecipientFields,
 } from '@/modules/features/offer-form';
 import { ProviderSelect } from '@/modules/features/provider-select';
@@ -20,7 +21,6 @@ import { ZakupkiCard } from '@/modules/features/zakupki-offer';
 import {
     OFFER_DOCUMENT_FORMAT,
     OfferDocumentFormatSwitch,
-    OfferPdfGenerateButton,
     OfferPdfPreviewPanelLoadable,
     OfferPdfTemplateCard,
     OfferWordLetterCard,
@@ -43,7 +43,8 @@ export interface OfferDocumentScreenBodyProps {
  * PDF) и «К документам». Ниже вкладки «Настройка» (оформление: шаблон, стиль,
  * письмо с «Кому»), «Превью» — превью собирается при открытии вкладки — и
  * «3 КП для торгов», когда они включены. Справа — поставщик, «Сборка» со
- * свёрнутой сводкой, счётом и вопросом о презентации, и «Сформировать».
+ * свёрнутой сводкой и счётом, и «Сформировать» (у сделки с презентациями —
+ * через окно вопроса о презентации).
  */
 export const OfferDocumentScreenBody = ({
     zakupkiEnabled,
@@ -71,7 +72,7 @@ export const OfferDocumentScreenBody = ({
                             accent
                             footer={
                                 isPdf ? (
-                                    <OfferPdfGenerateButton />
+                                    <OfferPdfGenerateAction />
                                 ) : (
                                     <OfferGenerateButton />
                                 )

@@ -8,6 +8,12 @@ describe('invoiceSummaryLine', () => {
         );
     });
 
+    it('счёт без ИНН помечен', () => {
+        expect(invoiceSummaryLine({ invoiceNumber: '', invoiceDate: '2026-12-05', withoutInn: true })).toBe(
+            'номер присвоит нумератор · оплатить до 05.12.2026 · без проверки ИНН',
+        );
+    });
+
     it('пустой номер присвоит нумератор, пустой срок так и назван', () => {
         expect(invoiceSummaryLine({ invoiceNumber: '', invoiceDate: '' })).toBe(
             'номер присвоит нумератор · срок оплаты не указан',

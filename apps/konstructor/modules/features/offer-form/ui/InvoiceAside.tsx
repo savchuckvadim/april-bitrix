@@ -3,13 +3,12 @@
 import { Checkbox } from '@workspace/ui/components/checkbox';
 import { useInvoiceAside } from '../hooks/use-invoice-aside';
 import { InvoiceDetailsDialog } from './InvoiceDetailsDialog';
-import { PresentationQuestion } from './PresentationQuestion';
 
 /**
- * Счёт и презентация в «Сборке» над кнопкой «Сформировать»: «Сделать счёт»,
- * «Сделать счета для всех товаров» (при наборах для сравнения), строка счёта с
- * «изменить» и вопрос «Документы в продолжение презентации?». Срок оплаты и
- * номер — в окне, которое открывается само, когда ставят галочку счёта.
+ * Счёт в «Сборке» над кнопкой «Сформировать»: «Сделать счёт», «Сделать счета
+ * для всех товаров» (при наборах для сравнения) и строка счёта с «изменить».
+ * Срок оплаты и номер — в окне, которое открывается само, когда ставят
+ * галочку счёта. Вопрос о презентации задаёт окно при «Сформировать».
  * Чего не хватает ИНН, написано в окне и в плашке под кнопкой (BlockerNote).
  */
 export const InvoiceAside = () => {
@@ -38,7 +37,6 @@ export const InvoiceAside = () => {
                     </button>
                 </div>
             ) : null}
-            <PresentationQuestion />
             <InvoiceDetailsDialog invoice={invoice} />
         </div>
     );

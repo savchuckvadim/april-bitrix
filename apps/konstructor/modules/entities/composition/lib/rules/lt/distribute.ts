@@ -9,7 +9,7 @@ import {
     type RuleViolation,
 } from '../../../model/types';
 import { addUnique, remove } from '../../utils';
-import { describeLtPackets, ltPacketHint } from './packets';
+import { describeLtPackets, ltNonstandardFreeText, ltPacketHint, type LtPacketView } from './packets';
 import { ltFreeLimit, ltFreeWeight, ltServiceWeight } from './weights';
 
 /**
@@ -91,18 +91,32 @@ export const setLtSubtitle = (composition: Composition, code: string, subtitle: 
     return { ...composition, ltSubtitles: trimmed ? { ...rest, [code]: trimmed } : rest };
 };
 
-/** Подсветка: свободные бесплатные места и несобранный платный пакет. */
+/**
+ * Бесплатная часть: свободные места и пакет, которого нет в каталоге. Пакет
+ * бесплатной части ищется по её весу; не нашёлся (у «Офиса» с ЧекДок Премиум
+ * вес 6, пакеты 2/4/5/10) — в документах у неё не будет названия пакета, о
+ * чём менеджер узнаёт здесь. Формирование это не закрывает: бывают акции с
+ * нестандартными пакетами.
+ */
+const validateIncludedLt = (packet: LtPacketView, ctx: CompositionCtx): RuleViolation[] => [
+    ...(packet.limit && packet.weight < packet.limit
+        ? [
+              violation(
+                  'lt/free-under-limit',
+                  `В комплекте «${ctx.complect.title}» бесплатных Legal Tech ${packet.weight} из ${packet.limit}: можно добавить ещё`,
+                  'warning',
+              ),
+          ]
+        : []),
+    ...(packet.services.length && !packet.package
+        ? [violation('lt/free-nonstandard', ltNonstandardFreeText(packet, ctx), 'warning')]
+        : []),
+];
+
+/** Подсветка: бесплатная часть (свободные места, нестандартный вес) и несобранный платный пакет. */
 export const validateLt = (composition: Composition, ctx: CompositionCtx): RuleViolation[] =>
     describeLtPackets(composition, ctx).flatMap(packet => {
-        if (packet.kind === 'included' && packet.limit && packet.weight < packet.limit) {
-            return [
-                violation(
-                    'lt/free-under-limit',
-                    `В комплекте «${ctx.complect.title}» бесплатных Legal Tech ${packet.weight} из ${packet.limit}: можно добавить ещё`,
-                    'warning',
-                ),
-            ];
-        }
+        if (packet.kind === 'included') return validateIncludedLt(packet, ctx);
         if (packet.kind !== 'paid') return [];
         if (packet.status === 'incomplete') {
             return [violation('lt/invalid-packet-weight', `Платный Legal Tech. ${ltPacketHint(packet)}`, 'warning')];

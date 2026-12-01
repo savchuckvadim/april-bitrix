@@ -159,6 +159,18 @@ export const describeLtPackets = (composition: Composition, ctx: LtPacketsCtx): 
     ];
 };
 
+/**
+ * Бесплатная часть собрана нестандартно: пакета её веса в каталоге нет.
+ * Вес — тот, по которому ищется пакет: лимит комплекта, а без него набранный.
+ */
+export const ltNonstandardFreeText = (packet: LtPacketView, ctx: Pick<LtPacketsCtx, 'catalog' | 'complect'>): string => {
+    const weight = packet.limit || packet.weight;
+    const weights = [...new Set(ctx.catalog.services.ltPackages.map(pkg => pkg.weight))].sort((a, b) => a - b);
+    const known = weights.length ? ` (есть ${weights.join(', ')})` : '';
+    const complect = ctx.complect ? ` в комплекте «${ctx.complect.title}»` : '';
+    return `Бесплатный Legal Tech${complect} собран нестандартно: вес ${weight}, пакета такого веса в каталоге нет${known}. В документах у бесплатной части не будет названия пакета, проверьте состав`;
+};
+
 /** Что поправить в несобранном пакете: называет ближайшие пакеты по весу. */
 export const ltPacketHint = (packet: LtPacketView): string => {
     const { lower, upper, weight } = packet;

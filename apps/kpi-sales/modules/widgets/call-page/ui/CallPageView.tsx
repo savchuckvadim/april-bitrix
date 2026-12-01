@@ -1,7 +1,10 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { CallPageDto } from '@/modules/entities/call-page';
+import { resolveCallView } from '@/modules/entities/call-view';
+import { scoreStripCells } from '../lib/call-page-cards';
+import { shapeCallPage } from '../lib/call-page-shape';
 import { useCallPageSelection } from '../model/use-call-page-selection';
 import { CallFactsCard } from './CallFactsCard';
 import { CallMethodologyCard } from './CallMethodologyCard';
@@ -29,6 +32,11 @@ interface CallPageViewProps {
  * разделы, возражения, методика), справа — запись и расшифровка с
  * подсветкой мест разбора. На узком экране колонки идут друг за другом.
  * Слоты — для личной страницы руководителя и подсказки публичной.
+ *
+ * Вид разбора портала (`data.view`) скрывает оценки, общий разбор,
+ * рекомендации и числа сводки методики: скрытое не рисуется, опустевшие
+ * карточки тоже. Раскладка «от цели» пока рисуется как полная — значение
+ * только переносится в разметку (`data-call-view-mode`).
  */
 export const CallPageView = ({
     data,
@@ -37,38 +45,43 @@ export const CallPageView = ({
     belowHeader,
     leftTop,
 }: CallPageViewProps) => {
-    const state = useCallPageSelection(data);
+    const view = useMemo(() => resolveCallView(data.view), [data.view]);
+    const page = useMemo(() => shapeCallPage(data, view), [data, view]);
+    const state = useCallPageSelection(page);
 
     return (
-        <div className="mx-auto max-w-[96rem] space-y-4 px-4 py-6">
+        <div
+            className="mx-auto max-w-[96rem] space-y-4 px-4 py-6"
+            data-call-view-mode={view.mode}
+        >
             {topBar}
-            <CallPageHeader call={data.call} score={data.score} />
+            <CallPageHeader call={page.call} score={page.score} showScore={!view.hideScores} />
             {belowHeader}
-            <CallScoreStrip score={data.score.score} sections={data.sections} />
+            <CallScoreStrip cells={scoreStripCells(page, view)} />
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,36rem)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,42rem)]">
                 <div className="space-y-4">
                     {leftTop}
-                    <CallSummaryCard data={data} />
+                    <CallSummaryCard data={page} hideScores={view.hideScores} />
                     <CallFactsCard
-                        facts={data.facts}
+                        facts={page.facts}
                         onOpenHighlight={state.openHighlightById}
                     />
                     <CallObjectionsCard
-                        objections={data.objections}
+                        objections={page.objections}
                         onOpenHighlight={state.openHighlightById}
                     />
                     <CallSectionsCard
-                        sections={data.sections}
+                        sections={page.sections}
                         onOpenHighlight={state.openHighlightById}
                     />
                     <CallMethodologyCard
-                        methodology={data.methodology}
+                        methodology={page.methodology}
                         onOpenHighlight={state.openHighlightById}
                     />
                 </div>
                 <aside className="lg:sticky lg:top-4 lg:self-start">
                     <CallTranscriptCard
-                        data={data}
+                        data={page}
                         audioSrc={audioSrc}
                         state={state}
                     />

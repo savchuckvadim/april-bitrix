@@ -4,15 +4,13 @@ import { ToneBadge } from '@workspace/april-ui/badges';
 import { cn } from '@workspace/ui/lib/utils';
 import {
     formatScore,
-    scoreCells,
     scoreTone,
     type CallPageScoreCell,
-    type CallPageSectionDto,
 } from '@/modules/entities/call-page';
 
 interface CallScoreStripProps {
-    score: number | null;
-    sections: CallPageSectionDto[];
+    /** Разделы со своей оценкой (scoreStripCells); пусто — сводки нет. */
+    cells: CallPageScoreCell[];
 }
 
 const CELL =
@@ -37,12 +35,10 @@ const CellContent = ({ cell }: { cell: CallPageScoreCell }) => (
 /**
  * Сводка оценок разделов под шапкой одной сеткой (от 1 до 10). Нажатие на
  * раздел прокручивает к нему ниже. Оценка звонка — крупно в шапке, здесь
- * не повторяется (решение владельца 17.11.2026).
+ * не повторяется (решение владельца 17.11.2026). Оценки скрыты видом
+ * разбора портала — ячеек нет, сводки нет.
  */
-export const CallScoreStrip = ({ score, sections }: CallScoreStripProps) => {
-    const cells = scoreCells(score, sections).filter(
-        cell => cell.anchorId !== null,
-    );
+export const CallScoreStrip = ({ cells }: CallScoreStripProps) => {
     if (cells.length === 0) return null;
     return (
         <nav

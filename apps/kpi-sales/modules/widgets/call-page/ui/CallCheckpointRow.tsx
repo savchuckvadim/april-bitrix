@@ -1,9 +1,9 @@
 'use client';
 
 import { ToneBadge } from '@workspace/april-ui/badges';
-import type { StatusTone } from '@workspace/april-ui/tones';
 import { cn } from '@workspace/ui/lib/utils';
 import type { CallPageCheckpointDto } from '@/modules/entities/call-page';
+import { checkpointBadge } from '../lib/call-page-cards';
 import { checkpointReviewTarget } from '../lib/call-review-targets';
 import {
     CALL_REVIEW_MARKED_CLASS,
@@ -17,14 +17,9 @@ interface CallCheckpointRowProps {
     onOpenHighlight: (id: string | null) => void;
 }
 
-const STATUS_TONE: Record<CallPageCheckpointDto['status'], StatusTone> = {
-    done: 'success',
-    missed: 'destructive',
-    not_applicable: 'muted',
-};
-
 /**
- * Пункт методики: статус, название, цитата. В режиме руководителя —
+ * Пункт методики: статус, название, цитата. Цвет статуса — по окраске с
+ * сервера, а без неё — по статусу (checkpointBadge). В режиме руководителя —
  * «Не так»; отмеченный пункт подсвечен.
  */
 export const CallCheckpointRow = ({
@@ -33,17 +28,16 @@ export const CallCheckpointRow = ({
 }: CallCheckpointRowProps) => {
     const target = checkpointReviewTarget(checkpoint);
     const marked = useCallReviewMarked(target);
+    const badge = checkpointBadge(checkpoint);
 
     return (
         <li className={cn('space-y-1', marked && CALL_REVIEW_MARKED_CLASS)}>
             <div className="flex flex-wrap items-center gap-2">
-                <ToneBadge
-                    size="sm"
-                    variant="soft"
-                    tone={STATUS_TONE[checkpoint.status]}
-                >
-                    {checkpoint.statusTitle}
-                </ToneBadge>
+                {badge.title && (
+                    <ToneBadge size="sm" variant="soft" tone={badge.tone}>
+                        {badge.title}
+                    </ToneBadge>
+                )}
                 <span>{checkpoint.title}</span>
                 {checkpoint.mandatory && (
                     <span className="text-xs text-muted-foreground">

@@ -7,3 +7,4 @@ export * from './lib/call-page-conversation';
 export * from './lib/call-page-conversation.texts';
 export * from './lib/call-page-conversation-view';
 export * from './lib/call-page-audio';
+export * from './lib/call-page-api';

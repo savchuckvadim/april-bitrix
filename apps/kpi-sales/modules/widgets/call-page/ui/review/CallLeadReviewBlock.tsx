@@ -19,17 +19,25 @@ const T = CALL_REVIEW_TEXT;
 
 interface CallLeadReviewBlockProps {
     review: CallLeadReviewState;
-    /** Оценка AI звонка 1–10 — в вопросе «Согласны ли». */
+    /** Оценка AI звонка 1–10 — в вопросе «Согласны ли»; null — без числа. */
     aiScore: number | null;
+    /** Оценки скрыты видом разбора портала — без своей оценки 1–10. */
+    hideScores: boolean;
 }
 
 /**
  * «Оценка руководителя» вверху левой колонки: согласен ли с оценкой AI,
  * своя оценка 1–10, большой комментарий, отмеченные «не так» пункты,
  * «Сохранить»; ниже — отзывы коллег. Без права на отзыв — только строка
- * «Оставить отзыв может руководитель этого сотрудника».
+ * «Оставить отзыв может руководитель этого сотрудника». Оценки скрыты видом
+ * разбора — своей оценки нет (прежнюю сервер сохраняет сам), у коллег оценки
+ * не приходят.
  */
-export const CallLeadReviewBlock = ({ review, aiScore }: CallLeadReviewBlockProps) => {
+export const CallLeadReviewBlock = ({
+    review,
+    aiScore,
+    hideScores,
+}: CallLeadReviewBlockProps) => {
     const { view, draft, edit, save, submit, changed } = review;
     if (!view.viewer.canReview) return <CallLeadNotice text={T.noRight} />;
 
@@ -52,10 +60,12 @@ export const CallLeadReviewBlock = ({ review, aiScore }: CallLeadReviewBlockProp
                     value={draft.agree}
                     onChange={agree => edit({ type: 'agree', agree })}
                 />
-                <CallReviewScorePicker
-                    value={draft.leaderScore}
-                    onChange={score => edit({ type: 'score', score })}
-                />
+                {!hideScores && (
+                    <CallReviewScorePicker
+                        value={draft.leaderScore}
+                        onChange={score => edit({ type: 'score', score })}
+                    />
+                )}
                 <CallReviewCommentField
                     value={draft.comment}
                     onChange={comment => edit({ type: 'comment', comment })}

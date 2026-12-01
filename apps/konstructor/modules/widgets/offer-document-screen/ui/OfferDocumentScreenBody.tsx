@@ -11,7 +11,7 @@ import {
 } from '@workspace/ui/components/tabs';
 import { BuildSummary } from '@/modules/features/build-summary';
 import {
-    InvoiceOptions,
+    InvoiceAside,
     OfferGenerateButton,
     RecipientFields,
 } from '@/modules/features/offer-form';
@@ -40,10 +40,10 @@ export interface OfferDocumentScreenBodyProps {
 
 /**
  * Экран КП: на месте заголовка — как собрать КП (Word-шаблон или встроенный
- * PDF) и «К документам». Под ним счёт (виден на всех вкладках), ниже вкладки
- * «Настройка» (оформление: шаблон, стиль, письмо с «Кому»), «Превью» — превью
- * собирается при открытии вкладки — и «3 КП для торгов», когда они включены.
- * Справа — поставщик, свёрнутая сводка сборки и «Сформировать».
+ * PDF) и «К документам». Ниже вкладки «Настройка» (оформление: шаблон, стиль,
+ * письмо с «Кому»), «Превью» — превью собирается при открытии вкладки — и
+ * «3 КП для торгов», когда они включены. Справа — поставщик, «Сборка» со
+ * свёрнутой сводкой, счётом и вопросом о презентации, и «Сформировать».
  */
 export const OfferDocumentScreenBody = ({
     zakupkiEnabled,
@@ -78,13 +78,12 @@ export const OfferDocumentScreenBody = ({
                             }
                         >
                             <BuildSummary collapsible />
+                            <InvoiceAside />
                         </SectionCard>
                     </>
                 }
             >
                 <div className="flex flex-col gap-4">
-                    {/* счёт важнее оформления: сразу под шапкой, на всех вкладках */}
-                    <InvoiceOptions />
                     <Tabs
                         value={tabs.tab}
                         onValueChange={tabs.select}

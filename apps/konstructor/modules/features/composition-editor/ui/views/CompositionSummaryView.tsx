@@ -12,7 +12,7 @@ export const CompositionSummaryView = ({ editor }: CompositionViewProps) => (
             <CompositionSummaryRow
                 key={section.code}
                 section={section}
-                extra={section.kind === 'lt' ? <LtPacketsStrip packets={editor.ltPackets} /> : null}
+                extra={section.kind === 'lt' ? <LtPacketsStrip lines={editor.ltLines} /> : null}
                 itemProps={item => compositionItemProps(editor, section.kind, item)}
             />
         ))}

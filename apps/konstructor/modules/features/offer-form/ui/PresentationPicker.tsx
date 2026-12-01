@@ -1,7 +1,7 @@
 'use client';
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@workspace/ui/components/select';
-import type { PresentationOption } from '../hooks/use-offer-presentation';
+import type { PresentationOption } from '../lib/presentation-view.util';
 
 export interface PresentationPickerProps {
     /** Презентации сделки: название и дата */

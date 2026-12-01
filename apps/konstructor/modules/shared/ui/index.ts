@@ -7,5 +7,6 @@ export { Info } from './Info/Info';
 export { RequisitesLink } from './RequisitesLink/RequisitesLink';
 export { BlockerNote } from './BlockerNote/BlockerNote';
 export { BlockedHint } from './BlockedHint/BlockedHint';
+export { AutoHint } from './AutoHint/AutoHint';
 
 export * from './Preloader';

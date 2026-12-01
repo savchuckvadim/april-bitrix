@@ -5,7 +5,6 @@ import {
     isPresentationQuestionVisible,
     presentationBlocker,
     presentationRequestFields,
-    presentationSummary,
     selectedPresentation,
 } from '../presentation-choice.util';
 import { ONE_PRESENTATION, TWO_PRESENTATIONS } from '../__fixtures__/presentation-state';
@@ -38,7 +37,6 @@ describe('ответ «Нет» (по умолчанию)', () => {
             expect(selectedPresentation(presentation)).toBeNull();
             expect(presentationBlocker(presentation)).toBeNull();
             expect(presentationRequestFields(presentation)).toEqual({});
-            expect(presentationSummary(presentation)).toBeNull();
         }
     });
 
@@ -58,10 +56,6 @@ describe('«Да» и одна презентация', () => {
 
     it('в запрос идёт её dealId', () => {
         expect(presentationRequestFields(presentation)).toEqual({ presentation: { dealId: 601 } });
-    });
-
-    it('в сводке её название', () => {
-        expect(presentationSummary(presentation)).toEqual({ title: 'Презентация «Гарант»' });
     });
 });
 
@@ -83,15 +77,10 @@ describe('«Да» и несколько презентаций', () => {
         expect(fields).not.toHaveProperty('presentation');
     });
 
-    it('в сводке «Да» без выбора помечено пустым названием', () => {
-        expect(presentationSummary(stateOf({ items: TWO_PRESENTATIONS, answer: true }))).toEqual({ title: null });
-    });
-
     it('после выбора блокера нет, в запрос идёт dealId выбранной', () => {
         const presentation = stateOf({ items: TWO_PRESENTATIONS, answer: true, dealId: 601 });
         expect(presentationBlocker(presentation)).toBeNull();
         expect(presentationRequestFields(presentation)).toEqual({ presentation: { dealId: 601 } });
-        expect(presentationSummary(presentation)).toEqual({ title: 'Презентация «Бухгалтер»' });
     });
 
     it('выбор, которого нет в списке, выбором не считается', () => {
@@ -107,6 +96,5 @@ describe('«Да» без презентаций', () => {
         const presentation = stateOf({ items: [], answer: true });
         expect(presentationBlocker(presentation)).toBeNull();
         expect(presentationRequestFields(presentation)).toEqual({});
-        expect(presentationSummary(presentation)).toBeNull();
     });
 });

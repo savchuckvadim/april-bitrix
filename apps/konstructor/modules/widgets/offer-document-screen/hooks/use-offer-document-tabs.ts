@@ -3,10 +3,15 @@
 import { useState } from 'react';
 import { useWordTemplatePdfPreview } from '@/modules/entities/offer-template-word';
 
-export type OfferDocumentTab = 'setup' | 'preview';
+export type OfferDocumentTab = 'setup' | 'preview' | 'zakupki';
+
+const TABS: readonly OfferDocumentTab[] = ['setup', 'preview', 'zakupki'];
+
+const toTab = (value: string): OfferDocumentTab => TABS.find(tab => tab === value) ?? 'setup';
 
 /**
- * Вкладки экрана КП: «Настройка» и «Превью». Открыли «Превью» по
+ * Вкладки экрана КП: «Настройка», «Превью» и «3 КП для торгов» (когда они
+ * включены на портале). Открыли «Превью» по
  * Word-шаблону, а его ещё нет или он устарел после правок — собираем сразу,
  * без отдельной кнопки. PDF из встроенного шаблона пересобирается сам.
  */
@@ -21,7 +26,7 @@ export const useOfferDocumentTabs = (isPdf: boolean) => {
         /** Превью Word ещё не собрано или устарело — метка на вкладке */
         previewStale: stale && !busy,
         select: (next: string) => {
-            const value: OfferDocumentTab = next === 'preview' ? 'preview' : 'setup';
+            const value = toTab(next);
             setTab(value);
             if (value === 'preview' && stale && !busy) preview.refreshPdfPreview();
         },

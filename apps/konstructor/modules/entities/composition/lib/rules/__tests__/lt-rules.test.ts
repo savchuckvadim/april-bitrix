@@ -3,7 +3,7 @@ import liveInit from '../../../../catalog/lib/__fixtures__/init-v2.live.json';
 import { catalogFromInitV2, type InitV2Data } from '../../../../catalog';
 import { defaultComposition, type Composition, type CompositionCtx } from '../../../model/types';
 import { applyAction } from '../../apply';
-import { describeLtPackets, ltFreeLimit, ltPacketHint } from '../lt';
+import { describeLtPackets, ltFreeLimit, ltPacketHint, validateLt } from '../lt';
 
 /**
  * Legal Tech на срезе настоящего init: на фикстуре oldinit сервисы и веса были,
@@ -223,5 +223,40 @@ describe('LT: пакет веса 4 и подсказки', () => {
         const eleven = catalog.services.lt.filter(item => item.weight === 1).slice(0, 11).map(item => item.code);
         const packet = describeLtPackets(start('maximum', { ltInPacket: eleven }), ctx('maximum'))[0]!;
         expect(ltPacketHint(packet)).toContain('вынесите часть в доп. пакет');
+    });
+});
+
+describe('LT: бесплатная часть без пакета своего веса', () => {
+    // «Офис» как на gsr (сделка 219603): вместо ЧекДок — ЧекДок Премиум весом 2, бесплатный вес 6
+    const office = catalog.complects.byCode.office!;
+    const officeWithPremium = {
+        ...office,
+        defaults: {
+            ...office.defaults,
+            lt: office.defaults.lt.map(code => (code === 'ltcheckdoc' ? 'ltcheckdocprem' : code)),
+        },
+    };
+    const premiumCtx: CompositionCtx = { complect: officeWithPremium, catalog };
+    const composition = defaultComposition(officeWithPremium);
+
+    it('вес 6 не совпадает ни с одним пакетом: предупреждение, формирование не закрыто', () => {
+        expect(ltFreeLimit(officeWithPremium, catalog)).toBe(6);
+        const [included] = describeLtPackets(composition, { ...premiumCtx, complect: officeWithPremium });
+        expect(included?.package).toBeNull();
+
+        const violations = validateLt(composition, premiumCtx);
+        const nonstandard = violations.find(item => item.code === 'lt/free-nonstandard');
+        expect(nonstandard?.level).toBe('warning');
+        expect(nonstandard?.message).toContain('собран нестандартно: вес 6, пакета такого веса в каталоге нет');
+        expect(nonstandard?.message).toContain('(есть 2, 4, 5, 10)');
+    });
+
+    it('стандартный «Офис» (вес 5, Средний пакет) не предупреждает', () => {
+        expect(codes(validateLt(start('office'), ctx('office')))).not.toContain('lt/free-nonstandard');
+    });
+
+    it('пустая бесплатная часть не предупреждает о пакете', () => {
+        const empty = { ...composition, lt: [] };
+        expect(codes(validateLt(empty, premiumCtx))).not.toContain('lt/free-nonstandard');
     });
 });

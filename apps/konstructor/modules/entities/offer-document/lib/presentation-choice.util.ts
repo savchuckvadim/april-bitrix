@@ -44,15 +44,3 @@ export const presentationRequestFields = (
     const selected = selectedPresentation(presentation);
     return selected ? { presentation: { dealId: selected.id } } : {};
 };
-
-/** Строка «Презентация» в сводке «Сборки»: что известно о ответе. */
-export interface PresentationSummaryInput {
-    /** Название выбранной презентации; null — ответили «Да», презентацию ещё не выбрали */
-    title: string | null;
-}
-
-/** Сводка по ответу: null — ответ «Нет» или вопроса нет (строки в сводке не будет). */
-export const presentationSummary = (
-    presentation: Pick<OfferPresentationState, 'items' | 'answer' | 'dealId'>,
-): PresentationSummaryInput | null =>
-    isPresentationAnswered(presentation) ? { title: selectedPresentation(presentation)?.title ?? null } : null;

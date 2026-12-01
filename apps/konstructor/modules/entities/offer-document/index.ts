@@ -46,6 +46,7 @@ export {
     isRequisitesBlocker,
     selectInvoiceInnMissing,
     selectInvoiceInnProblem,
+    selectInvoiceInnProblemIgnoringPermission,
     type InvoiceInnProblem,
 } from './lib/invoice-inn.util';
 export { initialRecipientInn, nextRecipientInn, type RecipientInnInput } from './lib/recipient-inn.util';
@@ -58,9 +59,7 @@ export {
     isPresentationQuestionVisible,
     presentationBlocker,
     presentationRequestFields,
-    presentationSummary,
     selectedPresentation,
-    type PresentationSummaryInput,
 } from './lib/presentation-choice.util';
 export { formatPresentationDate, presentationLabel } from './lib/presentation-deals.util';
 export { resolveInvoiceDefaults, resolveRecipientDefaults, toInputDate } from './lib/document-defaults.util';

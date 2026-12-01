@@ -5,13 +5,14 @@ import { LETTER_CARD_DESCRIPTION, LETTER_OFF_DESCRIPTION } from '../../../lib/of
 import { useOfferPdfDocument } from '../../../model/OfferPdfDocumentContext';
 
 /**
- * Карточка письма: открыта, когда в ней уже есть текст; письмо выключено —
- * карточка свёрнута и не раскрывается, пока его не включат.
+ * Карточка письма: открыта, пока письмо включено (в ней «Кому»), менеджер
+ * может свернуть её сам; письмо выключено — карточка свёрнута и не
+ * раскрывается, пока его не включат.
  */
 export const useLetterCard = () => {
     const { letter, setLetter, settings } = useOfferPdfDocument();
     const { withLetter } = settings;
-    const [userOpen, setUserOpen] = useState(Boolean(letter.appeal || letter.text));
+    const [userOpen, setUserOpen] = useState(true);
 
     const setOpen = useCallback(
         (next: boolean) => {

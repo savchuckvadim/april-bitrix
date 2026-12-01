@@ -8,13 +8,22 @@ import { DocumentLinks } from '@/modules/shared/ui/DocumentLinks/DocumentLinks';
 import { isRequisitesBlocker } from '../../offer-document';
 import { useOfferPdfDocument } from '../model/OfferPdfDocumentContext';
 
+export interface OfferPdfGenerateButtonProps {
+    /**
+     * Что делает кнопка: по умолчанию сразу формирует. Фича может поставить
+     * перед формированием свой шаг (окно вопроса о презентации) и запустить
+     * `runGenerate` сама.
+     */
+    onGenerate?: () => void;
+}
+
 /**
  * «Сформировать PDF»: причина блокировки (в том числе обязательный тип
  * клиента и ИНН для счёта — со ссылкой на реквизиты) в подсказке кнопки и
  * плашкой под ней, результат — предупреждения бэка и ссылки на все файлы КП и
  * счетов.
  */
-export const OfferPdfGenerateButton = () => {
+export const OfferPdfGenerateButton = ({ onGenerate }: OfferPdfGenerateButtonProps) => {
     const { generateBlocker, generate, outcome, runGenerate } = useOfferPdfDocument();
     const isGenerating = generate.status === 'generating';
     const needsRequisites = isRequisitesBlocker(generateBlocker);
@@ -24,7 +33,7 @@ export const OfferPdfGenerateButton = () => {
             <BlockedHint reason={generateBlocker} needsRequisites={needsRequisites}>
                 <Button
                     className="w-full"
-                    onClick={() => void runGenerate()}
+                    onClick={onGenerate ?? (() => void runGenerate())}
                     disabled={Boolean(generateBlocker) || isGenerating}
                 >
                     {generate.status === 'done' ? <Check className="h-4 w-4" /> : <FileText className="h-4 w-4" />}

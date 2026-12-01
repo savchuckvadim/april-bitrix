@@ -147,13 +147,25 @@ describe('ИНН в «Кому» идёт за текущим ИНН клиен�
         expect(recipientInn(store)).toBe(INN_TYPED);
     });
 
-    it('у реквизита есть ИНН: правка поля «Кому» мимо реквизитов не держится', () => {
+    it('у реквизита есть ИНН: менеджер может заменить его в «Кому», замена держится', () => {
         const store = makeStore();
         openOfferScreen(store, INN_ORG);
 
         store.dispatch(offerDocumentActions.setRecipientField({ field: 'inn', value: INN_TYPED }));
+        store.dispatch(offerDocumentActions.setRecipientField({ field: 'companyName', value: 'Иванов И. И.' }));
 
-        expect(recipientInn(store)).toBe(INN_ORG);
+        expect(recipientInn(store)).toBe(INN_TYPED);
+    });
+
+    it('после замены выбрали другой реквизит: в «Кому» снова ИНН реквизита', () => {
+        const store = makeStore();
+        openOfferScreen(store, INN_ORG);
+        store.dispatch(offerDocumentActions.setRecipientField({ field: 'inn', value: INN_TYPED }));
+
+        store.dispatch(bxrqActions.setCurrentItem({ item: ORG_NEW }));
+
+        expect(recipientInn(store)).toBe(INN_NEW);
+        expect(store.getState().offerDocument.recipientInnManual).toBe(false);
     });
 
     it('вернули тип с реквизитами: в «Кому» снова ИНН его реквизита', () => {

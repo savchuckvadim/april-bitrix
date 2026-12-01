@@ -17,8 +17,10 @@ export const selectOfferVariantsPayload = createSelector(
 /**
  * Участники отчёта о поставке и заявки поставки: те же варианты, что идут в
  * договор и товары сделки, по режиму сделки (selectModeVariantsInput).
+ * Документы внутренние: бесплатный LT без пакета своего веса идёт в `lt`
+ * участника с пометкой «собран нестандартно».
  */
 export const selectModeVariantsPayload = createSelector(
     [selectModeVariantsInput],
-    (input): VariantsPayload => buildVariantsPayload(input),
+    (input): VariantsPayload => buildVariantsPayload({ ...input, ltAudience: 'internal' }),
 );

@@ -47,8 +47,20 @@ export const invoiceInnBlocker = (
     return problem ? BLOCKER_OF[problem] : null;
 };
 
-/** Что не так с ИНН для счёта в текущем состоянии; null — всё в порядке или счёт не просят. */
+/**
+ * Нужен ли счёту ИНН из реквизитов: счёт просят, и менеджер не разрешил
+ * сделать его без ИНН (галочка в окне счёта; бэк тогда печатает ИНН из «Кому»,
+ * если он там есть).
+ */
+export const selectInvoiceInnChecked = (state: RootState): boolean =>
+    selectInvoiceRequested(state) && !state.offerDocument.invoiceWithoutInn;
+
+/** Что не так с ИНН для счёта в текущем состоянии; null — всё в порядке, счёт не просят или разрешён без ИНН. */
 export const selectInvoiceInnProblem = (state: RootState): InvoiceInnProblem | null =>
+    invoiceInnProblem(selectInvoiceInnChecked(state), selectCurrentRequisiteInn(state));
+
+/** Что не так с ИНН для счёта, не глядя на разрешение «без ИНН»: по нему окно счёта предлагает галочку. */
+export const selectInvoiceInnProblemIgnoringPermission = (state: RootState): InvoiceInnProblem | null =>
     invoiceInnProblem(selectInvoiceRequested(state), selectCurrentRequisiteInn(state));
 
 /** Счёт просят, а ИНН в текущем реквизите нет: шапка это подсвечивает. */

@@ -32,7 +32,7 @@ export const SupplyReportAside = () => (
             </div>
         }
     >
-        <BuildSummary />
+        <BuildSummary collapsible />
         <SupplyReadinessList />
     </SectionCard>
 );

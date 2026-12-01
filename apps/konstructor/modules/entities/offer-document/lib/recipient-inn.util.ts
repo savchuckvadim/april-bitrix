@@ -10,19 +10,28 @@ export interface RecipientInnInput {
     currentInn: string | null;
     /** Текущий ИНН клиента до действия. */
     previousInn: string | null;
+    /** ИНН текущего реквизита до действия; нет — null. */
+    previousRequisiteInn?: string | null;
+    /** Менеджер заменил ИНН в «Кому» сам. */
+    manual?: boolean;
 }
 
 /**
  * Каким должен стать ИНН в «Кому» после действия; null — менять нечего.
  *
- * ИНН текущего реквизита ведёт всегда: в КП и счёт уходит он. Реквизита с ИНН
- * нет — поле идёт за текущим ИНН клиента, пока тот меняется; то, что менеджер
- * ввёл сам, остаётся. Текущего ИНН не стало (сменили тип клиента на тот, где
- * реквизитов нет) — поле очищается, если показывало именно его.
+ * ИНН текущего реквизита ведёт: поле берёт его. Менеджер заменил ИНН сам —
+ * замена держится, пока реквизит тот же; выбрали или сохранили реквизит с
+ * другим ИНН — поле снова берёт ИНН реквизита. Реквизита с ИНН нет — поле идёт
+ * за текущим ИНН клиента, пока тот меняется; то, что менеджер ввёл сам,
+ * остаётся. Текущего ИНН не стало (сменили тип клиента на тот, где реквизитов
+ * нет) — поле очищается, если показывало именно его.
  */
 export const nextRecipientInn = (input: RecipientInnInput): string | null => {
     const { recipientInn, requisiteInn } = input;
-    if (requisiteInn) return recipientInn === requisiteInn ? null : requisiteInn;
+    if (requisiteInn) {
+        if (input.manual && requisiteInn === (input.previousRequisiteInn ?? null)) return null;
+        return recipientInn === requisiteInn ? null : requisiteInn;
+    }
     const current = input.currentInn ?? '';
     const previous = input.previousInn ?? '';
     if (current === previous) return null;

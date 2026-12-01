@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { BlurCommitInput, BlurCommitTextarea } from '@workspace/april-ui/fields';
 import { SectionCard } from '@workspace/april-ui/surfaces';
 import { Label } from '@workspace/ui/components/label';
@@ -7,12 +8,17 @@ import { LETTER_CARD_TITLE } from '../../lib/offer-letter-texts';
 import { useLetterCard } from './hooks/use-letter-card';
 import { OfferLetterToggle } from './OfferLetterToggle';
 
+export interface OfferPdfLetterCardProps {
+    /** «Кому»: стоит первым в карточке; письмо выключено — карточка свёрнута, этих частей в КП нет */
+    recipient?: ReactNode;
+}
+
 /**
- * Сопроводительное письмо; пустые поля заполнит шаблон. Переключатель в шапке
- * отключает письмо совсем: карточка сворачивается, письма и подписи под ним
- * в КП нет.
+ * Сопроводительное письмо: «Кому», обращение и текст; пустые поля заполнит
+ * шаблон. Переключатель в шапке отключает письмо совсем: карточка
+ * сворачивается, письма, получателя и подписи под письмом в КП нет.
  */
-export const OfferPdfLetterCard = () => {
+export const OfferPdfLetterCard = ({ recipient }: OfferPdfLetterCardProps) => {
     const { letter, setLetter, description, open, setOpen } = useLetterCard();
     return (
         <SectionCard
@@ -26,6 +32,7 @@ export const OfferPdfLetterCard = () => {
             actions={<OfferLetterToggle />}
         >
             <div className="flex flex-col gap-3">
+                {recipient}
                 <div className="flex flex-col gap-1.5">
                     <Label htmlFor="offer-pdf-appeal">Обращение</Label>
                     <BlurCommitInput

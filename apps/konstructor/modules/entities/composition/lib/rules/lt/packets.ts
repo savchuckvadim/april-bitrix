@@ -159,6 +159,33 @@ export const describeLtPackets = (composition: Composition, ctx: LtPacketsCtx): 
     ];
 };
 
+/** Вес, по которому ищется пакет бесплатной части: лимит комплекта, а без него набранный. */
+const includedLookupWeight = (packet: LtPacketView): number => packet.limit || packet.weight;
+
+/** Бесплатная часть с сервисами, для которой пакета её веса в каталоге нет. */
+export const isLtFreeNonstandard = (packet: LtPacketView): boolean =>
+    packet.kind === 'included' && packet.services.length > 0 && !packet.package;
+
+/** Бесплатная часть собрана нестандартно: пакета её веса в каталоге нет. */
+export const ltNonstandardFreeText = (packet: LtPacketView, ctx: Pick<LtPacketsCtx, 'catalog' | 'complect'>): string => {
+    const weights = [...new Set(ctx.catalog.services.ltPackages.map(pkg => pkg.weight))].sort((a, b) => a - b);
+    const known = weights.length ? ` (есть ${weights.join(', ')})` : '';
+    const complect = ctx.complect ? ` в комплекте «${ctx.complect.title}»` : '';
+    return (
+        `Бесплатный Legal Tech${complect} собран нестандартно: вес ${includedLookupWeight(packet)}, ` +
+        `пакета такого веса в каталоге нет${known}. В договоре бесплатная часть пойдёт без названия пакета, ` +
+        'в отчёте о поставке и заявке — с пометкой «собран нестандартно». Проверьте состав'
+    );
+};
+
+/**
+ * Название такой бесплатной части во внутренних документах (отчёт о поставке,
+ * заявка поставки). Та же пометка, что ставит бэк в init-form легаси-фронта
+ * (`nonstandardFreeLtTitle`): «Бесплатный LT собран нестандартно (вес 6, …)».
+ */
+export const ltNonstandardFreeTitle = (packet: LtPacketView): string =>
+    `собран нестандартно (вес ${includedLookupWeight(packet)}, пакета такого веса нет)`;
+
 /** Что поправить в несобранном пакете: называет ближайшие пакеты по весу. */
 export const ltPacketHint = (packet: LtPacketView): string => {
     const { lower, upper, weight } = packet;

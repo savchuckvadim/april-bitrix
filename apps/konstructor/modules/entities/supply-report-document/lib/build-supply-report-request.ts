@@ -4,6 +4,7 @@ import { resolveSupply, selectCatalog } from '../../catalog';
 import { selectVariantStagesLoading } from '../../complect-variant';
 import {
     SUPPLY_REPORT_DEAL_FIELDS,
+    buildContractLt,
     buildDocRegions,
     contractRequestBlocker,
     emptyContractBxRq,
@@ -24,6 +25,7 @@ import { RPA_ARM_COMPLECT_CODE, SUPPLY_REPORT_COMPANY_CODES } from '../model/typ
 import { buildPbxEntityItems, buildPresentPbxEntityItems } from './pbx-entity-items.util';
 import { toReportContact, toRpaContact } from './supply-contacts.util';
 import { missingSupplyFields, visibleSupplyItems, type SupplyFormScope } from './supply-form.util';
+import { withInternalFreeLt } from './supply-free-lt.util';
 
 const CLIENT_TYPE_NAME: Record<string, string> = {
     [RQ_TYPE.ORGANIZATION]: RQ_TYPE_NAME.ORGANIZATION,
@@ -69,6 +71,22 @@ const reportBody = (state: RootState) => {
             : { number: 0, abs: 1, name: '', title: '', infoblock: '' },
     };
 };
+
+/**
+ * Спецификация договора для отчёта и заявки: бесплатный LT без пакета своего
+ * веса получает пометку «собран нестандартно» (withInternalFreeLt).
+ */
+const reportSpecification = (state: RootState, content: NonNullable<ReturnType<typeof reportBody>>) => ({
+    items: withInternalFreeLt(
+        state.contractDocument.specification,
+        buildContractLt(
+            content.catalog,
+            content.composition,
+            Boolean(state.rowSet.context.serviceDepartment),
+            'internal',
+        ).freePacket,
+    ),
+});
 
 /** Область формы: по ней фильтруются поля (тип клиента, договора, поставки). */
 export const supplyFormScope = (state: RootState): SupplyFormScope | null => {
@@ -193,7 +211,7 @@ export const buildSupplyReportGenerateRequest = (state: RootState): SupplyReport
         firstPayDate: state.contractDocument.dealFields['first_pay_date'] ?? '',
         clientType,
         bxrq: rq ? toContractBxRq(rq) : emptyContractBxRq(),
-        contractSpecificationState: { items: state.contractDocument.specification },
+        contractSpecificationState: reportSpecification(state, content),
         bxCompanyItems: companyItemsOf(state),
         bxContacts: reportContactsOf(state),
         bxDealItems: dealItemsOf(state),
@@ -247,7 +265,7 @@ export const buildInitSupplyRequest = (
         region,
         bxrq: rq ? toContractBxRq(rq) : emptyContractBxRq(),
         clientType: { code: clientType, name: CLIENT_TYPE_NAME[clientType] ?? clientType },
-        contractSpecificationState: { items: state.contractDocument.specification },
+        contractSpecificationState: reportSpecification(state, content),
         supplyReport: supplyItemsOf(state, scope),
         bxDealItems: dealItemsOf(state),
         bxCompanyItems: companyItemsOf(state),

@@ -16,13 +16,16 @@ const planRecipientInn = (current: RootState, previous: RootState): string | nul
               requisiteInn: selectCurrentRequisiteInn(current),
               currentInn: selectCurrentInn(current) ?? null,
               previousInn: selectCurrentInn(previous) ?? null,
+              previousRequisiteInn: selectCurrentRequisiteInn(previous),
+              manual: current.offerDocument.recipientInnManual,
           })
         : null;
 
 /**
  * ИНН в «Кому» на экране КП идёт за текущим ИНН клиента: выбрали или сохранили
  * реквизит — в КП и счёт уходит его ИНН; сменили тип клиента на тот, где
- * реквизитов нет, — ИНН прежнего реквизита из поля уходит. До первого входа на
+ * реквизитов нет, — ИНН прежнего реквизита из поля уходит. ИНН, который
+ * менеджер заменил сам, держится, пока реквизит тот же. До первого входа на
  * экран КП делать нечего: поле заполняет `initOfferDocument`.
  */
 export function setupRecipientInnListener(listenerMiddleware: ListenerMiddlewareInstance) {
@@ -31,7 +34,7 @@ export function setupRecipientInnListener(listenerMiddleware: ListenerMiddleware
         effect: (_action, listenerApi) => {
             const value = planRecipientInn(listenerApi.getState(), listenerApi.getOriginalState());
             if (value === null) return;
-            listenerApi.dispatch(offerDocumentActions.setRecipientField({ field: 'inn', value }));
+            listenerApi.dispatch(offerDocumentActions.syncRecipientInn(value));
         },
     });
 }

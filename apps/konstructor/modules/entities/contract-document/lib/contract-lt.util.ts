@@ -1,10 +1,30 @@
 import type { Catalog } from '../../catalog';
-import { describeLtPackets, ltPackageName, type Composition, type LtPacketView } from '../../composition';
+import {
+    describeLtPackets,
+    isLtFreeNonstandard,
+    ltNonstandardFreeTitle,
+    ltPackageName,
+    type Composition,
+    type LtPacketView,
+} from '../../composition';
 import type { ContractLt } from '../model/dto';
 
 const namesOf = (packet: LtPacketView): string[] => packet.services.map(service => service.name);
 
 const titleOf = (packet: LtPacketView): string => (packet.package ? ltPackageName(packet.package) : packet.title);
+
+/**
+ * Для кого документ: client — договор, КП (бесплатная часть без пакета своего
+ * веса идёт без названия); internal — отчёт о поставке и заявка поставки (на
+ * месте названия пометка «собран нестандартно», ltNonstandardFreeTitle).
+ */
+export type LtAudience = 'client' | 'internal';
+
+const freePacketName = (included: LtPacketView | undefined, audience: LtAudience): string => {
+    if (!included) return '';
+    if (included.package) return ltPackageName(included.package);
+    return audience === 'internal' && isLtFreeNonstandard(included) ? ltNonstandardFreeTitle(included) : '';
+};
 
 /**
  * Legal Tech договора и отчёта о поставке (легаси getPaymentPacketsString):
@@ -18,6 +38,7 @@ export const buildContractLt = (
     catalog: Catalog,
     composition: Composition,
     serviceDepartment = false,
+    audience: LtAudience = 'client',
 ): ContractLt => {
     const packets = describeLtPackets(composition, {
         catalog,
@@ -28,7 +49,7 @@ export const buildContractLt = (
     const paid = packets.filter(packet => packet.isProduct);
 
     return {
-        freePacket: included?.package ? ltPackageName(included.package) : '',
+        freePacket: freePacketName(included, audience),
         freeServices: included ? namesOf(included) : [],
         paidPacket: paid.map(titleOf).join(', '),
         paidServices:

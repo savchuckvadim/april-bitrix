@@ -21,9 +21,13 @@ export interface OfferDocumentState {
     /** Дефолты из сделки/компании подставлены (один раз на сделку) */
     initialized: boolean;
     recipient: OfferRecipientForm;
+    /** ИНН в «Кому» менеджер заменил сам: он держится, пока не сменится реквизит */
+    recipientInnManual: boolean;
     /** Падеж запрошен у бэка и ещё не пришёл */
     caseLoading: OfferRecipientCaseField[];
     invoice: OfferInvoiceForm;
+    /** Менеджер разрешил счёт без ИНН клиента в реквизитах: блокер ИНН снят */
+    invoiceWithoutInn: boolean;
     /** Что хранит нумератор счёта у выбранного поставщика (подсказка под номером) */
     invoicePeek: OfferInvoicePeek;
     /** Дата или номер счёта не записались в сделку; null — записалось или писать нечего */
@@ -44,8 +48,10 @@ const initialGenerate: OfferGenerateResult = {
 const initialState: OfferDocumentState = {
     initialized: false,
     recipient: EMPTY_RECIPIENT,
+    recipientInnManual: false,
     caseLoading: [],
     invoice: DEFAULT_INVOICE,
+    invoiceWithoutInn: false,
     invoicePeek: INITIAL_INVOICE_PEEK,
     invoiceSaveError: null,
     presentation: INITIAL_PRESENTATION,
@@ -61,17 +67,26 @@ export const offerDocumentSlice = createSlice({
             action: PayloadAction<{ recipient: OfferRecipientForm; invoice: Partial<OfferInvoiceForm> }>,
         ) {
             state.recipient = action.payload.recipient;
+            state.recipientInnManual = false;
             state.invoice = { ...DEFAULT_INVOICE, ...action.payload.invoice };
+            state.invoiceWithoutInn = false;
             state.initialized = true;
             state.generate = initialGenerate;
         },
         setRecipientField(state: OfferDocumentState, action: PayloadAction<{ field: OfferRecipientField; value: string }>) {
             const { field, value } = action.payload;
             state.recipient[field] = value;
+            // правка ИНН с экрана — замена менеджера: слушатель реквизитов её не перетирает
+            if (field === 'inn') state.recipientInnManual = true;
             // пустое имя/должность — пустой падеж, иначе в КП останется старое склонение
             if ((field === 'name' || field === 'position') && !value.trim()) {
                 state.recipient[CASE_FIELD_OF[field]] = '';
             }
+        },
+        /** ИНН в «Кому» из реквизитов или текущего ИНН клиента: замена менеджера снимается */
+        syncRecipientInn(state: OfferDocumentState, action: PayloadAction<string>) {
+            state.recipient.inn = action.payload;
+            state.recipientInnManual = false;
         },
         setRecipientCase(state: OfferDocumentState, action: PayloadAction<{ field: OfferRecipientCaseField; value: string }>) {
             state.recipient[CASE_FIELD_OF[action.payload.field]] = action.payload.value;
@@ -84,6 +99,9 @@ export const offerDocumentSlice = createSlice({
         },
         setInvoiceAnswer(state: OfferDocumentState, action: PayloadAction<{ answer: OfferInvoiceAnswer; value: boolean }>) {
             state.invoice[action.payload.answer] = action.payload.value;
+        },
+        setInvoiceWithoutInn(state: OfferDocumentState, action: PayloadAction<boolean>) {
+            state.invoiceWithoutInn = action.payload;
         },
         setInvoiceDate(state: OfferDocumentState, action: PayloadAction<string>) {
             state.invoice.invoiceDate = action.payload;

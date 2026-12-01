@@ -2,6 +2,7 @@ import type { Catalog } from '../../catalog';
 // чистые модули complect-variant, не баррель: баррель тянет thunk → portal → app
 import type { ComplectVariantItem } from '../../complect-variant/lib/api/complect-variant-helper';
 import type { ComplectVariantRecordDto } from '../../complect-variant/model/dto';
+import type { LtAudience } from '../../contract-document/lib/contract-lt.util';
 import { buildDocVariant, type DocVariant } from '../../document-payload';
 import type { RowSet } from '../../row-set';
 import { parseSnapshotV2, restoreV2 } from '../../snapshot';
@@ -22,6 +23,8 @@ export interface VariantsPayloadInput {
     live: { general: RowSet; alternative: RowSet[] };
     /** Сервисный отдел: пакет LT веса 4 открыт только ему; участникам уходит в `lt` */
     serviceDepartment?: boolean;
+    /** Для кого `lt` участников: внутренним документам бесплатная часть без пакета идёт с пометкой */
+    ltAudience?: LtAudience;
 }
 
 /**
@@ -124,6 +127,7 @@ export const buildVariantEntries = (input: VariantsPayloadInput): VariantEntries
             general: source.general,
             alternative: source.alternative,
             serviceDepartment: input.serviceDepartment,
+            ltAudience: input.ltAudience,
         });
         if (doc) {
             entries.push({

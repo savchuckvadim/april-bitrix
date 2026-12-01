@@ -16,6 +16,7 @@ import {
 } from '@/modules/entities/composition';
 import { rowSetActions, setTermMonths, type KRow } from '@/modules/entities/row-set';
 import { toggleSectionItem, type SectionKind } from '../lib/composition-sections.util';
+import { describeLtPacketLines } from '../lib/lt-packet-line.util';
 import { useCompositionRegions } from './use-composition-regions';
 import { useCompositionSections } from './use-composition-sections';
 import { useCompositionView } from './use-composition-view';
@@ -91,6 +92,7 @@ export const useCompositionEditor = (
         () => (composition && ctx ? describeLtPackets(composition, ctx) : []),
         [composition, ctx],
     );
+    const ltLines = useMemo(() => (ctx ? describeLtPacketLines(ltPackets, ctx) : []), [ltPackets, ctx]);
     const writeComposition = (next: NonNullable<KRow['composition']>) => {
         if (!row) return;
         if (write) {
@@ -149,6 +151,8 @@ export const useCompositionEditor = (
         sections,
         view,
         ltPackets,
+        /** Полоса пакетов LT над списком сервисов */
+        ltLines,
         /** СТАР встроен в комплект и не переключается */
         starLocked: Boolean(complect && getComplectRuleFlags(complect).withStar),
         freeMode: composition?.mode === 'free',

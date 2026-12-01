@@ -9,7 +9,13 @@ import {
     type RuleViolation,
 } from '../../../model/types';
 import { addUnique, remove } from '../../utils';
-import { describeLtPackets, ltNonstandardFreeText, ltPacketHint, type LtPacketView } from './packets';
+import {
+    describeLtPackets,
+    isLtFreeNonstandard,
+    ltNonstandardFreeText,
+    ltPacketHint,
+    type LtPacketView,
+} from './packets';
 import { ltFreeLimit, ltFreeWeight, ltServiceWeight } from './weights';
 
 /**
@@ -108,7 +114,7 @@ const validateIncludedLt = (packet: LtPacketView, ctx: CompositionCtx): RuleViol
               ),
           ]
         : []),
-    ...(packet.services.length && !packet.package
+    ...(isLtFreeNonstandard(packet)
         ? [violation('lt/free-nonstandard', ltNonstandardFreeText(packet, ctx), 'warning')]
         : []),
 ];

@@ -1,4 +1,4 @@
-export { OfferParties } from './ui/OfferParties';
-export { OfferPartiesSummary } from './ui/OfferPartiesSummary';
+export { InvoiceOptions } from './ui/InvoiceOptions';
+export { RecipientFields } from './ui/RecipientFields';
 export { OfferGenerateButton } from './ui/OfferGenerateButton';
 export { useOfferGenerate } from './hooks/use-offer-generate';

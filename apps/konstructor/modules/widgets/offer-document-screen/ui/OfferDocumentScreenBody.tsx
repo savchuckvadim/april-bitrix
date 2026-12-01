@@ -11,10 +11,11 @@ import {
 } from '@workspace/ui/components/tabs';
 import { BuildSummary } from '@/modules/features/build-summary';
 import {
+    InvoiceOptions,
     OfferGenerateButton,
-    OfferParties,
-    OfferPartiesSummary,
+    RecipientFields,
 } from '@/modules/features/offer-form';
+import { ProviderSelect } from '@/modules/features/provider-select';
 import { ZakupkiCard } from '@/modules/features/zakupki-offer';
 import {
     OFFER_DOCUMENT_FORMAT,
@@ -29,7 +30,7 @@ import {
     WordTemplateMenu,
     WordTemplatePdfPreviewPanelLoadable,
 } from '@/modules/entities/offer-template-word';
-import { Screen, ScreenHeader, ScreenSplit } from '@/modules/shared';
+import { Screen, ScreenSplit } from '@/modules/shared';
 import { useOfferDocumentTabs } from '../hooks/use-offer-document-tabs';
 
 export interface OfferDocumentScreenBodyProps {
@@ -38,11 +39,11 @@ export interface OfferDocumentScreenBodyProps {
 }
 
 /**
- * Экран КП: сверху — как собрать КП (Word-шаблон или встроенный PDF), под ним
- * «Кому» и «От кого и счёт» (видны на обеих вкладках), ниже вкладки
- * «Настройка» (оформление: шаблон, стиль, письмо) и «Превью» — превью
- * собирается при открытии вкладки. Справа — сводка сборки, короткая сводка
- * «Кому / От кого / Счёт» и «Сформировать».
+ * Экран КП: на месте заголовка — как собрать КП (Word-шаблон или встроенный
+ * PDF) и «К документам». Под ним счёт (виден на всех вкладках), ниже вкладки
+ * «Настройка» (оформление: шаблон, стиль, письмо с «Кому»), «Превью» — превью
+ * собирается при открытии вкладки — и «3 КП для торгов», когда они включены.
+ * Справа — поставщик, свёрнутая сводка сборки и «Сформировать».
  */
 export const OfferDocumentScreenBody = ({
     zakupkiEnabled,
@@ -54,43 +55,36 @@ export const OfferDocumentScreenBody = ({
 
     return (
         <Screen>
-            <ScreenHeader
-                title="Коммерческое предложение"
-                description={
-                    isPdf
-                        ? 'Кому и от кого идёт КП и нужен ли счёт — наверху. Стиль и письмо — во вкладке «Настройка». Превью обновляется само: проверьте и сформируйте файл.'
-                        : 'Кому и от кого идёт КП и нужен ли счёт — наверху. Word-шаблон — во вкладке «Настройка». Проверьте превью и сформируйте документ в сделку.'
-                }
-                actions={
-                    <Button variant="ghost" onClick={toHub}>
-                        <ArrowLeft aria-hidden />К документам
-                    </Button>
-                }
-            />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <OfferDocumentFormatSwitch />
+                <Button variant="ghost" onClick={toHub}>
+                    <ArrowLeft aria-hidden />К документам
+                </Button>
+            </div>
             <ScreenSplit
                 aside={
-                    <SectionCard
-                        title="Сборка"
-                        tone="complect"
-                        accent
-                        footer={
-                            isPdf ? (
-                                <OfferPdfGenerateButton />
-                            ) : (
-                                <OfferGenerateButton />
-                            )
-                        }
-                    >
-                        <BuildSummary />
-                        <OfferPartiesSummary />
-                    </SectionCard>
+                    <>
+                        <ProviderSelect />
+                        <SectionCard
+                            title="Сборка"
+                            tone="complect"
+                            accent
+                            footer={
+                                isPdf ? (
+                                    <OfferPdfGenerateButton />
+                                ) : (
+                                    <OfferGenerateButton />
+                                )
+                            }
+                        >
+                            <BuildSummary collapsible />
+                        </SectionCard>
+                    </>
                 }
             >
                 <div className="flex flex-col gap-4">
-                    {/* способ сборки решает, что вообще настраивать и что превьюить, — над вкладками */}
-                    <OfferDocumentFormatSwitch />
-                    {/* кому, от кого и счёт важнее оформления: сразу под переключателем, на обеих вкладках */}
-                    <OfferParties />
+                    {/* счёт важнее оформления: сразу под шапкой, на всех вкладках */}
+                    <InvoiceOptions />
                     <Tabs
                         value={tabs.tab}
                         onValueChange={tabs.select}
@@ -107,21 +101,22 @@ export const OfferDocumentScreenBody = ({
                                     />
                                 ) : null}
                             </TabsTrigger>
+                            {zakupkiEnabled ? (
+                                <TabsTrigger value="zakupki">3 КП для торгов</TabsTrigger>
+                            ) : null}
                         </TabsList>
                         <TabsContent
                             value="setup"
                             className="flex flex-col gap-4"
                         >
                             {isPdf ? (
-                                <OfferPdfTemplateCard />
+                                <OfferPdfTemplateCard letterRecipient={<RecipientFields />} />
                             ) : (
                                 <>
                                     <WordTemplateMenu isWord />
-                                    <OfferWordLetterCard />
+                                    <OfferWordLetterCard recipient={<RecipientFields />} />
                                 </>
                             )}
-                            {/* «3 КП» собираются в Word сами по себе: от способа сборки основного КП блок не зависит */}
-                            {zakupkiEnabled ? <ZakupkiCard /> : null}
                         </TabsContent>
                         <TabsContent value="preview">
                             <SectionCard
@@ -140,6 +135,12 @@ export const OfferDocumentScreenBody = ({
                                 )}
                             </SectionCard>
                         </TabsContent>
+                        {/* «3 КП» собираются в Word сами по себе: от способа сборки основного КП вкладка не зависит */}
+                        {zakupkiEnabled ? (
+                            <TabsContent value="zakupki">
+                                <ZakupkiCard />
+                            </TabsContent>
+                        ) : null}
                     </Tabs>
                 </div>
             </ScreenSplit>

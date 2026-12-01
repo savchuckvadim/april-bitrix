@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { MicroSpinner } from '@workspace/april-ui/feedback';
 import { BlurCommitInput } from '@workspace/april-ui/fields';
 import { Label } from '@workspace/ui/components/label';
@@ -19,7 +20,7 @@ export interface RecipientInputProps {
     /** Значение приходит из другого места и здесь не правится. */
     disabled?: boolean;
     /** Короткая строка под полем: откуда значение. */
-    hint?: string;
+    hint?: ReactNode;
     className?: string;
 }
 
@@ -61,6 +62,6 @@ export const RecipientInput = ({
                 ) : null}
             </p>
         ) : null}
-        {hint ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null}
+        {hint ? <div className="mt-1 text-xs text-muted-foreground">{hint}</div> : null}
     </div>
 );

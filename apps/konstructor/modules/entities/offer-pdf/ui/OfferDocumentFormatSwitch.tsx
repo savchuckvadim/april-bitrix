@@ -1,7 +1,6 @@
 'use client';
 
 import { ChoiceChips } from '@workspace/april-ui/fields';
-import { SectionCard } from '@workspace/april-ui/surfaces';
 import { OFFER_DOCUMENT_FORMAT, type OfferDocumentFormat } from '../model/types';
 import { useOfferPdfDocument } from '../model/OfferPdfDocumentContext';
 
@@ -10,23 +9,22 @@ const OPTIONS = [
     { value: OFFER_DOCUMENT_FORMAT.PDF, label: 'PDF из встроенного шаблона' },
 ];
 
-const DESCRIPTIONS: Record<OfferDocumentFormat, string> = {
-    word: 'Ваш шаблон Word: документ собирается в очереди и приходит в сделку, счёт идёт вместе с ним, если вы его запросили.',
-    pdf: 'Готовый шаблон в приложении: PDF собирается за секунду, превью обновляется само. Счёт, если вы его запросили, собирается вместе с файлом.',
-};
-
-/** Переключатель: КП по Word-шаблону пользователя или PDF из встроенного. */
+/**
+ * «Как собрать КП» в шапке экрана: КП по Word-шаблону пользователя или PDF из
+ * встроенного. Стоит на месте заголовка экрана, без карточки и пояснения.
+ */
 export const OfferDocumentFormatSwitch = () => {
     const { format, setFormat } = useOfferPdfDocument();
 
     return (
-        <SectionCard title="Как собрать КП" description={DESCRIPTIONS[format]} tone="complect" density="compact">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="text-base font-semibold text-foreground">Как собрать КП</h1>
             <ChoiceChips
                 options={OPTIONS}
                 value={format}
                 onChange={value => setFormat(value as OfferDocumentFormat)}
                 ariaLabel="Формат коммерческого предложения"
             />
-        </SectionCard>
+        </div>
     );
 };

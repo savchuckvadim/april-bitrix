@@ -58,9 +58,7 @@ export {
     isPresentationQuestionVisible,
     presentationBlocker,
     presentationRequestFields,
-    presentationSummary,
     selectedPresentation,
-    type PresentationSummaryInput,
 } from './lib/presentation-choice.util';
 export { formatPresentationDate, presentationLabel } from './lib/presentation-deals.util';
 export { resolveInvoiceDefaults, resolveRecipientDefaults, toInputDate } from './lib/document-defaults.util';

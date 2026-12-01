@@ -29,7 +29,7 @@ export const CompositionDenseView = ({ editor }: CompositionViewProps) => {
                         </header>
                         {section.kind === 'lt' ? (
                             <div className="px-2 pb-1">
-                                <LtPacketsStrip packets={editor.ltPackets} />
+                                <LtPacketsStrip lines={editor.ltLines} />
                             </div>
                         ) : null}
                         {items.map(item => (

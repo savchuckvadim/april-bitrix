@@ -210,9 +210,15 @@ s.snapshot
 - Лимит бесплатных — вес LT, привязанного к комплекту в админке (`ltFreeLimit`). В `COMPLECT_RULE_FLAGS` только
   исключения: `pinnedLt`, `ltDefaultsPaid`.
 - Пакет бесплатной части ищется по лимиту (без лимита по набранному весу). Не нашёлся — `validateLt` даёт
-  предупреждение `lt/free-nonstandard` (текст `ltNonstandardFreeText`), блокировки нет: бывают акции с
-  нестандартными пакетами. Бэк для легаси-фронта (init-form отчёта о поставке, `legacyFreeLt`) в этом случае
-  ставит вместо названия пакета «собран нестандартно (вес N, пакета такого веса нет)».
+  предупреждение `lt/free-nonstandard` (текст `ltNonstandardFreeText`, условие `isLtFreeNonstandard`),
+  блокировки нет: бывают акции с нестандартными пакетами. Бэк для легаси-фронта (init-form отчёта о поставке,
+  `legacyFreeLt`) в этом случае ставит вместо названия пакета «собран нестандартно (вес N, пакета такого веса
+  нет)»; новый фронт ставит ту же пометку (`ltNonstandardFreeTitle`) только во внутренние документы:
+  `buildContractLt(…, 'internal')` — `lt` участников отчёта и заявки (`selectModeVariantsPayload`) и пункт
+  `specification_lt_free` спецификации (`withInternalFreeLt` в `supply-report-document`). Договор и КП идут
+  с пустым названием. В UI: тост (`build-summary/hooks/use-summary-warning-toast.ts`, раз на текст за сессию) и
+  подсказка, которая открывается сама (`shared/ui/AutoHint`), у строки пакетов наполнения
+  (`describeLtPacketLines(…).hint`) и у строки «Legal Tech» сводки (`SummaryFact.hint`).
 - Тесты правил LT идут на `catalog/lib/__fixtures__/init-v2.live.json`, срезе настоящего init. На `oldinit.json`
   сервисы есть всегда, поэтому он не показывает поломки данных init.
 - В документ доп. пакет идёт, только если у него есть строка в наборе (`docComposition`).
@@ -392,7 +398,9 @@ s.snapshot
   после смены типа клиента на тип без реквизитов ИНН прежнего реквизита текущим не считается. За
   селектором идут шапка (`selectClientCard`, чип ведёт на `/requisites`) и поле «Кому» экрана КП
   (`app/model/listeners/recipient-inn.listener.ts`, правило `nextRecipientInn`; первый вход —
-  `initialRecipientInn`). Запись `op_inn` и пула в сделку и компанию по-прежнему делает
+  `initialRecipientInn`). ИНН в «Кому» можно заменить: правка с экрана ставит
+  `offerDocument.recipientInnManual`, слушатель её держит, пока ИНН реквизита тот же, и пишет поле через
+  `syncRecipientInn` (флаг снимается); строка под полем — `features/offer-form/lib/recipient-inn-note.util.ts`. Запись `op_inn` и пула в сделку и компанию по-прежнему делает
   `syncCurrentInn` только от реквизита с ИНН.
 - Счёт требует верный ИНН в текущем реквизите: `invoiceInnBlocker` (`entities/offer-document/lib/invoice-inn.util.ts`)
   стоит в `offerGenerateBlocker` для Word и PDF; превью и КП без счёта он не закрывает. Проблем две
@@ -520,6 +528,18 @@ s.snapshot
   поле вне раскладки идёт отдельной строкой в конце. `ContractDealFieldsCard` принимает `layout`, без него поля текут по сетке.
 
 ## Экран КП: превью, поля, падежи (06.11.2026)
+
+- Раскладка (01.12.2026, `widgets/offer-document-screen/ui/OfferDocumentScreenBody.tsx`): на месте заголовка
+  `OfferDocumentFormatSwitch` («Как собрать КП», без пояснения) и «К документам»; под ним `InvoiceOptions`
+  («Счёт», поставщика в нём больше нет) на всех вкладках; вкладки «Настройка», «Превью» и «3 КП для торгов»
+  (`useOfferDocumentTabs`, вкладка есть при `zakupkiEnabled`). «Кому» (`RecipientFields`, без своей карточки)
+  передаётся слотом в карточку письма: `OfferWordLetterCard recipient` (видно при включённом письме) и
+  `OfferPdfTemplateCard letterRecipient` → `OfferPdfLetterCard recipient` (карточка письма открыта, пока
+  письмо включено). Справа `ProviderSelect` (`features/provider-select`, селект в строку, как «Кол-во ОД») и
+  «Сборка» с `BuildSummary collapsible`; сводка «Кому / От кого / Счёт» (`OfferPartiesSummary`) снята.
+- `BuildSummary collapsible` (КП, договор, отчёт о поставке): факты свёрнуты в строку «комплект · доступ»
+  (`summaryHeadline`), видны только факты с `isWarning` (`collapsedFacts`); выбор менеджера помнится в
+  localStorage (`konstructor:summary-expanded`). На шагах сборки и хабе документов сводка без свёртки.
 
 - Текстовые поля, от которых зависит превью PDF (получатель, фраза об акции, исходящий номер, письмо),
   отдают значение по blur: `BlurCommitInput` / `BlurCommitTextarea` из `@workspace/april-ui/fields`

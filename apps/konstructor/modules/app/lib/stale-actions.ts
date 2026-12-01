@@ -32,6 +32,7 @@ type VariantsState = Pick<RootState, 'complectVariant'>;
  */
 export const isOfferPreviewStaleAction = isAnyOf(
     offerDocumentActions.setRecipientField,
+    offerDocumentActions.syncRecipientInn,
     offerDocumentActions.setRecipientCase,
     documentProvidertAC.setCurrent,
     complectVariantActions.loaded,

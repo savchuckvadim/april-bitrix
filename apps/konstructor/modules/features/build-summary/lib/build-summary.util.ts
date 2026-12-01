@@ -1,5 +1,11 @@
 import { academyPackageLabel, resolveSupply, type Catalog } from '@/modules/entities/catalog';
-import { checkComplectWeight, describeLtPackets, type LtPacketView } from '@/modules/entities/composition';
+import {
+    checkComplectWeight,
+    describeLtPackets,
+    isLtFreeNonstandard,
+    ltNonstandardFreeText,
+    type LtPacketView,
+} from '@/modules/entities/composition';
 import {
     TAX_COEFFICIENT,
     buildTotalRow,
@@ -14,6 +20,8 @@ export interface SummaryFact {
     value: string;
     /** Значение требует внимания: например, пакет LT не собран */
     isWarning?: boolean;
+    /** Что не так, полным текстом: подсказка у значения, открывается сама */
+    hint?: string | null;
 }
 
 /** Legal Tech строкой: бесплатная часть, платный и доп. пакеты. */
@@ -22,7 +30,11 @@ const ltSummaryValue = (packets: LtPacketView[]): string => {
     const extras = packets.filter(packet => packet.kind === 'extra').length;
     for (const packet of packets) {
         if (packet.kind === 'included' && packet.services.length) {
-            parts.push(`в комплекте: ${packet.services.length}`);
+            parts.push(
+                isLtFreeNonstandard(packet)
+                    ? `в комплекте: ${packet.services.length} (нестандартно)`
+                    : `в комплекте: ${packet.services.length}`,
+            );
         }
         if (packet.kind === 'paid') {
             parts.push(`платно: вес ${packet.weight}`);
@@ -89,10 +101,14 @@ export const buildSummaryFacts = (
             complect,
             serviceDepartment: context.serviceDepartment,
         });
+        const nonstandard = ltPackets.find(isLtFreeNonstandard);
         facts.push({
             label: 'Legal Tech',
             value: ltSummaryValue(ltPackets),
-            isWarning: ltPackets.some(packet => packet.status === 'incomplete' || packet.status === 'locked'),
+            isWarning:
+                Boolean(nonstandard) ||
+                ltPackets.some(packet => packet.status === 'incomplete' || packet.status === 'locked'),
+            hint: nonstandard ? ltNonstandardFreeText(nonstandard, { catalog, complect }) : null,
         });
         facts.push({
             label: 'Консалтинг',

@@ -15,6 +15,6 @@ export interface ContractSingleAsideProps {
  */
 export const ContractSingleAside = ({ parts }: ContractSingleAsideProps) => (
     <SectionCard title="Сборка" tone="complect" accent footer={<ContractSummaryActions parts={parts} />}>
-        <BuildSummary />
+        <BuildSummary collapsible />
     </SectionCard>
 );

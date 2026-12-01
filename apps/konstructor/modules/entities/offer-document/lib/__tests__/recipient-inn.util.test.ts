@@ -42,6 +42,32 @@ describe('nextRecipientInn', () => {
         ).toBeNull();
     });
 
+    it('менеджер заменил ИНН сам: замена держится, пока реквизит тот же', () => {
+        expect(
+            nextRecipientInn({
+                recipientInn: TYPED,
+                requisiteInn: ORG,
+                currentInn: ORG,
+                previousInn: ORG,
+                previousRequisiteInn: ORG,
+                manual: true,
+            }),
+        ).toBeNull();
+    });
+
+    it('после замены выбрали реквизит с другим ИНН: поле берёт его', () => {
+        expect(
+            nextRecipientInn({
+                recipientInn: TYPED,
+                requisiteInn: OTHER,
+                currentInn: OTHER,
+                previousInn: ORG,
+                previousRequisiteInn: ORG,
+                manual: true,
+            }),
+        ).toBe(OTHER);
+    });
+
     it('реквизита нет, текущим стал ИНН компании — поле идёт за ним', () => {
         expect(
             nextRecipientInn({ recipientInn: '', requisiteInn: null, currentInn: OTHER, previousInn: null }),

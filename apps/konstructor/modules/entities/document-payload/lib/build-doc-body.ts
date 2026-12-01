@@ -1,7 +1,7 @@
 import { resolveSupply, type Catalog } from '../../catalog';
 import type { Composition } from '../../composition';
 // чистый модуль contract-document, не баррель: баррель тянет thunk и договорный стор
-import { buildContractLt } from '../../contract-document/lib/contract-lt.util';
+import { buildContractLt, type LtAudience } from '../../contract-document/lib/contract-lt.util';
 import { findMainRow, type RowSet } from '../../row-set';
 import type { DocVariant, OfferGenerateRequest } from '../model/dto';
 import { buildComplectGroups } from './build-complect-groups';
@@ -69,6 +69,8 @@ export interface DocVariantInput extends DocBodyInput {
     title: string;
     /** Сервисный отдел: пакет LT веса 4 открыт только ему (как у договора); без поля — не сервисный */
     serviceDepartment?: boolean;
+    /** Для кого `lt`: КП — client, отчёт о поставке и заявка — internal; без поля — client */
+    ltAudience?: LtAudience;
 }
 
 /**
@@ -83,6 +85,6 @@ export const buildDocVariant = (input: DocVariantInput): DocVariant | null => {
         variantSmartId: input.variantSmartId,
         title: input.title,
         ...parts.body,
-        lt: buildContractLt(input.catalog, parts.composition, input.serviceDepartment ?? false),
+        lt: buildContractLt(input.catalog, parts.composition, input.serviceDepartment ?? false, input.ltAudience),
     };
 };

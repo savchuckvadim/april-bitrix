@@ -29,7 +29,7 @@ export const CompositionFlatView = ({ editor }: CompositionViewProps) => (
                 </header>
                 {section.kind === 'lt' ? (
                     <div className="px-2 pb-1">
-                        <LtPacketsStrip packets={editor.ltPackets} />
+                        <LtPacketsStrip lines={editor.ltLines} />
                     </div>
                 ) : null}
                 <div className="grid gap-x-3 sm:grid-cols-2 xl:grid-cols-3 min-[1800px]:grid-cols-4">

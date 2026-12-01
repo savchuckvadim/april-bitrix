@@ -530,9 +530,13 @@ s.snapshot
 ## Экран КП: превью, поля, падежи (06.11.2026)
 
 - Раскладка (01.12.2026, `widgets/offer-document-screen/ui/OfferDocumentScreenBody.tsx`): на месте заголовка
-  `OfferDocumentFormatSwitch` («Как собрать КП», без пояснения) и «К документам»; счёт и вопрос о презентации —
-  `InvoiceAside` в «Сборке» (галочки; `useInvoiceAside` открывает `InvoiceDetailsDialog` со сроком, номером и
-  ИНН, когда галочку ставят; строка `invoiceSummaryLine` с «изменить»); вкладки «Настройка», «Превью» и «3 КП для торгов»
+  `OfferDocumentFormatSwitch` («Как собрать КП», без пояснения) и «К документам»; счёт — `InvoiceAside` в
+  «Сборке» (галочки; `useInvoiceAside` открывает `InvoiceDetailsDialog` со сроком, номером, ИНН и галочкой
+  «Разрешить счёт без ИНН» — `offerDocument.invoiceWithoutInn`, через `selectInvoiceInnChecked` снимает блокер
+  ИНН и подсветку шапки; строка `invoiceSummaryLine` с «изменить»). Вопрос о презентации задаёт окно перед
+  формированием: `usePresentationGate(run)` (черновик ответа, в стор уходит на «Сформировать», затем `run`;
+  презентаций нет — сразу `run`), `PresentationGateDialog`; Word — `OfferGenerateButton`, PDF —
+  `OfferPdfGenerateAction` (`OfferPdfGenerateButton onGenerate`). Вкладки «Настройка», «Превью» и «3 КП для торгов»
   (`useOfferDocumentTabs`, вкладка есть при `zakupkiEnabled`). «Кому» (`RecipientFields`, без своей карточки)
   передаётся слотом в карточку письма: `OfferWordLetterCard recipient` (видно при включённом письме) и
   `OfferPdfTemplateCard letterRecipient` → `OfferPdfLetterCard recipient` (карточка письма открыта, пока

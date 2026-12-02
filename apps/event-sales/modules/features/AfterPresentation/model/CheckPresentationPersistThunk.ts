@@ -1,4 +1,5 @@
 import { Bitrix } from '@workspace/bitrix';
+import { PRESENTATION_SURVEY_SUMMARY_CODES } from '@workspace/event-sales-flow';
 import { findPortalField, findUfKey } from '@workspace/pbx';
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
 import { reportFrontError } from '@/modules/shared/front-error';
@@ -55,11 +56,10 @@ const EMPTY_RESULT: CheckPresentationPersistResult = {
 };
 
 /**
- * Ответы опросника — в поля Битрикса ПРЯМО ИЗ ФРЕЙМА.
- *
- * До этого опросник был декоративным: ответы жили в сторе и не уезжали НИКУДА
- * — ни в flow-payload, ни в портал. Менеджер заполнял «Хвост» и «Пять К», а
- * назавтра их было негде прочитать.
+ * Ответы отчёта о презентации — в поля Битрикса ПРЯМО ИЗ ФРЕЙМА, шагом
+ * отправки отчёта (submitCheckPresentation). Новые пункты (должность
+ * собеседника, планы по компании) пишутся тем же путём: поля нет на
+ * портале — пункт молчит, остальное пишется.
  *
  * Пишем во все сущности контекста сразу — компанию, сделку и лид. Отчитываются
  * по одной из них, но читают потом из любой: руководитель смотрит компанию,
@@ -71,11 +71,10 @@ const EMPTY_RESULT: CheckPresentationPersistResult = {
  * никаких `UF_CRM_<КОД>` наугад.
  *
  * ЗАЧЕМ ОНА НУЖНА, если ответы теперь уезжают и в payload отчёта
- * (`selectCheckPresentationSurvey`). Две причины, обе про здесь и сейчас:
- * ответы видно в карточке клиента СРАЗУ, не дожидаясь исполнения потока; и
- * «заполнил опросник, а отчёт не отправил» — обычный день менеджера, поток
- * в этом случае не запускается вовсе. Серверного дубля (ручка
- * `/presentation-survey`) больше нет: серверный контур — сам поток отчёта.
+ * (`selectCheckPresentationSurvey`): ответы видно в карточке клиента СРАЗУ,
+ * не дожидаясь исполнения потока (очередь, отложенная доставка outbox).
+ * Серверного дубля (ручка `/presentation-survey`) больше нет: серверный
+ * контур — сам поток отчёта.
  *
  * ОСТАТОЧНЫЙ РИСК. Слепок портала в браузере может протухнуть (поля
  * установили после того, как слепок лёг в кэш) — тогда фрейм-записи некуда
@@ -103,21 +102,24 @@ export const persistCheckPresentation =
 
         if (!portal || !Object.keys(answers).length) return EMPTY_RESULT;
 
-        // Сводное «Пять К» собирается из ответов поверх уже записанных на
-        // лид: отдельные op_5k_* живут только на лиде, а сводка доезжает и
-        // до сделки. Та же сводка уходит в payload отчёта — писатель у неё
-        // общий, чтобы значения не разъезжались.
-        // Сводный «Хвост» — так же из блоков: ручного поля больше нет.
+        // Сводки собираются из ответов поверх уже записанных на карточке:
+        // «Пять К» — из блока «Конкурент» и прежних блоков «5К», «Хвост» —
+        // из восьми пунктов отчёта. Те же сводки уходят в payload отчёта —
+        // писатель у них общий, чтобы значения не разъезжались.
         const items = state.afterPresentation.checkPresentation.items;
         const summary = selectFiveKSummary(state);
         const xvostSummary = selectXvostSummary(state);
         const fullAnswers = {
             ...answers,
-            ...(summary ? { op_presentation_5k: summary } : {}),
-            ...(xvostSummary ? { op_presentation_xvost: xvostSummary } : {}),
+            ...(summary
+                ? { [PRESENTATION_SURVEY_SUMMARY_CODES.fiveKSummary]: summary }
+                : {}),
+            ...(xvostSummary
+                ? { [PRESENTATION_SURVEY_SUMMARY_CODES.xvost]: xvostSummary }
+                : {}),
         };
-        // Дальше живут только коды ПОЛЕЙ: xo_* опросника → op_talk_* реестра
-        // (иначе «Разговор» не резолвится фрейм-записью).
+        // Дальше живут только коды ПОЛЕЙ (граница перевода — см.
+        // translateSurveyCodes).
         const portalAnswers = translateSurveyCodes(fullAnswers);
 
         const { company, deal, lead } = state.app.bitrix;

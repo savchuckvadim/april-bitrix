@@ -1,7 +1,11 @@
 import { createSelector } from '@reduxjs/toolkit';
 import type { RootState } from '@/modules/app/model/store';
 import { FALLBACK_CATALOG } from '../data/fallback-catalog';
-import type { QuestionnaireDef } from './questionnaire.type';
+import { withoutAskedElsewhere } from '../lib/questionnaire-asked-elsewhere';
+import type {
+    QuestionnaireAskedElsewhere,
+    QuestionnaireDef,
+} from './questionnaire.type';
 import type {
     QuestionnaireCatalogSource,
     QuestionnaireCatalogState,
@@ -53,24 +57,44 @@ export const selectIsQuestionnaireFallback = (state: RootState): boolean =>
  * встроенного набора нумерация общая, и «моя анкета первой» портал задаёт
  * тем же полем, что и всё остальное.
  */
+const mergeWithFallback = (
+    defs: QuestionnaireDef[],
+    source: QuestionnaireCatalogSource,
+): QuestionnaireDef[] => {
+    // Встроенный набор действует как есть: замещать самого себя нечем.
+    if (source !== 'server') return defs;
+
+    const replaced = new Set<string>();
+    for (const def of defs) {
+        replaced.add(def.code);
+        if (def.legacyChecklistId) replaced.add(def.legacyChecklistId);
+    }
+    const kept = FALLBACK_CATALOG.filter(def => !replaced.has(def.code));
+    if (kept.length === 0) return defs;
+
+    return [...defs, ...kept].sort(
+        (a, b) => a.sort - b.sort || a.code.localeCompare(b.code),
+    );
+};
+
+const NOTHING_ELSEWHERE: QuestionnaireAskedElsewhere = {
+    asked: [],
+    answered: [],
+};
+
+/** Срез без поля (частичный стор) читается как «ничего не спрашивают». */
+const selectAskedElsewhere = (state: RootState): QuestionnaireAskedElsewhere =>
+    state.questionnaireCatalog.askedElsewhere ?? NOTHING_ELSEWHERE;
+
+/**
+ * …и без вопросов, которые на экране уже задаёт другая форма (отчёт о
+ * презентации, см. `withoutAskedElsewhere`): один и тот же вопрос дважды за
+ * отчёт менеджер не заполняет.
+ */
 export const selectQuestionnaireDefs = createSelector(
-    [selectCatalogDefs, selectQuestionnaireCatalogSource],
-    (defs, source): QuestionnaireDef[] => {
-        // Встроенный набор действует как есть: замещать самого себя нечем.
-        if (source !== 'server') return defs;
-
-        const replaced = new Set<string>();
-        for (const def of defs) {
-            replaced.add(def.code);
-            if (def.legacyChecklistId) replaced.add(def.legacyChecklistId);
-        }
-        const kept = FALLBACK_CATALOG.filter(def => !replaced.has(def.code));
-        if (kept.length === 0) return defs;
-
-        return [...defs, ...kept].sort(
-            (a, b) => a.sort - b.sort || a.code.localeCompare(b.code),
-        );
-    },
+    [selectCatalogDefs, selectQuestionnaireCatalogSource, selectAskedElsewhere],
+    (defs, source, elsewhere): QuestionnaireDef[] =>
+        withoutAskedElsewhere(mergeWithFallback(defs, source), elsewhere),
 );
 
 /**

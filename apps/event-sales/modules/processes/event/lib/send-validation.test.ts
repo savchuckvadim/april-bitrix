@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RootState } from '@/modules/app/model/store';
+import { checkPresentationData } from '@/modules/features/AfterPresentation/data/check-presentation';
 import { validateSend } from './send-validation';
 import { EV_ERROR_CODE } from '../types/event-types';
 
@@ -24,6 +25,13 @@ const makeState = (over?: {
     checklistConfirmed?: boolean;
     /** Подтверждённые ответы чек-листа — источник текста комментария. */
     checklistAnswers?: Record<string, string>;
+    /**
+     * Форма отчёта о презентации настоящего состава (восемь пунктов +
+     * дата) с этими ответами в рабочей копии.
+     */
+    reportAnswers?: Record<string, string>;
+    /** Портал требует обновлять прогноз по компании. */
+    withColorRequired?: boolean;
 }): RootState =>
     ({
         eventReport: {
@@ -53,15 +61,24 @@ const makeState = (over?: {
         afterPresentation: {
             initialized: !!over?.withCheckPresentation,
             isConfirmed: !!over?.checklistConfirmed,
-            checkPresentation: {
-                items: Object.keys(over?.checklistAnswers ?? {}).map(id => ({
-                    id,
-                    title: id,
-                    code: id,
-                    type: 'string',
-                })),
-                committed: over?.checklistAnswers ?? {},
-            },
+            checkPresentation: over?.reportAnswers
+                ? {
+                      items: checkPresentationData,
+                      answers: over.reportAnswers,
+                      committed: {},
+                  }
+                : {
+                      items: Object.keys(over?.checklistAnswers ?? {}).map(
+                          id => ({
+                              id,
+                              title: id,
+                              code: id,
+                              type: 'string',
+                          }),
+                      ),
+                      answers: over?.checklistAnswers ?? {},
+                      committed: over?.checklistAnswers ?? {},
+                  },
         },
         eventPostFail: { postFailDate: null },
         leadRequest: {
@@ -74,7 +91,7 @@ const makeState = (over?: {
         app: {
             config: {
                 withPostFail: over?.withPostFail ?? false,
-                withColorRequired: false,
+                withColorRequired: over?.withColorRequired ?? false,
                 withCheckPresentation: !!over?.withCheckPresentation,
             },
             bitrix: over?.bitrix ?? { company: null },
@@ -248,7 +265,7 @@ describe('validateSend — комментарий из чек-листа пре�
         ).toBeFalsy();
     });
 
-    // Подтвердили пустой чек-лист — текста нет, комментарий снова нужен.
+    // Подтвердили пустой отчёт — текста нет, комментарий снова нужен.
     it('подтверждён без ответов — комментарий требуется', () => {
         expect(
             commentError(
@@ -260,5 +277,95 @@ describe('validateSend — комментарий из чек-листа пре�
                 }),
             ),
         ).toBe('Напишите комментарий');
+    });
+});
+
+/*
+ * Отчёт о презентации на месте комментария (решения владельца 01–02.12):
+ * пять пунктов обязательны, комментарий под отчётом необязателен, прогноз
+ * по компании после презентации не требуется.
+ */
+describe('validateSend — отчёт о презентации', () => {
+    const FILLED = {
+        op_xvost_desire: 'Хочу — что понравилось: поиск',
+        op_xvost_offered: 'Проф, 15 000',
+        op_xvost_price_reaction: 'Дорого',
+        op_xvost_decision_process: 'Решает директор',
+        op_xvost_decision_way: 'Созвон в пятницу',
+    };
+
+    const errorsOf = (over: Parameters<typeof makeState>[0]) =>
+        validateSend(makeState({ isPlanActive: false, ...over })).result
+            .errors;
+
+    it('обязательные пункты не заполнены — отправка стоит', () => {
+        const errors = errorsOf({
+            withCheckPresentation: true,
+            reportAnswers: { op_xvost_desire: 'Хочу' },
+        });
+
+        expect(errors[EV_ERROR_CODE.PRESENTATION_REPORT]).toBe(
+            'Заполните обязательные пункты отчёта о презентации',
+        );
+    });
+
+    it('пять пунктов заполнены, комментарий пуст — отправка проходит', () => {
+        const { result } = validateSend(
+            makeState({
+                isPlanActive: false,
+                comment: '',
+                withCheckPresentation: true,
+                reportAnswers: FILLED,
+            }),
+        );
+
+        expect(result.errors[EV_ERROR_CODE.PRESENTATION_REPORT]).toBeFalsy();
+        expect(result.errors[EV_ERROR_CODE.COMMENT]).toBeFalsy();
+        expect(result.isError).toBe(false);
+    });
+
+    it('«Желание» без выбора не закрывает пункт', () => {
+        expect(
+            errorsOf({
+                withCheckPresentation: true,
+                reportAnswers: {
+                    ...FILLED,
+                    op_xvost_desire: 'Первое впечатление хорошее',
+                },
+            })[EV_ERROR_CODE.PRESENTATION_REPORT],
+        ).toBeTruthy();
+    });
+
+    it('презентации нет — отчёт не требуется, комментарий — как раньше', () => {
+        const errors = errorsOf({ comment: '', reportAnswers: {} });
+
+        expect(errors[EV_ERROR_CODE.PRESENTATION_REPORT]).toBeFalsy();
+        expect(errors[EV_ERROR_CODE.COMMENT]).toBe('Напишите комментарий');
+    });
+
+    it('прогноз по компании после презентации не требуется', () => {
+        const { isColorRequiredError } = validateSend(
+            makeState({
+                isPlanActive: false,
+                withCheckPresentation: true,
+                reportAnswers: FILLED,
+                withColorRequired: true,
+                bitrix: { company: { ID: '5' } },
+            }),
+        );
+
+        expect(isColorRequiredError).toBe(false);
+    });
+
+    it('без презентации прогноз на withColorRequired требуется, как раньше', () => {
+        const { isColorRequiredError } = validateSend(
+            makeState({
+                isPlanActive: false,
+                withColorRequired: true,
+                bitrix: { company: { ID: '5' } },
+            }),
+        );
+
+        expect(isColorRequiredError).toBe(true);
     });
 });

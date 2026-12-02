@@ -21,7 +21,6 @@ export * from './model/BadgeCatalogSlice';
 export * from './model/BadgeCatalogThunk';
 export * from './model/selectors';
 export { startBadgeTitleListener } from './model/badge-title-listener';
-export { startBadgePresentationCommentListener } from './model/badge-presentation-listener';
 export {
     applyBadgeToComment,
     composeEventTitle,

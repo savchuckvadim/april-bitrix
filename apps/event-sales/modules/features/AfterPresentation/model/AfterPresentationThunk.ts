@@ -1,5 +1,6 @@
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
 import { checkPresentationData } from '../data/check-presentation';
+import { PRESENTATION_REPORT_PERSIST_TEXT } from '../data/presentation-report.texts';
 import { withPortalOptions } from '../lib/check-presentation.options';
 import { afterPresentationActions } from './AfterPresentationSlice';
 import {
@@ -8,10 +9,10 @@ import {
 } from './CheckPresentationPersistThunk';
 
 /**
- * Загрузка опросника: встроенный состав + варианты справочников со слепка
- * портала (возражения). Зовётся листенером на setPortal — слепок к этому
- * моменту в сторе. TODO(бэк): заменить мок-каталог на запрос (опросник у
- * разных клиентов отличается) — см. gap-док.
+ * Загрузка формы отчёта о презентации: встроенный состав (восемь пунктов
+ * из набора бэка + плановая дата покупки) и варианты справочников со
+ * слепка портала. Зовётся листенером на setPortal — слепок к этому моменту
+ * в сторе.
  */
 export const initCheckPresentation =
     () => async (dispatch: AppDispatch, getState: AppGetState) => {
@@ -29,123 +30,75 @@ export const initCheckPresentation =
         );
     };
 
-/** Открыть опросник: инициализируем (если ещё нет) и показываем модалку. */
-export const openCheckPresentation = () => async (dispatch: AppDispatch) => {
-    await dispatch(initCheckPresentation());
-    dispatch(afterPresentationActions.setActiveStatus({ status: true }));
-};
-
-/** Отмена: откат рабочих ответов к сохранённому снимку и закрытие. */
-export const closeCheckPresentation = () => (dispatch: AppDispatch) => {
-    dispatch(afterPresentationActions.setPersistError({ message: null }));
-    dispatch(afterPresentationActions.revertAnswers());
-    dispatch(afterPresentationActions.setPendingSend({ status: false }));
-    dispatch(afterPresentationActions.setActiveStatus({ status: false }));
-};
-
 /**
  * Чем предупредить менеджера, когда записалось не всё. null — записалось
  * всё, что портал вообще мог принять.
  *
  * «Некуда писать» идёт первым и своим текстом: это не сбой записи, а
  * отсутствие полей на портале, и менеджеру важно знать, что ответы всё
- * равно уедут — с отчётом, а не в никуда.
- *
- * У «нет полей» и «нет самой карточки» тексты РАЗНЫЕ. Первый зовёт
- * проверить поля опросника на портале, второй — сказать, что проверять
- * нечего: отчитываются из встройки без привязки к CRM, и единственный путь
- * ответов там и так один. Одно сообщение на обе беды отправляло бы половину
- * менеджеров искать несуществующую проблему в настройках.
+ * равно уедут — с отчётом, а не в никуда. У «нет полей» и «нет самой
+ * карточки» тексты РАЗНЫЕ: первый зовёт проверить поля на портале, второй —
+ * говорит, что проверять нечего.
  */
 const persistWarning = (
     result: CheckPresentationPersistResult,
 ): string | null => {
-    if (result.noTargets) {
-        return 'Карточка клиента не открыта — ответы уедут вместе с отчётом.';
-    }
+    if (result.noTargets) return PRESENTATION_REPORT_PERSIST_TEXT.noTargets;
     if (result.nothingWritten) {
-        return (
-            'Полей опросника нет в карточке клиента — ответы уедут ' +
-            'вместе с отчётом.'
-        );
+        return PRESENTATION_REPORT_PERSIST_TEXT.nothingWritten;
     }
-    if (result.failed.length) {
-        return (
-            'Часть ответов не записалась в карточку клиента — ' +
-            'проверьте поля после отправки.'
-        );
-    }
+    if (result.failed.length) return PRESENTATION_REPORT_PERSIST_TEXT.partial;
     return null;
 };
 
 /**
- * Сохранение заполненного опросника: запись ответов на портал → подтверждение.
- * Валидация обязательных полей — в UI до вызова.
+ * Шаг отправки отчёта: зафиксировать ответы формы и записать их в карточку
+ * клиента. `true` — отправка продолжается, `false` — нет.
  *
- * Порядок именно такой. Раньше подтверждение и закрытие шли ПЕРЕД записью, а
- * ошибки записи глохли в console.error: менеджер видел «сохранено», отчёт
- * уходил, ответов на портале не было. Теперь:
- * - ни одна сущность НЕ ПРИНЯЛА ответы (портал отказал) → подтверждения нет,
- *   окно остаётся открытым с честным сообщением, отправка не продолжается:
- *   повтор осмыслен, «Сохранить» может пройти со второго раза;
- * - писать оказалось НЕКУДА (полей опросника нет в слепке браузера) либо
- *   некому (в контексте нет ни компании, ни сделки, ни лида) →
- *   предупреждение своим текстом на каждый случай, но работа продолжается.
- *   Окно тут запирать нельзя: повтор ничего не изменит, а незапущенный
- *   отчёт уносит с собой и payload `presentation.survey` — единственный
- *   оставшийся путь ответов на портал (поток пишет их по СВОЕМУ слепку,
- *   который полей не терял);
- * - приняли не все → предупреждение, но работа продолжается: часть данных
- *   на портале уже есть, а держать менеджера в окне из-за одной сущности
- *   (например, лида, которого удалили) — хуже.
+ * Раньше это делала кнопка «Сохранить» модального опросника; форма теперь
+ * стоит на месте комментария, и сохраняет её сама отправка (SendThunk) —
+ * после проверки обязательных пунктов, ДО сборки payload: в payload уходит
+ * тот же снимок, что лёг в карточку.
  *
- * Итог считает ТОЛЬКО фрейм-запись: второго писателя (серверной ручки)
- * больше нет, серверный контур — сам поток отчёта, а он исполняется позже и
- * решения этого окна не меняет. Ответы уедут в его payload
- * (`presentation.survey`) в любом случае — но молча обещать менеджеру
- * «сохранено», когда в карточку не легло ничего, нельзя: при отказе портала
- * он остаётся в окне, при отсутствии полей — получает предупреждение
- * (persistError; в окне оно на месте, если опросник откроют снова).
+ * - ни одна сущность НЕ ПРИНЯЛА ответы (портал отказал) → подтверждения
+ *   нет, под формой честное сообщение, отчёт не отправляется: повтор
+ *   осмыслен, отправка может пройти со второго раза;
+ * - писать оказалось НЕКУДА (полей нет в слепке) либо некому (ни компании,
+ *   ни сделки, ни лида) → предупреждение своим текстом, но отправка идёт:
+ *   payload `presentation.survey` — оставшийся путь ответов на портал;
+ * - приняли не все → предупреждение, отправка идёт.
  *
- * Если модалка была обязательным шагом перед отправкой (pendingSend) —
- * продолжаем отправку события (ленивый импорт против циклической зависимости).
+ * Повторный вызов во время записи (двойной клик «Отправить») ничего не
+ * делает и отправку не продолжает — её ведёт первый вызов.
  */
 export const submitCheckPresentation =
-    () => async (dispatch: AppDispatch, getState: AppGetState) => {
+    () =>
+    async (dispatch: AppDispatch, getState: AppGetState): Promise<boolean> => {
+        if (getState().afterPresentation.isSaving) return false;
+        dispatch(afterPresentationActions.setSaving({ status: true }));
         // Коммит до записи: персист пишет именно committed-снимок.
         dispatch(afterPresentationActions.commitAnswers());
 
-        const result = await dispatch(persistCheckPresentation());
+        try {
+            const result = await dispatch(persistCheckPresentation());
 
-        if (result.isTotalFailure) {
+            if (result.isTotalFailure) {
+                dispatch(
+                    afterPresentationActions.setPersistError({
+                        message: PRESENTATION_REPORT_PERSIST_TEXT.totalFailure,
+                    }),
+                );
+                return false;
+            }
+
             dispatch(
                 afterPresentationActions.setPersistError({
-                    message:
-                        'Ответы не сохранились — попробуйте ещё раз. ' +
-                        'Отчёт не отправлен.',
+                    message: persistWarning(result),
                 }),
             );
-            // Окно остаётся открытым, pendingSend не гасим: отправка ждёт
-            // удачной записи, а ответы уже в committed — «Отмена» их не съест.
-            return;
-        }
-
-        dispatch(
-            afterPresentationActions.setPersistError({
-                message: persistWarning(result),
-            }),
-        );
-        dispatch(afterPresentationActions.setConfirmed({ status: true }));
-        dispatch(afterPresentationActions.setActiveStatus({ status: false }));
-
-        const wasPendingSend = getState().afterPresentation.pendingSend;
-        if (wasPendingSend) {
-            dispatch(
-                afterPresentationActions.setPendingSend({ status: false }),
-            );
-            const { send } = await import(
-                '@/modules/processes/event/model/SendThunk'
-            );
-            dispatch(send());
+            dispatch(afterPresentationActions.setConfirmed({ status: true }));
+            return true;
+        } finally {
+            dispatch(afterPresentationActions.setSaving({ status: false }));
         }
     };

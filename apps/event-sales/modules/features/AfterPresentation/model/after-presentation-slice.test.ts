@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CheckPresentationFieldType } from '../type/check-presentation-type';
 import {
     afterPresentationActions,
     afterPresentationReducer,
@@ -6,9 +7,9 @@ import {
 } from './AfterPresentationSlice';
 
 /**
- * Сценарий двух писателей: опросник сохранил ответ, менеджер поверх правит
- * то же поле вручную (XvostFields). Без syncAnswer повторный submit опросника
- * персистил бы committed со СТАРЫМ значением и откатывал ручную правку.
+ * Сценарий двух писателей: отчёт записал ответ, менеджер поверх правит то
+ * же поле вручную (XvostFields). Без syncAnswer повторная запись отчёта
+ * персистила бы committed со СТАРЫМ значением и откатывала ручную правку.
  */
 const run = (
     state: AfterPresentationState | undefined,
@@ -26,11 +27,12 @@ describe('afterPresentation.setAnswer гасит подтверждение', ()
         state = run(
             state,
             afterPresentationActions.setAnswer({
-                id: 'op_presentation_xvost',
+                id: 'op_xvost_offered',
                 value: 'поправил',
             }),
         );
-        // Иначе «поправил → Отмена → отправка» уводила бы старый снимок.
+        // Отчёт уйдёт ровно с тем, что на экране: при отправке ответы снова
+        // зафиксируются и запишутся в карточку.
         expect(state.isConfirmed).toBe(false);
     });
 
@@ -42,8 +44,8 @@ describe('afterPresentation.setAnswer гасит подтверждение', ()
         state = run(
             state,
             afterPresentationActions.syncAnswer({
-                id: 'op_xvost_is_offer',
-                value: true,
+                id: 'op_xvost_decision_call_date',
+                value: '2026-12-10',
             }),
         );
         // syncAnswer пишет и в answers, и в committed — снимок остаётся честным.
@@ -52,55 +54,32 @@ describe('afterPresentation.setAnswer гасит подтверждение', ()
 });
 
 describe('afterPresentation.syncAnswer', () => {
-
     it('пишет ручную правку и в answers, и в committed', () => {
-        // Опросник заполнен и подтверждён: ответ закоммичен.
         let state = run(
             undefined,
             afterPresentationActions.setAnswer({
-                id: 'op_xvost_is_offer',
-                value: false,
+                id: 'op_xvost_decision_call_date',
+                value: '2026-12-01',
             }),
         );
         state = run(state, afterPresentationActions.commitAnswers());
-        expect(state.checkPresentation.committed.op_xvost_is_offer).toBe(false);
 
-        // Ручная правка того же поля мимо опросника.
         state = run(
             state,
             afterPresentationActions.syncAnswer({
-                id: 'op_xvost_is_offer',
-                value: true,
+                id: 'op_xvost_decision_call_date',
+                value: '2026-12-10',
             }),
         );
 
-        // Повторный submit (commit + персист committed) уже не откатит.
+        // Повторная запись (commit + персист committed) уже не откатит.
         state = run(state, afterPresentationActions.commitAnswers());
-        expect(state.checkPresentation.answers.op_xvost_is_offer).toBe(true);
-        expect(state.checkPresentation.committed.op_xvost_is_offer).toBe(true);
-    });
-
-    it('отмена опросника (revert) не воскрешает старое значение', () => {
-        let state = run(
-            undefined,
-            afterPresentationActions.setAnswer({
-                id: 'op_manager_approach_date',
-                value: '2026-08-01',
-            }),
-        );
-        state = run(state, afterPresentationActions.commitAnswers());
-        state = run(
-            state,
-            afterPresentationActions.syncAnswer({
-                id: 'op_manager_approach_date',
-                value: '2026-08-25',
-            }),
-        );
-
-        state = run(state, afterPresentationActions.revertAnswers());
         expect(
-            state.checkPresentation.answers.op_manager_approach_date,
-        ).toBe('2026-08-25');
+            state.checkPresentation.answers.op_xvost_decision_call_date,
+        ).toBe('2026-12-10');
+        expect(
+            state.checkPresentation.committed.op_xvost_decision_call_date,
+        ).toBe('2026-12-10');
     });
 });
 
@@ -111,24 +90,22 @@ describe('afterPresentation.syncAnswer', () => {
  */
 describe('afterPresentation: блоки с подвопросами', () => {
     const BLOCK = {
-        id: 'op_5k_client',
-        type: 'string' as const,
-        code: 'op_5k_client',
-        title: 'КЛИЕНТ',
+        id: 'op_5k_competitor',
+        type: CheckPresentationFieldType.STRING,
+        code: 'op_5k_competitor',
+        title: 'С КАКОЙ СИСТЕМОЙ РАБОТАЕТ',
         placeholder: '',
         required: false,
-        questions: ['Какие задачи решает клиент?', 'Что важно отслеживать?'],
+        questions: ['С какой системой работает сейчас', 'Сколько платят'],
     };
 
     const init = () =>
         run(
             undefined,
-            afterPresentationActions.setInitialized({
-                items: [BLOCK as never],
-            }),
+            afterPresentationActions.setInitialized({ items: [BLOCK] }),
         );
 
-    it('инициализация больше не сеет шаблон в ответы', () => {
+    it('инициализация не сеет шаблон в ответы', () => {
         const state = init();
 
         expect(state.checkPresentation.answers).toEqual({});
@@ -140,23 +117,21 @@ describe('afterPresentation: блоки с подвопросами', () => {
             init(),
             afterPresentationActions.setBlockText({
                 id: BLOCK.id,
-                text: 'Общее впечатление',
+                text: 'Консультант',
             }),
         );
-        expect(state.checkPresentation.answers[BLOCK.id]).toBe(
-            'Общее впечатление',
-        );
+        expect(state.checkPresentation.answers[BLOCK.id]).toBe('Консультант');
 
         state = run(
             state,
             afterPresentationActions.setBlockSub({
                 id: BLOCK.id,
                 index: 1,
-                text: 'Судебную практику',
+                text: '12 000 в месяц',
             }),
         );
         expect(state.checkPresentation.answers[BLOCK.id]).toBe(
-            'Общее впечатление\n2. Что важно отслеживать? — Судебную практику',
+            'Консультант\n2. Сколько платят — 12 000 в месяц',
         );
         expect(state.isConfirmed).toBe(false);
     });
@@ -178,33 +153,111 @@ describe('afterPresentation: блоки с подвопросами', () => {
         expect(state.checkPresentation.answers[BLOCK.id]).toBeUndefined();
         expect(state.isConfirmed).toBe(true);
     });
+});
 
-    it('«Отмена» откатывает черновик блока вместе с ответами', () => {
+describe('afterPresentation: «Желание»', () => {
+    const ID = 'op_xvost_desire';
+
+    it('выбор и причина собираются в одно значение поля', () => {
         let state = run(
-            init(),
-            afterPresentationActions.setBlockSub({
-                id: BLOCK.id,
-                index: 0,
-                text: 'Договоры',
-            }),
+            undefined,
+            afterPresentationActions.setDesireChoice({ id: ID, choice: 'want' }),
         );
-        state = run(state, afterPresentationActions.commitAnswers());
+        expect(state.checkPresentation.answers[ID]).toBe('Хочу');
+
         state = run(
             state,
-            afterPresentationActions.setBlockSub({
-                id: BLOCK.id,
-                index: 0,
-                text: 'Совсем другое',
+            afterPresentationActions.setDesireReason({
+                id: ID,
+                reason: 'судебная практика ',
+            }),
+        );
+        expect(state.checkPresentation.answers[ID]).toBe(
+            'Хочу — что понравилось: судебная практика',
+        );
+        // Причина в черновике — как набрана: пробел в конце не съеден.
+        expect(state.checkPresentation.desire[ID]?.reason).toBe(
+            'судебная практика ',
+        );
+    });
+
+    it('смена выбора сохраняет набранную причину', () => {
+        let state = run(
+            undefined,
+            afterPresentationActions.setDesireReason({ id: ID, reason: 'цены' }),
+        );
+        state = run(
+            state,
+            afterPresentationActions.setDesireChoice({
+                id: ID,
+                choice: 'not_want',
             }),
         );
 
-        state = run(state, afterPresentationActions.revertAnswers());
+        expect(state.checkPresentation.answers[ID]).toBe(
+            'Не хочу — чего не хватило: цены',
+        );
+    });
 
-        expect(state.checkPresentation.blocks[BLOCK.id]?.sub[0]).toBe(
-            'Договоры',
+    it('ответ, пришедший мимо формы, разбирается при первой правке', () => {
+        // Старый текст «Хвоста» без выбора: выбор менеджер делает сам, его
+        // слова остаются причиной.
+        let state = run(
+            undefined,
+            afterPresentationActions.syncAnswer({
+                id: ID,
+                value: 'Понравился поиск',
+            }),
         );
-        expect(state.checkPresentation.answers[BLOCK.id]).toBe(
-            '1. Какие задачи решает клиент? — Договоры',
+        state = run(
+            state,
+            afterPresentationActions.setDesireChoice({ id: ID, choice: 'want' }),
         );
+
+        expect(state.checkPresentation.answers[ID]).toBe(
+            'Хочу — что понравилось: Понравился поиск',
+        );
+    });
+
+    it('правка «Желания» снимает подтверждение', () => {
+        let state = run(
+            undefined,
+            afterPresentationActions.setConfirmed({ status: true }),
+        );
+        state = run(
+            state,
+            afterPresentationActions.setDesireChoice({ id: ID, choice: 'want' }),
+        );
+
+        expect(state.isConfirmed).toBe(false);
+    });
+});
+
+describe('afterPresentation: сброс перед новым событием', () => {
+    it('ответы, черновики и флаги отправки гаснут, состав формы остаётся', () => {
+        let state = run(
+            undefined,
+            afterPresentationActions.setInitialized({ items: [] }),
+        );
+        state = run(
+            state,
+            afterPresentationActions.setDesireChoice({
+                id: 'op_xvost_desire',
+                choice: 'want',
+            }),
+        );
+        state = run(
+            state,
+            afterPresentationActions.setShowMissing({ status: true }),
+        );
+        state = run(state, afterPresentationActions.setSaving({ status: true }));
+
+        state = run(state, afterPresentationActions.resetForNewEvent());
+
+        expect(state.checkPresentation.answers).toEqual({});
+        expect(state.checkPresentation.desire).toEqual({});
+        expect(state.showMissing).toBe(false);
+        expect(state.isSaving).toBe(false);
+        expect(state.initialized).toBe(true);
     });
 });

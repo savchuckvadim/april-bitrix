@@ -256,3 +256,14 @@ export interface QuestionnaireCondition {
     /** Для `always` — пустой массив. */
     values: string[];
 }
+
+/**
+ * Поля (коды pbx-реестра), которые на экране уже спрашивает другая форма —
+ * сегодня это отчёт о презентации. Анкеты их второй раз не задают.
+ */
+export interface QuestionnaireAskedElsewhere {
+    /** Поля, которые форма спрашивает. */
+    asked: string[];
+    /** Из них — уже отвеченные в форме. */
+    answered: string[];
+}

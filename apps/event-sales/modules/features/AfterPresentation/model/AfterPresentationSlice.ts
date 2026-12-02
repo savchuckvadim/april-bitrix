@@ -1,9 +1,15 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import type { PresentationDesireChoice } from '@workspace/event-sales-flow';
 import {
     composeSurveyBlockValue,
     EMPTY_SURVEY_BLOCK,
     type SurveyBlockDraft,
 } from '../lib/check-presentation.blocks';
+import {
+    composeDesireValue,
+    desireDraftFromValue,
+    type DesireDraft,
+} from '../lib/check-presentation.desire';
 import {
     CheckPresentationItem,
     CheckPresentationValue,
@@ -11,12 +17,18 @@ import {
 
 export type AfterPresentationState = typeof initialState;
 
+/**
+ * Отчёт о презентации (02.12.2026): форма стоит на месте комментария
+ * отчёта о событии, а не модальным окном. Ответы правятся прямо в форме
+ * (`answers`), при отправке отчёта фиксируются снимком (`committed`) и
+ * пишутся в карточку клиента (submitCheckPresentation).
+ */
 export const initialState = {
     checkPresentation: {
         items: [] as CheckPresentationItem[],
         /** рабочая копия ответов (редактируется в форме), ключ — id поля */
         answers: {} as Record<string, CheckPresentationValue>,
-        /** последний сохранённый снимок ответов (baseline для отмены) */
+        /** снимок ответов, записанный в карточку и уходящий в payload */
         committed: {} as Record<string, CheckPresentationValue>,
         /**
          * Черновики блоков с подвопросами (02.09): собственный текст,
@@ -25,21 +37,28 @@ export const initialState = {
          * читает ответы (persist, payload, сводка), видит одну строку.
          */
         blocks: {} as Record<string, SurveyBlockDraft>,
-        /** снимок черновиков блоков — откатывается вместе с committed */
-        committedBlocks: {} as Record<string, SurveyBlockDraft>,
+        /**
+         * Черновики пункта «Желание» (выбор и причина как набрана). Значение
+         * поля собирается в `answers` так же, как у блоков: причина в
+         * черновике хранится сырой, иначе сборка съедала бы пробел в конце
+         * набираемого слова.
+         */
+        desire: {} as Record<string, DesireDraft>,
     },
-    isActive: false as boolean,
     initialized: false as boolean,
-    /** хвост подтверждён пользователем — готов к отправке */
+    /** ответы записаны в карточку и зафиксированы — отчёт можно отправлять */
     isConfirmed: false as boolean,
-    /** модалка открыта как обязательный шаг перед отправкой события */
-    pendingSend: false as boolean,
+    /** идёт запись ответов в карточку (шаг отправки отчёта) */
+    isSaving: false as boolean,
     /**
-     * Что случилось с записью ответов в поля клиента: полный провал (окно
-     * остаётся открытым, подтверждения нет) или частичный — часть сущностей
-     * не приняла ответы, отправка продолжается с предупреждением. Раньше
-     * такие ошибки уходили в console.error, и менеджер был уверен, что
-     * ответы сохранены.
+     * Отправку уже пытались — подсвечивать незаполненные обязательные
+     * пункты. До первой попытки форма не кричит красным на пустые поля.
+     */
+    showMissing: false as boolean,
+    /**
+     * Что случилось с записью ответов в поля клиента: полный провал (отчёт
+     * не отправлен, подтверждения нет) или частичный — часть сущностей не
+     * приняла ответы, отправка продолжается с предупреждением.
      */
     persistError: null as string | null,
 };
@@ -58,6 +77,28 @@ const recomposeBlock = (state: AfterPresentationState, id: string): void => {
         item?.questions ?? [],
         draft,
     );
+    touch(state);
+};
+
+/**
+ * Черновик «Желания»: свой, а если его ещё нет — разобранное значение
+ * поля (ответ мог прийти мимо формы — синхронизацией ручной правки).
+ */
+const currentDesire = (
+    state: AfterPresentationState,
+    id: string,
+): DesireDraft =>
+    state.checkPresentation.desire[id] ??
+    desireDraftFromValue(state.checkPresentation.answers[id]);
+
+/** Записать черновик «Желания» и собрать из него значение поля. */
+const applyDesire = (
+    state: AfterPresentationState,
+    id: string,
+    draft: DesireDraft,
+): void => {
+    state.checkPresentation.desire[id] = draft;
+    state.checkPresentation.answers[id] = composeDesireValue(draft);
     touch(state);
 };
 
@@ -81,12 +122,12 @@ const afterPresentationSlice = createSlice({
         ) => {
             state.checkPresentation.answers[action.payload.id] =
                 action.payload.value;
+            // Значение задано целиком — черновик «Желания» разберётся из него.
+            delete state.checkPresentation.desire[action.payload.id];
             /*
-             * Правка ответов снимает подтверждение. Иначе получался обмен
-             * втёмную: подтвердил → открыл окно → поправил → «Отмена»
-             * (answers откатываются к committed) → отправка идёт со СТАРЫМ
-             * снимком, хотя менеджер видел новый. Теперь после правки
-             * опросник снова обязателен и уедет ровно то, что подтверждено.
+             * Правка ответов снимает подтверждение: отчёт уйдёт ровно с тем,
+             * что на экране, — при отправке ответы снова зафиксируются и
+             * запишутся в карточку.
              */
             touch(state);
         },
@@ -131,11 +172,34 @@ const afterPresentationSlice = createSlice({
                 expanded: action.payload.expanded,
             };
         },
+        /** «Хочу / Не хочу» — причина, набранная раньше, остаётся. */
+        setDesireChoice: (
+            state: AfterPresentationState,
+            action: PayloadAction<{
+                id: string;
+                choice: PresentationDesireChoice;
+            }>,
+        ) => {
+            applyDesire(state, action.payload.id, {
+                ...currentDesire(state, action.payload.id),
+                choice: action.payload.choice,
+            });
+        },
+        /** Причина «Желания»: что понравилось / чего не хватило. */
+        setDesireReason: (
+            state: AfterPresentationState,
+            action: PayloadAction<{ id: string; reason: string }>,
+        ) => {
+            applyDesire(state, action.payload.id, {
+                ...currentDesire(state, action.payload.id),
+                reason: action.payload.reason,
+            });
+        },
         /**
-         * Ответ, записанный на портал МИМО опросника (ручная правка
-         * хвост-поля в «Полях сущности»). Пишем и в answers, и в committed:
-         * повторный submit опросника персистит committed целиком, и без
-         * синхронизации он откатывал бы ручную правку прошлым ответом.
+         * Ответ, записанный на портал МИМО формы (ручная правка поля в
+         * «Полях сущности»). Пишем и в answers, и в committed: повторная
+         * запись отчёта персистит committed целиком, и без синхронизации
+         * она откатывала бы ручную правку прошлым ответом.
          */
         syncAnswer: (
             state: AfterPresentationState,
@@ -148,29 +212,12 @@ const afterPresentationSlice = createSlice({
                 action.payload.value;
             state.checkPresentation.committed[action.payload.id] =
                 action.payload.value;
+            delete state.checkPresentation.desire[action.payload.id];
         },
-        setActiveStatus: (
-            state: AfterPresentationState,
-            action: PayloadAction<{ status: boolean }>,
-        ) => {
-            state.isActive = action.payload.status;
-        },
-        /** зафиксировать текущие ответы как сохранённые (при успешном submit) */
+        /** зафиксировать текущие ответы — их запишут в карточку и в payload */
         commitAnswers: (state: AfterPresentationState) => {
             state.checkPresentation.committed = {
                 ...state.checkPresentation.answers,
-            };
-            state.checkPresentation.committedBlocks = {
-                ...state.checkPresentation.blocks,
-            };
-        },
-        /** откатить рабочие ответы к последнему сохранённому снимку (при отмене) */
-        revertAnswers: (state: AfterPresentationState) => {
-            state.checkPresentation.answers = {
-                ...state.checkPresentation.committed,
-            };
-            state.checkPresentation.blocks = {
-                ...state.checkPresentation.committedBlocks,
             };
         },
         setConfirmed: (
@@ -179,11 +226,17 @@ const afterPresentationSlice = createSlice({
         ) => {
             state.isConfirmed = action.payload.status;
         },
-        setPendingSend: (
+        setSaving: (
             state: AfterPresentationState,
             action: PayloadAction<{ status: boolean }>,
         ) => {
-            state.pendingSend = action.payload.status;
+            state.isSaving = action.payload.status;
+        },
+        setShowMissing: (
+            state: AfterPresentationState,
+            action: PayloadAction<{ status: boolean }>,
+        ) => {
+            state.showMissing = action.payload.status;
         },
         /** Итог записи ответов на портал: null — записались все цели. */
         setPersistError: (
@@ -197,16 +250,16 @@ const afterPresentationSlice = createSlice({
             state.checkPresentation.answers = {};
             state.checkPresentation.committed = {};
             state.checkPresentation.blocks = {};
-            state.checkPresentation.committedBlocks = {};
+            state.checkPresentation.desire = {};
             state.isConfirmed = false;
-            state.pendingSend = false;
-            state.isActive = false;
+            state.isSaving = false;
+            state.showMissing = false;
             state.persistError = null;
         },
         /**
          * Полный сброс (reloadApp): в отличие от resetForNewEvent гасит и
          * initialized — initCheckPresentation на свежем setPortal перечитает
-         * каталог опросника, а не отсечётся флагом прошлой сессии.
+         * состав формы, а не отсечётся флагом прошлой сессии.
          */
         reset: () => initialState,
     },

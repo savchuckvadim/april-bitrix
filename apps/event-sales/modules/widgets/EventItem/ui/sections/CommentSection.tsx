@@ -2,6 +2,7 @@
 
 import { FC } from 'react';
 import { SectionCard } from '@workspace/april-ui/surfaces';
+import { Label } from '@workspace/ui/components/label';
 import { Textarea } from '@workspace/ui/components/textarea';
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import {
@@ -17,7 +18,11 @@ import { FogText } from '@/modules/widgets/EventList/ui/FogText';
 import { COMMENT_ROWS, type ReportDensity } from '../../lib/report-density';
 import { PresentationDoneControl } from '../report/PresentationDoneControl';
 import { CommentBadges } from '@/modules/features/CommentBadges';
-import { selectIsCheckPresentationApplicable } from '@/modules/features/AfterPresentation/lib/check-presentation.selectors';
+import {
+    PRESENTATION_REPORT_TEXT,
+    PresentationReport,
+    selectIsCheckPresentationApplicable,
+} from '@/modules/features/AfterPresentation';
 
 /**
  * Комментарий отчёта — главный рабочий инструмент менеджера.
@@ -33,6 +38,10 @@ import { selectIsCheckPresentationApplicable } from '@/modules/features/AfterPre
  * В углу шапки — отметка презентации: раньше она жила в шапке экрана, далеко
  * от места, где менеджер описывает разговор. Отмечают её ровно тогда, когда
  * пишут комментарий, — теперь она рядом, вместе с объяснением состояния.
+ *
+ * Отмечено «презентация проведена» (и отчёт о презентации включён на
+ * портале) — на месте комментария встаёт отчёт о презентации, а поле
+ * комментария остаётся под ним необязательным (решение владельца 01.12).
  */
 interface CommentSectionProps {
     density?: ReportDensity;
@@ -44,6 +53,9 @@ interface CommentSectionProps {
     /** Показывать отметку презентации в углу карточки (visibility.presentation). */
     withPresentation?: boolean;
 }
+
+/** id поля комментария — для подписи над ним под отчётом о презентации. */
+const COMMENT_FIELD_ID = 'event-report-comment';
 
 export const CommentSection: FC<CommentSectionProps> = ({
     density = 'normal',
@@ -60,9 +72,10 @@ export const CommentSection: FC<CommentSectionProps> = ({
     const planningComment = useAppSelector(
         s => s.eventTask.current?.eventComment ?? null,
     );
-    // Чек-лист презентации даст текст сам — менеджеру это надо сказать,
-    // иначе он пишет прозу, которую потом продублирует чек-лист.
-    const fromChecklist = useAppSelector(selectIsCheckPresentationApplicable);
+    // Отчёт о презентации стоит на месте комментария и даёт текст сам —
+    // менеджеру это надо сказать, иначе он пишет прозу, которую дублирует
+    // отчёт.
+    const withReport = useAppSelector(selectIsCheckPresentationApplicable);
 
     const remaining = COMMENT_MAX_LENGTH - comment.length;
     const showCounter =
@@ -70,7 +83,9 @@ export const CommentSection: FC<CommentSectionProps> = ({
 
     return (
         <SectionCard
-            title="Комментарий"
+            title={
+                withReport ? PRESENTATION_REPORT_TEXT.cardTitle : 'Комментарий'
+            }
             state={error ? 'error' : 'default'}
             message={error}
             density="comfortable"
@@ -80,11 +95,18 @@ export const CommentSection: FC<CommentSectionProps> = ({
             className={cn(fill && 'flex min-h-0 flex-1 flex-col')}
             contentClassName={cn(fill && 'flex min-h-0 flex-1 flex-col')}
         >
+            {withReport && <PresentationReport />}
+            {withReport && (
+                <Label htmlFor={COMMENT_FIELD_ID}>
+                    {PRESENTATION_REPORT_TEXT.commentLabel}
+                </Label>
+            )}
             <Textarea
+                id={COMMENT_FIELD_ID}
                 value={comment}
                 placeholder={
-                    fromChecklist
-                        ? 'Можно не писать — соберётся из чек-листа презентации'
+                    withReport
+                        ? PRESENTATION_REPORT_TEXT.commentPlaceholder
                         : 'Как прошёл разговор?'
                 }
                 aria-invalid={!!error}

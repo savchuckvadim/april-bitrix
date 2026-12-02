@@ -22,6 +22,8 @@ export enum EV_ERROR_CODE {
     NOT_CA_TYPE = 'notCaType',
     /** Незаполненный обязательный чек-лист типа звонка (CallChecklist). */
     PLAN_CHECKLIST = 'planChecklist',
+    /** Не заполнены обязательные пункты отчёта о презентации. */
+    PRESENTATION_REPORT = 'presentationReport',
     /** Статус работы недоступен в текущем контексте (продажа без компании). */
     WORK_STATUS = 'workStatus',
     CONTACT_NAME = 'contactName',

@@ -27,7 +27,11 @@ interface ItemActionsProps {
 export const ItemActions: FC<ItemActionsProps> = ({ variant }) => {
     const dispatch = useAppDispatch();
     const nav = useEventNavigation();
-    const inProgress = useAppSelector(s => s.preloader.inProgress);
+    // Шаг отправки — запись отчёта о презентации в карточку: второй клик в
+    // это время ничего бы не сделал, кнопка честно занята.
+    const inProgress = useAppSelector(
+        s => s.preloader.inProgress || s.afterPresentation.isSaving,
+    );
     // Непринятая заявка блокирует отправку: сначала «Принять в работу».
     const acceptBlock = useLeadRequestSendBlock();
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { checkPresentationData } from '../data/check-presentation';
 import {
     CheckPresentationFieldType,
     type CheckPresentationItem,
@@ -76,5 +77,36 @@ describe('опросник: остальные типы', () => {
                 op_manager_approach_date: '2026-08-26',
             }),
         ).toEqual([]);
+    });
+});
+
+describe('отчёт о презентации: обязательные пункты', () => {
+    const FILLED = {
+        op_xvost_desire: 'Хочу — что понравилось: поиск',
+        op_xvost_offered: 'Проф, 15 000',
+        op_xvost_price_reaction: 'Дорого',
+        op_xvost_decision_process: 'Решает директор',
+        op_xvost_decision_way: 'Созвон в пятницу',
+    };
+
+    it('пустая форма — не хватает ровно пяти пунктов', () => {
+        expect(getMissingRequiredIds(checkPresentationData, {})).toEqual(
+            Object.keys(FILLED),
+        );
+    });
+
+    it('пять пунктов заполнены — должность, система и планы не требуются', () => {
+        expect(getMissingRequiredIds(checkPresentationData, FILLED)).toEqual(
+            [],
+        );
+    });
+
+    it('«Желание» без выбора (старый текст) не закрывает пункт', () => {
+        expect(
+            getMissingRequiredIds(checkPresentationData, {
+                ...FILLED,
+                op_xvost_desire: 'Первое впечатление хорошее',
+            }),
+        ).toEqual(['op_xvost_desire']);
     });
 });

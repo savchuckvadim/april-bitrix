@@ -15,7 +15,6 @@ import {
 import { ChoiceChips } from '@/modules/shared/ui/ChoiceChips';
 import { toDateInputValue } from '@/modules/shared/lib/crm-date';
 import { toggleObjection } from '@/modules/entities/EventReport/lib/objection';
-import { getDisplayTitle } from '../../lib/check-presentation.groups';
 import {
     EMPTY_SURVEY_BLOCK,
     type SurveyBlockDraft,
@@ -73,7 +72,10 @@ const toggleCode = (
         : [...selected, code];
 };
 
-/** Одно поле опросника: рендер по типу (string/boolean/date/enumeration). */
+/**
+ * Одно поле отчёта: рендер по типу (string/boolean/date/enumeration).
+ * «Желание» рисует свой виджет — DesireField.
+ */
 export const CheckPresentationField: FC<CheckPresentationFieldProps> = ({
     item,
     value,
@@ -111,7 +113,7 @@ export const CheckPresentationField: FC<CheckPresentationFieldProps> = ({
     return (
         <div className="space-y-1.5">
             <Label className={isMissing ? 'text-destructive' : undefined}>
-                {getDisplayTitle(item)}
+                {item.title}
                 {item.required && ' *'}
             </Label>
 

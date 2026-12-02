@@ -14,8 +14,8 @@ import {
 } from '@/modules/entities/EventCompany';
 import {
     afterPresentationActions,
-    openCheckPresentation,
     selectNeedAfterPresentation,
+    submitCheckPresentation,
 } from '@/modules/features/AfterPresentation';
 // Прямые пути: барель фичи тянет UI-диалог (правило store).
 import { selectNeedPresentationLeadLink } from '@/modules/features/PresentationLeadLink/lib/presentation-lead-link.selectors';
@@ -42,6 +42,7 @@ import { returnToTmcActions } from '@/modules/features/ReturnToTMC';
 import { finishResultMenu } from '@/modules/widgets/EventItem/model/EventItemThunk';
 import { reinitApp } from '@/modules/app/model/thunk/AppThunk';
 import { eventActions } from './EventSlice';
+import { EV_ERROR_CODE } from '../types/event-types';
 import { eventItemActions } from '@/modules/widgets/EventItem/model/EventItemSlice';
 import { FLOW_ERROR_KIND, flowStatusActions } from './FlowStatusSlice';
 import { watchFlowOperation } from './FlowWatchThunk';
@@ -77,13 +78,17 @@ import {
 import { shouldCleanAfterSend } from '../lib/clean-after-send';
 
 /**
- * Отправка отчёта: каталог анкет → валидация → (обязательный опросник) →
- * sendEvent.
+ * Отправка отчёта: каталог анкет → валидация → (запись отчёта о
+ * презентации в карточку) → sendEvent.
  * Порт legacy send(). Навигация на Finish — декларативно: sendEvent ставит
  * event.isFinish, EventProcessInit переводит на /finish.
  */
 export const send =
     () => async (dispatch: AppDispatch, getState: AppGetState) => {
+        // Отчёт о презентации пишется в карточку прямо сейчас (второй клик
+        // «Отправить» во время записи): отправку ведёт первый вызов.
+        if (getState().afterPresentation.isSaving) return;
+
         // Каталог анкет — ПЕРВЫМ шагом, до валидации: состав вопросов
         // решает, что обязательно, и валидация на ещё не доехавшем каталоге
         // пропустила бы незаполненную портальную анкету (риск «тихая утечка
@@ -102,6 +107,13 @@ export const send =
             if (result.isError) {
                 dispatch(eventActions.setErrors(result));
             }
+            if (result.errors[EV_ERROR_CODE.PRESENTATION_REPORT]) {
+                // Форма отчёта подсвечивает незаполненные пункты с первой
+                // попытки отправки — до неё на пустые поля не кричим.
+                dispatch(
+                    afterPresentationActions.setShowMissing({ status: true }),
+                );
+            }
             if (isColorRequiredError) {
                 dispatch(
                     eventCompanyActions.setError({
@@ -119,12 +131,13 @@ export const send =
 
         dispatch(eventItemActions.setPreflightOpen({ isOpen: false }));
 
-        // хвост опросника обязателен: если применим и не подтверждён —
-        // открываем модалку как шаг перед отправкой, отправка продолжится после неё
+        // Отчёт о презентации (форма на месте комментария): его пункты уже
+        // проверены валидацией — фиксируем ответы и пишем их в карточку
+        // клиента. Портал отказал всем целям — отчёт не отправляем, под
+        // формой честное сообщение; повтор «Отправить» осмыслен.
         if (selectNeedAfterPresentation(state)) {
-            dispatch(afterPresentationActions.setPendingSend({ status: true }));
-            dispatch(openCheckPresentation());
-            return;
+            const saved = await dispatch(submitCheckPresentation());
+            if (!saved) return;
         }
 
         // Факт презентации + вопрос о связи с заявкой ещё не закрыт → модалка

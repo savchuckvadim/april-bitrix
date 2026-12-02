@@ -24,6 +24,7 @@ export type PreflightItemKind =
     | 'postFailDate'
     | 'notCaType'
     | 'planChecklist'
+    | 'presentationReport'
     | 'companyColor'
     | 'leadMarks'
     /** Исправить в окне нельзя — только объяснить (продажа без компании). */
@@ -65,6 +66,11 @@ export const PREFLIGHT_ITEMS: Record<PreflightItemKind, PreflightItem> = {
         label: 'Чек-лист звонка',
         hint: 'Обязательные вопросы этого звонка — те же, что в колонках плана и отчёта.',
     },
+    presentationReport: {
+        kind: 'presentationReport',
+        label: 'Отчёт о презентации',
+        hint: 'Обязательные пункты отчёта — те же, что в форме на месте комментария.',
+    },
     comment: { kind: 'comment', label: 'Комментарий' },
     leadMarks: {
         kind: 'leadMarks',
@@ -87,6 +93,7 @@ const ERROR_TO_ITEM: Partial<Record<EV_ERROR_CODE, PreflightItem>> = {
     [EV_ERROR_CODE.POST_FAIL_DATE]: PREFLIGHT_ITEMS.postFailDate,
     [EV_ERROR_CODE.NOT_CA_TYPE]: PREFLIGHT_ITEMS.notCaType,
     [EV_ERROR_CODE.PLAN_CHECKLIST]: PREFLIGHT_ITEMS.planChecklist,
+    [EV_ERROR_CODE.PRESENTATION_REPORT]: PREFLIGHT_ITEMS.presentationReport,
     [EV_ERROR_CODE.COMMENT]: PREFLIGHT_ITEMS.comment,
 };
 

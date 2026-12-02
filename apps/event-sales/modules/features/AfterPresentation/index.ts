@@ -4,4 +4,5 @@ export * from './type/check-presentation-type';
 export * from './lib/check-presentation.validation';
 export * from './lib/check-presentation.format';
 export * from './lib/check-presentation.selectors';
-export { CheckPresentation } from './ui/CheckPresentation';
+export { PRESENTATION_REPORT_TEXT } from './data/presentation-report.texts';
+export { PresentationReport } from './ui/PresentationReport';

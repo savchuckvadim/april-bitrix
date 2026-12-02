@@ -23,7 +23,6 @@ import { LazySection } from '@/modules/shared/LazySection';
 import { CLIENT_WORK_TEXT } from '@/modules/features/ClientWork/lib/client-work-text';
 import { ActionPromptCard } from '@/modules/features/ActionPrompts';
 import { SendPreflightDialog } from './plan/SendPreflightDialog';
-import { CheckPresentation } from '@/modules/features/AfterPresentation';
 import { getItemVisibility } from '../lib/item-visibility';
 import { ReportColumn } from './report/ReportColumn';
 import { PlanColumn } from './plan/PlanColumn';
@@ -261,7 +260,6 @@ export const EventItem: FC = () => {
             <LeadConfirmGate />
             <SendPreflightDialog />
             <ActionPromptCard />
-            <CheckPresentation />
             <CallChecklistDialog />
             <PresentationLeadLinkDialog />
             <ClientTakeoverDialog />

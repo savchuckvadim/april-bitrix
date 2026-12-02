@@ -28,6 +28,7 @@ export const PresentationReportItem: FC<PresentationReportItemProps> = ({
         return (
             <DesireField
                 item={item}
+                fieldId={view.fieldId(item.id)}
                 draft={view.desireOf(item.id)}
                 isMissing={view.missingIds.includes(item.id)}
                 onChoice={value => view.setDesireChoice(item.id, value)}
@@ -39,6 +40,7 @@ export const PresentationReportItem: FC<PresentationReportItemProps> = ({
         return (
             <ReportDateField
                 item={item}
+                fieldId={view.fieldId(item.id)}
                 value={view.answers[item.id]}
                 onChange={value => view.setAnswer(item.id, value)}
             />

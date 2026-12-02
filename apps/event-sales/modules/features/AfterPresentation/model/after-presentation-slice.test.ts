@@ -313,3 +313,27 @@ describe('afterPresentation: ответы привязаны к событию',
         expect(state.isConfirmed).toBe(true);
     });
 });
+
+describe('afterPresentation: два «новых» события подряд у одного клиента', () => {
+    it('после отправки первого форма второго — чистая, хоть ключ и тот же', () => {
+        const KEY = 'new:5::';
+        let state = run(undefined, afterPresentationActions.bindToEvent({ key: KEY }));
+        state = run(
+            state,
+            afterPresentationActions.setAnswer({
+                id: 'op_xvost_offered',
+                value: 'Проф',
+            }),
+        );
+        // Отчёт ушёл (sendEvent: accepted / в очереди) — ответы отвязаны.
+        state = run(state, afterPresentationActions.detachFromEvent());
+        // Отвязка экран не трогает: отправленное видно до ухода с формы.
+        expect(state.checkPresentation.answers).toEqual({
+            op_xvost_offered: 'Проф',
+        });
+
+        state = run(state, afterPresentationActions.bindToEvent({ key: KEY }));
+
+        expect(state.checkPresentation.answers).toEqual({});
+    });
+});

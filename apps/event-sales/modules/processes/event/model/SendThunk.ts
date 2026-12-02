@@ -306,6 +306,11 @@ export const sendEvent =
             // Ответы анкет уехали в payload — держать их черновиком дальше
             // значит подставить их в следующий отчёт того же клиента.
             void dispatch(clearChecklistDraft());
+            // То же с отчётом о презентации: следующее открытие формы —
+            // даже «новое событие» того же клиента — начнётся с чистой
+            // формы, а не с ответов уже отправленного отчёта (очистка
+            // cleanEvent ждёт done и бывает пропущена).
+            dispatch(afterPresentationActions.detachFromEvent());
         }
 
         if (summary.status === 'direct-incomplete') {

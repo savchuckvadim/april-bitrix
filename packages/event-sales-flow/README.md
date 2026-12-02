@@ -16,7 +16,8 @@ deal-калькуляторы, KPI/история/лид/задача-билде
   `FLOW_SOURCE_COMMIT` в `src/version.ts` (sha бэка, с которого снят код);
   синк не целиком (одна тема, несколько файлов) `FLOW_SOURCE_COMMIT` НЕ
   двигает, а записывается в `FLOW_PARTIAL_SYNCS` того же файла — коммит
-  бэка и пути пакета; полный синк очищает список;
+  бэка, файлы пакета и что в каждом снято (целиком или какая часть);
+  полный синк очищает список;
 - пути под `src/` зеркалят `back/apps/event-sales/src/event-report` 1:1
   (`types/`, `dto/`, дальше `services/`, `use-cases/`); `src/shared/*` —
   доноры из `back/apps/event-sales/src/shared` и `back/libs/*`

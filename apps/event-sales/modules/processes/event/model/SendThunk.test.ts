@@ -372,6 +372,23 @@ describe('sendEvent: черновик комментария', () => {
         expect(keys.some(key => key.endsWith('_checklist'))).toBe(true);
     });
 
+    /*
+     * Два «новых» события подряд у одного клиента: ключ события тот же, и
+     * без отвязки ответы отправленного отчёта о презентации открылись бы в
+     * форме следующего (очистка cleanEvent ждёт done и бывает пропущена).
+     */
+    it('accepted: ответы отчёта о презентации отвязаны от события', async () => {
+        sendFlowMock.mockResolvedValue({ operationId: 'x', status: 'queued' });
+
+        const { dispatch, actions } = makeHarness();
+
+        await dispatch(sendEvent());
+
+        expect(actions.map(action => action.type)).toContain(
+            'afterPresentation/detachFromEvent',
+        );
+    });
+
     it('4xx: черновик остаётся — «Повторить» и перезагрузка не теряют текст', async () => {
         sendFlowMock.mockRejectedValue(
             Object.assign(new Error('Bad Request'), {

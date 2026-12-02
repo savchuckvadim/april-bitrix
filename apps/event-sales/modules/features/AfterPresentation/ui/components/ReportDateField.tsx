@@ -12,6 +12,8 @@ import type {
 
 interface ReportDateFieldProps {
     item: CheckPresentationItem;
+    /** id поля — уникальный для экземпляра формы. */
+    fieldId: string;
     value: CheckPresentationValue | undefined;
     onChange: (value: CheckPresentationValue) => void;
 }
@@ -19,13 +21,14 @@ interface ReportDateFieldProps {
 /** Плановая дата покупки — пункт формы с обычным выбором даты. */
 export const ReportDateField: FC<ReportDateFieldProps> = ({
     item,
+    fieldId,
     value,
     onChange,
 }) => (
     <div>
-        <ALabel htmlId={`report-${item.id}`} label={itemLabel(item)} />
+        <ALabel htmlId={fieldId} label={itemLabel(item)} />
         <Input
-            id={`report-${item.id}`}
+            id={fieldId}
             type="date"
             // Ответ мог приехать из портала в его формате (ручная правка того
             // же поля мимо формы) — контрол принимает только `YYYY-MM-DD`.

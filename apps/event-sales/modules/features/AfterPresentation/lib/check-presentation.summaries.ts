@@ -1,15 +1,15 @@
 import {
-    buildPresentationFiveKSummary,
-    buildPresentationReportSummary,
-    EMPTY_STORED_PRESENTATION_SURVEY,
     normalizePresentationSurvey,
     PRESENTATION_SURVEY_FIVE_K_CODES,
-    PRESENTATION_SURVEY_SUMMARY_CODES,
     PRESENTATION_SURVEY_TALK_CODES,
+    readStoredPresentationSurvey,
     withPresentationSurveySummaries,
+    type IField,
+    type PbxEntityType,
+    type SurveyFieldReader,
 } from '@workspace/event-sales-flow';
 
-import { readFieldValue } from '@workspace/pbx';
+import { findUfKey } from '@workspace/pbx';
 import type { RootState } from '@/modules/app/model/store';
 import type { PBXField } from '@/modules/app/types/portal/portal-type';
 import type { CheckPresentationValue } from '../type/check-presentation-type';
@@ -20,19 +20,23 @@ import { translateSurveyCodes } from './check-presentation.persist';
  * `op_presentation_5k`) — их пишут и фрейм, и payload отчёта, одним
  * значением.
  *
- * Сводка не имеет права стать КОРОЧЕ той, что уже лежит на карточке: её
- * читают компания (там нет детальных полей), сделки, контакт, заявка и
- * смарты, а присланная фреймом сводка у бэка побеждает. Поэтому правило:
+ * Присланная фреймом сводка у бэка побеждает, поэтому фрейм обязан
+ * считать её ТЕМ ЖЕ правилом, что бэк (`withPresentationSurveySummaries` и
+ * `readStoredPresentationSurvey` пакета флоу), по карточкам, которые у него
+ * в руках: детальные ответы — с лида, затем со сделки; прежние сводки —
+ * лид → сделка → компания. Правило бэка:
  *
- * - есть строка лида или сделки — сводка собирается из ответов этого
- *   отчёта поверх ответов, уже записанных на ней (прошлые пункты и прежние
- *   блоки «5К» не пропадают);
- * - строк лида и сделки нет (встройка из карточки компании) — детальных
- *   ответов под рукой нет, есть только сводки компании: блоки этого отчёта
- *   встают поверх них тем же правилом, что у бэка (блок того же пункта
- *   заменяется, остальные остаются, новые дописываются);
- * - и сводки компании нет — сводка не собирается вовсе: фрейм её не пишет
- *   и не шлёт, её соберёт сервер по своему чтению карточек.
+ * - сводка собирается, только если в этом отчёте есть ответы её пунктов;
+ * - есть сохранённые детальные ответы её пунктов (или прежней сводки нет)
+ *   — сводка из ответов этого отчёта поверх сохранённых;
+ * - детальных нет, а прежняя сводка есть (презентация до переделки, новая
+ *   сделка, встройка из компании) — блоки этого отчёта встают поверх неё:
+ *   блок того же пункта заменяется, остальные остаются, новые
+ *   дописываются. Сводка не становится КОРОЧЕ той, что уже на карточке.
+ *
+ * Своё у фрейма одно: строк лида и сделки нет (встройка из карточки
+ * компании), и сводки компании нет — сводку фрейм не собирает вовсе, не
+ * пишет и не шлёт: её соберёт сервер, у которого есть основная сделка.
  */
 
 const FIVE_K_CODES: ReadonlySet<string> = new Set(
@@ -40,62 +44,36 @@ const FIVE_K_CODES: ReadonlySet<string> = new Set(
 );
 const TALK_CODES: ReadonlySet<string> = new Set(PRESENTATION_SURVEY_TALK_CODES);
 
-/**
- * Все детальные пункты анкеты, которые могут лежать на карточке, — и
- * нынешние восемь, и прежние блоки «5К», которых форма больше не задаёт.
- */
-const STORED_CODES: readonly string[] = [
-    ...PRESENTATION_SURVEY_FIVE_K_CODES,
-    ...PRESENTATION_SURVEY_TALK_CODES,
-];
-
-/** Карточка, с которой читаются уже записанные ответы. */
-type StoredEntity = 'lead' | 'deal';
-
-/** Строка карточки и поля её слепка. */
-interface CardSource {
-    row: Record<string, unknown> | null;
-    fields: PBXField[] | null | undefined;
-}
-
 /** Сводки отчёта; `null` — сводку не писать и не слать. */
 export interface PresentationReportSummaries {
     xvost: string | null;
     fiveKSummary: string | null;
 }
 
-const asRow = (row: unknown): Record<string, unknown> | null =>
-    (row as Record<string, unknown> | null) ?? null;
-
-const cardSource = (
+/** Поля слепка портала по сущности (сделка лежит под bitrixDeal). */
+const portalFields = (
     state: RootState,
-    entity: StoredEntity | 'company',
-): CardSource => {
+    entity: PbxEntityType,
+): PBXField[] | null | undefined => {
     const portal = state.portal.portal;
-    if (entity === 'lead') {
-        return {
-            row: asRow(state.app.bitrix.lead),
-            fields: portal?.lead?.bitrixfields,
-        };
-    }
-    if (entity === 'deal') {
-        return {
-            row: asRow(state.app.bitrix.deal),
-            // Поля сделки в слепке лежат под bitrixDeal — историческое имя.
-            fields: portal?.bitrixDeal?.bitrixfields,
-        };
-    }
-    return {
-        row: asRow(state.app.bitrix.company),
-        fields: portal?.company?.bitrixfields,
-    };
+    if (entity === 'lead') return portal?.lead?.bitrixfields;
+    if (entity === 'deal') return portal?.bitrixDeal?.bitrixfields;
+    if (entity === 'company') return portal?.company?.bitrixfields;
+    return undefined;
 };
 
-/** Непустое значение поля карточки по коду; нет — null. */
-const readText = (source: CardSource, code: string): string | null => {
-    const raw = readFieldValue(source.fields, source.row, code);
-    return typeof raw === 'string' && raw.trim() ? raw.trim() : null;
-};
+/**
+ * Чтение полей по слепку портала в форме, которую ждёт пакет. Полное
+ * UF-имя собирает `findUfKey` — единственное место сборки ключа во фронте;
+ * пакету оно отдаётся готовым.
+ */
+const surveyFieldReader = (state: RootState): SurveyFieldReader => ({
+    getEntityFieldByCode: (entity, code): IField | undefined => {
+        const key = findUfKey(portalFields(state, entity), code);
+        return key ? { code, bitrixId: key, items: [] } : undefined;
+    },
+    getFieldBitrixId: field => field.bitrixId,
+});
 
 /** Непустые ответы этого отчёта (зафиксированный снимок формы). */
 const committedAnswers = (state: RootState): Map<string, string> => {
@@ -127,43 +105,16 @@ export const hasPresentationReportAnswers = (
             Boolean(value.trim()),
     );
 
-/**
- * Ответы, уже лежащие на карточке, поверх них — ответы этого отчёта. По
- * каждому коду — первое непустое значение в порядке `order`.
- */
-const mergedAnswers = (
-    state: RootState,
-    order: readonly StoredEntity[],
-): Map<string, string> => {
-    const sources = order.map(entity => cardSource(state, entity));
-    const merged = new Map<string, string>();
-    for (const code of STORED_CODES) {
-        const stored = sources
-            .map(source => readText(source, code))
-            .find(Boolean);
-        if (stored) merged.set(code, stored);
-    }
-    for (const [code, value] of committedAnswers(state)) merged.set(code, value);
-    return merged;
-};
-
-/**
- * Встройка без лида и сделки: блоки отчёта поверх сводок компании —
- * правилом бэка (`withPresentationSurveySummaries` пакета флоу). Сводки
- * компании нет — сводки нет.
- */
-const summariesOverCompany = (
+/** Сводки этого отчёта — по правилу из шапки файла. */
+export const selectPresentationReportSummaries = (
     state: RootState,
 ): PresentationReportSummaries => {
-    const company = cardSource(state, 'company');
-    const stored = {
-        ...EMPTY_STORED_PRESENTATION_SURVEY,
-        xvost: readText(company, PRESENTATION_SURVEY_SUMMARY_CODES.xvost),
-        fiveKSummary: readText(
-            company,
-            PRESENTATION_SURVEY_SUMMARY_CODES.fiveKSummary,
-        ),
-    };
+    const { lead, deal, company } = state.app.bitrix;
+    const stored = readStoredPresentationSurvey(surveyFieldReader(state), {
+        lead,
+        baseDeal: deal,
+        company,
+    });
     const answers = committedAnswers(state);
     const merged = withPresentationSurveySummaries(
         normalizePresentationSurvey({
@@ -172,26 +123,11 @@ const summariesOverCompany = (
         }),
         () => stored,
     );
-    return {
-        xvost: stored.xvost ? merged.xvost : null,
-        fiveKSummary: stored.fiveKSummary ? merged.fiveKSummary : null,
-    };
-};
 
-/** Сводки этого отчёта — по правилу из шапки файла. */
-export const selectPresentationReportSummaries = (
-    state: RootState,
-): PresentationReportSummaries => {
-    const { lead, deal } = state.app.bitrix;
-    if (!lead && !deal) return summariesOverCompany(state);
+    const hasCardRows = Boolean(lead || deal);
     return {
-        // У «Хвоста» первой читается сделка, у «Пяти К» — лид, как и
-        // раньше; вторая карточка — запасная.
-        xvost: buildPresentationReportSummary(
-            mergedAnswers(state, ['deal', 'lead']),
-        ),
-        fiveKSummary: buildPresentationFiveKSummary(
-            mergedAnswers(state, ['lead', 'deal']),
-        ),
+        xvost: hasCardRows || stored.xvost ? merged.xvost : null,
+        fiveKSummary:
+            hasCardRows || stored.fiveKSummary ? merged.fiveKSummary : null,
     };
 };

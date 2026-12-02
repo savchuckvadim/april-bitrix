@@ -54,8 +54,10 @@ const fields = (...codes: string[]) =>
 
 const uf = (code: string): string => `UF_CRM_${code.toUpperCase()}`;
 
-/** Все поля анкеты — на лиде и на сделке (как в реестре). */
+/** Все поля анкеты и сводки — на лиде и на сделке (как в реестре). */
 const SURVEY_FIELDS = fields(
+    'op_presentation_xvost',
+    'op_presentation_5k',
     'op_pres_interlocutor_post',
     'op_pres_company_plan',
     'op_5k_client',
@@ -211,8 +213,9 @@ describe('selectCheckPresentationSurvey', () => {
                 'ПЛАНЫ ПО КОМПАНИИ: Отправить КП',
             ].join('\n'),
         );
-        // Сводка «Пять К» шлётся и без новых ответов «5К» — из карточки.
-        expect(survey?.fiveKSummary).toBe('КОНКУРЕНТ: Консультант');
+        // Ответов «5К» в этом отчёте нет — сводку «Пять К» не трогаем
+        // (то же правило, что у бэка).
+        expect(survey).not.toHaveProperty('fiveKSummary');
     });
 
     it('прежние блоки «5К» с карточки остаются в сводке «Пять К»', () => {
@@ -240,12 +243,62 @@ describe('selectCheckPresentationSurvey', () => {
     it('лида нет — сохранённое читается со сделки', () => {
         const survey = selectCheckPresentationSurvey(
             makeState({
-                committed: REQUIRED_ONLY,
+                committed: { ...REQUIRED_ONLY, op_5k_competitor: 'Консультант' },
                 deal: { [uf('op_5k_colleagues')]: 'Бухгалтер Ольга' },
             }),
         );
 
-        expect(survey?.fiveKSummary).toBe('КОЛЛЕГИ: Бухгалтер Ольга');
+        expect(survey?.fiveKSummary).toBe(
+            'КОЛЛЕГИ: Бухгалтер Ольга\nКОНКУРЕНТ: Консультант',
+        );
+    });
+
+    /*
+     * Встройка в сделку, детальных полей «5К» на ней нет (презентация была
+     * до переделки или сделка новая), а сводка есть. Сводка этого отчёта
+     * встаёт ПОВЕРХ неё, как у бэка, — иначе «Пять К» сжалась бы до
+     * «КОНКУРЕНТ: …» и затёрла прежние блоки на компании, сделке и лиде.
+     */
+    it('сделка со сводкой без детальных полей — сводка дополняется, а не сжимается', () => {
+        const survey = selectCheckPresentationSurvey(
+            makeState({
+                committed: { ...REQUIRED_ONLY, op_5k_competitor: 'Консультант' },
+                deal: {
+                    ID: '10',
+                    [uf('op_presentation_5k')]:
+                        'КЛИЕНТ: Нормативка\nКОНКУРЕНТ: Гарант\nКОЛЛЕГИ: Ольга',
+                    [uf('op_presentation_xvost')]:
+                        'ДОЛЖНОСТЬ СОБЕСЕДНИКА: Бухгалтер',
+                },
+            }),
+        );
+
+        expect(survey?.fiveKSummary).toBe(
+            'КЛИЕНТ: Нормативка\nКОНКУРЕНТ: Консультант\nКОЛЛЕГИ: Ольга',
+        );
+        expect(survey?.xvost?.split('\n')[0]).toBe(
+            'ДОЛЖНОСТЬ СОБЕСЕДНИКА: Бухгалтер',
+        );
+        expect(survey?.xvost).toContain(
+            'С КАКОЙ СИСТЕМОЙ РАБОТАЕТ: Консультант',
+        );
+    });
+
+    it('прежняя сводка на лиде побеждает сводку компании (лид → сделка → компания)', () => {
+        const survey = selectCheckPresentationSurvey(
+            makeState({
+                committed: { ...REQUIRED_ONLY, op_5k_competitor: 'Консультант' },
+                lead: { [uf('op_presentation_5k')]: 'КЛИЕНТ: С лида' },
+                company: {
+                    ID: '5',
+                    [uf('op_presentation_5k')]: 'КЛИЕНТ: С компании',
+                },
+            }),
+        );
+
+        expect(survey?.fiveKSummary).toBe(
+            'КЛИЕНТ: С лида\nКОНКУРЕНТ: Консультант',
+        );
     });
 
     it('сохранённого нет, «5К» не отвечали — пустой сводки «Пять К» нет', () => {

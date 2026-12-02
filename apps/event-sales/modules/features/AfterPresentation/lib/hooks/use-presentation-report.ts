@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { afterPresentationActions } from '../../model/AfterPresentationSlice';
 import type {
@@ -16,6 +16,12 @@ import {
 import { getMissingRequiredIds } from '../check-presentation.validation';
 
 export interface PresentationReportView {
+    /**
+     * id поля пункта, уникальный для ЭТОГО экземпляра формы: при открытом
+     * окне «Осталось заполнить» форма на экране дважды (карточка и окно), и
+     * id по одному коду пункта повторялся бы в DOM.
+     */
+    fieldId: (itemId: string) => string;
     /** Пункты формы по порядку (в окне предпроверки — только обязательные). */
     items: CheckPresentationItem[];
     answers: Record<string, CheckPresentationValue>;
@@ -51,6 +57,7 @@ export const usePresentationReport = (
     onlyRequired = false,
 ): PresentationReportView => {
     const dispatch = useAppDispatch();
+    const formId = useId();
     const items = useAppSelector(
         s => s.afterPresentation.checkPresentation.items,
     );
@@ -76,6 +83,7 @@ export const usePresentationReport = (
     );
 
     return {
+        fieldId: itemId => `${formId}-${itemId}`,
         items: visible,
         answers,
         blocks,

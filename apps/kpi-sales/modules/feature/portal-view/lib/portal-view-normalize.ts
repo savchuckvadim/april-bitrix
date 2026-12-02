@@ -1,3 +1,4 @@
+import { resolveCallViewSettings } from '@/modules/entities/call-view';
 import { defaultPortalViewSettings } from '../consts/portal-view.consts';
 import type {
     PortalViewBadgeOption,
@@ -43,10 +44,20 @@ export const safeSupportUrl = (value: unknown): string | null => {
     }
 };
 
+/**
+ * Вид разбора звонка: объект — шесть настроек (битые поля — по умолчанию);
+ * нет или не объект — поля нет совсем (старый сервер).
+ */
+const callViewOf = (raw: unknown): Pick<PortalViewSettings, 'callView'> => {
+    const callView = resolveCallViewSettings(raw);
+    return callView === null ? {} : { callView };
+};
+
 const normalizeView = (raw: unknown): PortalViewSettings => {
     const defaults = defaultPortalViewSettings();
     if (!isRecord(raw)) return defaults;
     return {
+        ...callViewOf(raw.callView),
         tabsHidden: stringList(raw.tabsHidden),
         chartsEnabled: booleanOr(raw.chartsEnabled, defaults.chartsEnabled),
         badgesMain: stringList(raw.badgesMain),

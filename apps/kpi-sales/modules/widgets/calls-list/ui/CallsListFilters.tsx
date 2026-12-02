@@ -21,7 +21,7 @@ import {
 } from '@/modules/entities/calls-list';
 import {
     CALLS_LIST_REVIEW_OPTIONS,
-    CALLS_LIST_SORT_OPTIONS,
+    callsListSortOptions,
     isCallsListReviewFilter,
     isCallsListSort,
 } from '../lib/calls-list-filter-options';
@@ -39,6 +39,8 @@ interface CallsListFiltersProps {
     callTypesLock: readonly string[] | null;
     periodProblem: CallsListPeriodProblem | null;
     filtered: boolean;
+    /** Оценки скрыты видом разбора портала: без «Оценки AI» и порядка по оценке. */
+    hideScores: boolean;
     onChange: (patch: CallsListPatch) => void;
     onReset: () => void;
 }
@@ -47,7 +49,8 @@ interface CallsListFiltersProps {
  * Фильтры одной строкой (на узком экране переносятся): период, сотрудники,
  * тип звонка, оценка AI от–до, отзывы, порядок, сброс. Под строкой —
  * что не так с периодом. Бейджи методики сужают типы звонка: в списке только
- * подходящие, рядом пометка.
+ * подходящие, рядом пометка. Оценки скрыты видом разбора — ни отбора, ни
+ * порядка по оценке.
  */
 export const CallsListFilters = ({
     query,
@@ -55,6 +58,7 @@ export const CallsListFilters = ({
     callTypesLock,
     periodProblem,
     filtered,
+    hideScores,
     onChange,
     onReset,
 }: CallsListFiltersProps) => (
@@ -105,11 +109,13 @@ export const CallsListFilters = ({
                     </span>
                 )}
             </MicroField>
-            <CallsListScoreFilter
-                scoreMin={query.scoreMin}
-                scoreMax={query.scoreMax}
-                onChange={onChange}
-            />
+            {!hideScores && (
+                <CallsListScoreFilter
+                    scoreMin={query.scoreMin}
+                    scoreMax={query.scoreMax}
+                    onChange={onChange}
+                />
+            )}
             <MicroField label={T.reviews}>
                 <MicroSegmented
                     ariaLabel={T.reviews}
@@ -125,7 +131,7 @@ export const CallsListFilters = ({
                 <MicroSelect
                     ariaLabel={T.sort}
                     value={query.sort}
-                    options={CALLS_LIST_SORT_OPTIONS}
+                    options={callsListSortOptions(hideScores)}
                     className="h-7 max-w-52 text-xs"
                     onChange={value => isCallsListSort(value) && onChange({ sort: value })}
                 />

@@ -2,6 +2,7 @@
 
 import type { CallPageDto } from '@/modules/entities/call-page';
 import type { CallReviewLoad, CallReviewView } from '@/modules/entities/call-review';
+import { resolveCallView } from '@/modules/entities/call-view';
 import { CallReviewMarksContext } from '../model/call-review-marks.context';
 import { useCallLeadReview } from '../model/use-call-lead-review';
 import { CallPageView } from './CallPageView';
@@ -34,14 +35,23 @@ const CallLeadReviewPage = ({
     view,
     backToList,
 }: CallLeadReviewPageProps) => {
-    const review = useCallLeadReview({ token, lead, initial: view });
+    // Оценки скрыты видом разбора портала — ни оценки AI в вопросе, ни своей
+    // оценки в отзыве (прежнюю сервер сохраняет сам), слова — о разборе AI.
+    const { hideScores } = resolveCallView(data.view);
+    const review = useCallLeadReview({ token, lead, initial: view, hideScores });
     return (
         <CallReviewMarksContext.Provider value={review.marks}>
             <CallPageView
                 data={data}
                 audioSrc={audioSrc}
                 topBar={backToList ? <CallPageBackLink /> : undefined}
-                leftTop={<CallLeadReviewBlock review={review} aiScore={data.score.score} />}
+                leftTop={
+                    <CallLeadReviewBlock
+                        review={review}
+                        aiScore={hideScores ? null : data.score.score}
+                        hideScores={hideScores}
+                    />
+                }
             />
         </CallReviewMarksContext.Provider>
     );

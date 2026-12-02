@@ -26,8 +26,15 @@ const T = CALLS_LIST_TEXT.table;
  * `?from=calls`). Разговор из нескольких записей: у главной записи под
  * длительностью пометка «разговор из N записей»; ранняя запись приглушена, без
  * оценки, бейджей и отзывов — «Часть разговора» и «Разбор всего разговора».
+ * Оценки скрыты видом разбора портала — ячейки оценки нет.
  */
-export const CallsListRow = ({ item }: { item: CallsListItem }) => {
+export const CallsListRow = ({
+    item,
+    hideScores = false,
+}: {
+    item: CallsListItem;
+    hideScores?: boolean;
+}) => {
     const href = callsListRowHref(item.url);
     const early = callsListRowKind(item) === 'early';
     const recordsCount = conversationRecordsCount(item);
@@ -69,19 +76,24 @@ export const CallsListRow = ({ item }: { item: CallsListItem }) => {
                 </CallsListCellLink>
             </TableCell>
             {early ? (
-                <CallsListEarlyCells href={href} />
+                <CallsListEarlyCells href={href} hideScores={hideScores} />
             ) : (
                 <>
-                    <TableCell>
-                        <CallsListCellLink href={href}>
-                            <ToneBadge tone={scoreTone(item.aiScore)} variant="soft">
-                                {formatScore(item.aiScore)}
-                            </ToneBadge>
-                        </CallsListCellLink>
-                    </TableCell>
+                    {!hideScores && (
+                        <TableCell>
+                            <CallsListCellLink href={href}>
+                                <ToneBadge tone={scoreTone(item.aiScore)} variant="soft">
+                                    {formatScore(item.aiScore)}
+                                </ToneBadge>
+                            </CallsListCellLink>
+                        </TableCell>
+                    )}
                     <TableCell className="min-w-40">
                         <CallsListCellLink href={href}>
-                            <CallsListReviewsCell reviews={item.reviews} />
+                            <CallsListReviewsCell
+                                reviews={item.reviews}
+                                hideScores={hideScores}
+                            />
                         </CallsListCellLink>
                     </TableCell>
                     <CallsListOpenCell href={href} />

@@ -22,6 +22,9 @@ export const CALLS_LIST_SORTS = [
 ] as const;
 export type CallsListSort = (typeof CALLS_LIST_SORTS)[number];
 
+/** Порядок по оценке: при скрытых видом разбора оценках его нет. */
+export const CALLS_LIST_SCORE_SORTS = ['score_asc', 'score_desc'] as const satisfies readonly CallsListSort[];
+
 /** Сколько строк на странице можно выбрать. */
 export const CALLS_LIST_PAGE_SIZES = [25, 50, 100] as const;
 export type CallsListPageSize = (typeof CALLS_LIST_PAGE_SIZES)[number];
@@ -220,6 +223,13 @@ export interface CallsListResponse {
      * нет поля — без ограничения.
      */
     callTypesLock?: string[] | null;
+    /**
+     * Вид разбора портала: при скрытых оценках у строк нет оценки AI и
+     * оценок руководителей, а отбор и порядок по оценке сервер не применяет.
+     * Старый сервер поля не присылает. Значение сырое — читать только через
+     * resolveCallView (entities/call-view).
+     */
+    view?: unknown;
 }
 
 /** Что не так с периодом: даты битые, начало позже конца или слишком длинный. */

@@ -12,11 +12,17 @@ const FIELD_ID = 'call-review-comment';
 
 interface CallReviewCommentFieldProps {
     value: string;
+    /** Подсказка в пустом поле (callReviewWording: с оценками или без). */
+    placeholder: string;
     onChange: (comment: string) => void;
 }
 
 /** Большой комментарий — до 20 000 знаков, счётчик ближе к пределу. */
-export const CallReviewCommentField = ({ value, onChange }: CallReviewCommentFieldProps) => {
+export const CallReviewCommentField = ({
+    value,
+    placeholder,
+    onChange,
+}: CallReviewCommentFieldProps) => {
     const counter = callReviewCounter(value.length, CALL_REVIEW_LIMITS.comment);
     return (
         <div className="space-y-1">
@@ -28,7 +34,7 @@ export const CallReviewCommentField = ({ value, onChange }: CallReviewCommentFie
                 value={value}
                 onChange={event => onChange(event.target.value)}
                 maxLength={CALL_REVIEW_LIMITS.comment}
-                placeholder={T.placeholder}
+                placeholder={placeholder}
                 className="min-h-32 text-sm"
             />
             {counter && (

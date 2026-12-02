@@ -1,18 +1,46 @@
 import type {
     CallPageCallDto as CallPageCallResponseDto,
+    CallPageCheckpointDto as CallPageCheckpointResponseDto,
     CallPageDto as CallPageResponseDto,
     CallPageFactDto as CallPageFactResponseDto,
     CallPageHighlightDto as CallPageHighlightResponseDto,
+    CallPageMethodologyDto as CallPageMethodologyResponseDto,
     CallPageSectionDto as CallPageSectionResponseDto,
     CallPageSegmentDto as CallPageSegmentResponseDto,
 } from '@workspace/nest-kpi-report-sales-api';
 
 export type {
-    CallPageCheckpointDto,
-    CallPageMethodologyDto,
     CallPageObjectionDto,
     CallPageScoreDto,
 } from '@workspace/nest-kpi-report-sales-api';
+
+/** Окраска пункта методики с сервера: хорошо, плохо или просто сведение. */
+export const CALL_PAGE_CHECKPOINT_TONES = ['good', 'bad', 'neutral'] as const;
+export type CallPageCheckpointTone = (typeof CALL_PAGE_CHECKPOINT_TONES)[number];
+
+/**
+ * Пункт методики. Поля, которых клиент API ещё не знает, читаются только
+ * через этот тип: `tone` — окраска строки (придёт со следующим релизом бэка;
+ * нет поля или оно незнакомое — окраска по статусу, как раньше),
+ * `statusTitle` — статус словами (может прийти пустым).
+ */
+export type CallPageCheckpointDto = Omit<CallPageCheckpointResponseDto, 'statusTitle'> & {
+    statusTitle?: string | null;
+    tone?: CallPageCheckpointTone | null;
+};
+
+/**
+ * Проверка по методике. Числа сводки бывают null: вид разбора портала
+ * выключил «число в итоге по методике» (клиент API этого ещё не знает).
+ */
+export type CallPageMethodologyDto = Omit<
+    CallPageMethodologyResponseDto,
+    'checkpointsDone' | 'checkpointsTotal' | 'checkpoints'
+> & {
+    checkpointsDone: number | null;
+    checkpointsTotal: number | null;
+    checkpoints: CallPageCheckpointDto[];
+};
 
 /**
  * Ссылка места разбора на подсветку в расшифровке. Поле необязательное:
@@ -90,15 +118,22 @@ export type CallPageHighlightDto = CallPageHighlightResponseDto &
 export interface CallPageDto
     extends Omit<
         CallPageResponseDto,
-        'call' | 'facts' | 'sections' | 'transcript' | 'highlights'
+        'call' | 'facts' | 'sections' | 'transcript' | 'highlights' | 'methodology'
     > {
     call: CallPageCallDto;
+    methodology: CallPageMethodologyDto | null;
     facts: CallPageFactDto[];
     sections: CallPageSectionDto[];
     transcript: CallPageSegmentDto[];
     highlights: CallPageHighlightDto[];
     /** Подсветки разделов разбора: бейджами над расшифровкой не выводятся. */
     sectionHighlights?: CallPageHighlightDto[];
+    /**
+     * Вид разбора портала: что сервер скрыл (оценки, общий разбор, чек-листы,
+     * рекомендации, число в сводке методики). Старый сервер поля не присылает.
+     * Значение сырое — читать только через resolveCallView (entities/call-view).
+     */
+    view?: unknown;
 }
 
 /** Окраска значения: good, bad, warn или neutral. */

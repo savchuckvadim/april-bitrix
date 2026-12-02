@@ -12,4 +12,5 @@ export * from './lib/calls-list-timing';
 export * from './lib/calls-list-format';
 export * from './lib/calls-list-conversation';
 export * from './lib/calls-list-error';
+export * from './lib/calls-list-scoreless';
 export { fetchCallsList } from './lib/api/calls-list-api';

@@ -9,6 +9,8 @@ import {
     useCanEditPortalView,
     usePortalView,
 } from '@/modules/feature/portal-view';
+import type { CallViewSettings } from '@/modules/entities/call-view';
+import { setCallView } from '../lib/report-settings-call-view';
 import {
     buildSaveBody,
     canTurnBadgeOff,
@@ -82,6 +84,7 @@ export const useReportSettingsForm = () => {
             change(setPlanColumnsSwitch(form, flag, on)),
         setPlanColumnShown: (code: string, shown: boolean) =>
             change(setPlanColumnShown(form, code, shown)),
+        setCallView: (patch: Partial<CallViewSettings>) => change(setCallView(form, patch)),
         save,
         retryLoad: () => dispatch(loadPortalView()),
     };

@@ -7,17 +7,24 @@ import {
     CALL_REVIEW_TEXT,
     formatCallReviewMoment,
     type CallReview,
+    type CallReviewWording,
 } from '@/modules/entities/call-review';
 import { CallReviewItemsList } from './CallReviewItemsList';
 import { CallReviewLongText } from './CallReviewLongText';
 
 const T = CALL_REVIEW_TEXT.colleagues;
 
+interface CallReviewColleagueCardProps {
+    review: CallReview;
+    /** Слова «согласен / не согласен» — с оценкой или с разбором AI. */
+    wording: Pick<CallReviewWording, 'colleagueAgree' | 'colleagueDisagree'>;
+}
+
 /**
  * Отзыв коллеги: кто и в какой роли, оценка, согласен ли с AI, пункты
  * «не так», комментарий (длинный свёрнут), когда оставлен.
  */
-export const CallReviewColleagueCard = ({ review }: { review: CallReview }) => {
+export const CallReviewColleagueCard = ({ review, wording }: CallReviewColleagueCardProps) => {
     const when = formatCallReviewMoment(review.createdAt);
     return (
         <li className="space-y-2 border-t border-border pt-3 first:border-t-0 first:pt-0">
@@ -27,7 +34,7 @@ export const CallReviewColleagueCard = ({ review }: { review: CallReview }) => {
                     {CALL_REVIEW_ROLE_TEXT[review.authorRole]}
                 </span>
                 <ToneBadge tone={review.agree ? 'success' : 'destructive'} variant="soft" size="sm">
-                    {review.agree ? T.agree : T.disagree}
+                    {review.agree ? wording.colleagueAgree : wording.colleagueDisagree}
                 </ToneBadge>
                 {review.leaderScore !== null && (
                     <ToneBadge tone={scoreTone(review.leaderScore)} variant="soft" size="sm">

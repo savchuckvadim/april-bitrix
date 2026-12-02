@@ -9,6 +9,7 @@ import {
     CALLS_LIST_SORTS,
     CALLS_LIST_SORT_TEXT,
     CALLS_LIST_TEXT,
+    isCallsListScoreSort,
     type CallsListReviewFilter,
     type CallsListSort,
 } from '@/modules/entities/calls-list';
@@ -64,6 +65,15 @@ export const CALLS_LIST_REVIEW_OPTIONS: CallsListSelectOption[] =
 export const CALLS_LIST_SORT_OPTIONS: CallsListSelectOption[] = CALLS_LIST_SORTS.map(
     value => ({ value, label: CALLS_LIST_SORT_TEXT[value] }),
 );
+
+/** Варианты порядка: при скрытых видом разбора оценках — без порядка по оценке. */
+export const callsListSortOptions = (hideScores: boolean): CallsListSelectOption[] =>
+    hideScores
+        ? CALLS_LIST_SORTS.filter(value => !isCallsListScoreSort(value)).map(value => ({
+              value,
+              label: CALLS_LIST_SORT_TEXT[value],
+          }))
+        : CALLS_LIST_SORT_OPTIONS;
 
 export const isCallsListReviewFilter = (value: string): value is CallsListReviewFilter =>
     (CALLS_LIST_REVIEW_FILTERS as readonly string[]).includes(value);

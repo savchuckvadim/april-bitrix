@@ -3,11 +3,11 @@
 import { ToneBadge } from '@workspace/april-ui/badges';
 import { cn } from '@workspace/ui/lib/utils';
 import {
-    formatScore,
     highlightIdOf,
     scoreTone,
     type CallPageSectionDto,
 } from '@/modules/entities/call-page';
+import { sectionScoreLabel } from '../lib/call-page-cards';
 import { sectionReviewTarget } from '../lib/call-review-targets';
 import {
     CALL_REVIEW_MARKED_CLASS,
@@ -28,7 +28,8 @@ interface CallSectionRowProps {
 /**
  * Один раздел разговора: оценка, разбор, «как было» и «как стоило». Цитата
  * «как было» нашлась в расшифровке — есть переход к месту в разговоре. В
- * режиме руководителя — «Не так»; отмеченный раздел подсвечен.
+ * режиме руководителя — «Не так»; отмеченный раздел подсвечен. Оценки нет
+ * (или оценки скрыты видом разбора) — бейджа оценки нет.
  */
 export const CallSectionRow = ({
     section,
@@ -37,6 +38,7 @@ export const CallSectionRow = ({
 }: CallSectionRowProps) => {
     const target = sectionReviewTarget(section);
     const marked = useCallReviewMarked(target);
+    const scoreLabel = sectionScoreLabel(section.score);
 
     return (
         <li
@@ -50,9 +52,9 @@ export const CallSectionRow = ({
                 <h3 className="font-medium">{section.title}</h3>
                 <div className="flex shrink-0 items-center gap-2">
                     <CallReviewMarkButton target={target} />
-                    {section.score !== null && (
+                    {scoreLabel && (
                         <ToneBadge tone={scoreTone(section.score)} variant="soft">
-                            {formatScore(section.score)} из 10
+                            {scoreLabel}
                         </ToneBadge>
                     )}
                 </div>

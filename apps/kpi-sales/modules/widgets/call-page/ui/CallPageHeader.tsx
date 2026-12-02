@@ -16,6 +16,8 @@ import { CallReviewMarkButton } from './review/CallReviewMarkButton';
 interface CallPageHeaderProps {
     call: CallPageCallDto;
     score: CallPageScoreDto;
+    /** Оценка звонка справа; false — оценки скрыты видом разбора портала. */
+    showScore: boolean;
 }
 
 const LINK = 'text-sm text-primary hover:underline';
@@ -27,9 +29,10 @@ const LINK = 'text-sm text-primary hover:underline';
  * переключатель темы, как на остальных страницах (18.11.2026). В режиме
  * руководителя у типа звонка — «Не так». Разговор из нескольких записей —
  * ещё пояснение под датой (длительность — всего разговора, дата — начало
- * первой записи: так их отдаёт бэкенд).
+ * первой записи: так их отдаёт бэкенд). Оценки скрыты видом разбора — справа
+ * только переключатель темы.
  */
-export const CallPageHeader = ({ call, score }: CallPageHeaderProps) => {
+export const CallPageHeader = ({ call, score, showScore }: CallPageHeaderProps) => {
     const conversation = conversationOf(call);
     const details = [
         formatCallDate(call.startedAt),
@@ -94,16 +97,20 @@ export const CallPageHeader = ({ call, score }: CallPageHeaderProps) => {
 
             <div className="flex shrink-0 items-center gap-4">
                 <ThemeTogglePanel />
-                <div className="text-right">
-                    <p className="text-xs text-muted-foreground">Оценка звонка</p>
-                    <p className="text-xs text-muted-foreground">от 1 до 10</p>
-                </div>
-                <ToneBadge
-                    tone={scoreTone(score.score)}
-                    className="px-3 py-1 text-2xl font-semibold"
-                >
-                    {formatScore(score.score)}
-                </ToneBadge>
+                {showScore && (
+                    <>
+                        <div className="text-right">
+                            <p className="text-xs text-muted-foreground">Оценка звонка</p>
+                            <p className="text-xs text-muted-foreground">от 1 до 10</p>
+                        </div>
+                        <ToneBadge
+                            tone={scoreTone(score.score)}
+                            className="px-3 py-1 text-2xl font-semibold"
+                        >
+                            {formatScore(score.score)}
+                        </ToneBadge>
+                    </>
+                )}
             </div>
         </header>
     );

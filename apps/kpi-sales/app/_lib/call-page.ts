@@ -1,4 +1,4 @@
-import type { CallPageDto } from '@workspace/nest-kpi-report-sales-api';
+import { callPageApiPath, type CallPageDto } from '@/modules/entities/call-page';
 import { backendBase, unwrapEnvelope } from './backend';
 
 /** Чем закончилась загрузка страницы звонка. */
@@ -18,14 +18,15 @@ const isCallPage = (value: unknown): value is CallPageDto =>
 
 /**
  * Карточка звонка по ссылке-пропуску. Вызывается только на сервере Next:
- * адрес бэкенда в браузер не попадает.
+ * адрес бэкенда в браузер не попадает. На личной странице руководителя
+ * передаётся и его личный ключ (`lead`) — по нему сервер решает, отдавать ли
+ * рекомендации, когда портал показывает их только руководителям.
  */
-export async function loadCallPage(token: string): Promise<CallPageLoad> {
+export async function loadCallPage(token: string, lead?: string): Promise<CallPageLoad> {
     try {
-        const response = await fetch(
-            `${backendBase()}/api/ai-analytics/call-page/${encodeURIComponent(token)}`,
-            { cache: 'no-store' },
-        );
+        const response = await fetch(`${backendBase()}${callPageApiPath(token, lead)}`, {
+            cache: 'no-store',
+        });
         if (response.status === 404) return { status: 'not-found' };
         if (!response.ok) return { status: 'error' };
         const payload = unwrapEnvelope(await response.json());

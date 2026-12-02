@@ -18,8 +18,13 @@ describe('разделы настроек', () => {
         expect(REPORT_SETTINGS_DEFAULT_SECTION).toBe(REPORT_SETTINGS_SECTIONS[0]);
     });
 
-    it('«Показатели» — третьим, после вкладок и бейджей', () => {
-        expect([...REPORT_SETTINGS_SECTIONS]).toEqual(['report', 'calls', 'indicators']);
+    it('«Показатели» — третьим, после вкладок и бейджей; «Вид разбора звонка» — последним', () => {
+        expect([...REPORT_SETTINGS_SECTIONS]).toEqual([
+            'report',
+            'calls',
+            'indicators',
+            'callView',
+        ]);
     });
 
     it('разделы не повторяются', () => {

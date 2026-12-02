@@ -4,6 +4,7 @@ import { SectionCard } from '@workspace/april-ui/surfaces';
 import {
     CALL_REVIEW_LIMITS,
     CALL_REVIEW_TEXT,
+    callReviewWording,
     formatCallReviewMoment,
 } from '@/modules/entities/call-review';
 import type { CallLeadReviewState } from '../../model/use-call-lead-review';
@@ -19,19 +20,28 @@ const T = CALL_REVIEW_TEXT;
 
 interface CallLeadReviewBlockProps {
     review: CallLeadReviewState;
-    /** Оценка AI звонка 1–10 — в вопросе «Согласны ли». */
+    /** Оценка AI звонка 1–10 — в вопросе «Согласны ли»; null — без числа. */
     aiScore: number | null;
+    /** Оценки скрыты видом разбора портала — без своей оценки 1–10. */
+    hideScores: boolean;
 }
 
 /**
  * «Оценка руководителя» вверху левой колонки: согласен ли с оценкой AI,
  * своя оценка 1–10, большой комментарий, отмеченные «не так» пункты,
  * «Сохранить»; ниже — отзывы коллег. Без права на отзыв — только строка
- * «Оставить отзыв может руководитель этого сотрудника».
+ * «Оставить отзыв может руководитель этого сотрудника». Оценки скрыты видом
+ * разбора — своей оценки нет (прежнюю сервер сохраняет сам), у коллег оценки
+ * не приходят, а подсказки говорят о разборе AI, не об оценке.
  */
-export const CallLeadReviewBlock = ({ review, aiScore }: CallLeadReviewBlockProps) => {
+export const CallLeadReviewBlock = ({
+    review,
+    aiScore,
+    hideScores,
+}: CallLeadReviewBlockProps) => {
     const { view, draft, edit, save, submit, changed } = review;
     if (!view.viewer.canReview) return <CallLeadNotice text={T.noRight} />;
+    const wording = callReviewWording(hideScores);
 
     const expires = formatCallReviewMoment(view.viewer.expiresAt);
     return (
@@ -52,12 +62,15 @@ export const CallLeadReviewBlock = ({ review, aiScore }: CallLeadReviewBlockProp
                     value={draft.agree}
                     onChange={agree => edit({ type: 'agree', agree })}
                 />
-                <CallReviewScorePicker
-                    value={draft.leaderScore}
-                    onChange={score => edit({ type: 'score', score })}
-                />
+                {!hideScores && (
+                    <CallReviewScorePicker
+                        value={draft.leaderScore}
+                        onChange={score => edit({ type: 'score', score })}
+                    />
+                )}
                 <CallReviewCommentField
                     value={draft.comment}
+                    placeholder={wording.commentPlaceholder}
                     onChange={comment => edit({ type: 'comment', comment })}
                 />
                 <div className="space-y-2">
@@ -78,7 +91,7 @@ export const CallLeadReviewBlock = ({ review, aiScore }: CallLeadReviewBlockProp
                     unchanged={view.mine !== null && !changed}
                     onSave={() => void submit()}
                 />
-                <CallReviewColleagues reviews={view.colleagues} />
+                <CallReviewColleagues reviews={view.colleagues} wording={wording} />
             </div>
         </SectionCard>
     );

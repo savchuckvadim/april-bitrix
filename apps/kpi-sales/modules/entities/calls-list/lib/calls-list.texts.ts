@@ -73,6 +73,8 @@ export const CALLS_LIST_TEXT = {
         disagreeMark: (count: number) =>
             count === 1 ? 'есть несогласие' : `несогласны: ${count}`,
         disagreeTitle: 'Руководители, не согласные с оценкой AI',
+        /** Оценки скрыты видом разбора портала — без слов про оценку. */
+        disagreeTitleNoScores: 'Руководители, не согласные с разбором AI',
         average: 'средняя оценка руководителей',
     },
     badges: {

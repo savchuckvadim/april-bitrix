@@ -2,6 +2,7 @@
  * Типы «вида отчёта» портала. Ручки новые — клиент не сгенерирован, типы
  * написаны по контракту бэка (kpi-report `portal-view/get|save`) вручную.
  */
+import type { CallViewSettings } from '@/modules/entities/call-view';
 import type { PORTAL_VIEW_INDICATOR_GROUPS } from '../consts/portal-view.consts';
 
 /** Группа бейджа в списке разборов: общие или из методики портала. */
@@ -33,6 +34,12 @@ export interface PortalViewSettings {
     plansCallings: boolean;
     /** Коды плановых показателей, чью колонку не выводить; пусто — все. */
     planColumnsHidden: string[];
+    /**
+     * Вид разбора звонка: раскладка страницы звонка и что сервер скрывает.
+     * Нет поля — сервер этих настроек ещё не знает (страница настроек
+     * показывает пометку вместо переключателей).
+     */
+    callView?: CallViewSettings;
     /** Кто менял последним. */
     updatedBy: string | null;
     /** Когда менял последний раз (ISO). */
@@ -117,6 +124,8 @@ export interface PortalViewSaveBody {
     plansMerged?: boolean;
     plansCallings?: boolean;
     planColumnsHidden?: string[];
+    /** Вид разбора звонка: меняются только переданные поля. */
+    callView?: Partial<CallViewSettings>;
 }
 
 export type PortalViewSaveRequest = PortalViewRequest & PortalViewSaveBody;

@@ -26,8 +26,10 @@ export default async function CallLeadPage({
     searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
     const [{ token, lead }, query] = await Promise.all([params, searchParams]);
+    // Личный ключ — и в запрос страницы: при «рекомендациях только
+    // руководителям» сервер отдаёт их по нему.
     const [page, review] = await Promise.all([
-        loadCallPage(token),
+        loadCallPage(token, lead),
         loadCallLead(token, lead),
     ]);
     if (page.status !== 'ok') {

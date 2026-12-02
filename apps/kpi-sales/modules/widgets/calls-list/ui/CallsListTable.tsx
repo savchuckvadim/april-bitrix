@@ -8,16 +8,22 @@ interface CallsListTableProps {
     items: CallsListItem[];
     /** Грузится следующая страница — строки приглушены, пока не придёт ответ. */
     loading: boolean;
+    /** Оценки скрыты видом разбора портала — без колонки «Оценка AI». */
+    hideScores: boolean;
 }
 
 /** Таблица разборов на всю ширину (по образцу таблиц AI-аналитики). */
-export const CallsListTable = ({ items, loading }: CallsListTableProps) => (
+export const CallsListTable = ({ items, loading, hideScores }: CallsListTableProps) => (
     <div aria-busy={loading} className={cn('transition-opacity', loading && 'opacity-60')}>
         <Table>
-            <CallsListHead />
+            <CallsListHead hideScores={hideScores} />
             <TableBody>
                 {items.map(item => (
-                    <CallsListRow key={item.transcriptionId} item={item} />
+                    <CallsListRow
+                        key={item.transcriptionId}
+                        item={item}
+                        hideScores={hideScores}
+                    />
                 ))}
             </TableBody>
         </Table>

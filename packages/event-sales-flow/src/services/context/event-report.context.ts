@@ -11,6 +11,7 @@ import { PBXDateTime } from '../../shared/lib/date';
 import {
     normalizePresentationSurvey,
     PresentationSurveyValues,
+    withPresentationSurveySummaries,
 } from '../../shared/presentation-survey';
 import { EventSalesFlowDto } from '../../dto/event-sale-flow/event-sales-flow.dto';
 import { EnumEventItemResultType } from '../../types/report-types';
@@ -529,10 +530,14 @@ export class EventReportContext {
      * ответ при отчёте, как и портальные анкеты смартов, и приезжает вместе
      * с ним. Именно поэтому у нового пути нет ловушки «анкету отправили
      * после отчёта — писать было нечего».
+     *
+     * Сводки, которых фрейм не прислал, дособираются из ответов
+     * (`withPresentationSurveySummaries`): отчёт из восьми пунктов не обязан
+     * их собирать, а компания, ЗПР и лента презентаций читают только их.
      */
     get presentationSurvey(): PresentationSurveyValues {
-        return (this.presentationSurveyVo ??= normalizePresentationSurvey(
-            this.dto.presentation?.survey,
+        return (this.presentationSurveyVo ??= withPresentationSurveySummaries(
+            normalizePresentationSurvey(this.dto.presentation?.survey),
         ));
     }
     private presentationSurveyVo?: PresentationSurveyValues;

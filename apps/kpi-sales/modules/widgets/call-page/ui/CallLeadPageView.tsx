@@ -35,10 +35,10 @@ const CallLeadReviewPage = ({
     view,
     backToList,
 }: CallLeadReviewPageProps) => {
-    const review = useCallLeadReview({ token, lead, initial: view });
     // Оценки скрыты видом разбора портала — ни оценки AI в вопросе, ни своей
-    // оценки в отзыве (прежнюю сервер сохраняет сам).
+    // оценки в отзыве (прежнюю сервер сохраняет сам), слова — о разборе AI.
     const { hideScores } = resolveCallView(data.view);
+    const review = useCallLeadReview({ token, lead, initial: view, hideScores });
     return (
         <CallReviewMarksContext.Provider value={review.marks}>
             <CallPageView

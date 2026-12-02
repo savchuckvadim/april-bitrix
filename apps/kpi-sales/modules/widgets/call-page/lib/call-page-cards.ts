@@ -113,17 +113,32 @@ const isCheckpointTone = (value: unknown): value is CallPageCheckpointTone =>
     typeof value === 'string' &&
     (CALL_PAGE_CHECKPOINT_TONES as readonly string[]).includes(value);
 
+/** Статус «к этому звонку не относится» — бейдж приглушён. */
+const NOT_APPLICABLE = 'not_applicable';
+
 /**
- * Бейдж статуса пункта методики. Цвет — по окраске с сервера (`tone`), а
- * без неё — по статусу, как раньше. Подпись — статус словами с сервера, а
- * без неё — свои слова по статусу.
+ * Цвет бейджа пункта: окраска с сервера «хорошо» / «плохо» главнее статуса;
+ * «нейтрально» у пункта, который к звонку не относится, — приглушённо, как
+ * раньше (иначе бейдж потемнел бы на всех порталах), у остальных —
+ * нейтрально. Окраски нет или она незнакомая — по статусу, как раньше.
+ */
+function checkpointTone(
+    checkpoint: Pick<CallPageCheckpointDto, 'status' | 'tone'>,
+): StatusTone {
+    const byStatus = own(STATUS_TONE, checkpoint.status) ?? 'neutral';
+    if (!isCheckpointTone(checkpoint.tone)) return byStatus;
+    if (checkpoint.tone !== 'neutral') return CALL_PAGE_BADGE_TONE[checkpoint.tone];
+    return checkpoint.status === NOT_APPLICABLE ? byStatus : CALL_PAGE_BADGE_TONE.neutral;
+}
+
+/**
+ * Бейдж статуса пункта методики: цвет — checkpointTone; подпись — статус
+ * словами с сервера, а без неё — свои слова по статусу.
  */
 export function checkpointBadge(
     checkpoint: Pick<CallPageCheckpointDto, 'status' | 'statusTitle' | 'tone'>,
 ): { tone: StatusTone; title: string } {
-    const tone = isCheckpointTone(checkpoint.tone)
-        ? CALL_PAGE_BADGE_TONE[checkpoint.tone]
-        : (own(STATUS_TONE, checkpoint.status) ?? 'neutral');
+    const tone = checkpointTone(checkpoint);
     const title =
         textOrNull(checkpoint.statusTitle) ?? own(STATUS_TITLE, checkpoint.status) ?? '';
     return { tone, title };

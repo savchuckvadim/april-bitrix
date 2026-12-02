@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     CALLS_LIST_SCORE_SORTS,
     CALLS_LIST_SORTS,
+    callsListDisagreeTitle,
     callsListHidesScores,
     callsListScorelessPatch,
     defaultCallsListQuery,
@@ -41,6 +42,17 @@ describe('callsListHidesScores — скрыты ли оценки', () => {
     it('view с hideScores — скрыты', () => {
         expect(callsListHidesScores({ view: { hideScores: true } })).toBe(true);
         expect(callsListHidesScores({ view: { hideScores: false } })).toBe(false);
+    });
+});
+
+describe('callsListDisagreeTitle — подсказка к пометке несогласия', () => {
+    it('оценки видны — прежняя, об оценке AI', () => {
+        expect(callsListDisagreeTitle(false)).toBe('Руководители, не согласные с оценкой AI');
+    });
+
+    it('оценки скрыты — о разборе AI, без слова «оценка»', () => {
+        expect(callsListDisagreeTitle(true)).toBe('Руководители, не согласные с разбором AI');
+        expect(callsListDisagreeTitle(true)).not.toContain('оцен');
     });
 });
 

@@ -24,6 +24,8 @@ export const CALL_REVIEW_TEXT = {
         label: 'Комментарий',
         placeholder:
             'Что разбор понял верно, а что нет; как бы вы оценили звонок и почему. Можно подробно.',
+        /** Оценки скрыты видом разбора портала — без слов про оценку. */
+        placeholderNoScores: 'Что разбор понял верно, а что нет и почему. Можно подробно.',
         counter: (length: string, max: string) => `${length} из ${max} знаков`,
     },
     items: {
@@ -38,6 +40,8 @@ export const CALL_REVIEW_TEXT = {
         saving: 'Сохраняем…',
         saved: 'Сохранено',
         chooseAgree: 'Ответьте, согласны ли вы с оценкой AI, — без этого отзыв не сохранится',
+        chooseAgreeNoScores:
+            'Ответьте, согласны ли вы с разбором AI, — без этого отзыв не сохранится',
         savedAt: (when: string) => `Ваш отзыв сохранён ${when}`,
         failed: 'Не сохранилось — проверьте связь и нажмите «Сохранить» ещё раз',
     },
@@ -57,6 +61,8 @@ export const CALL_REVIEW_TEXT = {
         empty: 'Других отзывов по этому звонку пока нет.',
         agree: 'согласен с оценкой AI',
         disagree: 'не согласен с оценкой AI',
+        agreeNoScores: 'согласен с разбором AI',
+        disagreeNoScores: 'не согласен с разбором AI',
         score: (score: string) => `оценка ${score} из 10`,
         noName: 'Без имени',
         showAll: 'Показать полностью',

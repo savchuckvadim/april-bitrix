@@ -3,6 +3,7 @@
 export * from './model/types';
 export * from './lib/call-review.const';
 export * from './lib/call-review.texts';
+export * from './lib/call-review-wording';
 export * from './lib/call-review-draft';
 export * from './lib/call-review-error';
 export * from './lib/call-review-guard';

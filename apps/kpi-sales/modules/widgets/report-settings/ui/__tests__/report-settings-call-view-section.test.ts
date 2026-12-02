@@ -90,4 +90,12 @@ describe('ReportSettingsCallViewSection — настройки есть', () => 
             T.recommendations.leadersHint,
         );
     });
+
+    it('«Хвост» и «5К» написаны одинаково в подписи и подсказке', () => {
+        for (const name of ['«Хвост»', '«5К»']) {
+            expect(T.hideChecklists.label).toContain(name);
+            expect(T.hideChecklists.hint).toContain(name);
+        }
+        expect(section(CALL_VIEW)).toContain('Скрыть «Хвост» и «5К»');
+    });
 });

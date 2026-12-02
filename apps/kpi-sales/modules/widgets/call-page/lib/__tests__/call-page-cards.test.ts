@@ -15,7 +15,6 @@ import {
     checkpoint,
     methodology,
     rawCheckpoint,
-    section,
 } from './call-page-view.fixtures';
 
 /*
@@ -238,8 +237,30 @@ describe('checkpointBadge — статус пункта методики', () =>
     });
 });
 
-describe('section fixture sanity', () => {
-    it('раздел по умолчанию оценён', () => {
-        expect(section().score).toBe(6);
+describe('checkpointBadge — «нейтрально» с сервера и статус «не относится»', () => {
+    it('«не относится» + нейтрально — тот же приглушённый цвет, что без окраски', () => {
+        const plain = checkpointBadge(checkpoint({ status: 'not_applicable' })).tone;
+        expect(checkpointBadge(checkpoint({ status: 'not_applicable', tone: 'neutral' })).tone).toBe(
+            plain,
+        );
+        expect(plain).toBe('muted');
+    });
+
+    it('«не относится» + хорошо или плохо — окраска с сервера', () => {
+        expect(checkpointBadge(checkpoint({ status: 'not_applicable', tone: 'good' })).tone).toBe(
+            'success',
+        );
+        expect(checkpointBadge(checkpoint({ status: 'not_applicable', tone: 'bad' })).tone).toBe(
+            'destructive',
+        );
+    });
+
+    it('нейтрально у выполненного и пропущенного — нейтрально', () => {
+        expect(checkpointBadge(checkpoint({ status: 'done', tone: 'neutral' })).tone).toBe(
+            'neutral',
+        );
+        expect(checkpointBadge(checkpoint({ status: 'missed', tone: 'neutral' })).tone).toBe(
+            'neutral',
+        );
     });
 });

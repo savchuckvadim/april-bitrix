@@ -4,6 +4,7 @@ import { SectionCard } from '@workspace/april-ui/surfaces';
 import {
     CALL_REVIEW_LIMITS,
     CALL_REVIEW_TEXT,
+    callReviewWording,
     formatCallReviewMoment,
 } from '@/modules/entities/call-review';
 import type { CallLeadReviewState } from '../../model/use-call-lead-review';
@@ -31,7 +32,7 @@ interface CallLeadReviewBlockProps {
  * «Сохранить»; ниже — отзывы коллег. Без права на отзыв — только строка
  * «Оставить отзыв может руководитель этого сотрудника». Оценки скрыты видом
  * разбора — своей оценки нет (прежнюю сервер сохраняет сам), у коллег оценки
- * не приходят.
+ * не приходят, а подсказки говорят о разборе AI, не об оценке.
  */
 export const CallLeadReviewBlock = ({
     review,
@@ -40,6 +41,7 @@ export const CallLeadReviewBlock = ({
 }: CallLeadReviewBlockProps) => {
     const { view, draft, edit, save, submit, changed } = review;
     if (!view.viewer.canReview) return <CallLeadNotice text={T.noRight} />;
+    const wording = callReviewWording(hideScores);
 
     const expires = formatCallReviewMoment(view.viewer.expiresAt);
     return (
@@ -68,6 +70,7 @@ export const CallLeadReviewBlock = ({
                 )}
                 <CallReviewCommentField
                     value={draft.comment}
+                    placeholder={wording.commentPlaceholder}
                     onChange={comment => edit({ type: 'comment', comment })}
                 />
                 <div className="space-y-2">
@@ -88,7 +91,7 @@ export const CallLeadReviewBlock = ({
                     unchanged={view.mine !== null && !changed}
                     onSave={() => void submit()}
                 />
-                <CallReviewColleagues reviews={view.colleagues} />
+                <CallReviewColleagues reviews={view.colleagues} wording={wording} />
             </div>
         </SectionCard>
     );

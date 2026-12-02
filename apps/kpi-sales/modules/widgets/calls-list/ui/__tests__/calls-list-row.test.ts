@@ -162,4 +162,14 @@ describe('CallsListRow и CallsListHead — оценки скрыты видом
         expect(markup).not.toContain('colSpan="2"');
         expect(markup).toContain(T.conversation.early);
     });
+
+    it('пометка несогласия: подсказка о разборе AI вместо оценки', () => {
+        const disagreed = item({
+            reviews: { count: 2, disagreeCount: 1, avgLeaderScore: null, mine: null, lastAt: null },
+        });
+        const scoreless = hidden(disagreed);
+        expect(scoreless).toContain('title="Руководители, не согласные с разбором AI"');
+        expect(scoreless).not.toContain('с оценкой AI');
+        expect(html(disagreed)).toContain('title="Руководители, не согласные с оценкой AI"');
+    });
 });

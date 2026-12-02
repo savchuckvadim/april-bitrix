@@ -90,7 +90,10 @@ export const CallsListRow = ({
                     )}
                     <TableCell className="min-w-40">
                         <CallsListCellLink href={href}>
-                            <CallsListReviewsCell reviews={item.reviews} />
+                            <CallsListReviewsCell
+                                reviews={item.reviews}
+                                hideScores={hideScores}
+                            />
                         </CallsListCellLink>
                     </TableCell>
                     <CallsListOpenCell href={href} />

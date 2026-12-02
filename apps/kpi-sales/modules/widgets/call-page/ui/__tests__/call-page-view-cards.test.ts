@@ -223,6 +223,15 @@ describe('CallCheckpointRow — пункт методики', () => {
         expect(markup).not.toContain('bg-destructive/10');
         noNull(markup);
     });
+
+    it('«не относится» + нейтрально с сервера — та же приглушённая разметка, что без окраски', () => {
+        const plain = row(checkpoint({ status: 'not_applicable', statusTitle: 'Не относится' }));
+        const neutral = row(
+            checkpoint({ status: 'not_applicable', statusTitle: 'Не относится', tone: 'neutral' }),
+        );
+        expect(neutral).toBe(plain);
+        expect(plain).toContain('bg-muted');
+    });
 });
 
 describe('CallPageView — страница целиком', () => {

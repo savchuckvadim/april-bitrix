@@ -12,6 +12,16 @@ import {
     type CallsListSort,
 } from '../model/types';
 import type { CallsListPatch } from './calls-list-query';
+import { CALLS_LIST_TEXT } from './calls-list.texts';
+
+/**
+ * Подсказка к пометке несогласия в строке: при скрытых оценках — о разборе
+ * AI, иначе прежняя, об оценке.
+ */
+export const callsListDisagreeTitle = (hideScores: boolean): string =>
+    hideScores
+        ? CALLS_LIST_TEXT.reviews.disagreeTitleNoScores
+        : CALLS_LIST_TEXT.reviews.disagreeTitle;
 
 /** Порядок вместо порядка по оценке — как у сервера: сначала новые. */
 export const CALLS_LIST_SCORELESS_SORT: CallsListSort = 'date_desc';

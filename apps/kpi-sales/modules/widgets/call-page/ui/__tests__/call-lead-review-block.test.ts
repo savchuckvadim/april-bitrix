@@ -76,3 +76,36 @@ describe('CallLeadReviewBlock — оценки скрыты или видны', 
         expect(markup).not.toContain('null');
     });
 });
+
+describe('CallLeadReviewBlock — слова об оценке или о разборе', () => {
+    const disagreeing: CallReview = {
+        ...colleague(null),
+        authorName: 'Олег Иванов',
+        agree: false,
+    };
+
+    it('оценки видны — прежние слова: «оценили звонок», «с оценкой AI»', () => {
+        const markup = block({
+            aiScore: 6,
+            hideScores: false,
+            review: state([colleague(7), disagreeing]),
+        });
+        expect(markup).toContain('как бы вы оценили звонок и почему');
+        expect(markup).toContain('>согласен с оценкой AI<');
+        expect(markup).toContain('>не согласен с оценкой AI<');
+        expect(markup).not.toContain('с разбором AI<');
+    });
+
+    it('оценки скрыты — о разборе AI, ни слова об оценке', () => {
+        const markup = block({
+            aiScore: null,
+            hideScores: true,
+            review: state([colleague(null), disagreeing]),
+        });
+        expect(markup).toContain('Что разбор понял верно, а что нет и почему.');
+        expect(markup).toContain('>согласен с разбором AI<');
+        expect(markup).toContain('>не согласен с разбором AI<');
+        expect(markup).not.toContain('оценкой AI');
+        expect(markup).not.toContain('оценили звонок');
+    });
+});

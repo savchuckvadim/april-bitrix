@@ -2,10 +2,10 @@
 
 import { useCallback, useMemo, useReducer, useState } from 'react';
 import {
-    CALL_REVIEW_TEXT,
     callReviewBodyOf,
     callReviewDraftOf,
     callReviewDraftReducer,
+    callReviewWording,
     canAddCallReviewItem,
     findCallReviewItem,
     isCallReviewDraftChanged,
@@ -26,6 +26,8 @@ interface UseCallLeadReviewArgs {
     token: string;
     lead: string;
     initial: CallReviewView;
+    /** Оценки скрыты видом разбора портала — ошибка говорит о разборе, а не об оценке. */
+    hideScores: boolean;
 }
 
 /**
@@ -35,7 +37,12 @@ interface UseCallLeadReviewArgs {
  * отзывы коллег), черновик — сохранённый отзыв. Любая правка гасит
  * «Сохранено».
  */
-export const useCallLeadReview = ({ token, lead, initial }: UseCallLeadReviewArgs) => {
+export const useCallLeadReview = ({
+    token,
+    lead,
+    initial,
+    hideScores,
+}: UseCallLeadReviewArgs) => {
     const [view, setView] = useState(initial);
     const [draft, dispatch] = useReducer(
         callReviewDraftReducer,
@@ -67,7 +74,7 @@ export const useCallLeadReview = ({ token, lead, initial }: UseCallLeadReviewArg
     const submit = useCallback(async () => {
         const body = callReviewBodyOf(draft);
         if (body === null) {
-            setSave({ status: 'error', message: CALL_REVIEW_TEXT.save.chooseAgree });
+            setSave({ status: 'error', message: callReviewWording(hideScores).chooseAgree });
             return;
         }
         setSave({ status: 'saving' });
@@ -79,7 +86,7 @@ export const useCallLeadReview = ({ token, lead, initial }: UseCallLeadReviewArg
         setView(result.view);
         dispatch({ type: 'reset', review: result.view.mine });
         setSave({ status: 'saved' });
-    }, [draft, token, lead]);
+    }, [draft, token, lead, hideScores]);
 
     return {
         view,

@@ -32,6 +32,11 @@ const makeState = (over?: {
     reportAnswers?: Record<string, string>;
     /** Портал требует обновлять прогноз по компании. */
     withColorRequired?: boolean;
+    /**
+     * Презентация проведена при результативном итоге — независимо от
+     * того, включена ли форма отчёта настройкой портала.
+     */
+    presentationDone?: boolean;
 }): RootState =>
     ({
         eventReport: {
@@ -52,14 +57,19 @@ const makeState = (over?: {
             type: { items: [], current: over?.planType ?? null },
         },
         eventItemMenu: {
-            type: over?.withCheckPresentation ? 'result' : 'CURRENT',
+            type:
+                over?.withCheckPresentation || over?.presentationDone
+                    ? 'result'
+                    : 'CURRENT',
         },
         eventPresentation: {
-            isPresentationDone: !!over?.withCheckPresentation,
+            isPresentationDone:
+                !!over?.withCheckPresentation || !!over?.presentationDone,
             isUnplannedPresentation: false,
         },
         afterPresentation: {
-            initialized: !!over?.withCheckPresentation,
+            initialized:
+                !!over?.withCheckPresentation || !!over?.presentationDone,
             isConfirmed: !!over?.checklistConfirmed,
             checkPresentation: over?.reportAnswers
                 ? {
@@ -355,6 +365,30 @@ describe('validateSend — отчёт о презентации', () => {
         );
 
         expect(isColorRequiredError).toBe(false);
+    });
+
+    /*
+     * Портал без формы отчёта (with_check_presentation выключена): после
+     * проведённой презентации всё как на проде — комментарий обязателен,
+     * прогноз требуется, отчёта о презентации нет.
+     */
+    it('форма выключена, презентация проведена — комментарий и прогноз как раньше', () => {
+        const { result, isColorRequiredError } = validateSend(
+            makeState({
+                isPlanActive: false,
+                comment: '',
+                presentationDone: true,
+                reportAnswers: {},
+                withColorRequired: true,
+                bitrix: { company: { ID: '5' } },
+            }),
+        );
+
+        expect(result.errors[EV_ERROR_CODE.COMMENT]).toBe(
+            'Напишите комментарий',
+        );
+        expect(result.errors[EV_ERROR_CODE.PRESENTATION_REPORT]).toBeFalsy();
+        expect(isColorRequiredError).toBe(true);
     });
 
     it('без презентации прогноз на withColorRequired требуется, как раньше', () => {

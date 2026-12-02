@@ -1,16 +1,14 @@
 'use client';
 
 import { FC } from 'react';
-import { MicroSegmented } from '@workspace/april-ui';
-import { Label } from '@workspace/ui/components/label';
-import { Textarea } from '@workspace/ui/components/textarea';
-import { cn } from '@workspace/ui/lib/utils';
+import { ALabel, AText, MicroField, MicroSegmented } from '@workspace/april-ui';
 import { PRESENTATION_REPORT_TEXT } from '../../data/presentation-report.texts';
 import {
     DESIRE_OPTIONS,
     desireReasonLabel,
     type DesireDraft,
 } from '../../lib/check-presentation.desire';
+import { itemLabel } from '../../lib/check-presentation.format';
 import type { CheckPresentationItem } from '../../type/check-presentation-type';
 
 interface DesireFieldProps {
@@ -38,39 +36,32 @@ export const DesireField: FC<DesireFieldProps> = ({
     onReason,
 }) => (
     <div className="space-y-1.5">
-        <Label className={cn(isMissing && 'text-destructive')}>
-            {item.title}
-            {item.required && ' *'}
-        </Label>
-        <div className="flex flex-wrap items-center gap-2">
+        <ALabel
+            htmlId={`input-${item.id}`}
+            label={itemLabel(item)}
+            errorMessage={isMissing ? itemLabel(item) : null}
+        />
+        <MicroField
+            label={
+                draft.choice ? undefined : PRESENTATION_REPORT_TEXT.desireChoiceHint
+            }
+            required
+            invalid={isMissing}
+        >
             <MicroSegmented
                 ariaLabel={item.title}
                 value={draft.choice ?? undefined}
                 options={DESIRE_OPTIONS}
                 onChange={onChoice}
             />
-            {!draft.choice && (
-                <span
-                    className={cn(
-                        'text-xs',
-                        isMissing
-                            ? 'font-medium text-destructive'
-                            : 'text-muted-foreground',
-                    )}
-                >
-                    {PRESENTATION_REPORT_TEXT.desireChoiceHint}
-                </span>
-            )}
-        </div>
-        <Label className="text-xs text-muted-foreground">
-            {desireReasonLabel(draft.choice)}
-        </Label>
-        <Textarea
-            rows={2}
-            value={draft.reason}
-            aria-label={desireReasonLabel(draft.choice)}
-            aria-invalid={isMissing}
-            onChange={e => onReason(e.target.value)}
+        </MicroField>
+        <AText
+            label={desireReasonLabel(draft.choice)}
+            height={2}
+            nameForHandler={item.id}
+            current={draft.reason}
+            handleChange={onReason}
+            handleBlur={() => undefined}
         />
     </div>
 );

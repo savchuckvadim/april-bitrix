@@ -1,7 +1,7 @@
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
 import { checkPresentationData } from '../data/check-presentation';
 import { PRESENTATION_REPORT_PERSIST_TEXT } from '../data/presentation-report.texts';
-import { withPortalOptions } from '../lib/check-presentation.options';
+import { presentationReportEventKey } from '../lib/check-presentation.event-key';
 import { afterPresentationActions } from './AfterPresentationSlice';
 import {
     persistCheckPresentation,
@@ -10,22 +10,28 @@ import {
 
 /**
  * Загрузка формы отчёта о презентации: встроенный состав (восемь пунктов
- * из набора бэка + плановая дата покупки) и варианты справочников со
- * слепка портала. Зовётся листенером на setPortal — слепок к этому моменту
- * в сторе.
+ * из набора бэка + плановая дата покупки). Зовётся листенером на
+ * setPortal.
  */
 export const initCheckPresentation =
     () => async (dispatch: AppDispatch, getState: AppGetState) => {
-        const state = getState();
-        if (state.afterPresentation.initialized) return;
-        const portal = state.portal.portal;
+        if (getState().afterPresentation.initialized) return;
         dispatch(
             afterPresentationActions.setInitialized({
-                items: withPortalOptions(checkPresentationData, {
-                    deal: portal?.bitrixDeal?.bitrixfields,
-                    company: portal?.company?.bitrixfields,
-                    lead: portal?.lead?.bitrixfields,
-                }),
+                items: checkPresentationData,
+            }),
+        );
+    };
+
+/**
+ * Открыто событие — ответы формы принадлежат ему: другое событие или
+ * другой клиент — ответы прошлого гаснут (см. `bindToEvent`).
+ */
+export const bindPresentationReportToEvent =
+    () => (dispatch: AppDispatch, getState: AppGetState) => {
+        dispatch(
+            afterPresentationActions.bindToEvent({
+                key: presentationReportEventKey(getState()),
             }),
         );
     };
@@ -55,17 +61,18 @@ const persistWarning = (
  * Шаг отправки отчёта: зафиксировать ответы формы и записать их в карточку
  * клиента. `true` — отправка продолжается, `false` — нет.
  *
- * Раньше это делала кнопка «Сохранить» модального опросника; форма теперь
- * стоит на месте комментария, и сохраняет её сама отправка (SendThunk) —
- * после проверки обязательных пунктов, ДО сборки payload: в payload уходит
- * тот же снимок, что лёг в карточку.
+ * Сохраняет форму сама отправка (SendThunk) — после проверки обязательных
+ * пунктов, ДО сборки payload: в payload уходит тот же снимок, что лёг в
+ * карточку.
  *
- * - ни одна сущность НЕ ПРИНЯЛА ответы (портал отказал) → подтверждения
- *   нет, под формой честное сообщение, отчёт не отправляется: повтор
- *   осмыслен, отправка может пройти со второго раза;
+ * - ни одна сущность НЕ ПРИНЯЛА ответы (сеть, права, удалённая сущность) →
+ *   первый раз отчёт не уходит, под формой — что случилось и что «Отправить»
+ *   ещё раз отправит отчёт: временный сбой сети повтор лечит, а отказ
+ *   портала (нет прав на компанию, своей сделки нет) повтор не вылечит —
+ *   поэтому второй отказ отправку уже не держит, ответы уедут payload'ом и
+ *   их запишет сервер;
  * - писать оказалось НЕКУДА (полей нет в слепке) либо некому (ни компании,
- *   ни сделки, ни лида) → предупреждение своим текстом, но отправка идёт:
- *   payload `presentation.survey` — оставшийся путь ответов на портал;
+ *   ни сделки, ни лида) → предупреждение своим текстом, но отправка идёт;
  * - приняли не все → предупреждение, отправка идёт.
  *
  * Повторный вызов во время записи (двойной клик «Отправить») ничего не
@@ -83,19 +90,32 @@ export const submitCheckPresentation =
             const result = await dispatch(persistCheckPresentation());
 
             if (result.isTotalFailure) {
+                if (!getState().afterPresentation.writeRefused) {
+                    dispatch(
+                        afterPresentationActions.setWriteRefused({
+                            status: true,
+                        }),
+                    );
+                    dispatch(
+                        afterPresentationActions.setPersistError({
+                            message:
+                                PRESENTATION_REPORT_PERSIST_TEXT.totalFailure,
+                        }),
+                    );
+                    return false;
+                }
                 dispatch(
                     afterPresentationActions.setPersistError({
-                        message: PRESENTATION_REPORT_PERSIST_TEXT.totalFailure,
+                        message: PRESENTATION_REPORT_PERSIST_TEXT.viaServer,
                     }),
                 );
-                return false;
+            } else {
+                dispatch(
+                    afterPresentationActions.setPersistError({
+                        message: persistWarning(result),
+                    }),
+                );
             }
-
-            dispatch(
-                afterPresentationActions.setPersistError({
-                    message: persistWarning(result),
-                }),
-            );
             dispatch(afterPresentationActions.setConfirmed({ status: true }));
             return true;
         } finally {

@@ -7,36 +7,22 @@ import {
 import { PRESENTATION_REPORT_TEXT } from '../data/presentation-report.texts';
 import { isAnswerFilled } from './check-presentation.validation';
 
-/** Человекочитаемое значение ответа по полю (с учётом типа). */
+/** Подпись пункта в форме: обязательный помечен звёздочкой. */
+export const itemLabel = (item: CheckPresentationItem): string =>
+    item.required ? `${item.title} *` : item.title;
+
+/**
+ * Человекочитаемое значение ответа. Дата — через общий нормализатор:
+ * new Date('2026-08-26') — полночь UTC, и в отрицательных таймзонах
+ * комментарий показывал бы вчерашний день.
+ */
 const formatValue = (
     item: CheckPresentationItem,
     value: CheckPresentationValue,
-): string => {
-    switch (item.type) {
-        case CheckPresentationFieldType.BOOLEAN:
-            return value ? 'Да' : 'Нет';
-
-        case CheckPresentationFieldType.DATE: {
-            // Через общий нормализатор: new Date('2026-08-26') — полночь UTC,
-            // и в отрицательных таймзонах комментарий показывал вчерашний день.
-            const raw = String(value);
-            return toHumanDate(raw) || raw;
-        }
-
-        case CheckPresentationFieldType.ENUMERATION: {
-            const options = item.options || [];
-            const codes = Array.isArray(value) ? value : [String(value)];
-            return codes
-                .map(code => options.find(o => o.code === code)?.title ?? code)
-                .join(', ');
-        }
-
-        case CheckPresentationFieldType.DESIRE:
-        case CheckPresentationFieldType.STRING:
-        default:
-            return String(value);
-    }
-};
+): string =>
+    item.type === CheckPresentationFieldType.DATE
+        ? toHumanDate(value) || value
+        : value;
 
 /**
  * Текст отчёта о презентации для КОММЕНТАРИЯ события: заголовок блока и

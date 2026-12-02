@@ -1,8 +1,8 @@
 'use client';
 
 import { FC } from 'react';
+import { ALabel } from '@workspace/april-ui';
 import { SectionCard } from '@workspace/april-ui/surfaces';
-import { Label } from '@workspace/ui/components/label';
 import { Textarea } from '@workspace/ui/components/textarea';
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import {
@@ -97,9 +97,10 @@ export const CommentSection: FC<CommentSectionProps> = ({
         >
             {withReport && <PresentationReport />}
             {withReport && (
-                <Label htmlFor={COMMENT_FIELD_ID}>
-                    {PRESENTATION_REPORT_TEXT.commentLabel}
-                </Label>
+                <ALabel
+                    htmlId={COMMENT_FIELD_ID}
+                    label={PRESENTATION_REPORT_TEXT.commentLabel}
+                />
             )}
             <Textarea
                 id={COMMENT_FIELD_ID}

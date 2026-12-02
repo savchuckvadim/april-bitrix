@@ -61,6 +61,29 @@ export const initialState = {
      * приняла ответы, отправка продолжается с предупреждением.
      */
     persistError: null as string | null,
+    /**
+     * Портал уже отказал прямой записи в этом отчёте: следующее «Отправить»
+     * отчёт не держит, даже если откажет снова, — ответы уедут payload'ом.
+     */
+    writeRefused: false as boolean,
+    /**
+     * Событие и клиент, к которым относятся ответы (`presentationReportEventKey`).
+     * Открыли другое — ответы прошлого в форму не переезжают.
+     */
+    eventKey: null as string | null,
+};
+
+/** Ответы и флаги отправки одного отчёта — гаснут при смене события. */
+const clearSession = (state: AfterPresentationState): void => {
+    state.checkPresentation.answers = {};
+    state.checkPresentation.committed = {};
+    state.checkPresentation.blocks = {};
+    state.checkPresentation.desire = {};
+    state.isConfirmed = false;
+    state.isSaving = false;
+    state.showMissing = false;
+    state.persistError = null;
+    state.writeRefused = false;
 };
 
 /** Правка ответов снимает подтверждение — см. setAnswer. */
@@ -245,16 +268,31 @@ const afterPresentationSlice = createSlice({
         ) => {
             state.persistError = action.payload.message;
         },
+        /** Портал отказал прямой записи — следующая отправка её не ждёт. */
+        setWriteRefused: (
+            state: AfterPresentationState,
+            action: PayloadAction<{ status: boolean }>,
+        ) => {
+            state.writeRefused = action.payload.status;
+        },
+        /**
+         * Открыто событие (`key` — дело и клиент). Другое — ответы прошлого
+         * гаснут: отправка по клиенту А могла встать на окне связи с
+         * заявкой или чек-листе, менеджер ушёл к клиенту Б — его форма
+         * обязана открыться чистой. То же событие — ответы остаются.
+         */
+        bindToEvent: (
+            state: AfterPresentationState,
+            action: PayloadAction<{ key: string }>,
+        ) => {
+            if (state.eventKey === action.payload.key) return;
+            clearSession(state);
+            state.eventKey = action.payload.key;
+        },
         /** сброс перед новым событием (items/initialized сохраняем — грузятся раз на портал) */
         resetForNewEvent: (state: AfterPresentationState) => {
-            state.checkPresentation.answers = {};
-            state.checkPresentation.committed = {};
-            state.checkPresentation.blocks = {};
-            state.checkPresentation.desire = {};
-            state.isConfirmed = false;
-            state.isSaving = false;
-            state.showMissing = false;
-            state.persistError = null;
+            clearSession(state);
+            state.eventKey = null;
         },
         /**
          * Полный сброс (reloadApp): в отличие от resetForNewEvent гасит и

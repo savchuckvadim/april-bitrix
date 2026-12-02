@@ -261,3 +261,55 @@ describe('afterPresentation: сброс перед новым событием',
         expect(state.initialized).toBe(true);
     });
 });
+
+/*
+ * Ответы одного клиента не переезжают к другому: отправка по клиенту А
+ * встала на окне связи с заявкой, менеджер ушёл к списку и открыл
+ * презентацию клиента Б — форма Б обязана быть чистой.
+ */
+describe('afterPresentation: ответы привязаны к событию', () => {
+    const filled = (key: string) => {
+        let state = run(
+            undefined,
+            afterPresentationActions.bindToEvent({ key }),
+        );
+        state = run(
+            state,
+            afterPresentationActions.setAnswer({
+                id: 'op_xvost_offered',
+                value: 'Проф',
+            }),
+        );
+        state = run(state, afterPresentationActions.commitAnswers());
+        state = run(state, afterPresentationActions.setConfirmed({ status: true }));
+        return run(
+            state,
+            afterPresentationActions.setWriteRefused({ status: true }),
+        );
+    };
+
+    it('другое событие — ответы, снимок и флаги отправки гаснут', () => {
+        const state = run(
+            filled('42:5::'),
+            afterPresentationActions.bindToEvent({ key: '77:9::' }),
+        );
+
+        expect(state.checkPresentation.answers).toEqual({});
+        expect(state.checkPresentation.committed).toEqual({});
+        expect(state.isConfirmed).toBe(false);
+        expect(state.writeRefused).toBe(false);
+        expect(state.eventKey).toBe('77:9::');
+    });
+
+    it('то же событие (вернулся к делу) — ответы на месте', () => {
+        const state = run(
+            filled('42:5::'),
+            afterPresentationActions.bindToEvent({ key: '42:5::' }),
+        );
+
+        expect(state.checkPresentation.answers).toEqual({
+            op_xvost_offered: 'Проф',
+        });
+        expect(state.isConfirmed).toBe(true);
+    });
+});

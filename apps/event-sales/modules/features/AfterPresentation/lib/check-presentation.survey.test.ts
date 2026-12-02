@@ -70,22 +70,37 @@ const SURVEY_FIELDS = fields(
     'op_xvost_decision_way',
 );
 
-/** Состояние с зафиксированным отчётом применимого события. */
+/** На компании — только сводки (детальных полей там нет). */
+const COMPANY_FIELDS = fields('op_presentation_xvost', 'op_presentation_5k');
+
+/**
+ * Состояние с зафиксированным отчётом применимого события. По умолчанию —
+ * встройка в сделку (строка сделки есть, ответов на ней нет).
+ */
 const makeState = (over?: {
     committed?: Record<string, CheckPresentationValue>;
     presentationDone?: boolean;
+    withCheckPresentation?: boolean;
     lead?: Record<string, unknown> | null;
     deal?: Record<string, unknown> | null;
+    company?: Record<string, unknown> | null;
 }): RootState =>
     ({
         app: {
-            config: { withCheckPresentation: true },
-            bitrix: { lead: over?.lead ?? null, deal: over?.deal ?? null },
+            config: {
+                withCheckPresentation: over?.withCheckPresentation ?? true,
+            },
+            bitrix: {
+                lead: over?.lead ?? null,
+                deal: over?.deal === undefined ? { ID: '10' } : over.deal,
+                company: over?.company ?? null,
+            },
         },
         portal: {
             portal: {
                 lead: { bitrixfields: SURVEY_FIELDS },
                 bitrixDeal: { bitrixfields: SURVEY_FIELDS },
+                company: { bitrixfields: COMPANY_FIELDS },
             },
         },
         afterPresentation: {
@@ -263,5 +278,130 @@ describe('selectCheckPresentationSurvey', () => {
                 makeState({ presentationDone: false }),
             ),
         ).toBeUndefined();
+    });
+
+    it('форма на портале выключена — блока нет, хоть презентация и проведена', () => {
+        expect(
+            selectCheckPresentationSurvey(
+                makeState({ withCheckPresentation: false }),
+            ),
+        ).toBeUndefined();
+    });
+
+    /*
+     * Отправка мимо шага отчёта («Вернуть в ТМЦ» зовёт sendEvent сразу):
+     * ответов в снимке нет — сводки, собранные из одной карточки, не
+     * уезжают и те же поля ещё раз не переписывают.
+     */
+    it('в этой сессии отчёт не заполняли — сводок с карточки не шлём', () => {
+        const deal = {
+            ID: '10',
+            [uf('op_xvost_offered')]: 'Проф',
+            [uf('op_5k_competitor')]: 'Консультант',
+        };
+
+        expect(
+            selectCheckPresentationSurvey(makeState({ committed: {}, deal })),
+        ).toBeUndefined();
+        expect(
+            selectCheckPresentationSurvey(
+                makeState({
+                    committed: { op_sale_date_prognoz: '2026-12-25' },
+                    deal,
+                }),
+            ),
+        ).toBeUndefined();
+    });
+});
+
+/*
+ * Встройка из карточки компании: строк лида и сделки нет, детальных
+ * ответов под рукой нет — только сводки компании. Присланная фреймом
+ * сводка у бэка побеждает, поэтому она обязана собираться ПОВЕРХ сводки
+ * компании, а не из одних новых ответов (иначе «Пять К» сжималась бы до
+ * «КОНКУРЕНТ: …» на компании, сделках, контакте, заявке и в смартах).
+ */
+describe('selectCheckPresentationSurvey — встройка без лида и сделки', () => {
+    const OLD_XVOST = [
+        'ЖЕЛАНИЕ РАБОТАТЬ С ГАРАНТОМ: Понравилось',
+        'ЧТО ПРЕДЛОЖИЛИ: Проф',
+        'ДОЛЖНОСТЬ СОБЕСЕДНИКА: Бухгалтер',
+        'ПЛАНЫ ПО КОМПАНИИ: Позвонить в марте',
+    ].join('\n');
+    const OLD_FIVE_K = 'КЛИЕНТ: Нормативка\nКОНКУРЕНТ: Гарант';
+
+    const companyState = (over: {
+        committed?: Record<string, CheckPresentationValue>;
+        company?: Record<string, unknown>;
+    }) =>
+        makeState({
+            deal: null,
+            committed: over.committed ?? REQUIRED_ONLY,
+            company: over.company ?? { ID: '5' },
+        });
+
+    it('блоки отчёта встают поверх сводки компании: пункт заменяется, прочее остаётся', () => {
+        const survey = selectCheckPresentationSurvey(
+            companyState({
+                company: {
+                    ID: '5',
+                    [uf('op_presentation_xvost')]: OLD_XVOST,
+                },
+            }),
+        );
+
+        expect(survey?.xvost).toBe(
+            [
+                'ЖЕЛАНИЕ РАБОТАТЬ С ГАРАНТОМ: Не хочу — чего не хватило: цены',
+                // Пункт прежнего «Хвоста» — тот же пункт отчёта: заменён.
+                'КОМПЛЕКТ И ЦЕНА: Базовый, 9 000',
+                // Необязательные пункты прошлых отчётов остаются.
+                'ДОЛЖНОСТЬ СОБЕСЕДНИКА: Бухгалтер',
+                'ПЛАНЫ ПО КОМПАНИИ: Позвонить в марте',
+                'РЕАКЦИЯ НА ЦЕНУ: Нормально',
+                'КТО И КАК ПРИНИМАЕТ РЕШЕНИЕ: Решает собственник',
+                'О ЧЁМ ДОГОВОРИЛИСЬ: Перезвонить через неделю',
+            ].join('\n'),
+        );
+    });
+
+    it('«Пять К» не сжимается до «КОНКУРЕНТ»: прежние блоки на месте', () => {
+        const survey = selectCheckPresentationSurvey(
+            companyState({
+                committed: {
+                    ...REQUIRED_ONLY,
+                    op_5k_competitor: 'Консультант',
+                },
+                company: {
+                    ID: '5',
+                    [uf('op_presentation_5k')]: OLD_FIVE_K,
+                },
+            }),
+        );
+
+        expect(survey?.fiveKSummary).toBe(
+            'КЛИЕНТ: Нормативка\nКОНКУРЕНТ: Консультант',
+        );
+    });
+
+    it('«5К» в этот раз не отвечали — сводку «Пять К» не трогаем', () => {
+        const survey = selectCheckPresentationSurvey(
+            companyState({
+                company: {
+                    ID: '5',
+                    [uf('op_presentation_5k')]: OLD_FIVE_K,
+                },
+            }),
+        );
+
+        expect(survey).not.toHaveProperty('fiveKSummary');
+    });
+
+    it('и сводок компании нет — сводки не шлём: их соберёт сервер', () => {
+        const survey = selectCheckPresentationSurvey(companyState({}));
+
+        expect(survey?.talk).toEqual(REQUIRED_ONLY);
+        expect(survey).not.toHaveProperty('xvost');
+        expect(survey).not.toHaveProperty('fiveKSummary');
     });
 });

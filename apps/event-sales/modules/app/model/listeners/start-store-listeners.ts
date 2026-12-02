@@ -62,6 +62,7 @@ import { getAppQueryClient } from '@/modules/app/lib/query-client';
 import { markBootPhase } from '../../lib/diagnostics/boot-phases';
 import { getReloadResetActions } from './reload-reset';
 import { startAppDiagnosticsListener } from './app-diagnostics-listener';
+import { startPresentationReportEventListener } from './presentation-report-event-listener';
 import type { AppStartListening } from '../store';
 
 /**
@@ -428,6 +429,9 @@ export function startStoreListeners(startAppListening: AppStartListening) {
     // Отчёт о презентации на экране → анкеты не спрашивают его поля второй
     // раз (плановая дата покупки в «Клиенте на решении»).
     startPresentationReportElsewhereListener(startAppListening);
+    // Открыли другое дело или другого клиента → ответы отчёта о
+    // презентации прошлого события в форму не переезжают.
+    startPresentationReportEventListener(startAppListening);
     // «Не очень» → план перестраивается под перенос текущей задачи.
     startEventPlanRescheduleListener(startAppListening);
     // app/setAppData → автопроверка дублей клиента (быстрый уровень + кэш).

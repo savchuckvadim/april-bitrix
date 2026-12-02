@@ -68,10 +68,9 @@ describe('«Желание»: разбор сохранённого ответа
         });
     });
 
-    it('пусто и не строка — пустой черновик', () => {
+    it('пусто — пустой черновик', () => {
         expect(desireDraftFromValue(undefined)).toEqual(EMPTY_DESIRE);
         expect(desireDraftFromValue('   ')).toEqual(EMPTY_DESIRE);
-        expect(desireDraftFromValue(true)).toEqual(EMPTY_DESIRE);
     });
 });
 

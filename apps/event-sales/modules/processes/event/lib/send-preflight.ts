@@ -2,6 +2,8 @@ import type { RootState } from '@/modules/app/model/store';
 import { getCrmLinksFromRaw } from '@/modules/entities/EventTask/lib/task-links';
 import { EV_REPORT_PROP } from '@/modules/entities/EventReport/type/event-report-type';
 import { isLeadMarkComplete } from '@/modules/features/LeadMarks/lib/lead-marks-view';
+// Прямой путь: барель отчёта о презентации тянет UI формы.
+import { PRESENTATION_REPORT_TEXT } from '@/modules/features/AfterPresentation/data/presentation-report.texts';
 import { EV_ERROR_CODE } from '../types/event-types';
 import { validateSend } from './send-validation';
 
@@ -68,7 +70,7 @@ export const PREFLIGHT_ITEMS: Record<PreflightItemKind, PreflightItem> = {
     },
     presentationReport: {
         kind: 'presentationReport',
-        label: 'Отчёт о презентации',
+        label: PRESENTATION_REPORT_TEXT.cardTitle,
         hint: 'Обязательные пункты отчёта — те же, что в форме на месте комментария.',
     },
     comment: { kind: 'comment', label: 'Комментарий' },

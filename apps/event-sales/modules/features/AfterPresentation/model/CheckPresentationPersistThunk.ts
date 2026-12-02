@@ -1,6 +1,6 @@
 import { Bitrix } from '@workspace/bitrix';
 import { PRESENTATION_SURVEY_SUMMARY_CODES } from '@workspace/event-sales-flow';
-import { findPortalField, findUfKey } from '@workspace/pbx';
+import { findUfKey } from '@workspace/pbx';
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
 import { reportFrontError } from '@/modules/shared/front-error';
 import { selectWorkingUserId } from '@/modules/app/lib/utills/working-user';
@@ -12,10 +12,7 @@ import {
     hasWritablePortalAnswers,
     translateSurveyCodes,
 } from '../lib/check-presentation.persist';
-import {
-    selectFiveKSummary,
-    selectXvostSummary,
-} from '../lib/check-presentation.survey';
+import { selectPresentationReportSummaries } from '../lib/check-presentation.summaries';
 
 /** Чем закончилась запись ответов: по каждой цели — приняла или нет. */
 export interface CheckPresentationPersistResult {
@@ -102,20 +99,23 @@ export const persistCheckPresentation =
 
         if (!portal || !Object.keys(answers).length) return EMPTY_RESULT;
 
-        // Сводки собираются из ответов поверх уже записанных на карточке:
-        // «Пять К» — из блока «Конкурент» и прежних блоков «5К», «Хвост» —
-        // из восьми пунктов отчёта. Те же сводки уходят в payload отчёта —
-        // писатель у них общий, чтобы значения не разъезжались.
+        // Сводки собираются поверх уже записанного на карточке (правило —
+        // в selectPresentationReportSummaries). Те же сводки уходят в
+        // payload отчёта — писатель у них общий, чтобы значения не
+        // разъезжались. Сводки нет (собрать не над чем) — фрейм её не пишет:
+        // её соберёт сервер по своему чтению карточек.
         const items = state.afterPresentation.checkPresentation.items;
-        const summary = selectFiveKSummary(state);
-        const xvostSummary = selectXvostSummary(state);
+        const summaries = selectPresentationReportSummaries(state);
         const fullAnswers = {
             ...answers,
-            ...(summary
-                ? { [PRESENTATION_SURVEY_SUMMARY_CODES.fiveKSummary]: summary }
+            ...(summaries.fiveKSummary
+                ? {
+                      [PRESENTATION_SURVEY_SUMMARY_CODES.fiveKSummary]:
+                          summaries.fiveKSummary,
+                  }
                 : {}),
-            ...(xvostSummary
-                ? { [PRESENTATION_SURVEY_SUMMARY_CODES.xvost]: xvostSummary }
+            ...(summaries.xvost
+                ? { [PRESENTATION_SURVEY_SUMMARY_CODES.xvost]: summaries.xvost }
                 : {}),
         };
         // Дальше живут только коды ПОЛЕЙ (граница перевода — см.
@@ -155,7 +155,7 @@ export const persistCheckPresentation =
                 kind: 'company',
                 id: company?.ID,
                 fields: portal.company?.bitrixfields,
-                update: (id: number, payload: Record<string, string | string[]>) =>
+                update: (id: number, payload: Record<string, string>) =>
                     bitrix.company.update(id, payload as never),
             },
             {
@@ -163,14 +163,14 @@ export const persistCheckPresentation =
                 id: dealTargetId,
                 // Поля сделки в слепке лежат под bitrixDeal — историческое имя.
                 fields: portal.bitrixDeal?.bitrixfields,
-                update: (id: number, payload: Record<string, string | string[]>) =>
+                update: (id: number, payload: Record<string, string>) =>
                     bitrix.deal.update(id, payload as never),
             },
             {
                 kind: 'lead',
                 id: lead?.ID,
                 fields: portal.lead?.bitrixfields,
-                update: (id: number, payload: Record<string, string | string[]>) =>
+                update: (id: number, payload: Record<string, string>) =>
                     bitrix.lead.update(id, payload as never),
             },
         ];
@@ -193,9 +193,6 @@ export const persistCheckPresentation =
                 answers: portalAnswers,
                 resolveKey: code => findUfKey(target.fields, code),
                 typeByCode,
-                // Справочник носителя: коды вариантов общие, id — свои.
-                resolveOptions: code =>
-                    findPortalField(target.fields, code)?.items ?? null,
             });
             if (!Object.keys(payload).length) continue;
 

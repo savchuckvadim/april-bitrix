@@ -1,41 +1,57 @@
 'use client';
 
 import { FC } from 'react';
+import { EMPTY_SURVEY_BLOCK } from '../../lib/check-presentation.blocks';
 import type { PresentationReportView } from '../../lib/hooks/use-presentation-report';
 import {
     CheckPresentationFieldType,
     type CheckPresentationItem,
 } from '../../type/check-presentation-type';
-import { CheckPresentationField } from './CheckPresentationField';
 import { DesireField } from './DesireField';
+import { ReportDateField } from './ReportDateField';
+import { SurveyBlockField } from './SurveyBlockField';
 
 interface PresentationReportItemProps {
     item: CheckPresentationItem;
     view: PresentationReportView;
 }
 
-/** Один пункт отчёта: «Желание» — свой виджет, остальное — по типу поля. */
+/**
+ * Один пункт отчёта по его виду: «Желание» — переключатель с причиной,
+ * плановая дата — дата, остальное — пункт с подвопросами.
+ */
 export const PresentationReportItem: FC<PresentationReportItemProps> = ({
     item,
     view,
-}) =>
-    item.type === CheckPresentationFieldType.DESIRE ? (
-        <DesireField
+}) => {
+    if (item.type === CheckPresentationFieldType.DESIRE) {
+        return (
+            <DesireField
+                item={item}
+                draft={view.desireOf(item.id)}
+                isMissing={view.missingIds.includes(item.id)}
+                onChoice={value => view.setDesireChoice(item.id, value)}
+                onReason={reason => view.setDesireReason(item.id, reason)}
+            />
+        );
+    }
+    if (item.type === CheckPresentationFieldType.DATE) {
+        return (
+            <ReportDateField
+                item={item}
+                value={view.answers[item.id]}
+                onChange={value => view.setAnswer(item.id, value)}
+            />
+        );
+    }
+    return (
+        <SurveyBlockField
             item={item}
-            draft={view.desireOf(item.id)}
+            block={view.blocks[item.id] ?? EMPTY_SURVEY_BLOCK}
             isMissing={view.missingIds.includes(item.id)}
-            onChoice={value => view.setDesireChoice(item.id, value)}
-            onReason={reason => view.setDesireReason(item.id, reason)}
-        />
-    ) : (
-        <CheckPresentationField
-            item={item}
-            value={view.answers[item.id]}
-            isMissing={view.missingIds.includes(item.id)}
-            onChange={value => view.setAnswer(item.id, value)}
-            blocks={view.blocks}
-            onBlockText={view.setBlockText}
-            onBlockSub={view.setBlockSub}
-            onBlockExpanded={view.setBlockExpanded}
+            onText={text => view.setBlockText(item.id, text)}
+            onSub={(index, text) => view.setBlockSub(item.id, index, text)}
+            onExpanded={expanded => view.setBlockExpanded(item.id, expanded)}
         />
     );
+};

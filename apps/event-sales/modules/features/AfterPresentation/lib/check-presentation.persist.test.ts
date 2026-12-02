@@ -9,11 +9,12 @@ import { CheckPresentationFieldType } from '../type/check-presentation-type';
 describe('buildPortalFieldPayload', () => {
     it('пишет только под существующие в слепке поля', () => {
         const payload = buildPortalFieldPayload({
-            answers: { known: 'да', unknown: 'нет', flag: true },
+            answers: { known: 'да', unknown: 'нет', blank: '  ' },
             resolveKey: code =>
-                code === 'known' || code === 'flag' ? `UF_CRM_${code}` : null,
+                code === 'known' || code === 'blank' ? `UF_CRM_${code}` : null,
         });
-        expect(payload).toEqual({ UF_CRM_known: 'да', UF_CRM_flag: 'Y' });
+        // Пустое не пишется: оно стёрло бы чужой ответ.
+        expect(payload).toEqual({ UF_CRM_known: 'да' });
     });
 
     it('даты нормализуются по типу вопроса', () => {
@@ -36,31 +37,10 @@ describe('buildPortalFieldPayload', () => {
 });
 
 describe('toPortalValue', () => {
-    it('булево — Y/N, массив без справочника пропускается, пустое — null', () => {
-        expect(toPortalValue(false)).toBe('N');
-        expect(toPortalValue(['a'])).toBeNull();
+    it('текст обрезается по краям, пустое — null', () => {
         expect(toPortalValue(' текст ')).toBe('текст');
         expect(toPortalValue('')).toBeNull();
-    });
-
-    /*
-     * Множественный справочник (возражения, 02.09): опросник держит КОДЫ
-     * вариантов, в портал уезжают id СПРАВОЧНИКА НОСИТЕЛЯ — у сделки и
-     * компании они разные. Код без пары выпадает, ни одного — null.
-     */
-    it('массив кодов → id справочника носителя, чужие коды выпадают', () => {
-        const options = [
-            { code: 'nomoney', bitrixId: 101 },
-            { code: 'lpr', bitrixId: 102 },
-        ];
-
-        expect(
-            toPortalValue(['lpr', 'nomoney'], undefined, undefined, options),
-        ).toEqual(['102', '101']);
-        expect(
-            toPortalValue(['unknown'], undefined, undefined, options),
-        ).toBeNull();
-        expect(toPortalValue([], undefined, undefined, options)).toBeNull();
+        expect(toPortalValue(undefined)).toBeNull();
     });
 
     it('дата уходит каноном портала, а не строкой браузера', () => {

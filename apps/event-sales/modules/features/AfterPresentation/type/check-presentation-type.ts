@@ -1,8 +1,8 @@
 export enum CheckPresentationFieldType {
+    /** Пункт с подвопросами: одно текстовое поле CRM на пункт. */
     STRING = 'string',
-    BOOLEAN = 'boolean',
+    /** Плановая дата покупки. */
     DATE = 'date',
-    ENUMERATION = 'enumeration',
     /**
      * Пункт «Желание работать с Гарантом» (02.12.2026): переключатель
      * «Хочу / Не хочу» и причина. В поле CRM — один текст с префиксом
@@ -11,14 +11,8 @@ export enum CheckPresentationFieldType {
     DESIRE = 'desire',
 }
 
-/** Значение ответа по полю; массив — для enumeration с isMultiple. */
-export type CheckPresentationValue = string | boolean | string[];
-
-export interface CheckPresentationOption {
-    id: string;
-    code: string;
-    title: string;
-}
+/** Значение ответа по пункту — строка в том виде, в каком её хранит форма. */
+export type CheckPresentationValue = string;
 
 export interface CheckPresentationItem {
     id: string;
@@ -27,8 +21,6 @@ export interface CheckPresentationItem {
     title: string;
     placeholder: string;
     required: boolean;
-    isMultiple?: boolean;
-    options?: CheckPresentationOption[];
     order?: number;
     /**
      * Подвопросы пункта (переделка 02.09.2026, состав — набор бэка).

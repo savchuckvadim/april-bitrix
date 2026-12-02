@@ -71,6 +71,8 @@ describe('formFromView — начальное состояние формы', ()
             plansMerged: false,
             plansCallings: true,
             planColumnsHidden: ['calls_done'],
+            // Старый сервер вида разбора не знает — в форме null.
+            callView: null,
         });
         form.hiddenTabs.push('x');
         form.labels['call:30'] = 'Дозвоны';

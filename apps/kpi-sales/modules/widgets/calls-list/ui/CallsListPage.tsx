@@ -1,9 +1,14 @@
 'use client';
 
 import { useEffect } from 'react';
-import { callsListCallsCount, callsListOverflowPage } from '@/modules/entities/calls-list';
+import {
+    callsListCallsCount,
+    callsListHidesScores,
+    callsListOverflowPage,
+} from '@/modules/entities/calls-list';
 import { useCallsListData } from '../hooks/use-calls-list-data';
 import { useCallsListQuery } from '../hooks/use-calls-list-query';
+import { useCallsListScoreLock } from '../hooks/use-calls-list-score-lock';
 import { useCallsListTypesLock } from '../hooks/use-calls-list-types-lock';
 import { hasCallsListBadgeBar } from '../lib/calls-list-badges-view';
 import { CallsListBadges } from './CallsListBadges';
@@ -20,6 +25,8 @@ import { CallsListFrame } from './CallsListFrame';
  * строки. Только руководителям и суперпользователю (иначе бэк отвечает 403 —
  * «Раздел доступен руководителям»). Число в шапке — звонков под фильтры, без
  * ранних записей разговоров из нескольких записей; страницы — по всем строкам.
+ * Оценки скрыты видом разбора портала (`view` ответа) — нет колонки оценки,
+ * отбора и порядка по оценке; оставшиеся в адресе снимаются.
  */
 export const CallsListPage = () => {
     const list = useCallsListQuery();
@@ -28,8 +35,10 @@ export const CallsListPage = () => {
     const { data, loading } = result;
     const { query, update } = list;
     const callTypesLock = data?.callTypesLock ?? null;
+    const hideScores = callsListHidesScores(data);
 
     useCallsListTypesLock(query.callTypes, callTypesLock, !loading, update);
+    useCallsListScoreLock(query, hideScores, !loading, update);
 
     // Страница за последней (старый адрес, фильтры сузились) — на последнюю.
     useEffect(() => {
@@ -50,6 +59,7 @@ export const CallsListPage = () => {
                     callTypesLock={callTypesLock}
                     periodProblem={list.periodProblem}
                     filtered={list.filtered}
+                    hideScores={hideScores}
                     onChange={update}
                     onReset={list.reset}
                 />
@@ -68,6 +78,7 @@ export const CallsListPage = () => {
                     error={result.error}
                     periodInvalid={periodInvalid}
                     filtered={list.filtered}
+                    hideScores={hideScores}
                     onChange={update}
                     onReset={list.reset}
                     onRetry={result.retry}

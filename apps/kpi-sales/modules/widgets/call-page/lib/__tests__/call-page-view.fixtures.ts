@@ -34,6 +34,14 @@ export const checkpoint = (
     ...patch,
 });
 
+/**
+ * Пункт методики, как его может прислать более новый сервер: незнакомый
+ * статус, незнакомая окраска, поля, которых тип ещё не знает (`kind`,
+ * `unchecked`, `disputed`). Тип не обещает таких значений — приводим явно.
+ */
+export const rawCheckpoint = (fields: Record<string, unknown>): CallPageCheckpointDto =>
+    ({ ...checkpoint(), ...fields }) as unknown as CallPageCheckpointDto;
+
 export const methodology = (
     patch: Partial<CallPageMethodologyDto> = {},
 ): CallPageMethodologyDto => ({

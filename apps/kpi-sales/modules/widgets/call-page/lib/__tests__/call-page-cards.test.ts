@@ -9,7 +9,14 @@ import {
     sectionScoreLabel,
 } from '../call-page-cards';
 import { shapeCallPage } from '../call-page-shape';
-import { callPage, callView, checkpoint, methodology, section } from './call-page-view.fixtures';
+import {
+    callPage,
+    callView,
+    checkpoint,
+    methodology,
+    rawCheckpoint,
+    section,
+} from './call-page-view.fixtures';
 
 /*
  * Числа печатаются только настоящие: пустая оценка никогда не становится
@@ -61,7 +68,16 @@ describe('callSummaryView — «Суть и оценка»', () => {
         expect(view.title).toBe('Суть разговора');
         expect(view.numbers).toEqual([]);
         expect(view.explanation).toBeNull();
-        expect(JSON.stringify(view)).not.toContain('null');
+    });
+
+    it('числа без оценок не печатаются, даже если сервер их прислал', () => {
+        const view = callSummaryView(
+            callPage({
+                score: { ...callPage().score, weightedScore: null, scriptCompliance: Number.NaN },
+            }),
+            callView(),
+        );
+        expect(view.numbers).toEqual([]);
     });
 
     it('после скрытия оценок и рекомендаций без сути — карточки нет', () => {
@@ -169,10 +185,9 @@ describe('checkpointBadge — статус пункта методики', () =>
     });
 
     it('незнакомая окраска — цвет по статусу', () => {
-        const odd = { ...checkpoint({ status: 'missed' }), tone: 'warn' } as unknown as Parameters<
-            typeof checkpointBadge
-        >[0];
-        expect(checkpointBadge(odd).tone).toBe('destructive');
+        expect(checkpointBadge(rawCheckpoint({ status: 'missed', tone: 'warn' })).tone).toBe(
+            'destructive',
+        );
         expect(checkpointBadge(checkpoint({ status: 'missed', tone: null })).tone).toBe(
             'destructive',
         );
@@ -192,6 +207,34 @@ describe('checkpointBadge — статус пункта методики', () =>
             checkpointBadge(checkpoint({ status: 'not_applicable', statusTitle: undefined }))
                 .title,
         ).toBe('Не относится к звонку');
+    });
+
+    it('пункт не проверен из-за сбоя: подпись и окраска с сервера, лишние поля не мешают', () => {
+        const badge = checkpointBadge(
+            rawCheckpoint({
+                status: 'missed',
+                statusTitle: 'Не проверено из-за сбоя',
+                tone: 'neutral',
+                kind: 'check',
+                unchecked: true,
+            }),
+        );
+        expect(badge).toEqual({ tone: 'neutral', title: 'Не проверено из-за сбоя' });
+    });
+
+    it('незнакомый статус: подпись с сервера, цвет нейтральный', () => {
+        expect(
+            checkpointBadge(
+                rawCheckpoint({ status: 'disputed', statusTitle: 'Спорно', disputed: true }),
+            ),
+        ).toEqual({ tone: 'neutral', title: 'Спорно' });
+    });
+
+    it('незнакомый статус без подписи — бейджа нет (пустая подпись)', () => {
+        expect(checkpointBadge(rawCheckpoint({ status: 'constructor', statusTitle: null }))).toEqual({
+            tone: 'neutral',
+            title: '',
+        });
     });
 });
 

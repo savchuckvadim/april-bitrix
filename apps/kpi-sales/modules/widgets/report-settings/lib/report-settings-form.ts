@@ -5,6 +5,11 @@ import type {
     PortalViewSaveBody,
     PortalViewSettings,
 } from '@/modules/feature/portal-view';
+import {
+    callViewChanges,
+    callViewFormFromView,
+    type ReportSettingsCallViewForm,
+} from './report-settings-call-view';
 import { sameSet } from './report-settings-compare';
 import {
     indicatorsChanges,
@@ -16,9 +21,11 @@ import {
  * Состояние формы настроек отчёта. Повторяет модель бэка: `badgesMain`
  * пуст — действует набор бейджей по умолчанию (`mainByDefault`), непуст —
  * выбор портала. Свои названия и колонки планов — раздел «Показатели»
- * (report-settings-indicators).
+ * (report-settings-indicators), вид разбора звонка — report-settings-call-view.
  */
-export interface ReportSettingsForm extends ReportSettingsIndicatorsForm {
+export interface ReportSettingsForm
+    extends ReportSettingsIndicatorsForm,
+        ReportSettingsCallViewForm {
     /** Коды скрытых вкладок (переключатель «виден» = кода в списке нет). */
     hiddenTabs: string[];
     chartsEnabled: boolean;
@@ -47,6 +54,7 @@ export const formFromView = (view: PortalViewSettings): ReportSettingsForm => ({
     chartsEnabled: view.chartsEnabled,
     badgesMain: [...view.badgesMain],
     ...indicatorsFormFromView(view),
+    ...callViewFormFromView(view),
 });
 
 export const isTabVisible = (form: ReportSettingsForm, code: string): boolean =>
@@ -144,7 +152,11 @@ export const buildSaveBody = (
     if (tabsChanged(view, form)) body.tabsHidden = [...form.hiddenTabs];
     if (chartsChanged(view, form)) body.chartsEnabled = form.chartsEnabled;
     if (badgesChanged(view, form, catalog.badges)) body.badgesMain = [...form.badgesMain];
-    return { ...body, ...indicatorsChanges(view, form, catalog.indicators) };
+    return {
+        ...body,
+        ...indicatorsChanges(view, form, catalog.indicators),
+        ...callViewChanges(view, form),
+    };
 };
 
 /** Есть что сохранять: форма отличается от сохранённых настроек. */

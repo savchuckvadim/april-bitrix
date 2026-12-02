@@ -121,10 +121,24 @@ describe('shapeSections / hasSectionContent — пустые разделы', ()
         expect(hasSectionContent({ ...empty, alternatives: ['«Что важно?»'] })).toBe(true);
     });
 
-    it('пустые разделы не показываются и без вида разбора', () => {
-        expect(shapeSections([empty, section()], callView()).map(item => item.title)).toEqual([
-            'Презентация',
-        ]);
+    it('ничего не скрыто — раздел с одним названием остаётся, как раньше', () => {
+        expect(shapeSections([empty, section()], callView())).toEqual([empty, section()]);
+    });
+
+    it('скрыты оценки — раздел с одним названием не показывается', () => {
+        expect(
+            shapeSections([empty, section()], callView({ hideScores: true })).map(
+                item => item.title,
+            ),
+        ).toEqual(['Презентация']);
+    });
+
+    it('рекомендации не отданы — раздел с одним названием не показывается', () => {
+        expect(shapeSections([empty], callView({ recommendationsShown: false }))).toEqual([]);
+    });
+
+    it('скрыто только число в сводке методики — разделы не трогаются', () => {
+        expect(shapeSections([empty], callView({ summaryNumber: false }))).toEqual([empty]);
     });
 
     it('раздел, где были только советы, пропадает без рекомендаций', () => {

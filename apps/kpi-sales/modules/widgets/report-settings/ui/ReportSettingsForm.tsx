@@ -13,6 +13,7 @@ import {
     type ReportSettingsSection,
 } from '../lib/report-settings-sections';
 import { ReportSettingsBadgesSection } from './ReportSettingsBadgesSection';
+import { ReportSettingsCallViewSection } from './ReportSettingsCallViewSection';
 import { ReportSettingsFooter } from './ReportSettingsFooter';
 import { ReportSettingsIndicatorsSection } from './ReportSettingsIndicatorsSection';
 import { ReportSettingsReportSection } from './ReportSettingsReportSection';
@@ -78,6 +79,12 @@ export const ReportSettingsForm = ({ settings, options }: ReportSettingsFormProp
                         onLabelReset={settings.resetLabel}
                         onSwitchChange={settings.setPlanColumnsSwitch}
                         onPlanColumnShown={settings.setPlanColumnShown}
+                    />
+                )}
+                {section === 'callView' && (
+                    <ReportSettingsCallViewSection
+                        callView={form.callView}
+                        onChange={settings.setCallView}
                     />
                 )}
                 <ReportSettingsFooter

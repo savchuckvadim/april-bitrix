@@ -1,9 +1,9 @@
 /**
  * Страница звонка по виду разбора портала. Скрытое убирает сервер; здесь то
  * же правило ещё раз, чтобы скрытое не показалось, даже если сервер что-то
- * пропустил, и чтобы после скрытия не оставалось пустых карточек и разделов
- * с одним названием. Вид «как раньше» (ничего не скрыто) карточку не меняет,
- * кроме разделов без единого слова и оценки. Чистые функции.
+ * пропустил, и чтобы после скрытия не оставалось разделов с одним
+ * названием. Вида нет или ничего не скрыто — карточка как раньше, без
+ * изменений. Чистые функции.
  */
 import type {
     CallPageDto,
@@ -22,6 +22,14 @@ export const hasSectionContent = (section: CallPageSectionDto): boolean =>
     [section.analysis, section.asWas, section.weaknesses, section.advice].some(hasText) ||
     section.alternatives.length > 0;
 
+/**
+ * Вид разбора убирает что-то из разделов: оценки или советы. Только тогда
+ * разделы, оставшиеся с одним названием, не показываются — без вида они
+ * рисуются как раньше.
+ */
+const stripsSections = (view: CallView): boolean =>
+    view.hideScores || !view.recommendationsShown;
+
 const shapeScore = (score: CallPageScoreDto, view: CallView): CallPageScoreDto => ({
     ...score,
     ...(view.hideScores && {
@@ -39,14 +47,18 @@ const shapeSection = (section: CallPageSectionDto, view: CallView): CallPageSect
     ...(!view.recommendationsShown && { advice: null, alternatives: [] }),
 });
 
-/** Разделы к показу: без общего разбора — ни одного; пустые — вон. */
+/**
+ * Разделы к показу: без общего разбора — ни одного; оценки или советы
+ * скрыты — без них, а опустевшие разделы не показываются; иначе как есть.
+ */
 export const shapeSections = (
     sections: readonly CallPageSectionDto[],
     view: CallView,
-): CallPageSectionDto[] =>
-    view.hideBase
-        ? []
-        : sections.map(section => shapeSection(section, view)).filter(hasSectionContent);
+): CallPageSectionDto[] => {
+    if (view.hideBase) return [];
+    if (!stripsSections(view)) return [...sections];
+    return sections.map(section => shapeSection(section, view)).filter(hasSectionContent);
+};
 
 const shapeMethodology = (
     methodology: CallPageMethodologyDto | null,

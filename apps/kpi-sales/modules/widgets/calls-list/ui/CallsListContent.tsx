@@ -21,6 +21,8 @@ interface CallsListContentProps {
     error: CallsListError | null;
     periodInvalid: boolean;
     filtered: boolean;
+    /** Оценки скрыты видом разбора портала — в таблице нет колонки оценки. */
+    hideScores: boolean;
     onChange: (patch: CallsListPatch) => void;
     onReset: () => void;
     onRetry: () => void;
@@ -37,6 +39,7 @@ export const CallsListContent = ({
     error,
     periodInvalid,
     filtered,
+    hideScores,
     onChange,
     onReset,
     onRetry,
@@ -67,7 +70,11 @@ export const CallsListContent = ({
         default:
             return (
                 <div className="space-y-3">
-                    <CallsListTable items={data?.items ?? []} loading={loading} />
+                    <CallsListTable
+                        items={data?.items ?? []}
+                        loading={loading}
+                        hideScores={hideScores}
+                    />
                     <Pager
                         page={query.page}
                         pageSize={query.pageSize}

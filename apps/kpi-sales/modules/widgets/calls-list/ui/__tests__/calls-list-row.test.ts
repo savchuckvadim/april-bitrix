@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CALLS_LIST_TEXT, type CallsListItem } from '@/modules/entities/calls-list';
+import { CallsListHead } from '../components/CallsListHead';
 import { CallsListRow } from '../components/CallsListRow';
 
 const T = CALLS_LIST_TEXT;
@@ -95,5 +96,70 @@ describe('CallsListRow — разговор из нескольких запис
         const markup = html(item({ mainTranscriptionId: 't-9', url: null }));
         expect(markup).toContain(T.table.noLink);
         expect(markup).not.toContain(T.conversation.earlyLink);
+    });
+});
+
+describe('CallsListRow и CallsListHead — оценки скрыты видом разбора', () => {
+    const hidden = (row: CallsListItem): string =>
+        renderToStaticMarkup(
+            createElement(
+                'table',
+                null,
+                createElement(
+                    'tbody',
+                    null,
+                    createElement(CallsListRow, { item: row, hideScores: true }),
+                ),
+            ),
+        );
+    const head = (hideScores: boolean): string =>
+        renderToStaticMarkup(
+            createElement('table', null, createElement(CallsListHead, { hideScores })),
+        );
+
+    it('шапка: без колонки «Оценка AI», остальные на месте', () => {
+        expect(head(false)).toContain(T.table.aiScore);
+        const markup = head(true);
+        expect(markup).not.toContain(T.table.aiScore);
+        expect(markup).toContain(T.table.reviews);
+        expect((markup.match(/<th[\s>]/g) ?? []).length).toBe(7);
+    });
+
+    it('строка: семь ячеек, ни оценки, ни «—» вместо неё', () => {
+        const markup = hidden(item({ aiScore: null }));
+        expect(cellsCount(markup)).toBe(7);
+        expect(markup).not.toContain('>—<');
+        expect(markup).not.toContain('null');
+        expect(markup).toContain('2 отзыва');
+        expect(markup).toContain(T.table.openLink);
+    });
+
+    it('оценка пришла от сервера по ошибке — всё равно не показывается', () => {
+        const markup = hidden(item({ aiScore: 7 }));
+        expect(cellsCount(markup)).toBe(7);
+        expect(markup).not.toContain('>7<');
+    });
+
+    it('мой отзыв без оценки — «мой: согласен», без пустого числа', () => {
+        const markup = hidden(
+            item({
+                reviews: {
+                    count: 1,
+                    disagreeCount: 0,
+                    avgLeaderScore: null,
+                    mine: { leaderScore: null, agree: true },
+                    lastAt: null,
+                },
+            }),
+        );
+        expect(markup).toContain('мой: согласен');
+        expect(markup).not.toContain('null');
+    });
+
+    it('ранняя запись: «Часть разговора» на одну колонку — семь ячеек под семь колонок', () => {
+        const markup = hidden(item({ mainTranscriptionId: 't-9', recordOrder: 1, aiScore: null }));
+        expect(cellsCount(markup)).toBe(7);
+        expect(markup).not.toContain('colSpan="2"');
+        expect(markup).toContain(T.conversation.early);
     });
 });

@@ -191,6 +191,8 @@ const PARTIAL_PORTS = new Map([
         'jest→vitest: spy логгера записан в две строки (`vi` отдельной строкой — нормализация ловит только однострочное «vi.spyOn»); фейки, кейсы и ассерты 1:1'],
     ['src/__tests__/event-report-presentation-report.spec.ts',
         'jest→vitest: spy логгера записан в две строки (`vi` отдельной строкой — нормализация ловит только однострочное «vi.spyOn»); фейки, кейсы и ассерты 1:1'],
+    ['src/__tests__/event-report-survey-golden.spec.ts',
+        'фейк битрикса — порт FlowTransport: flush() вместо api.callBatchWithConcurrency(1); кейсы и ассерты 1:1'],
     // --- исполнитель А2 и его golden-стык ---
     ['src/use-cases/execute-event-report.use-case.ts',
         'порт use-case минус серверное: pbx.init/appSettings → порты и FlowSettings параметрами, postFlow.dispatch → сборка deferred[] (side-flow с addedTaskId), Redis/WS/socketId — долой; порядок оркестрации и комментарии бэка сохранены'],

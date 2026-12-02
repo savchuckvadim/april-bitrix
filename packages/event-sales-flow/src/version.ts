@@ -8,4 +8,4 @@
 export const FLOW_PACKAGE_VERSION = '0.1.0';
 
 /** SHA коммита бэка (`git -C back rev-parse HEAD`), с которого снят код. */
-export const FLOW_SOURCE_COMMIT = 'bc06410a4674f6f8d31949517788c87bc96c017e';
+export const FLOW_SOURCE_COMMIT = '7bde2cda97a25a4c1270f020b19b97ab0267fdf4';

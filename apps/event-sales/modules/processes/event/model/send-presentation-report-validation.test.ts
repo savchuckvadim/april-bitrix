@@ -50,6 +50,7 @@ import { checkPresentationData } from '@/modules/features/AfterPresentation/data
 import {
     afterPresentationActions,
     afterPresentationReducer,
+    type AfterPresentationState,
 } from '@/modules/features/AfterPresentation/model/AfterPresentationSlice';
 import { eventItemActions } from '@/modules/widgets/EventItem/model/EventItemSlice';
 import { send } from './SendThunk';
@@ -66,7 +67,7 @@ const FILLED = {
 const makeStore = () => {
     const actions: UnknownAction[] = [];
     const initial = afterPresentationReducer(undefined, { type: 'test/init' });
-    let afterPresentation = {
+    let afterPresentation: AfterPresentationState = {
         ...initial,
         initialized: true,
         checkPresentation: {

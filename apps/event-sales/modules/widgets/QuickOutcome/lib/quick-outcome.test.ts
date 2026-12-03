@@ -7,6 +7,7 @@ import {
     getOutcomeOwnerNote,
     SALE_NEEDS_COMPANY_HINT,
     getQuickOutcomeButtons,
+    mayHaveOpenEvents,
     resolveOutcomeOwnerId,
 } from './quick-outcome';
 
@@ -89,14 +90,55 @@ describe('getOutcomeOwnerNote', () => {
     });
 });
 
+describe('mayHaveOpenEvents', () => {
+    it('загруженный пустой список — дел точно нет', () => {
+        expect(mayHaveOpenEvents({ status: 'ready', count: 0 })).toBe(false);
+    });
+
+    it('в списке есть дела', () => {
+        expect(mayHaveOpenEvents({ status: 'ready', count: 2 })).toBe(true);
+    });
+
+    it.each(['idle', 'loading', 'error'] as const)(
+        'список не загружен (%s) — дела могут быть',
+        status => {
+            expect(mayHaveOpenEvents({ status, count: 0 })).toBe(true);
+        },
+    );
+});
+
 describe('getQuickOutcomeButtons', () => {
     const base = {
         isItemScreen: false,
         context: 'company' as const,
         isTmc: false,
+        mayHaveOpenEvents: false,
     };
     const sale = { kind: QUICK_OUTCOME.sale };
     const fail = { kind: QUICK_OUTCOME.fail };
+
+    it.each(['company', 'dealNoCompany', 'lead'] as const)(
+        'у клиента есть открытые дела (%s) — кнопок нет: итог отчётом по делу',
+        context => {
+            expect(
+                getQuickOutcomeButtons({
+                    ...base,
+                    context,
+                    mayHaveOpenEvents: true,
+                }),
+            ).toEqual([]);
+        },
+    );
+
+    it('ТМЦ с открытыми делами — «отказа» тоже нет', () => {
+        expect(
+            getQuickOutcomeButtons({
+                ...base,
+                isTmc: true,
+                mayHaveOpenEvents: true,
+            }),
+        ).toEqual([]);
+    });
 
     it('компания в режиме отдела продаж — «продажа» и «отказ»', () => {
         expect(getQuickOutcomeButtons(base)).toEqual([sale, fail]);

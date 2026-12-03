@@ -1,18 +1,18 @@
 export enum CheckPresentationFieldType {
+    /** Пункт с подвопросами: одно текстовое поле CRM на пункт. */
     STRING = 'string',
-    BOOLEAN = 'boolean',
+    /** Плановая дата покупки. */
     DATE = 'date',
-    ENUMERATION = 'enumeration',
+    /**
+     * Пункт «Желание работать с Гарантом» (02.12.2026): переключатель
+     * «Хочу / Не хочу» и причина. В поле CRM — один текст с префиксом
+     * выбора (`buildDesireAnswer` пакета флоу).
+     */
+    DESIRE = 'desire',
 }
 
-/** Значение ответа по полю; массив — для enumeration с isMultiple. */
-export type CheckPresentationValue = string | boolean | string[];
-
-export interface CheckPresentationOption {
-    id: string;
-    code: string;
-    title: string;
-}
+/** Значение ответа по пункту — строка в том виде, в каком её хранит форма. */
+export type CheckPresentationValue = string;
 
 export interface CheckPresentationItem {
     id: string;
@@ -21,18 +21,15 @@ export interface CheckPresentationItem {
     title: string;
     placeholder: string;
     required: boolean;
-    isMultiple?: boolean;
-    options?: CheckPresentationOption[];
     order?: number;
     /**
-     * Подвопросы блока «5К»/«Хвост» (переделка 02.09.2026).
+     * Подвопросы пункта (переделка 02.09.2026, состав — набор бэка).
      *
-     * Блок — это Вопрос с несколькими подвопросами и ОДНИМ полем в CRM.
+     * Пункт — это Вопрос с несколькими подвопросами и ОДНИМ полем в CRM.
      * Подвопросы показываются тултипом на заголовке и плейсхолдером
      * пустого поля, а «развернуть подробно» делает каждый отдельным полем.
-     * Шаблон вопросов в само значение больше не сеется (решение 01.09
-     * отменено): поле открывается пустым, и «заполнено» снова значит
-     * «менеджер что-то написал».
+     * Шаблон вопросов в само значение не сеется: поле открывается пустым,
+     * и «заполнено» значит «менеджер что-то написал».
      */
     questions?: string[];
 }

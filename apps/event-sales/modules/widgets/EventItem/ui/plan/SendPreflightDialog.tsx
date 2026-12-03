@@ -35,6 +35,7 @@ import type { PreflightItem } from '@/modules/processes/event/lib/send-preflight
 import { LeadMarksList } from '@/modules/features/LeadMarks';
 import { LeadRequestNotCaSelect } from '@/modules/features/LeadRequestCard/ui/LeadRequestNotCaSelect';
 import { ChecklistInlineCard } from '@/modules/features/CallChecklist/ui/ChecklistInlineCard';
+import { PresentationReport } from '@/modules/features/AfterPresentation';
 import { useRequestLeadIds } from '@/modules/features/LeadRequestCard/lib/hooks/use-request-lead-ids';
 import { useSendPreflight } from '../../lib/hooks/use-send-preflight';
 import { eventItemActions } from '../../model/EventItemSlice';
@@ -182,6 +183,10 @@ export const SendPreflightDialog: FC = () => {
                         <ChecklistInlineCard place="report" />
                     </>
                 );
+            case 'presentationReport':
+                // Те же контролы, что в форме на месте комментария, — только
+                // обязательные пункты; значения общие.
+                return <PresentationReport onlyRequired />;
             case 'leadMarks':
                 return (
                     <LeadMarksList leadIds={leadIds} saleDealId={saleDealId} />

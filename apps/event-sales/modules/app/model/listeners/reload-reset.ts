@@ -19,7 +19,6 @@ import { presentationLeadLinkActions } from '@/modules/features/PresentationLead
 import { taskLeadLinksActions } from '@/modules/features/TaskLeadLinks/model/TaskLeadLinksSlice';
 import { duplicatesActions } from '@/modules/features/Duplicates/model/DuplicatesSlice';
 import { clientWorkActions } from '@/modules/features/ClientWork/model/ClientWorkSlice';
-import { afterPresentationActions } from '@/modules/features/AfterPresentation/model/AfterPresentationSlice';
 import { xvostFieldsActions } from '@/modules/features/XvostFields/model/XvostFieldsSlice';
 
 /**
@@ -50,6 +49,13 @@ import { xvostFieldsActions } from '@/modules/features/XvostFields/model/XvostFi
  * успешной отправки. По той же причине сюда не входит быстрый итог
  * (quickOutcome): это режим той же формы, и сброс оставил бы открытое дело
  * со статусом «Продажа»/«Отказ» без самого окна.
+ *
+ * Отчёт о презентации (afterPresentation) — тоже часть формы отчёта (стоит
+ * на месте комментария) и сюда не входит: reload идёт и после КАЖДОГО
+ * отработавшего отчёта (reinitApp в onDone), и сброс стирал отчёт, который
+ * менеджер уже заполняет по следующему клиенту. Кэшировать в нём нечего:
+ * состав формы встроенный и статичный (загрузка состава с портала удалена),
+ * чужие и отправленные ответы гасит привязка к событию (bindToEvent).
  */
 export const getReloadResetActions = (): UnknownAction[] => [
     taskDealsActions.reset(),
@@ -67,7 +73,6 @@ export const getReloadResetActions = (): UnknownAction[] => [
     taskLeadLinksActions.reset(),
     duplicatesActions.reset(),
     clientWorkActions.reset(),
-    afterPresentationActions.reset(),
     xvostFieldsActions.reset(),
     eventContactActions.reset(),
     eventHistoryActions.reset(),

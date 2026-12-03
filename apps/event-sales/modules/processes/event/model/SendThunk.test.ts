@@ -21,6 +21,7 @@ import {
     mountKvWindow,
 } from '@/modules/processes/event-outbox/lib/outbox-test-kit';
 import { resetOutboxPersistRequestForTests } from '@/modules/processes/event-outbox/model/OutboxThunk';
+import { afterPresentationActions } from '@/modules/features/AfterPresentation/model/AfterPresentationSlice';
 import { flowStatusActions } from './FlowStatusSlice';
 import { eventActions } from './EventSlice';
 import { sendEvent, retrySendEvent } from './SendThunk';
@@ -370,6 +371,62 @@ describe('sendEvent: черновик комментария', () => {
         const keys = clearDraftMock.mock.calls.map(call => String(call[0]));
         expect(keys.some(key => key.endsWith('_comment'))).toBe(true);
         expect(keys.some(key => key.endsWith('_checklist'))).toBe(true);
+    });
+
+    /*
+     * Два «новых» события подряд у одного клиента: ключ события тот же, и
+     * без пометки ответы отправленного отчёта о презентации открылись бы в
+     * форме следующего (очистка cleanEvent ждёт done и бывает пропущена).
+     */
+    it('отчёт о презентации помечен отправленным при записи конверта — до финиша и HTTP', async () => {
+        sendFlowMock.mockImplementation(
+            async (dto: { operationId: string }) => {
+                events.push('http');
+                return { operationId: dto.operationId, status: 'queued' };
+            },
+        );
+
+        const { dispatch, actions } = makeHarness();
+
+        await dispatch(sendEvent());
+
+        const watch = watchMock.mock.calls[0]![0] as { operationId: string };
+        expect(actions).toContainEqual(
+            afterPresentationActions.markSent({
+                operationId: watch.operationId,
+            }),
+        );
+        // С финиша менеджер может уйти сразу («К списку событий»), а
+        // доставка длится секунды: пометка, поставленная после неё, попала
+        // бы в форму уже открытого другого события.
+        const markedAt = events.indexOf(
+            `action:${afterPresentationActions.markSent.type}`,
+        );
+        expect(markedAt).toBeGreaterThanOrEqual(0);
+        expect(markedAt).toBeLessThan(
+            events.indexOf(`action:${eventActions.setFinishStatus.type}`),
+        );
+        expect(markedAt).toBeLessThan(events.indexOf('http'));
+    });
+
+    it('операция упала после приёма — пометка снимается той же операцией', async () => {
+        sendFlowMock.mockResolvedValue({ operationId: 'x', status: 'queued' });
+
+        const { dispatch, actions } = makeHarness();
+
+        await dispatch(sendEvent());
+
+        const watch = watchMock.mock.calls[0]![0] as {
+            operationId: string;
+            onFailed: () => void;
+        };
+        watch.onFailed();
+
+        expect(actions).toContainEqual(
+            afterPresentationActions.markUnsent({
+                operationId: watch.operationId,
+            }),
+        );
     });
 
     it('4xx: черновик остаётся — «Повторить» и перезагрузка не теряют текст', async () => {

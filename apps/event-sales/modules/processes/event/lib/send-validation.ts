@@ -10,7 +10,9 @@ import { getChecklistGateError } from './questionnaire-gate';
 import {
     selectCheckPresentationComment,
     selectIsCheckPresentationApplicable,
+    selectPresentationReportMissingIds,
 } from '@/modules/features/AfterPresentation/lib/check-presentation.selectors';
+import { PRESENTATION_REPORT_TEXT } from '@/modules/features/AfterPresentation/data/presentation-report.texts';
 import { COMMENT_MAX_LENGTH, PLAN_NAME_MAX_LENGTH } from './text-limits';
 import { emptyErrors } from '../model/EventSlice';
 import { EV_ERROR_CODE, SetErrorsPayload } from '../types/event-types';
@@ -26,25 +28,27 @@ export interface SendValidationResult {
 const REQUIRED_TEXT = 'Не заполнено обязательное поле';
 
 /**
- * Комментарий даст чек-лист презентации (решение владельца 27.10.2026):
- * заполнил чек-лист — писать прозу не нужно, текст соберётся из ответов.
+ * Комментарий даст отчёт о презентации (решение владельца 01.12.2026:
+ * комментарий под отчётом необязателен): текст отчёта уходит в описание
+ * события и без прозы менеджера (build-flow-payload).
  *
- * Без этого правила чек-лист не помогал: валидация идёт РАНЬШЕ, чем
- * отправка открывает чек-лист (SendThunk), и пустой комментарий
- * останавливал менеджера до того, как он до чек-листа доходил.
- * Применим и не подтверждён — его откроют следующим шагом; подтверждён —
- * текст уже есть, если ответы не пустые.
+ * Отчёт на экране и ещё не зафиксирован — он сам обязателен (его пункты
+ * проверяются ниже), и отправка без него не уйдёт; зафиксирован — текст
+ * уже есть, если ответы не пустые. Отчёта нет — комментарий обязателен,
+ * как раньше.
  */
-const isCommentCoveredByChecklist = (state: RootState): boolean =>
+const isCommentCoveredByPresentationReport = (state: RootState): boolean =>
     selectIsCheckPresentationApplicable(state) &&
     (!state.afterPresentation.isConfirmed ||
         selectCheckPresentationComment(state).trim().length > 0);
 
 /**
  * Валидация отправки отчёта (порт legacy send(), чистая функция):
- * комментарий обязателен; при планировании — имя и тип события;
- * при «Отказе» на withPostFail-доменах — дата следующего звонка;
- * на withColorRequired-доменах — обновлённый прогноз компании.
+ * комментарий обязателен (кроме отчёта о презентации); при планировании —
+ * имя и тип события; при «Отказе» на withPostFail-доменах — дата
+ * следующего звонка; после презентации — обязательные пункты отчёта о
+ * презентации; на withColorRequired-доменах — обновлённый прогноз компании
+ * (кроме отчёта о презентации).
  */
 export const validateSend = (state: RootState): SendValidationResult => {
     const result: SetErrorsPayload = {
@@ -68,7 +72,7 @@ export const validateSend = (state: RootState): SendValidationResult => {
     const isPlanActive = plan[EV_PLAN_PROP.IS_ACTIVE];
 
     if (!report[EV_REPORT_PROP.COMMENT]) {
-        if (!isCommentCoveredByChecklist(state)) {
+        if (!isCommentCoveredByPresentationReport(state)) {
             result.errors[EV_ERROR_CODE.COMMENT] = 'Напишите комментарий';
         }
     } else if (report[EV_REPORT_PROP.COMMENT].length > COMMENT_MAX_LENGTH) {
@@ -136,16 +140,30 @@ export const validateSend = (state: RootState): SendValidationResult => {
         result.errors[EV_ERROR_CODE.PLAN_CHECKLIST] = checklistError;
     }
 
+    // Отчёт о презентации стоит на месте комментария: пять пунктов в нём
+    // обязательны (решение владельца 02.12.2026).
+    if (selectPresentationReportMissingIds(state).length > 0) {
+        result.errors[EV_ERROR_CODE.PRESENTATION_REPORT] =
+            PRESENTATION_REPORT_TEXT.missing;
+    }
+
     result.isError = Object.values(result.errors).some(Boolean);
 
     let isColorRequiredError = false;
     // Прогноз проверяем только при живой компании: по сделке без компании
     // контрола прогноза на экране нет, и требование было невыполнимым —
     // отправка результативного отчёта блокировалась молча.
+    //
+    // После презентации прогноз не требуется (решение владельца 01.12.2026:
+    // «Прогноз по компании» из отчёта о презентации убран). Настройка
+    // withColorRequired — общая для всех отчётов, поэтому снимается ровно
+    // этот случай: отчёт о презентации на экране — а значит, отправка без
+    // его обязательных пунктов не уйдёт.
     if (
         state.app.config.withColorRequired &&
         !isNoResult &&
-        !!state.app.bitrix.company
+        !!state.app.bitrix.company &&
+        !selectIsCheckPresentationApplicable(state)
     ) {
         isColorRequiredError = !state.company.color.isChanged;
     }

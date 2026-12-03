@@ -10,10 +10,6 @@ import {
     getPresentationHint,
     type PresentationHint,
 } from '@/modules/entities/EventPresentation/lib/presentation-hint';
-import {
-    openCheckPresentation,
-    selectIsCheckPresentationApplicable,
-} from '@/modules/features/AfterPresentation';
 
 export interface PresentationDoneView {
     isDone: boolean;
@@ -35,9 +31,6 @@ export const usePresentationDone = (): PresentationDoneView => {
     const dispatch = useAppDispatch();
     const presentation = useAppSelector(s => s.eventPresentation);
     const currentTask = useAppSelector(s => s.eventTask.current);
-    const isCheckApplicable = useAppSelector(
-        selectIsCheckPresentationApplicable,
-    );
 
     const isPresTask = currentTask?.eventType === 'presentation';
     const prop = isPresTask
@@ -45,17 +38,16 @@ export const usePresentationDone = (): PresentationDoneView => {
         : PresentationProp.IS_UNPLANNED_PRESENTATION;
     const isDone = Boolean(presentation[prop]);
 
+    // Отчёт о презентации появляется сам — на месте комментария, как
+    // только отметка стоит (окна-опросника больше нет).
     const toggle = useCallback(() => {
-        const next = !isDone;
         dispatch(
             eventPresentationActions.setPresentationProp({
                 name: prop,
-                value: next,
+                value: !isDone,
             }),
         );
-        // Опросник имеет смысл только для проведённой презентации.
-        if (next && isCheckApplicable) dispatch(openCheckPresentation());
-    }, [dispatch, isCheckApplicable, isDone, prop]);
+    }, [dispatch, isDone, prop]);
 
     return {
         isDone,

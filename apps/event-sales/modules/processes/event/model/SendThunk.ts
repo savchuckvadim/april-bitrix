@@ -14,8 +14,8 @@ import {
 } from '@/modules/entities/EventCompany';
 import {
     afterPresentationActions,
-    openCheckPresentation,
     selectNeedAfterPresentation,
+    submitCheckPresentation,
 } from '@/modules/features/AfterPresentation';
 // Прямые пути: барель фичи тянет UI-диалог (правило store).
 import { selectNeedPresentationLeadLink } from '@/modules/features/PresentationLeadLink/lib/presentation-lead-link.selectors';
@@ -42,6 +42,7 @@ import { returnToTmcActions } from '@/modules/features/ReturnToTMC';
 import { finishResultMenu } from '@/modules/widgets/EventItem/model/EventItemThunk';
 import { reinitApp } from '@/modules/app/model/thunk/AppThunk';
 import { eventActions } from './EventSlice';
+import { EV_ERROR_CODE } from '../types/event-types';
 import { eventItemActions } from '@/modules/widgets/EventItem/model/EventItemSlice';
 import { FLOW_ERROR_KIND, flowStatusActions } from './FlowStatusSlice';
 import { watchFlowOperation } from './FlowWatchThunk';
@@ -75,15 +76,24 @@ import {
     toSendErrorMessage,
 } from '../lib/send-error-message';
 import { shouldCleanAfterSend } from '../lib/clean-after-send';
+import {
+    isPresentationReportSent,
+    isReportHandedOver,
+} from '../lib/report-handover';
+import { reportFormKey } from '../lib/report-form-key';
 
 /**
- * Отправка отчёта: каталог анкет → валидация → (обязательный опросник) →
- * sendEvent.
+ * Отправка отчёта: каталог анкет → валидация → (запись отчёта о
+ * презентации в карточку) → sendEvent.
  * Порт legacy send(). Навигация на Finish — декларативно: sendEvent ставит
  * event.isFinish, EventProcessInit переводит на /finish.
  */
 export const send =
     () => async (dispatch: AppDispatch, getState: AppGetState) => {
+        // Отчёт о презентации пишется в карточку прямо сейчас (второй клик
+        // «Отправить» во время записи): отправку ведёт первый вызов.
+        if (getState().afterPresentation.isSaving) return;
+
         // Каталог анкет — ПЕРВЫМ шагом, до валидации: состав вопросов
         // решает, что обязательно, и валидация на ещё не доехавшем каталоге
         // пропустила бы незаполненную портальную анкету (риск «тихая утечка
@@ -102,6 +112,13 @@ export const send =
             if (result.isError) {
                 dispatch(eventActions.setErrors(result));
             }
+            if (result.errors[EV_ERROR_CODE.PRESENTATION_REPORT]) {
+                // Форма отчёта подсвечивает незаполненные пункты с первой
+                // попытки отправки — до неё на пустые поля не кричим.
+                dispatch(
+                    afterPresentationActions.setShowMissing({ status: true }),
+                );
+            }
             if (isColorRequiredError) {
                 dispatch(
                     eventCompanyActions.setError({
@@ -119,12 +136,21 @@ export const send =
 
         dispatch(eventItemActions.setPreflightOpen({ isOpen: false }));
 
-        // хвост опросника обязателен: если применим и не подтверждён —
-        // открываем модалку как шаг перед отправкой, отправка продолжится после неё
+        // Отчёт о презентации (форма на месте комментария): его пункты уже
+        // проверены валидацией — фиксируем ответы и пишем их в карточку
+        // клиента. Портал отказал всем целям — отчёт не отправляем, под
+        // формой честное сообщение; повтор «Отправить» осмыслен.
         if (selectNeedAfterPresentation(state)) {
-            dispatch(afterPresentationActions.setPendingSend({ status: true }));
-            dispatch(openCheckPresentation());
-            return;
+            const formKey = reportFormKey(state);
+            const saved = await dispatch(submitCheckPresentation());
+            if (!saved) return;
+            // Запись в карточку идёт секунды, а уйти с формы можно и в это
+            // время (строка дела в шапке, «назад» браузера). Отчёт, чья
+            // форма уже закрыта или сменилась, дальше НЕ идёт: payload
+            // собрался бы из чужого стейта — без задачи и без презентации.
+            // Ответы уже в карточке; вернулся к списку и снова в то же
+            // дело — они на месте, и «Отправить» пойдёт без повторной записи.
+            if (reportFormKey(getState()) !== formKey) return;
         }
 
         // Факт презентации + вопрос о связи с заявкой ещё не закрыт → модалка
@@ -228,6 +254,16 @@ export const sendEvent =
                     // Финиш уходит МЕЖДУ awaited-записью конверта и первым
                     // HTTP: менеджер, как и раньше, не ждёт сеть.
                     onEnqueued: () => {
+                        // Ответы отчёта о презентации отправлены: следующее
+                        // открытие формы — даже «новое событие» того же
+                        // клиента — начнётся с чистой формы. Ставим ДО
+                        // финиша: раньше уйти с формы менеджер не может, а
+                        // поставленная после доставки пометка (она длится
+                        // секунды) попала бы в форму уже открытого события.
+                        // Экран не трогаем: «Повторить» шлёт те же ответы.
+                        dispatch(
+                            afterPresentationActions.markSent({ operationId }),
+                        );
                         dispatch(
                             flowStatusActions.setSending({
                                 startedAt: Date.now(),
@@ -250,6 +286,8 @@ export const sendEvent =
             );
         } catch (error) {
             console.error('sendEvent error', error);
+            // Отчёт не ушёл — ответы снова принадлежат делу.
+            dispatch(afterPresentationActions.markUnsent({ operationId }));
             dispatch(
                 flowStatusActions.setError({
                     message:
@@ -257,6 +295,14 @@ export const sendEvent =
                 }),
             );
             return;
+        }
+
+        if (!isPresentationReportSent(summary)) {
+            // Отказ, конверт не записан при лежащей сети или проведено не
+            // целиком: ответы снова принадлежат делу и переживут «ушёл к
+            // списку и вернулся». Снимает только эта операция — отчёт,
+            // открытый после неё, не задевается.
+            dispatch(afterPresentationActions.markUnsent({ operationId }));
         }
 
         if (summary.status === 'rejected') {
@@ -283,12 +329,7 @@ export const sendEvent =
          * отчёта через reloadApp → getSavedComment. Форма не трогается:
          * «Повторить» при ошибке шлёт комментарий из стейта.
          */
-        if (
-            summary.status === 'accepted' ||
-            summary.status === 'executed-direct' ||
-            summary.status === 'direct-incomplete' ||
-            summary.persisted
-        ) {
+        if (isReportHandedOver(summary)) {
             void dispatch(clearCommentDraft());
             // Ответы анкет уехали в payload — держать их черновиком дальше
             // значит подставить их в следующий отчёт того же клиента.
@@ -434,6 +475,16 @@ export const sendEvent =
                     // Раньше после КАЖДОГО отчёта слепок (сотни килобайт)
                     // заново качался с сервера — разбор нагрузки 05.10.2026.
                     dispatch(reinitApp());
+                },
+                // Бэк сообщил, что принятая операция упала: финиш предлагает
+                // «Повторить», а ответы отчёта о презентации снова
+                // принадлежат делу — менеджер, ушедший к списку и
+                // вернувшийся, не набирает их заново. Таймаут поллинга
+                // пометку не снимает: там операция, скорее всего, прошла.
+                onFailed: () => {
+                    dispatch(
+                        afterPresentationActions.markUnsent({ operationId }),
+                    );
                 },
             }),
         );

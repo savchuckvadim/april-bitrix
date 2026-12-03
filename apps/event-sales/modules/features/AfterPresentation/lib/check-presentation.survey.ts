@@ -1,34 +1,34 @@
-import { FIVE_K_TEMPLATES, XVOST_TEMPLATES } from '@workspace/event-sales-flow';
+import {
+    PRESENTATION_SURVEY_FIVE_K_CODES,
+    PRESENTATION_SURVEY_TALK_CODES,
+} from '@workspace/event-sales-flow';
 
-import { findUfKey } from '@workspace/pbx';
 import type { RootState } from '@/modules/app/model/store';
 // Форма блока — из сгенерированного DTO (ре-маппинг живёт в model потока).
 import type { EvPresentationSurvey } from '@/modules/processes/event/model';
 import type { CheckPresentationValue } from '../type/check-presentation-type';
-import {
-    buildFiveKSummary,
-    buildXvostSummary,
-    translateSurveyCodes,
-} from './check-presentation.persist';
+import { translateSurveyCodes } from './check-presentation.persist';
 import { selectIsCheckPresentationApplicable } from './check-presentation.selectors';
+import {
+    hasPresentationReportAnswers,
+    selectPresentationReportSummaries,
+} from './check-presentation.summaries';
 
 /**
- * Ответы опросника «5К»/«Хвост» — В PAYLOAD ОТЧЁТА.
+ * Ответы отчёта о презентации — В PAYLOAD ОТЧЁТА.
  *
- * Опросник — такой же ответ при отчёте, как портальная анкета канала `smart`:
+ * Отчёт — такой же ответ при отчёте, как портальная анкета канала `smart`:
  * он едет ВМЕСТЕ с отчётом, а раскладывает его по лиду, сделкам, компании и
  * смартам сам поток. Только поток знает, какие сущности он родил — включая
  * спонтанную сделку презентации, которой на момент ответа ещё не существует.
  *
- * Что это чинит. Отдельный серверный запрос ручки приходил своим порядком:
- * отправили опросник ПОСЛЕ отчёта — снимок для смарта читал пустоту, а
- * спонтанную сделку приходилось «женить» с ответами через rendezvous в
- * Redis. Ответ внутри payload делает и то и другое ненужным: он у потока в
- * руках с первой строчки, и фолбэк «читаем с лида» больше никому не нужен.
+ * Раскладка по блокам контракта — по белым спискам бэка (пакет флоу):
+ * пункт «С какой системой работает» (`op_5k_competitor`) едет в `fiveK`,
+ * остальные семь — в `talk`. Сводки — по правилу
+ * `selectPresentationReportSummaries`.
  *
  * Фрейм-запись (CheckPresentationPersistThunk) остаётся и работает
- * параллельно: она даёт мгновенную видимость в карточке клиента и
- * покрывает случай «заполнил опросник и не отправил отчёт».
+ * параллельно: она даёт мгновенную видимость в карточке клиента.
  */
 
 /**
@@ -39,27 +39,24 @@ import { selectIsCheckPresentationApplicable } from './check-presentation.select
  */
 export type CheckPresentationSurvey = EvPresentationSurvey;
 
-const FIVE_K_CODES = new Set(FIVE_K_TEMPLATES.map(t => t.code));
-const XVOST_CODES = new Set(XVOST_TEMPLATES.map(t => t.code));
+const FIVE_K_CODES: ReadonlySet<string> = new Set(
+    PRESENTATION_SURVEY_FIVE_K_CODES,
+);
+const TALK_CODES: ReadonlySet<string> = new Set(PRESENTATION_SURVEY_TALK_CODES);
 
 /**
- * Непустой текстовый ответ; всё прочее — не ответ.
+ * Непустой текстовый ответ; пустое — не ответ.
  *
  * Пустое в payload не уезжает: бэк отличает «не прислали» от «прислали
  * пусто», и пустая строка стёрла бы поле, которое мог заполнить кто-то
  * другой — ровно то же правило, что у фрейм-записи (`toPortalValue`).
- * Блок с подвопросами уже собран в одну строку слайсом
- * (`composeSurveyBlockValue`) — здесь он неотличим от обычного текста.
  */
-const asAnswerText = (
-    value: CheckPresentationValue | undefined,
-): string | null => {
-    if (typeof value !== 'string') return null;
-    const text = value.trim();
+const asAnswerText = (value: string | null | undefined): string | null => {
+    const text = (value ?? '').trim();
     return text || null;
 };
 
-/** Ответы блока по префиксу кода реестра; пустых в блоке не бывает. */
+/** Ответы блока по белому списку кодов; пустых в блоке не бывает. */
 const pickBlock = (
     answers: Record<string, CheckPresentationValue>,
     codes: ReadonlySet<string>,
@@ -74,14 +71,12 @@ const pickBlock = (
 };
 
 /**
- * Ответы опросника → блок `survey` payload'а. Чистая функция: на вход —
- * ответы КАК ИХ ХРАНИТ опросник (коды вопросов) и готовые сводки «Пять К»
- * и «Хвоста» (обе собираются из блоков, руками их не пишут).
+ * Ответы отчёта → блок `survey` payload'а. Чистая функция: на вход —
+ * ответы КАК ИХ ХРАНИТ форма (коды полей реестра) и готовые сводки «Пять К»
+ * и «Хвоста» (обе собираются из пунктов, руками их не пишут).
  *
- * Коды переводятся здесь же (`xo_*` → `op_talk_*`): дальше этой границы
- * коды опросника не живут — ни фрейм-запись, ни бэк их не знают. Ключи вне
- * блоков контракта (даты подхода) в payload не едут: у ручки их тоже не
- * было, их пишет фрейм-запись.
+ * Ключи вне блоков контракта (плановая дата покупки) в payload не едут: их
+ * пишет фрейм-запись.
  */
 export const buildCheckPresentationSurvey = (
     answers: Record<string, CheckPresentationValue>,
@@ -91,102 +86,31 @@ export const buildCheckPresentationSurvey = (
     const portalAnswers = translateSurveyCodes(answers);
 
     const fiveK = pickBlock(portalAnswers, FIVE_K_CODES);
-    const talk = pickBlock(portalAnswers, XVOST_CODES);
-    const xvost = asAnswerText(xvostSummary ?? undefined);
+    const talk = pickBlock(portalAnswers, TALK_CODES);
+    const xvost = asAnswerText(xvostSummary);
+    const fiveKText = asAnswerText(fiveKSummary);
 
     const survey: CheckPresentationSurvey = {
         ...(Object.keys(fiveK).length ? { fiveK } : {}),
         ...(Object.keys(talk).length ? { talk } : {}),
         ...(xvost ? { xvost } : {}),
-        ...(fiveKSummary ? { fiveKSummary } : {}),
+        ...(fiveKText ? { fiveKSummary: fiveKText } : {}),
     };
 
     return Object.keys(survey).length ? survey : undefined;
 };
 
 /**
- * Ответы анкеты, которые УЖЕ лежат на сущности: база сводки. «Пять К» живут
- * на лиде, блоки «Хвоста» — на сделке.
+ * Блок `survey` для payload отправки; отчёт в этой сессии не заполняли —
+ * undefined.
  *
- * При частичном повторном заполнении (ответили на два вопроса из девяти)
- * сводка иначе теряла бы прошлые семь ответов и расходилась с полями.
- * Читаем по слепку портала — никаких `UF_CRM_<КОД>` наугад.
- */
-const selectStoredAnswers = (
-    state: RootState,
-    entity: 'lead' | 'deal',
-): Record<string, string> => {
-    const row = (entity === 'lead'
-        ? state.app.bitrix.lead
-        : state.app.bitrix.deal) as unknown as Record<string, unknown> | null;
-    if (!row) return {};
-
-    const fields =
-        entity === 'lead'
-            ? state.portal.portal?.lead?.bitrixfields
-            : state.portal.portal?.bitrixDeal?.bitrixfields;
-    const stored: Record<string, string> = {};
-    for (const item of state.afterPresentation.checkPresentation.items) {
-        const key = findUfKey(fields, item.code);
-        const raw = key ? row[key] : null;
-        if (typeof raw === 'string' && raw.trim()) stored[item.code] = raw;
-    }
-    return stored;
-};
-
-/** Подтверждённые ответы поверх записанных и подписи блоков анкеты. */
-const summaryInput = (
-    state: RootState,
-    entity: 'lead' | 'deal',
-): {
-    answers: Record<string, CheckPresentationValue>;
-    titleByCode: Record<string, string>;
-} => {
-    const { items, committed } = state.afterPresentation.checkPresentation;
-    const filled = Object.fromEntries(
-        Object.entries(committed).filter(([, value]) =>
-            typeof value === 'string' ? value.trim() : value != null,
-        ),
-    );
-    return {
-        answers: { ...selectStoredAnswers(state, entity), ...filled },
-        titleByCode: Object.fromEntries(
-            items.map(item => [item.code, `${item.title}:`]),
-        ),
-    };
-};
-
-/**
- * Сводка «Пять К» по подтверждённым ответам поверх уже записанных на лид.
+ * Гейт тот же, что у текста отчёта в комментарии
+ * (`selectIsCheckPresentationApplicable`): отчёт неприменим к событию —
+ * ответы прошлой презентации не подмешиваются в чужой отчёт.
  *
- * ОДНА на оба писателя: и фрейм-запись, и payload отчёта пишут её в
- * op_presentation_5k, и разъезжаться им нельзя — иначе то, что видит
- * менеджер сразу после опросника, отличалось бы от того, что положит поток.
- *
- * Пустые ответы в мерж не идут: стёртое поле опросника на портал НЕ
- * пишется, значит и сводка обязана сохранить прошлую строку. Семантика
- * «стереть нельзя, только перезаписать».
- */
-export const selectFiveKSummary = (state: RootState): string | null => {
-    const { answers, titleByCode } = summaryInput(state, 'lead');
-    return buildFiveKSummary(answers, titleByCode);
-};
-
-/**
- * Сводный «Хвост» по подтверждённым блокам поверх уже записанных на сделку
- * — те же правила и тот же общий писатель, что у «Пять К».
- */
-export const selectXvostSummary = (state: RootState): string | null => {
-    const { answers, titleByCode } = summaryInput(state, 'deal');
-    return buildXvostSummary(answers, titleByCode);
-};
-
-/**
- * Блок `survey` для payload отправки; опросник не заполняли — undefined.
- *
- * Гейт тот же, что у хвоста в комментарии
- * (`selectIsCheckPresentationApplicable`): опросник неприменим к этому
- * событию — ответы прошлой презентации не подмешиваются в чужой отчёт.
+ * Ответов в зафиксированном снимке нет (отправка мимо шага отчёта —
+ * например, «Вернуть в ТМЦ») — блока нет вовсе: сводки, собранные из одной
+ * карточки, переписали бы те же поля ещё раз без единого нового ответа.
  * Уезжает ПОДТВЕРЖДЁННЫЙ снимок (committed), а не рабочая копия формы: в
  * поля клиента ушёл он же.
  */
@@ -194,10 +118,13 @@ export const selectCheckPresentationSurvey = (
     state: RootState,
 ): CheckPresentationSurvey | undefined => {
     if (!selectIsCheckPresentationApplicable(state)) return undefined;
+    const committed = state.afterPresentation.checkPresentation.committed;
+    if (!hasPresentationReportAnswers(committed)) return undefined;
 
+    const summaries = selectPresentationReportSummaries(state);
     return buildCheckPresentationSurvey(
-        state.afterPresentation.checkPresentation.committed,
-        selectFiveKSummary(state),
-        selectXvostSummary(state),
+        committed,
+        summaries.fiveKSummary,
+        summaries.xvost,
     );
 };

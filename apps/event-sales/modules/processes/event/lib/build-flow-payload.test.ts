@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
-// Хвост опросника к блоку продажи отношения не имеет, а его барель тянет UI.
-vi.mock('@/modules/features/AfterPresentation', () => ({
-    selectIsCheckPresentationApplicable: () => false,
-    selectCheckPresentationComment: () => '',
+// Барель отчёта о презентации тянет UI формы — подменяем его настоящими
+// селекторами (без вёрстки): текст отчёта в описании события проверяется.
+vi.mock('@/modules/features/AfterPresentation', async () => ({
+    ...(await import(
+        '@/modules/features/AfterPresentation/lib/check-presentation.selectors'
+    )),
 }));
 
 import type { RootState } from '@/modules/app/model/store';
@@ -435,14 +437,12 @@ describe('payload: ответы анкет в элемент смарта', () =
 });
 
 /**
- * Опросник «5К»/«Хвост» — внутри блока презентации.
+ * Отчёт о презентации — внутри блока презентации.
  *
  * Он такой же ответ при отчёте, как портальная анкета: раскладывает его сам
- * поток, который создаёт презентационные сделки и элемент смарта. Отдельный
- * серверный запрос ручки уходил своим порядком — и опросник, отправленный
- * ПОСЛЕ отчёта, снимку смарта было нечего дать.
+ * поток, который создаёт презентационные сделки и элемент смарта.
  */
-describe('payload: ответы опросника презентации', () => {
+describe('payload: ответы отчёта о презентации', () => {
     const surveyOf = (state: RootState) =>
         (
             buildFlowPayload(state).presentation as unknown as {
@@ -455,24 +455,29 @@ describe('payload: ответы опросника презентации', () =
             }
         ).survey;
 
-    it('ответы едут кодами реестра и со сводками «Пять К» и «Хвоста»', () => {
+    it('система клиента — в fiveK, остальные пункты — в talk, обе сводки', () => {
         const survey = surveyOf(
             makeState({
                 survey: {
-                    // Код опросника: в реестре полей его нет, перевод —
-                    // на границе payload.
-                    op_xvost_desire: 'слушали',
-                    op_5k_client: 'нормативка',
+                    op_xvost_desire: 'Хочу',
+                    op_5k_competitor: 'Консультант',
+                    op_pres_company_plan: 'Отправить КП',
                 },
             }),
         );
 
         expect(survey).toEqual({
-            talk: { op_xvost_desire: 'слушали' },
-            fiveK: { op_5k_client: 'нормативка' },
-            // Ручного поля «Хвост» нет (25.10.2026) — сводка из блоков.
-            xvost: 'ЖЕЛАНИЕ РАБОТАТЬ С ГАРАНТОМ: слушали',
-            fiveKSummary: 'КЛИЕНТ: нормативка',
+            talk: {
+                op_xvost_desire: 'Хочу',
+                op_pres_company_plan: 'Отправить КП',
+            },
+            fiveK: { op_5k_competitor: 'Консультант' },
+            // Сводный «Хвост» — восемь пунктов отчёта по порядку.
+            xvost:
+                'С КАКОЙ СИСТЕМОЙ РАБОТАЕТ: Консультант\n' +
+                'ЖЕЛАНИЕ РАБОТАТЬ С ГАРАНТОМ: Хочу\n' +
+                'ПЛАНЫ ПО КОМПАНИИ: Отправить КП',
+            fiveKSummary: 'КОНКУРЕНТ: Консультант',
         });
     });
 
@@ -481,21 +486,57 @@ describe('payload: ответы опросника презентации', () =
             makeState({
                 survey: {
                     op_xvost_desire: '   ',
-                    op_5k_client: 'нормативка',
+                    op_5k_competitor: 'Консультант',
                 },
             }),
         );
 
+        // Пунктов «Хвоста» в отчёте нет — его сводка не собирается (то же
+        // правило, что у бэка: сводка — только при ответах её пунктов).
         expect(survey).toEqual({
-            fiveK: { op_5k_client: 'нормативка' },
-            fiveKSummary: 'КЛИЕНТ: нормативка',
+            fiveK: { op_5k_competitor: 'Консультант' },
+            fiveKSummary: 'КОНКУРЕНТ: Консультант',
         });
     });
 
-    it('опросник не заполняли — блока survey нет вовсе', () => {
+    it('отчёт не заполняли — блока survey нет вовсе', () => {
         // Прежнее поведение: старые сборки фрейма его не шлют, и поток
         // обязан работать как раньше.
         expect(surveyOf(makeState())).toBeUndefined();
+    });
+});
+
+/**
+ * Комментарий под отчётом о презентации необязателен — но описание события
+ * читают «ОП История», KPI и задача, и пустым оно уйти не должно.
+ */
+describe('payload: текст отчёта о презентации в описании события', () => {
+    const descriptionOf = (state: RootState): string =>
+        (buildFlowPayload(state).report as { description: string }).description;
+
+    const SURVEY = {
+        op_xvost_desire: 'Хочу — что понравилось: поиск',
+        op_xvost_decision_way: 'Созвон в пятницу',
+    };
+
+    it('комментарий пуст — в описание уходит текст отчёта', () => {
+        expect(descriptionOf(makeState({ comment: '', survey: SURVEY }))).toBe(
+            [
+                '— Отчёт о презентации —',
+                'ЖЕЛАНИЕ РАБОТАТЬ С ГАРАНТОМ: Хочу — что понравилось: поиск',
+                'О ЧЁМ ДОГОВОРИЛИСЬ: Созвон в пятницу',
+            ].join('\n'),
+        );
+    });
+
+    it('комментарий есть — сначала он, потом текст отчёта', () => {
+        const description = descriptionOf(
+            makeState({ comment: 'Клиент думает', survey: SURVEY }),
+        );
+
+        expect(description.startsWith('Клиент думает\n\n— Отчёт о презентации —')).toBe(
+            true,
+        );
     });
 });
 

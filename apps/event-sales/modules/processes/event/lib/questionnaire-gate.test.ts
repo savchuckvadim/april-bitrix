@@ -96,6 +96,16 @@ const makeState = (over?: {
         eventTask: { current: null },
         leadRequest: { finalSync: { notCaTypeCode: null } },
         company: { color: { isChanged: false } },
+        // Презентации не было — отчёт о презентации к валидации не относится.
+        afterPresentation: {
+            initialized: false,
+            isConfirmed: false,
+            checkPresentation: { items: [], answers: {}, committed: {} },
+        },
+        eventPresentation: {
+            isPresentationDone: false,
+            isUnplannedPresentation: false,
+        },
         stagePredict: { status: 'idle', requestKey: null, result: null },
         questionnaireCatalog: {
             status: over?.status ?? 'ready',

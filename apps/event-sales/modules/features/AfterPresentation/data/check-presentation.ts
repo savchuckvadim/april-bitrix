@@ -1,6 +1,7 @@
 import {
-    FIVE_K_TEMPLATES,
-    XVOST_TEMPLATES,
+    PBX_SALES_EVENT_FIELD_CODES,
+    PRESENTATION_REPORT_TEMPLATES,
+    PRESENTATION_SURVEY_XVOST_CODES,
     type SurveyTemplate,
 } from '@workspace/event-sales-flow';
 
@@ -8,100 +9,74 @@ import {
     CheckPresentationFieldType,
     CheckPresentationItem,
 } from '../type/check-presentation-type';
+import { PRESENTATION_REPORT_TEXT } from './presentation-report.texts';
 
 /**
- * Состав опросника «Хвост / 5К» (переделка 01.09.2026, ревизия 02.09).
+ * Состав «Отчёта о презентации» (02.12.2026, всем порталам вместо «Хвоста»
+ * и «Пяти К»): восемь пунктов клиента в порядке набора бэка плюс плановая
+ * дата покупки — единственное, что осталось от блока «Итоги».
  *
- * Пять блоков «Хвоста», пять блоков «5К» — плюс три вопроса по итогам
- * разговора: плановая дата покупки, возражения и прогноз по компании
- * (последний — виджет окна, не позиция списка).
+ * ТЕКСТ ПУНКТОВ СЮДА НЕ КОПИРУЕТСЯ. Заголовки и подвопросы приходят из
+ * `PRESENTATION_REPORT_TEMPLATES` пакета флоу — того же набора, по которому
+ * бэк собирает сводку «Хвоста» и отличает нетронутый шаблон от ответа.
  *
- * Отдельного поля «Хвост» в отчёте нет (решение владельца 25.10.2026): это
- * пережиток, когда весь отчёт писали в одно поле. Сводный «Хвост»
- * (`op_presentation_xvost`, у смартов — «Хвост (сводно)») собирается из
- * блоков сам, как сводка «5К» (buildXvostSummary).
+ * Обязательны пять бывших пунктов «Хвоста» — желание, что предложили,
+ * реакция на цену, кто решает, о чём договорились (решение владельца
+ * 02.12); должность собеседника, система клиента и планы — нет.
  *
- * Блок = Вопрос с подвопросами и ОДНИМ полем CRM. Подвопросы живут в
- * `questions`: тултип на заголовке, плейсхолдер пустого поля, а «развернуть
- * подробно» делает каждый отдельным полем. В значение они больше не
- * сеются — иначе поле не бывало пустым, и «заполнено» переставало что-либо
- * значить.
- *
- * ТЕКСТ ВОПРОСОВ СЮДА НЕ КОПИРУЕТСЯ. Он приходит из `SURVEY_TEMPLATES`
- * пакета флоу — того же файла, по которому бэк строит AI-промпты и
- * подсказки полей: одна формулировка на всех.
+ * Прежние блоки «5К» («Клиент», «Компания», «Коллеги», «Критерии выбора»),
+ * прогноз по компании и возражения из формы ушли. Сохранённые ранее ответы
+ * на них не стираются: форма их не пишет, а сводка «Пять К» собирается
+ * поверх уже записанных на карточке (`check-presentation.survey`).
  *
  * id = code — стабильно между SSR и клиентом.
- *
- * TODO(бэк): состав по-прежнему захардкожен. Портальный каталог анкет
- * (`docs/answers-model.md`, шаг 9) должен описать эти блоки системной
- * анкетой: портал сможет выключить её и поправить заголовки, но не
- * добавить или убрать вопрос.
  */
+
+/** Обязательные пункты: пять бывших блоков «Хвоста». */
+const REQUIRED_CODES: ReadonlySet<string> = new Set(
+    PRESENTATION_SURVEY_XVOST_CODES,
+);
+
+/** «Желание» — переключатель с причиной, остальные пункты — текст. */
+const itemType = (code: string): CheckPresentationFieldType =>
+    code === PBX_SALES_EVENT_FIELD_CODES.op_xvost_desire
+        ? CheckPresentationFieldType.DESIRE
+        : CheckPresentationFieldType.STRING;
 
 /** Подвопросы построчно с нумерацией — плейсхолдер пустого поля. */
 const numberedPlaceholder = (questions: readonly string[]): string =>
     questions.map((question, index) => `${index + 1}. ${question}`).join('\n');
 
-/** Блок каталога → позиция опросника. Порядок задаёт вызывающий. */
+/** Пункт набора бэка → позиция формы. */
 const itemFromTemplate = (
     template: SurveyTemplate,
     order: number,
-    required: boolean,
 ): CheckPresentationItem => ({
     id: template.code,
-    type: CheckPresentationFieldType.STRING,
+    type: itemType(template.code),
     code: template.code,
     title: template.title,
     placeholder: numberedPlaceholder(template.questions),
-    required,
+    required: REQUIRED_CODES.has(template.code),
     order,
     questions: [...template.questions],
 });
 
 /**
- * Итоги разговора (просьба владельца 02.09): дата и возражения —
- * необязательны, но спрашиваются здесь же, чтобы после презентации не
- * искать их по другим окнам. Варианты возражений приезжают со слепка
- * портала при инициализации (`withPortalOptions`).
+ * Плановая дата покупки — необязательна: отчёт нельзя запирать за датой,
+ * которой у менеджера может не быть.
  */
 const SALE_DATE_ITEM: CheckPresentationItem = {
-    id: 'op_sale_date_prognoz',
+    id: PBX_SALES_EVENT_FIELD_CODES.op_sale_date_prognoz,
     type: CheckPresentationFieldType.DATE,
-    code: 'op_sale_date_prognoz',
-    title: 'Плановая дата покупки',
+    code: PBX_SALES_EVENT_FIELD_CODES.op_sale_date_prognoz,
+    title: PRESENTATION_REPORT_TEXT.saleDateTitle,
     placeholder: '',
     required: false,
-    order: XVOST_TEMPLATES.length,
+    order: PRESENTATION_REPORT_TEMPLATES.length,
 };
-
-const OBJECTION_ITEM: CheckPresentationItem = {
-    id: 'op_objection_reason',
-    type: CheckPresentationFieldType.ENUMERATION,
-    code: 'op_objection_reason',
-    title: 'Возражения клиента',
-    placeholder: 'Что мешает купить',
-    required: false,
-    isMultiple: true,
-    options: [],
-    order: XVOST_TEMPLATES.length + 1,
-};
-
-const TALK_TAIL_COUNT = 2;
 
 export const checkPresentationData: CheckPresentationItem[] = [
-    // «Хвост» обязателен: без него отчёт по презентации не проводится.
-    ...XVOST_TEMPLATES.map((template, index) =>
-        itemFromTemplate(template, index, true),
-    ),
+    ...PRESENTATION_REPORT_TEMPLATES.map(itemFromTemplate),
     SALE_DATE_ITEM,
-    OBJECTION_ITEM,
-    // «5К» — не обязателен: часть вопросов на конкретном звонке не звучит.
-    ...FIVE_K_TEMPLATES.map((template, index) =>
-        itemFromTemplate(
-            template,
-            XVOST_TEMPLATES.length + TALK_TAIL_COUNT + index,
-            false,
-        ),
-    ),
 ];

@@ -18,12 +18,10 @@ vi.mock('@/modules/shared/front-error', () => ({
     reportFrontError: vi.fn(),
 }));
 
-/**
- * Отправка события после опросника: подменяем плоским экшеном — мини-стор
- * положит его в actions, и по нему видно, продолжилась ли отправка.
- */
-vi.mock('@/modules/processes/event/model/SendThunk', () => ({
-    send: () => ({ type: 'event/send' }),
+// Встройка из компании ищет основную сделку в связях клиента — своей
+// открытой сделки у клиента в этих тестах нет.
+vi.mock('@/modules/entities/RelatedCrm/model/RelatedCrmThunk', () => ({
+    ensureRelatedDetails: () => async () => ({ deals: [] }),
 }));
 
 import type { AppDispatch, RootState } from '@/modules/app/model/store';
@@ -37,50 +35,74 @@ const fields = (...codes: string[]) =>
     codes.map(code => ({ code, bitrixId: code.toUpperCase(), items: [] }));
 
 const ANSWERS: Record<string, CheckPresentationValue> = {
-    op_xvost_desire: 'слушали',
-    op_5k_client: 'нормативка',
+    op_xvost_desire: 'Хочу — что понравилось: поиск',
+    op_5k_competitor: 'Консультант',
+    op_pres_interlocutor_post: 'Главный бухгалтер',
+    op_pres_company_plan: 'Отправить КП',
 };
 
-/** Сводный «Хвост» собирается из блоков — ручного поля нет (25.10.2026). */
-const XVOST_SUMMARY = 'ЖЕЛАНИЕ РАБОТАТЬ С ГАРАНТОМ: слушали';
+/** Сводки собираются из пунктов отчёта — ручного поля нет. */
+const XVOST_SUMMARY = [
+    'ДОЛЖНОСТЬ СОБЕСЕДНИКА: Главный бухгалтер',
+    'С КАКОЙ СИСТЕМОЙ РАБОТАЕТ: Консультант',
+    'ЖЕЛАНИЕ РАБОТАТЬ С ГАРАНТОМ: Хочу — что понравилось: поиск',
+    'ПЛАНЫ ПО КОМПАНИИ: Отправить КП',
+].join('\n');
+const FIVE_K_SUMMARY = 'КОНКУРЕНТ: Консультант';
 
 const makeState = (over?: {
     committed?: Record<string, CheckPresentationValue>;
     leadFields?: ReturnType<typeof fields>;
     dealFields?: ReturnType<typeof fields>;
     companyFields?: ReturnType<typeof fields>;
-    pendingSend?: boolean;
+    isSaving?: boolean;
+    /** Портал уже отказал прямой записи в этом отчёте. */
+    writeRefused?: boolean;
     /** Встройка без привязки к CRM: писать физически некому. */
     noEntities?: boolean;
+    /** Встройка из карточки компании: строк лида и сделки нет. */
+    companyOnly?: Record<string, unknown>;
+    /** Строка сделки встройки (по умолчанию — без ответов анкеты). */
+    deal?: Record<string, unknown>;
 }): RootState =>
     ({
         app: {
             bitrix: over?.noEntities
                 ? { user: { ID: '7' } }
-                : {
-                      company: { ID: '5' },
-                      deal: { ID: '10' },
-                      lead: { ID: '1' },
-                      user: { ID: '7' },
-                  },
+                : over?.companyOnly
+                  ? { company: over.companyOnly, user: { ID: '7' } }
+                  : {
+                        company: { ID: '5' },
+                        deal: over?.deal ?? { ID: '10' },
+                        lead: { ID: '1' },
+                        user: { ID: '7' },
+                    },
         },
         portal: {
             portal: {
                 company: {
                     bitrixfields:
-                        over?.companyFields ?? fields('op_presentation_5k'),
+                        over?.companyFields ??
+                        fields('op_presentation_5k', 'op_presentation_xvost'),
                 },
                 bitrixDeal: {
                     bitrixfields:
                         over?.dealFields ??
-                        fields('op_presentation_xvost', 'op_presentation_5k'),
+                        fields(
+                            'op_xvost_desire',
+                            'op_5k_competitor',
+                            'op_presentation_xvost',
+                            'op_presentation_5k',
+                        ),
                 },
                 lead: {
                     bitrixfields:
                         over?.leadFields ??
                         fields(
                             'op_xvost_desire',
-                            'op_5k_client',
+                            'op_5k_competitor',
+                            'op_pres_interlocutor_post',
+                            'op_pres_company_plan',
                             'op_presentation_xvost',
                             'op_presentation_5k',
                         ),
@@ -89,12 +111,18 @@ const makeState = (over?: {
         },
         afterPresentation: {
             initialized: true,
-            pendingSend: over?.pendingSend ?? false,
+            isSaving: over?.isSaving ?? false,
+            writeRefused: over?.writeRefused ?? false,
             checkPresentation: {
                 items: checkPresentationData,
+                // submit фиксирует answers в committed — мини-стор этого не
+                // исполняет, поэтому снимок задан сразу.
+                answers: over?.committed ?? ANSWERS,
                 committed: over?.committed ?? ANSWERS,
             },
         },
+        // Лида задачи нет: лид — только встройки.
+        eventLead: { lead: null },
         relatedCrm: { details: null },
         // Обычный менеджер: режим руководителя на правило «своей сделки»
         // не влияет.
@@ -129,25 +157,37 @@ beforeEach(() => {
     leadUpdate.mockClear().mockResolvedValue(true);
 });
 
-describe('фрейм-запись ответов опросника', () => {
-    it('пишет в компанию, сделку и лид — кодами реестра и со сводкой', async () => {
-        const { dispatch } = makeStore(makeState());
+describe('фрейм-запись отчёта о презентации', () => {
+    it('пишет в компанию, сделку и лид — кодами реестра и с обеими сводками', async () => {
+        // Встройка в сделку: на ней уже лежит прежний блок «5К» — сводка
+        // «Пять К» собирается поверх него, а не из одного «Конкурента».
+        const { dispatch } = makeStore(
+            makeState({
+                deal: { ID: '10', UF_CRM_OP_5K_CLIENT: 'Нормативка' },
+                dealFields: fields(
+                    'op_xvost_desire',
+                    'op_5k_client',
+                    'op_5k_competitor',
+                    'op_presentation_xvost',
+                    'op_presentation_5k',
+                ),
+            }),
+        );
+        const fiveK = 'КЛИЕНТ: Нормативка\nКОНКУРЕНТ: Консультант';
 
         const result = await dispatch(persistCheckPresentation());
 
         expect(leadUpdate).toHaveBeenCalledWith(1, {
-            // op_xvost_desire опросника переведён в поле реестра.
-            UF_CRM_OP_XVOST_DESIRE: 'слушали',
-            UF_CRM_OP_5K_CLIENT: 'нормативка',
+            UF_CRM_OP_XVOST_DESIRE: 'Хочу — что понравилось: поиск',
+            UF_CRM_OP_5K_COMPETITOR: 'Консультант',
+            UF_CRM_OP_PRES_INTERLOCUTOR_POST: 'Главный бухгалтер',
+            UF_CRM_OP_PRES_COMPANY_PLAN: 'Отправить КП',
             UF_CRM_OP_PRESENTATION_XVOST: XVOST_SUMMARY,
-            UF_CRM_OP_PRESENTATION_5K: 'КЛИЕНТ: нормативка',
-        });
-        expect(dealUpdate).toHaveBeenCalledWith(10, {
-            UF_CRM_OP_PRESENTATION_XVOST: XVOST_SUMMARY,
-            UF_CRM_OP_PRESENTATION_5K: 'КЛИЕНТ: нормативка',
+            UF_CRM_OP_PRESENTATION_5K: fiveK,
         });
         expect(companyUpdate).toHaveBeenCalledWith(5, {
-            UF_CRM_OP_PRESENTATION_5K: 'КЛИЕНТ: нормативка',
+            UF_CRM_OP_PRESENTATION_5K: fiveK,
+            UF_CRM_OP_PRESENTATION_XVOST: XVOST_SUMMARY,
         });
         expect(result).toEqual({
             attempted: 3,
@@ -155,6 +195,23 @@ describe('фрейм-запись ответов опросника', () => {
             isTotalFailure: false,
             nothingWritten: false,
             noTargets: false,
+        });
+    });
+
+    /*
+     * Два новых поля ставятся на порталы отдельно, портал за порталом: до
+     * установки пункт молчит, запись остального не падает.
+     */
+    it('новых полей нет на портале — пункты молчат, остальное пишется', async () => {
+        const { dispatch } = makeStore(makeState());
+
+        await dispatch(persistCheckPresentation());
+
+        expect(dealUpdate).toHaveBeenCalledWith(10, {
+            UF_CRM_OP_XVOST_DESIRE: 'Хочу — что понравилось: поиск',
+            UF_CRM_OP_5K_COMPETITOR: 'Консультант',
+            UF_CRM_OP_PRESENTATION_XVOST: XVOST_SUMMARY,
+            UF_CRM_OP_PRESENTATION_5K: FIVE_K_SUMMARY,
         });
     });
 
@@ -169,7 +226,55 @@ describe('фрейм-запись ответов опросника', () => {
     });
 });
 
-describe('итог записи честен без серверного контура', () => {
+/*
+ * Встройка из карточки компании: строк лида и сделки нет. На компании
+ * только сводки — и присланная фреймом сводка у бэка побеждает, поэтому
+ * затирать её сводкой из одних новых ответов нельзя.
+ */
+describe('фрейм-запись из карточки компании', () => {
+    it('сводки компании дополняются блоками отчёта, прежнее не теряется', async () => {
+        const { dispatch } = makeStore(
+            makeState({
+                companyOnly: {
+                    ID: '5',
+                    UF_CRM_OP_PRESENTATION_5K:
+                        'КЛИЕНТ: Нормативка\nКОНКУРЕНТ: Гарант',
+                    UF_CRM_OP_PRESENTATION_XVOST:
+                        'ЖЕЛАНИЕ РАБОТАТЬ С ГАРАНТОМ: Понравилось\n' +
+                        'КОМПЛЕКТ И ЦЕНА: Проф',
+                },
+            }),
+        );
+
+        await dispatch(persistCheckPresentation());
+
+        expect(companyUpdate).toHaveBeenCalledWith(5, {
+            UF_CRM_OP_PRESENTATION_5K:
+                'КЛИЕНТ: Нормативка\nКОНКУРЕНТ: Консультант',
+            UF_CRM_OP_PRESENTATION_XVOST: [
+                'ЖЕЛАНИЕ РАБОТАТЬ С ГАРАНТОМ: Хочу — что понравилось: поиск',
+                'КОМПЛЕКТ И ЦЕНА: Проф',
+                'ДОЛЖНОСТЬ СОБЕСЕДНИКА: Главный бухгалтер',
+                'С КАКОЙ СИСТЕМОЙ РАБОТАЕТ: Консультант',
+                'ПЛАНЫ ПО КОМПАНИИ: Отправить КП',
+            ].join('\n'),
+        });
+    });
+
+    it('сводок на компании нет — фрейм их не пишет: соберёт сервер', async () => {
+        const { dispatch } = makeStore(
+            makeState({ companyOnly: { ID: '5' } }),
+        );
+
+        const result = await dispatch(persistCheckPresentation());
+
+        // Детальных полей на компании нет, сводки собирать не над чем.
+        expect(companyUpdate).not.toHaveBeenCalled();
+        expect(result.nothingWritten).toBe(true);
+    });
+});
+
+describe('итог записи честен', () => {
     it('все цели отказали — провал', async () => {
         dealUpdate.mockRejectedValue(new Error('403'));
         companyUpdate.mockRejectedValue(new Error('403'));
@@ -182,16 +287,8 @@ describe('итог записи честен без серверного кон�
     });
 
     it('писать оказалось некуда, а ответы есть — свой флаг, НЕ провал', async () => {
-        // Протухший слепок браузера (инцидент todo3108 №1): поля на портале
-        // установлены, findUfKey их не знает. Повторять нечего — слепок за
-        // время нажатия «Сохранить» не обновится, поэтому это не отказ
-        // портала, а мягкая деградация: ответы уедут в payload отчёта.
         const { dispatch } = makeStore(
-            makeState({
-                leadFields: [],
-                dealFields: [],
-                companyFields: [],
-            }),
+            makeState({ leadFields: [], dealFields: [], companyFields: [] }),
         );
 
         const result = await dispatch(persistCheckPresentation());
@@ -206,12 +303,6 @@ describe('итог записи честен без серверного кон�
         });
     });
 
-    /*
-     * ДРУГАЯ БЕДА, ЧЕМ «НЕТ ПОЛЕЙ». Встройка без привязки к CRM: ни
-     * компании, ни сделки, ни лида в контексте. Слепок при этом жив и поля
-     * знает — и сообщение «Полей опросника нет в карточке клиента» звало бы
-     * менеджера проверять настройки там, где проверять нечего.
-     */
     it('целей нет вовсе — свой флаг, а не «полей нет»', async () => {
         const { dispatch } = makeStore(makeState({ noEntities: true }));
 
@@ -225,111 +316,170 @@ describe('итог записи честен без серверного кон�
             noTargets: true,
         });
     });
-
-    it('писать было нечего — ни провала, ни «некуда»', async () => {
-        const { dispatch } = makeStore(
-            makeState({
-                committed: { op_xvost_desire: '  ', op_5k_client: '' },
-                leadFields: [],
-                dealFields: [],
-                companyFields: [],
-            }),
-        );
-
-        const result = await dispatch(persistCheckPresentation());
-
-        expect(result.isTotalFailure).toBe(false);
-        expect(result.nothingWritten).toBe(false);
-        expect(result.noTargets).toBe(false);
-    });
 });
 
-describe('submitCheckPresentation', () => {
-    it('записалось — подтверждаем и закрываем окно', async () => {
+describe('submitCheckPresentation — шаг отправки отчёта', () => {
+    it('записалось — фиксирует, подтверждает и пускает отправку дальше', async () => {
         const { dispatch, actions } = makeStore(makeState());
 
-        await dispatch(submitCheckPresentation());
+        const saved = await dispatch(submitCheckPresentation());
 
+        expect(saved).toBe(true);
         expect(types(actions)).toEqual([
+            'afterPresentation/setSaving',
             'afterPresentation/commitAnswers',
             'afterPresentation/setPersistError',
             'afterPresentation/setConfirmed',
-            'afterPresentation/setActiveStatus',
+            'afterPresentation/setSaving',
         ]);
+        expect(actions[2]?.payload).toEqual({ message: null });
     });
 
-    it('портал отказал всем целям — подтверждения нет, окно остаётся открытым', async () => {
+    it('портал отказал всем целям — в первый раз отчёт ждёт, под формой — что делать', async () => {
         dealUpdate.mockRejectedValue(new Error('403'));
         companyUpdate.mockRejectedValue(new Error('403'));
         leadUpdate.mockRejectedValue(new Error('403'));
         const { dispatch, actions } = makeStore(makeState());
 
-        await dispatch(submitCheckPresentation());
+        const saved = await dispatch(submitCheckPresentation());
 
-        expect(types(actions)).toEqual([
-            'afterPresentation/commitAnswers',
-            'afterPresentation/setPersistError',
-        ]);
-        expect(actions[1]?.payload).toEqual({
-            message:
-                'Ответы не сохранились — попробуйте ещё раз. ' +
-                'Отчёт не отправлен.',
+        expect(saved).toBe(false);
+        expect(types(actions)).not.toContain('afterPresentation/setConfirmed');
+        expect(actions).toContainEqual({
+            type: 'afterPresentation/setWriteRefused',
+            payload: { status: true },
+        });
+        expect(actions).toContainEqual({
+            type: 'afterPresentation/setPersistError',
+            payload: {
+                message:
+                    'Ответы не записались в карточку клиента, отчёт пока не ' +
+                    'отправлен. Нажмите «Отправить» ещё раз — отчёт уйдёт, а ' +
+                    'ответы запишет сервер вместе с ним.',
+            },
+        });
+        // Флаг записи гаснет и при провале — «Отправить» снова доступна.
+        expect(actions[actions.length - 1]).toEqual({
+            type: 'afterPresentation/setSaving',
+            payload: { status: false },
         });
     });
 
     /*
-     * «Писать некуда» обязано ПРОПУСКАТЬ отправку. Запри мы окно (как при
-     * отказе портала) — подтверждения нет, selectNeedAfterPresentation
-     * снова открывает то же окно, «Сохранить» снова упирается в тот же
-     * слепок. Отчёт не ушёл бы никогда — а вместе с ним не ушёл бы и
-     * payload `presentation.survey`, которым поток записал бы ответы своим
-     * слепком: единственный оставшийся путь ответов был бы перекрыт ровно в
-     * том сценарии, ради которого payload и делали.
+     * Отказ портала (нет прав на компанию, своей сделки нет) повтор не
+     * лечит: второе «Отправить» уводит отчёт, ответы — payload'ом. Сеть
+     * повтор как раз лечит — поэтому запись пробуется и во второй раз.
      */
-    it('писать некуда — предупреждаем, но подтверждаем и продолжаем отправку', async () => {
+    it('отказал снова — отчёт уходит, ответы запишет сервер', async () => {
+        dealUpdate.mockRejectedValue(new Error('403'));
+        companyUpdate.mockRejectedValue(new Error('403'));
+        leadUpdate.mockRejectedValue(new Error('403'));
         const { dispatch, actions } = makeStore(
-            makeState({
-                leadFields: [],
-                dealFields: [],
-                companyFields: [],
-                pendingSend: true,
-            }),
+            makeState({ writeRefused: true }),
         );
 
-        await dispatch(submitCheckPresentation());
+        const saved = await dispatch(submitCheckPresentation());
 
-        expect(types(actions)).toEqual([
-            'afterPresentation/commitAnswers',
-            'afterPresentation/setPersistError',
-            'afterPresentation/setConfirmed',
-            'afterPresentation/setActiveStatus',
-            'afterPresentation/setPendingSend',
-            'event/send',
-        ]);
-        expect(actions[1]?.payload).toEqual({
-            message:
-                'Полей опросника нет в карточке клиента — ответы уедут ' +
-                'вместе с отчётом.',
+        expect(saved).toBe(true);
+        expect(dealUpdate).toHaveBeenCalled();
+        expect(actions).toContainEqual({
+            type: 'afterPresentation/setConfirmed',
+            payload: { status: true },
         });
-        expect(actions[2]?.payload).toEqual({ status: true });
-        expect(actions[3]?.payload).toEqual({ status: false });
+        expect(actions).toContainEqual({
+            type: 'afterPresentation/setPersistError',
+            payload: {
+                message:
+                    'Ответы не записались в карточку из приложения — их ' +
+                    'запишет сервер вместе с отчётом.',
+            },
+        });
+    });
+
+    it('во второй раз записалось (сеть ожила) — обычный успех', async () => {
+        const { dispatch, actions } = makeStore(
+            makeState({ writeRefused: true }),
+        );
+
+        const saved = await dispatch(submitCheckPresentation());
+
+        expect(saved).toBe(true);
+        expect(actions).toContainEqual({
+            type: 'afterPresentation/setPersistError',
+            payload: { message: null },
+        });
     });
 
     /*
-     * Тот же исход работы (продолжаем), но ДРУГОЙ текст: при живом слепке и
-     * отсутствии сущностей звать менеджера проверять поля бессмысленно.
+     * «Писать некуда» обязано ПРОПУСКАТЬ отправку: запереть её значило бы
+     * отнять payload `presentation.survey` — единственный оставшийся путь
+     * ответов на портал.
      */
-    it('целей нет — своё сообщение, а не «полей опросника нет»', async () => {
+    it('писать некуда — предупреждение, но отправка продолжается', async () => {
         const { dispatch, actions } = makeStore(
-            makeState({ noEntities: true, pendingSend: true }),
+            makeState({ leadFields: [], dealFields: [], companyFields: [] }),
         );
 
-        await dispatch(submitCheckPresentation());
+        const saved = await dispatch(submitCheckPresentation());
 
-        expect(actions[1]?.payload).toEqual({
+        expect(saved).toBe(true);
+        expect(actions[2]?.payload).toEqual({
+            message:
+                'Полей отчёта о презентации нет в карточке клиента — ответы ' +
+                'уедут вместе с отчётом.',
+        });
+    });
+
+    it('целей нет — своё сообщение, отправка продолжается', async () => {
+        const { dispatch, actions } = makeStore(
+            makeState({ noEntities: true }),
+        );
+
+        const saved = await dispatch(submitCheckPresentation());
+
+        expect(saved).toBe(true);
+        expect(actions[2]?.payload).toEqual({
             message:
                 'Карточка клиента не открыта — ответы уедут вместе с отчётом.',
         });
-        expect(types(actions)).toContain('event/send');
+    });
+
+    /*
+     * Запись идёт секунды; менеджер ушёл с формы и открыл другое событие
+     * (сессия отчёта сменилась). Ни подтверждение, ни сообщение о записи,
+     * ни отметка отказа в форму другого события не встают, его флаг записи
+     * не гасится, отправка не продолжается.
+     */
+    it('пока писали, открыли другое событие — итог записи в его форму не встаёт', async () => {
+        const state = makeState();
+        const report = (
+            state as unknown as { afterPresentation: { eventKey: string } }
+        ).afterPresentation;
+        report.eventKey = '42:5::';
+        dealUpdate.mockImplementation(async () => {
+            report.eventKey = '77:9::';
+            throw new Error('403');
+        });
+        companyUpdate.mockRejectedValue(new Error('403'));
+        leadUpdate.mockRejectedValue(new Error('403'));
+        const { dispatch, actions } = makeStore(state);
+
+        const saved = await dispatch(submitCheckPresentation());
+
+        expect(saved).toBe(false);
+        expect(types(actions)).toEqual([
+            'afterPresentation/setSaving',
+            'afterPresentation/commitAnswers',
+        ]);
+    });
+
+    it('запись уже идёт (второй клик) — ничего не делает и отправку не ведёт', async () => {
+        const { dispatch, actions } = makeStore(makeState({ isSaving: true }));
+
+        const saved = await dispatch(submitCheckPresentation());
+
+        expect(saved).toBe(false);
+        expect(actions).toEqual([]);
+        expect(leadUpdate).not.toHaveBeenCalled();
     });
 });

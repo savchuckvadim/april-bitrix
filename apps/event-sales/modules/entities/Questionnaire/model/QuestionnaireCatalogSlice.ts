@@ -6,7 +6,10 @@ import {
     type Reducer,
 } from '@reduxjs/toolkit';
 import { FALLBACK_CATALOG } from '../data/fallback-catalog';
-import type { QuestionnaireDef } from './questionnaire.type';
+import type {
+    QuestionnaireAskedElsewhere,
+    QuestionnaireDef,
+} from './questionnaire.type';
 
 export type QuestionnaireCatalogStatus = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -45,6 +48,13 @@ export interface QuestionnaireCatalogState {
     hash: string | null;
     defs: QuestionnaireDef[];
     source: QuestionnaireCatalogSource;
+    /**
+     * Поля, которые на экране УЖЕ спрашивает другая форма (отчёт о
+     * презентации): анкеты их второй раз не задают (см.
+     * `withoutAskedElsewhere`). Состав каталога это не меняет — только
+     * показ; заполняет листенер формы, которая эти поля спрашивает.
+     */
+    askedElsewhere: QuestionnaireAskedElsewhere;
 }
 
 const initialState: QuestionnaireCatalogState = {
@@ -55,6 +65,7 @@ const initialState: QuestionnaireCatalogState = {
     hash: null,
     defs: FALLBACK_CATALOG,
     source: 'fallback',
+    askedElsewhere: { asked: [], answered: [] },
 };
 
 const questionnaireCatalogSlice = createSlice({
@@ -95,6 +106,13 @@ const questionnaireCatalogSlice = createSlice({
             // ответа он запретил бы перечитать состав после сбоя.
             state.hash = null;
         },
+        /** Поля, которые сейчас спрашивает другая форма на экране. */
+        setAskedElsewhere(
+            state,
+            action: PayloadAction<QuestionnaireAskedElsewhere>,
+        ) {
+            state.askedElsewhere = action.payload;
+        },
     },
 });
 
@@ -114,6 +132,10 @@ export const questionnaireCatalogActions: {
         'questionnaireCatalog/fulfilled'
     >;
     failed: ActionCreatorWithoutPayload<'questionnaireCatalog/failed'>;
+    setAskedElsewhere: ActionCreatorWithPayload<
+        QuestionnaireAskedElsewhere,
+        'questionnaireCatalog/setAskedElsewhere'
+    >;
 } = questionnaireCatalogSlice.actions;
 
 export const questionnaireCatalogReducer: Reducer<QuestionnaireCatalogState> =

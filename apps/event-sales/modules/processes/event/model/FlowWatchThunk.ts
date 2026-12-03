@@ -24,6 +24,12 @@ export interface WatchFlowOperationOptions {
     tasksStale: boolean;
     /** Что сделать после успеха — например, почистить форму отчёта. */
     onDone?: () => void;
+    /**
+     * Бэк сообщил, что операция упала. Только настоящий провал: таймаут
+     * поллинга сюда не приходит — исход там неизвестен, и операция, скорее
+     * всего, прошла.
+     */
+    onFailed?: () => void;
 }
 
 /**
@@ -35,7 +41,13 @@ export interface WatchFlowOperationOptions {
  * пережить перезагрузку: список при следующем открытии покажет факт.
  */
 export const watchFlowOperation =
-    ({ operationId, domain, tasksStale, onDone }: WatchFlowOperationOptions) =>
+    ({
+        operationId,
+        domain,
+        tasksStale,
+        onDone,
+        onFailed,
+    }: WatchFlowOperationOptions) =>
     async (dispatch: AppDispatch, getState: AppGetState) => {
         const startedAt = Date.now();
         const deadline = startedAt + FLOW_POLL_TIMEOUT_MS;
@@ -75,6 +87,9 @@ export const watchFlowOperation =
                             'Отправка не удалась. Данные никуда не делись — можно повторить.',
                     }),
                 );
+                // До гашения конверта: упади запись в хранилище, исход
+                // операции для формы всё равно известен.
+                onFailed?.();
                 // Провал от САМОГО бэка — payload он получил и отверг:
                 // авторетраев конверту не положено (rejected-попытка).
                 await dispatch(

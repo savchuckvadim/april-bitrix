@@ -1,5 +1,6 @@
 import { Bitrix } from '@workspace/bitrix';
-import { findPortalField, findUfKey } from '@workspace/pbx';
+import { PRESENTATION_SURVEY_SUMMARY_CODES } from '@workspace/event-sales-flow';
+import { findUfKey } from '@workspace/pbx';
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
 import { reportFrontError } from '@/modules/shared/front-error';
 import { selectWorkingUserId } from '@/modules/app/lib/utills/working-user';
@@ -11,10 +12,7 @@ import {
     hasWritablePortalAnswers,
     translateSurveyCodes,
 } from '../lib/check-presentation.persist';
-import {
-    selectFiveKSummary,
-    selectXvostSummary,
-} from '../lib/check-presentation.survey';
+import { selectPresentationReportSummaries } from '../lib/check-presentation.summaries';
 
 /** Чем закончилась запись ответов: по каждой цели — приняла или нет. */
 export interface CheckPresentationPersistResult {
@@ -55,11 +53,10 @@ const EMPTY_RESULT: CheckPresentationPersistResult = {
 };
 
 /**
- * Ответы опросника — в поля Битрикса ПРЯМО ИЗ ФРЕЙМА.
- *
- * До этого опросник был декоративным: ответы жили в сторе и не уезжали НИКУДА
- * — ни в flow-payload, ни в портал. Менеджер заполнял «Хвост» и «Пять К», а
- * назавтра их было негде прочитать.
+ * Ответы отчёта о презентации — в поля Битрикса ПРЯМО ИЗ ФРЕЙМА, шагом
+ * отправки отчёта (submitCheckPresentation). Новые пункты (должность
+ * собеседника, планы по компании) пишутся тем же путём: поля нет на
+ * портале — пункт молчит, остальное пишется.
  *
  * Пишем во все сущности контекста сразу — компанию, сделку и лид. Отчитываются
  * по одной из них, но читают потом из любой: руководитель смотрит компанию,
@@ -71,11 +68,10 @@ const EMPTY_RESULT: CheckPresentationPersistResult = {
  * никаких `UF_CRM_<КОД>` наугад.
  *
  * ЗАЧЕМ ОНА НУЖНА, если ответы теперь уезжают и в payload отчёта
- * (`selectCheckPresentationSurvey`). Две причины, обе про здесь и сейчас:
- * ответы видно в карточке клиента СРАЗУ, не дожидаясь исполнения потока; и
- * «заполнил опросник, а отчёт не отправил» — обычный день менеджера, поток
- * в этом случае не запускается вовсе. Серверного дубля (ручка
- * `/presentation-survey`) больше нет: серверный контур — сам поток отчёта.
+ * (`selectCheckPresentationSurvey`): ответы видно в карточке клиента СРАЗУ,
+ * не дожидаясь исполнения потока (очередь, отложенная доставка outbox).
+ * Серверного дубля (ручка `/presentation-survey`) больше нет: серверный
+ * контур — сам поток отчёта.
  *
  * ОСТАТОЧНЫЙ РИСК. Слепок портала в браузере может протухнуть (поля
  * установили после того, как слепок лёг в кэш) — тогда фрейм-записи некуда
@@ -103,21 +99,27 @@ export const persistCheckPresentation =
 
         if (!portal || !Object.keys(answers).length) return EMPTY_RESULT;
 
-        // Сводное «Пять К» собирается из ответов поверх уже записанных на
-        // лид: отдельные op_5k_* живут только на лиде, а сводка доезжает и
-        // до сделки. Та же сводка уходит в payload отчёта — писатель у неё
-        // общий, чтобы значения не разъезжались.
-        // Сводный «Хвост» — так же из блоков: ручного поля больше нет.
+        // Сводки собираются поверх уже записанного на карточке (правило —
+        // в selectPresentationReportSummaries). Те же сводки уходят в
+        // payload отчёта — писатель у них общий, чтобы значения не
+        // разъезжались. Сводки нет (собрать не над чем) — фрейм её не пишет:
+        // её соберёт сервер по своему чтению карточек.
         const items = state.afterPresentation.checkPresentation.items;
-        const summary = selectFiveKSummary(state);
-        const xvostSummary = selectXvostSummary(state);
+        const summaries = selectPresentationReportSummaries(state);
         const fullAnswers = {
             ...answers,
-            ...(summary ? { op_presentation_5k: summary } : {}),
-            ...(xvostSummary ? { op_presentation_xvost: xvostSummary } : {}),
+            ...(summaries.fiveKSummary
+                ? {
+                      [PRESENTATION_SURVEY_SUMMARY_CODES.fiveKSummary]:
+                          summaries.fiveKSummary,
+                  }
+                : {}),
+            ...(summaries.xvost
+                ? { [PRESENTATION_SURVEY_SUMMARY_CODES.xvost]: summaries.xvost }
+                : {}),
         };
-        // Дальше живут только коды ПОЛЕЙ: xo_* опросника → op_talk_* реестра
-        // (иначе «Разговор» не резолвится фрейм-записью).
+        // Дальше живут только коды ПОЛЕЙ (граница перевода — см.
+        // translateSurveyCodes).
         const portalAnswers = translateSurveyCodes(fullAnswers);
 
         const { company, deal, lead } = state.app.bitrix;
@@ -153,7 +155,7 @@ export const persistCheckPresentation =
                 kind: 'company',
                 id: company?.ID,
                 fields: portal.company?.bitrixfields,
-                update: (id: number, payload: Record<string, string | string[]>) =>
+                update: (id: number, payload: Record<string, string>) =>
                     bitrix.company.update(id, payload as never),
             },
             {
@@ -161,14 +163,14 @@ export const persistCheckPresentation =
                 id: dealTargetId,
                 // Поля сделки в слепке лежат под bitrixDeal — историческое имя.
                 fields: portal.bitrixDeal?.bitrixfields,
-                update: (id: number, payload: Record<string, string | string[]>) =>
+                update: (id: number, payload: Record<string, string>) =>
                     bitrix.deal.update(id, payload as never),
             },
             {
                 kind: 'lead',
                 id: lead?.ID,
                 fields: portal.lead?.bitrixfields,
-                update: (id: number, payload: Record<string, string | string[]>) =>
+                update: (id: number, payload: Record<string, string>) =>
                     bitrix.lead.update(id, payload as never),
             },
         ];
@@ -191,9 +193,6 @@ export const persistCheckPresentation =
                 answers: portalAnswers,
                 resolveKey: code => findUfKey(target.fields, code),
                 typeByCode,
-                // Справочник носителя: коды вариантов общие, id — свои.
-                resolveOptions: code =>
-                    findPortalField(target.fields, code)?.items ?? null,
             });
             if (!Object.keys(payload).length) continue;
 

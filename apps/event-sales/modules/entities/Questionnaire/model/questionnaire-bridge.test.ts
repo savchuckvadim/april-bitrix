@@ -50,6 +50,8 @@ const makeState = (
             hash: 'sha1',
             defs,
             source,
+            // Отчёта о презентации на экране нет — анкеты спрашивают всё.
+            askedElsewhere: { asked: [], answered: [] },
         } satisfies QuestionnaireCatalogState,
     }) as unknown as RootState;
 

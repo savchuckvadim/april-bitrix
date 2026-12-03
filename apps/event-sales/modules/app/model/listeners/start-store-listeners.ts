@@ -8,7 +8,6 @@ import {
 // Прямой путь: барель каталога анкет тянет транспорт и данные.
 import { startQuestionnaireCatalogSettleListener } from '@/modules/entities/Questionnaire/lib/questionnaire-wait';
 import { startBadgeTitleListener } from '@/modules/entities/BadgeCatalog/model/badge-title-listener';
-import { startBadgePresentationCommentListener } from '@/modules/entities/BadgeCatalog/model/badge-presentation-listener';
 import { setInitEventCompany } from '@/modules/entities/EventCompany/model/EventCompanyThunk';
 import {
     collectRelatedContacts,
@@ -44,6 +43,7 @@ import { cancelAllChecklistSaves } from '@/modules/features/CallChecklist/lib/ch
 import { restoreChecklistDraft } from '@/modules/features/CallChecklist/model/ChecklistDraftThunk';
 import { searchDuplicates } from '@/modules/features/Duplicates/model/DuplicatesThunk';
 import { initCheckPresentation } from '@/modules/features/AfterPresentation/model/AfterPresentationThunk';
+import { startPresentationReportElsewhereListener } from '@/modules/features/AfterPresentation/model/PresentationReportElsewhereListener';
 import { startEventPlanAppListener } from '@/modules/entities/EventPlan/model/EventPlanAppListener';
 import { startEventPlanRescheduleListener } from '@/modules/entities/EventPlan/model/EventPlanRescheduleListener';
 import { startDuplicatesAppListener } from '@/modules/features/Duplicates';
@@ -62,6 +62,7 @@ import { getAppQueryClient } from '@/modules/app/lib/query-client';
 import { markBootPhase } from '../../lib/diagnostics/boot-phases';
 import { getReloadResetActions } from './reload-reset';
 import { startAppDiagnosticsListener } from './app-diagnostics-listener';
+import { startPresentationReportEventListener } from './presentation-report-event-listener';
 import type { AppStartListening } from '../store';
 
 /**
@@ -423,10 +424,14 @@ export function startStoreListeners(startAppListening: AppStartListening) {
 
     // Подписки, живущие внутри своих слайсов (app/setAppData → инициализация плана).
     startEventPlanAppListener(startAppListening);
-    // Бейджики: выбрал тип события → название подставилось само; подтвердил
-    // чек-лист презентации → комментарий собрался из ответов.
+    // Бейджики: выбрал тип события → название подставилось само.
     startBadgeTitleListener(startAppListening);
-    startBadgePresentationCommentListener(startAppListening);
+    // Отчёт о презентации на экране → анкеты не спрашивают его поля второй
+    // раз (плановая дата покупки в «Клиенте на решении»).
+    startPresentationReportElsewhereListener(startAppListening);
+    // Открыли другое дело или другого клиента → ответы отчёта о
+    // презентации прошлого события в форму не переезжают.
+    startPresentationReportEventListener(startAppListening);
     // «Не очень» → план перестраивается под перенос текущей задачи.
     startEventPlanRescheduleListener(startAppListening);
     // app/setAppData → автопроверка дублей клиента (быстрый уровень + кэш).

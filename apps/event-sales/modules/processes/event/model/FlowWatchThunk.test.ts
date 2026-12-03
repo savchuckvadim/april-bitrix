@@ -33,7 +33,31 @@ import { watchFlowOperation } from './FlowWatchThunk';
  * неизвестен — с ним позже сверится дренаж (checkStatus).
  */
 
-const { getStatusMock } = vi.hoisted(() => ({ getStatusMock: vi.fn() }));
+const { getStatusMock, storage } = vi.hoisted(() => ({
+    getStatusMock: vi.fn(),
+    /** Хранилище конвертов отказывает при гашении провала. */
+    storage: { markFailedBroken: false },
+}));
+
+// Гашение провала — настоящее, пока тест не сломает его нарочно.
+vi.mock(
+    '@/modules/processes/event-outbox/model/OutboxThunk',
+    async importOriginal => {
+        const actual =
+            await importOriginal<
+                typeof import('@/modules/processes/event-outbox/model/OutboxThunk')
+            >();
+        return {
+            ...actual,
+            markFailed: (...args: Parameters<typeof actual.markFailed>) =>
+                storage.markFailedBroken
+                    ? async () => {
+                          throw new Error('хранилище недоступно');
+                      }
+                    : actual.markFailed(...args),
+        };
+    },
+);
 
 vi.mock('../lib/api/flow-helper', () => ({
     FlowHelper: class {
@@ -86,6 +110,7 @@ beforeEach(() => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     mountDefaultKvWindow();
     getStatusMock.mockReset();
+    storage.markFailedBroken = false;
 });
 
 afterEach(() => {
@@ -194,13 +219,38 @@ describe('watchFlowOperation × outbox', () => {
         expect((error?.payload as { message: string }).message).toBe(
             FLOW_POLL_TIMEOUT_MESSAGE,
         );
-        // Финиш показывает ошибку с «Повторить» — исход для формы тот же.
-        expect(onFailed).toHaveBeenCalledTimes(1);
+        // Исход неизвестен, и операция, скорее всего, прошла: провалом для
+        // формы это не считается (ответы не возвращаются делу).
+        expect(onFailed).not.toHaveBeenCalled();
 
         const stored = await readOutboxEnvelope(TEST_DOMAIN, OP);
 
         // конверт не погашен и не зафейлен: исход узнает дренаж checkStatus
         expect(stored?.state).toBe(OUTBOX_ENVELOPE_STATE.delivering);
         expect(stored?.attempts).toHaveLength(1);
+    });
+
+    it('failed от бэка, а хранилище не погасило конверт — onFailed всё равно позван', async () => {
+        getStatusMock.mockResolvedValue({
+            operationId: OP,
+            status: 'failed',
+            error: 'нет стадии сделки',
+        });
+        storage.markFailedBroken = true;
+
+        const onFailed = vi.fn();
+        const { dispatch } = makeHarness();
+
+        await expect(
+            dispatch(
+                watchFlowOperation({
+                    operationId: OP,
+                    domain: TEST_DOMAIN,
+                    tasksStale: true,
+                    onFailed,
+                }),
+            ),
+        ).rejects.toThrow('хранилище недоступно');
+        expect(onFailed).toHaveBeenCalledTimes(1);
     });
 });

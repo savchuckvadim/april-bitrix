@@ -254,6 +254,16 @@ export const sendEvent =
                     // Финиш уходит МЕЖДУ awaited-записью конверта и первым
                     // HTTP: менеджер, как и раньше, не ждёт сеть.
                     onEnqueued: () => {
+                        // Ответы отчёта о презентации отправлены: следующее
+                        // открытие формы — даже «новое событие» того же
+                        // клиента — начнётся с чистой формы. Ставим ДО
+                        // финиша: раньше уйти с формы менеджер не может, а
+                        // поставленная после доставки пометка (она длится
+                        // секунды) попала бы в форму уже открытого события.
+                        // Экран не трогаем: «Повторить» шлёт те же ответы.
+                        dispatch(
+                            afterPresentationActions.markSent({ operationId }),
+                        );
                         dispatch(
                             flowStatusActions.setSending({
                                 startedAt: Date.now(),
@@ -276,6 +286,8 @@ export const sendEvent =
             );
         } catch (error) {
             console.error('sendEvent error', error);
+            // Отчёт не ушёл — ответы снова принадлежат делу.
+            dispatch(afterPresentationActions.markUnsent({ operationId }));
             dispatch(
                 flowStatusActions.setError({
                     message:
@@ -283,6 +295,14 @@ export const sendEvent =
                 }),
             );
             return;
+        }
+
+        if (!isPresentationReportSent(summary)) {
+            // Отказ, конверт не записан при лежащей сети или проведено не
+            // целиком: ответы снова принадлежат делу и переживут «ушёл к
+            // списку и вернулся». Снимает только эта операция — отчёт,
+            // открытый после неё, не задевается.
+            dispatch(afterPresentationActions.markUnsent({ operationId }));
         }
 
         if (summary.status === 'rejected') {
@@ -314,14 +334,6 @@ export const sendEvent =
             // Ответы анкет уехали в payload — держать их черновиком дальше
             // значит подставить их в следующий отчёт того же клиента.
             void dispatch(clearChecklistDraft());
-        }
-        if (isPresentationReportSent(summary)) {
-            // То же с отчётом о презентации: следующее открытие формы —
-            // даже «новое событие» того же клиента — начнётся с чистой
-            // формы, а не с ответов уже отправленного отчёта (очистка
-            // cleanEvent ждёт done и бывает пропущена). Экран не трогаем:
-            // «Повторить» шлёт те же ответы.
-            dispatch(afterPresentationActions.markSent({ operationId }));
         }
 
         if (summary.status === 'direct-incomplete') {
@@ -464,10 +476,11 @@ export const sendEvent =
                     // заново качался с сервера — разбор нагрузки 05.10.2026.
                     dispatch(reinitApp());
                 },
-                // Принятая операция упала (или поллинг не дождался исхода):
-                // финиш предлагает «Повторить», а ответы отчёта о
-                // презентации снова принадлежат делу — менеджер, ушедший к
-                // списку и вернувшийся, не набирает их заново.
+                // Бэк сообщил, что принятая операция упала: финиш предлагает
+                // «Повторить», а ответы отчёта о презентации снова
+                // принадлежат делу — менеджер, ушедший к списку и
+                // вернувшийся, не набирает их заново. Таймаут поллинга
+                // пометку не снимает: там операция, скорее всего, прошла.
                 onFailed: () => {
                     dispatch(
                         afterPresentationActions.markUnsent({ operationId }),

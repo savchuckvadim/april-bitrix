@@ -378,8 +378,13 @@ describe('sendEvent: черновик комментария', () => {
      * без пометки ответы отправленного отчёта о презентации открылись бы в
      * форме следующего (очистка cleanEvent ждёт done и бывает пропущена).
      */
-    it('accepted: отчёт о презентации помечен отправленным этой операцией', async () => {
-        sendFlowMock.mockResolvedValue({ operationId: 'x', status: 'queued' });
+    it('отчёт о презентации помечен отправленным при записи конверта — до финиша и HTTP', async () => {
+        sendFlowMock.mockImplementation(
+            async (dto: { operationId: string }) => {
+                events.push('http');
+                return { operationId: dto.operationId, status: 'queued' };
+            },
+        );
 
         const { dispatch, actions } = makeHarness();
 
@@ -391,6 +396,17 @@ describe('sendEvent: черновик комментария', () => {
                 operationId: watch.operationId,
             }),
         );
+        // С финиша менеджер может уйти сразу («К списку событий»), а
+        // доставка длится секунды: пометка, поставленная после неё, попала
+        // бы в форму уже открытого другого события.
+        const markedAt = events.indexOf(
+            `action:${afterPresentationActions.markSent.type}`,
+        );
+        expect(markedAt).toBeGreaterThanOrEqual(0);
+        expect(markedAt).toBeLessThan(
+            events.indexOf(`action:${eventActions.setFinishStatus.type}`),
+        );
+        expect(markedAt).toBeLessThan(events.indexOf('http'));
     });
 
     it('операция упала после приёма — пометка снимается той же операцией', async () => {
@@ -410,23 +426,6 @@ describe('sendEvent: черновик комментария', () => {
             afterPresentationActions.markUnsent({
                 operationId: watch.operationId,
             }),
-        );
-    });
-
-    it('4xx: отчёт о презентации отправленным не помечается', async () => {
-        sendFlowMock.mockRejectedValue(
-            Object.assign(new Error('Bad Request'), {
-                isAxiosError: true,
-                response: { status: 422 },
-            }),
-        );
-
-        const { dispatch, actions } = makeHarness();
-
-        await dispatch(sendEvent());
-
-        expect(actions.map(action => action.type)).not.toContain(
-            afterPresentationActions.markSent.type,
         );
     });
 

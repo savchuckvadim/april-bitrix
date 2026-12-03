@@ -444,6 +444,35 @@ describe('submitCheckPresentation — шаг отправки отчёта', () 
         });
     });
 
+    /*
+     * Запись идёт секунды; менеджер ушёл с формы и открыл другое событие
+     * (сессия отчёта сменилась). Ни подтверждение, ни сообщение о записи,
+     * ни отметка отказа в форму другого события не встают, его флаг записи
+     * не гасится, отправка не продолжается.
+     */
+    it('пока писали, открыли другое событие — итог записи в его форму не встаёт', async () => {
+        const state = makeState();
+        const report = (
+            state as unknown as { afterPresentation: { eventKey: string } }
+        ).afterPresentation;
+        report.eventKey = '42:5::';
+        dealUpdate.mockImplementation(async () => {
+            report.eventKey = '77:9::';
+            throw new Error('403');
+        });
+        companyUpdate.mockRejectedValue(new Error('403'));
+        leadUpdate.mockRejectedValue(new Error('403'));
+        const { dispatch, actions } = makeStore(state);
+
+        const saved = await dispatch(submitCheckPresentation());
+
+        expect(saved).toBe(false);
+        expect(types(actions)).toEqual([
+            'afterPresentation/setSaving',
+            'afterPresentation/commitAnswers',
+        ]);
+    });
+
     it('запись уже идёт (второй клик) — ничего не делает и отправку не ведёт', async () => {
         const { dispatch, actions } = makeStore(makeState({ isSaving: true }));
 

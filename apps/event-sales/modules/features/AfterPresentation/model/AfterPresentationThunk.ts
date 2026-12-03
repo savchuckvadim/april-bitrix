@@ -77,17 +77,28 @@ const persistWarning = (
  *
  * Повторный вызов во время записи (двойной клик «Отправить») ничего не
  * делает и отправку не продолжает — её ведёт первый вызов.
+ *
+ * Запись идёт секунды, и менеджер может за это время открыть другое
+ * событие (сессия отчёта сменилась — `bindToEvent`). Итог записи тогда не
+ * про его форму: ни подтверждения, ни сообщения о записи, ни отметки
+ * отказа в чужую сессию не ставим, отправку не продолжаем. Уход к списку
+ * и возврат в то же дело сессию не меняют — итог встаёт на место.
  */
 export const submitCheckPresentation =
     () =>
     async (dispatch: AppDispatch, getState: AppGetState): Promise<boolean> => {
         if (getState().afterPresentation.isSaving) return false;
+        const sessionKey = getState().afterPresentation.eventKey;
+        const isSameSession = () =>
+            getState().afterPresentation.eventKey === sessionKey;
+
         dispatch(afterPresentationActions.setSaving({ status: true }));
         // Коммит до записи: персист пишет именно committed-снимок.
         dispatch(afterPresentationActions.commitAnswers());
 
         try {
             const result = await dispatch(persistCheckPresentation());
+            if (!isSameSession()) return false;
 
             if (result.isTotalFailure) {
                 if (!getState().afterPresentation.writeRefused) {
@@ -119,6 +130,10 @@ export const submitCheckPresentation =
             dispatch(afterPresentationActions.setConfirmed({ status: true }));
             return true;
         } finally {
-            dispatch(afterPresentationActions.setSaving({ status: false }));
+            // Чужая сессия начиналась с чистыми флагами и могла уже сама
+            // начать запись — её флаг не трогаем.
+            if (isSameSession()) {
+                dispatch(afterPresentationActions.setSaving({ status: false }));
+            }
         }
     };

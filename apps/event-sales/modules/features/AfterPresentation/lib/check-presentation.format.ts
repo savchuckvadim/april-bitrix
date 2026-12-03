@@ -15,6 +15,9 @@ export const itemLabel = (item: CheckPresentationItem): string =>
  * Человекочитаемое значение ответа. Дата — через общий нормализатор:
  * new Date('2026-08-26') — полночь UTC, и в отрицательных таймзонах
  * комментарий показывал бы вчерашний день.
+ *
+ * Текст — без краевых пробелов: поле хранит набранное как есть (иначе
+ * ввод съедал бы пробел в конце слова), а в комментарий он идёт чистым.
  */
 const formatValue = (
     item: CheckPresentationItem,
@@ -22,7 +25,7 @@ const formatValue = (
 ): string =>
     item.type === CheckPresentationFieldType.DATE
         ? toHumanDate(value) || value
-        : value;
+        : value.trim();
 
 /**
  * Текст отчёта о презентации для КОММЕНТАРИЯ события: заголовок блока и

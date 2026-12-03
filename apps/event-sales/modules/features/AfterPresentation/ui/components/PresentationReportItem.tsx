@@ -1,7 +1,6 @@
 'use client';
 
-import { FC } from 'react';
-import { EMPTY_SURVEY_BLOCK } from '../../lib/check-presentation.blocks';
+import { FC, ReactNode } from 'react';
 import type { PresentationReportView } from '../../lib/hooks/use-presentation-report';
 import {
     CheckPresentationFieldType,
@@ -9,20 +8,23 @@ import {
 } from '../../type/check-presentation-type';
 import { DesireField } from './DesireField';
 import { ReportDateField } from './ReportDateField';
-import { SurveyBlockField } from './SurveyBlockField';
+import { ReportTextField } from './ReportTextField';
 
 interface PresentationReportItemProps {
     item: CheckPresentationItem;
     view: PresentationReportView;
+    /** Необязательное дополнение под полем текстового пункта. */
+    extra?: ReactNode;
 }
 
 /**
  * Один пункт отчёта по его виду: «Желание» — переключатель с причиной,
- * плановая дата — дата, остальное — пункт с подвопросами.
+ * плановая дата — дата, остальное — одно текстовое поле.
  */
 export const PresentationReportItem: FC<PresentationReportItemProps> = ({
     item,
     view,
+    extra,
 }) => {
     if (item.type === CheckPresentationFieldType.DESIRE) {
         return (
@@ -47,13 +49,14 @@ export const PresentationReportItem: FC<PresentationReportItemProps> = ({
         );
     }
     return (
-        <SurveyBlockField
+        <ReportTextField
             item={item}
-            block={view.blocks[item.id] ?? EMPTY_SURVEY_BLOCK}
+            fieldId={view.fieldId(item.id)}
+            value={view.answers[item.id] ?? ''}
             isMissing={view.missingIds.includes(item.id)}
-            onText={text => view.setBlockText(item.id, text)}
-            onSub={(index, text) => view.setBlockSub(item.id, index, text)}
-            onExpanded={expanded => view.setBlockExpanded(item.id, expanded)}
-        />
+            onChange={text => view.setAnswer(item.id, text)}
+        >
+            {extra}
+        </ReportTextField>
     );
 };

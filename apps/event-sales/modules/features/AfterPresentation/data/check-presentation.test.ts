@@ -37,6 +37,24 @@ describe('отчёт о презентации: состав и порядок',
         );
     });
 
+    it('вопросы пункта — плейсхолдер его одного поля, построчно, без номеров', () => {
+        PRESENTATION_REPORT_TEMPLATES.forEach((template, index) => {
+            expect(byOrder[index]?.placeholder).toBe(
+                template.questions.join('\n'),
+            );
+        });
+        const competitor = checkPresentationData.find(
+            item => item.code === 'op_5k_competitor',
+        );
+        expect(competitor?.placeholder).toBe(
+            [
+                'С какой системой работает сейчас',
+                'До какого срока действует договор с другой СПС',
+                'Сколько платят',
+            ].join('\n'),
+        );
+    });
+
     it('прогноза по компании, возражений и прежних блоков «5К» в форме нет', () => {
         const codes = checkPresentationData.map(item => item.code);
 

@@ -10,8 +10,8 @@ import {
 } from './check-presentation.desire';
 
 /**
- * Пункт «Желание работать с Гарантом»: переключатель «Хочу / Не хочу» и
- * причина. Значение собирает и разбирает пакет флоу — тот же код, что у
+ * Пункт «Желание работать с Гарантом»: переключатель «Хочу / Не хочу /
+ * Не выяснил» и причина. Значение собирает и разбирает пакет флоу — тот же код, что у
  * бэка; здесь проверяется, что форма им пользуется честно.
  */
 describe('«Желание»: сборка значения', () => {
@@ -105,6 +105,7 @@ describe('«Желание»: обязательность и подписи', (
     it('подпись причины зависит от выбора', () => {
         expect(desireReasonLabel('want')).toBe('Что понравилось');
         expect(desireReasonLabel('not_want')).toBe('Чего не хватило');
+        expect(desireReasonLabel('unknown')).toBe('Почему не выяснили');
         expect(desireReasonLabel(null)).toBe('Причина');
     });
 
@@ -112,8 +113,55 @@ describe('«Желание»: обязательность и подписи', (
         expect(DESIRE_OPTIONS.map(option => option.label)).toEqual([
             'Хочу',
             'Не хочу',
+            'Не выяснил',
         ]);
         expect(toDesireChoice('want')).toBe('want');
+        expect(toDesireChoice('unknown')).toBe('unknown');
         expect(toDesireChoice('maybe')).toBeNull();
+    });
+});
+
+/*
+ * «Не выяснил» (03.12.2026) — ответ, а не пропуск: менеджер честно
+ * говорит, что желание клиента не узнал. Пункт им заполнен, отправку не
+ * держит; причина, как и у двух других выборов, необязательна.
+ */
+describe('«Желание»: выбор «Не выяснил»', () => {
+    it('выбор без причины — заполнено, в поле «Не выяснил»', () => {
+        const draft = { choice: 'unknown' as const, reason: '' };
+
+        expect(isDesireAnswered(draft)).toBe(true);
+        expect(composeDesireValue(draft)).toBe('Не выяснил');
+    });
+
+    it('с причиной — «Не выяснил — почему: …»', () => {
+        expect(
+            composeDesireValue({
+                choice: 'unknown',
+                reason: ' не дошли до вопроса ',
+            }),
+        ).toBe('Не выяснил — почему: не дошли до вопроса');
+    });
+
+    it('сохранённое «Не выяснил» при повторном открытии — снова выбор', () => {
+        for (const draft of [
+            { choice: 'unknown' as const, reason: '' },
+            { choice: 'unknown' as const, reason: 'клиент торопился' },
+        ]) {
+            const reopened = desireDraftFromValue(composeDesireValue(draft));
+
+            expect(reopened).toEqual(draft);
+            expect(isDesireAnswered(reopened)).toBe(true);
+        }
+    });
+
+    it('прежние «Хочу» / «Не хочу» разбираются как раньше', () => {
+        expect(desireDraftFromValue('Хочу')).toEqual({
+            choice: 'want',
+            reason: '',
+        });
+        expect(
+            desireDraftFromValue('Не хочу — чего не хватило: цены'),
+        ).toEqual({ choice: 'not_want', reason: 'цены' });
     });
 });

@@ -1,16 +1,19 @@
 'use client';
 
 import { FC } from 'react';
+import { isConcurentsItem } from '../lib/check-presentation.items';
 import { usePresentationReport } from '../lib/hooks/use-presentation-report';
 import { PresentationReportItem } from './components/PresentationReportItem';
 import { PresentationReportStatus } from './components/PresentationReportStatus';
+import { ReportConcurents } from './components/ReportConcurents';
 
 interface PresentationReportProps {
     /**
-     * Только обязательные пункты — окно предпроверки отправки: там менеджер
-     * дозаполняет ровно то, чего не хватает, теми же контролами.
+     * Только эти пункты — окно предпроверки отправки: там менеджер
+     * дозаполняет ровно то, что было пусто при открытии окна, теми же
+     * контролами (снимок — `PreflightPresentationReport`).
      */
-    onlyRequired?: boolean;
+    onlyIds?: readonly string[];
 }
 
 /**
@@ -18,17 +21,20 @@ interface PresentationReportProps {
  * комментария отчёта о событии, когда отмечено «презентация проведена»;
  * комментарий остаётся под ним и становится необязательным.
  *
- * Восемь пунктов клиента в порядке набора бэка и плановая дата покупки.
- * На широкой колонке пункты встают в две колонки (контейнерный запрос
- * колонки отчёта), на узкой — в одну.
+ * Восемь пунктов клиента в порядке набора бэка и плановая дата покупки,
+ * у каждого текстового пункта — одно поле. На широкой колонке пункты
+ * встают в две колонки (контейнерный запрос колонки отчёта), на узкой —
+ * в одну. Под пунктом «С какой системой работает» — необязательный блок
+ * «Конкуренты» (в окне предпроверки его нет).
  *
  * Сохранять отдельно не нужно: ответы фиксирует и пишет в карточку клиента
  * сама отправка отчёта (submitCheckPresentation).
  */
 export const PresentationReport: FC<PresentationReportProps> = ({
-    onlyRequired = false,
+    onlyIds,
 }) => {
-    const view = usePresentationReport(onlyRequired);
+    const view = usePresentationReport(onlyIds);
+    const isPreflight = Boolean(onlyIds);
 
     return (
         <div className="space-y-3">
@@ -38,10 +44,15 @@ export const PresentationReport: FC<PresentationReportProps> = ({
                         key={item.id}
                         item={item}
                         view={view}
+                        extra={
+                            !isPreflight && isConcurentsItem(item) ? (
+                                <ReportConcurents />
+                            ) : undefined
+                        }
                     />
                 ))}
             </div>
-            {!onlyRequired && (
+            {!isPreflight && (
                 <PresentationReportStatus
                     hasMissing={view.missingIds.length > 0}
                     isSaving={view.isSaving}

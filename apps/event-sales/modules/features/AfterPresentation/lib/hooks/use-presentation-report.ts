@@ -7,12 +7,12 @@ import type {
     CheckPresentationItem,
     CheckPresentationValue,
 } from '../../type/check-presentation-type';
-import type { SurveyBlockDraft } from '../check-presentation.blocks';
 import {
     desireDraftFromValue,
     toDesireChoice,
     type DesireDraft,
 } from '../check-presentation.desire';
+import { pickReportItems } from '../check-presentation.items';
 import { getMissingRequiredIds } from '../check-presentation.validation';
 
 export interface PresentationReportView {
@@ -22,11 +22,9 @@ export interface PresentationReportView {
      * id по одному коду пункта повторялся бы в DOM.
      */
     fieldId: (itemId: string) => string;
-    /** Пункты формы по порядку (в окне предпроверки — только обязательные). */
+    /** Пункты формы по порядку (в окне предпроверки — только переданные). */
     items: CheckPresentationItem[];
     answers: Record<string, CheckPresentationValue>;
-    /** Черновики блоков с подвопросами, ключ — id пункта. */
-    blocks: Record<string, SurveyBlockDraft>;
     /** Черновик пункта «Желание» по id: выбор и причина. */
     desireOf: (id: string) => DesireDraft;
     /** Обязательные, на которые не ответили (подсветка после попытки отправки). */
@@ -35,26 +33,27 @@ export interface PresentationReportView {
     isSaving: boolean;
     /** Ответы не записались (полностью или частично). */
     persistError: string | null;
+    /** Текст пункта целиком — у пункта одно поле. */
     setAnswer: (id: string, value: CheckPresentationValue) => void;
-    setBlockText: (id: string, text: string) => void;
-    setBlockSub: (id: string, index: number, text: string) => void;
-    setBlockExpanded: (id: string, expanded: boolean) => void;
-    /** Значение переключателя «Хочу / Не хочу»; чужое игнорируется. */
+    /** Значение переключателя «Хочу / Не хочу / Не выяснил»; чужое игнорируется. */
     setDesireChoice: (id: string, value: string) => void;
     setDesireReason: (id: string, reason: string) => void;
 }
 
 /**
- * Состояние формы отчёта о презентации: ответы, черновики, подсветка
- * незаполненного.
+ * Состояние формы отчёта о презентации: ответы, черновик «Желания»,
+ * подсветка незаполненного.
+ *
+ * `onlyIds` — окно предпроверки: показать только эти пункты (снимок
+ * пустых на момент открытия окна, см. `pickReportItems`).
  *
  * Незаполненные обязательные пункты подсвечиваются после первой попытки
- * отправки (`showMissing`), а в окне предпроверки (`onlyRequired`) — сразу:
- * туда менеджер приходит именно за ними. Подсветка живая — гаснет, как
- * только пункт заполнили.
+ * отправки (`showMissing`), а в окне предпроверки — сразу: туда менеджер
+ * приходит именно за ними. Подсветка живая — гаснет, как только пункт
+ * заполнили.
  */
 export const usePresentationReport = (
-    onlyRequired = false,
+    onlyIds?: readonly string[],
 ): PresentationReportView => {
     const dispatch = useAppDispatch();
     const formId = useId();
@@ -64,9 +63,6 @@ export const usePresentationReport = (
     const answers = useAppSelector(
         s => s.afterPresentation.checkPresentation.answers,
     );
-    const blocks = useAppSelector(
-        s => s.afterPresentation.checkPresentation.blocks,
-    );
     const desire = useAppSelector(
         s => s.afterPresentation.checkPresentation.desire,
     );
@@ -75,33 +71,23 @@ export const usePresentationReport = (
     const persistError = useAppSelector(s => s.afterPresentation.persistError);
 
     const visible = useMemo(
-        () =>
-            [...items]
-                .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-                .filter(item => !onlyRequired || item.required),
-        [items, onlyRequired],
+        () => pickReportItems(items, onlyIds),
+        [items, onlyIds],
     );
 
     return {
         fieldId: itemId => `${formId}-${itemId}`,
         items: visible,
         answers,
-        blocks,
         desireOf: id => desire[id] ?? desireDraftFromValue(answers[id]),
         missingIds:
-            showMissing || onlyRequired
+            showMissing || onlyIds
                 ? getMissingRequiredIds(visible, answers, desire)
                 : [],
         isSaving,
         persistError,
         setAnswer: (id, value) =>
             dispatch(afterPresentationActions.setAnswer({ id, value })),
-        setBlockText: (id, text) =>
-            dispatch(afterPresentationActions.setBlockText({ id, text })),
-        setBlockSub: (id, index, text) =>
-            dispatch(afterPresentationActions.setBlockSub({ id, index, text })),
-        setBlockExpanded: (id, expanded) =>
-            dispatch(afterPresentationActions.setBlockExpanded({ id, expanded })),
         setDesireChoice: (id, value) => {
             const choice = toDesireChoice(value);
             if (choice) {

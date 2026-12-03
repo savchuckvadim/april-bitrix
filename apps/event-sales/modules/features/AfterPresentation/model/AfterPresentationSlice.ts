@@ -1,6 +1,5 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import type { PresentationDesireChoice } from '@workspace/event-sales-flow';
-import { EMPTY_SURVEY_BLOCK } from '../lib/check-presentation.blocks';
 import {
     CheckPresentationItem,
     CheckPresentationValue,
@@ -10,7 +9,6 @@ import {
     clearSession,
     currentDesire,
     initialState,
-    recomposeBlock,
     touch,
     type AfterPresentationState,
 } from './after-presentation.state';
@@ -46,48 +44,7 @@ const afterPresentationSlice = createSlice({
              */
             touch(state);
         },
-        /** Собственный текст блока (свёрнутый режим или общий ответ). */
-        setBlockText: (
-            state: AfterPresentationState,
-            action: PayloadAction<{ id: string; text: string }>,
-        ) => {
-            const current =
-                state.checkPresentation.blocks[action.payload.id] ??
-                EMPTY_SURVEY_BLOCK;
-            state.checkPresentation.blocks[action.payload.id] = {
-                ...current,
-                text: action.payload.text,
-            };
-            recomposeBlock(state, action.payload.id);
-        },
-        /** Ответ на подвопрос блока по его индексу. */
-        setBlockSub: (
-            state: AfterPresentationState,
-            action: PayloadAction<{ id: string; index: number; text: string }>,
-        ) => {
-            const current =
-                state.checkPresentation.blocks[action.payload.id] ??
-                EMPTY_SURVEY_BLOCK;
-            state.checkPresentation.blocks[action.payload.id] = {
-                ...current,
-                sub: { ...current.sub, [action.payload.index]: action.payload.text },
-            };
-            recomposeBlock(state, action.payload.id);
-        },
-        /** «Развернуть подробно» / свернуть — вид, значение не меняется. */
-        setBlockExpanded: (
-            state: AfterPresentationState,
-            action: PayloadAction<{ id: string; expanded: boolean }>,
-        ) => {
-            const current =
-                state.checkPresentation.blocks[action.payload.id] ??
-                EMPTY_SURVEY_BLOCK;
-            state.checkPresentation.blocks[action.payload.id] = {
-                ...current,
-                expanded: action.payload.expanded,
-            };
-        },
-        /** «Хочу / Не хочу» — причина, набранная раньше, остаётся. */
+        /** «Хочу / Не хочу / Не выяснил» — набранная причина остаётся. */
         setDesireChoice: (
             state: AfterPresentationState,
             action: PayloadAction<{
@@ -100,7 +57,7 @@ const afterPresentationSlice = createSlice({
                 choice: action.payload.choice,
             });
         },
-        /** Причина «Желания»: что понравилось / чего не хватило. */
+        /** Причина «Желания»: что понравилось / чего не хватило / почему. */
         setDesireReason: (
             state: AfterPresentationState,
             action: PayloadAction<{ id: string; reason: string }>,

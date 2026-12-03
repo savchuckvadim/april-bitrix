@@ -84,12 +84,12 @@ describe('afterPresentation.syncAnswer', () => {
 });
 
 /**
- * Блок с подвопросами (02.09): черновик живёт в `blocks`, а значение поля
- * CRM собирается в `answers` при каждой правке — всё, что читает ответы,
- * видит одну строку. Разворот/сворачивание значение не меняет.
+ * Текстовый пункт — ОДНО поле (03.12.2026): в `answers` лежит ровно
+ * набранное, без сборки из подвопросов. Ответ, сохранённый прежней формой
+ * в любом виде, остаётся значением поля как есть.
  */
-describe('afterPresentation: блоки с подвопросами', () => {
-    const BLOCK = {
+describe('afterPresentation: пункт — одно поле', () => {
+    const ITEM = {
         id: 'op_5k_competitor',
         type: CheckPresentationFieldType.STRING,
         code: 'op_5k_competitor',
@@ -102,7 +102,7 @@ describe('afterPresentation: блоки с подвопросами', () => {
     const init = () =>
         run(
             undefined,
-            afterPresentationActions.setInitialized({ items: [BLOCK] }),
+            afterPresentationActions.setInitialized({ items: [ITEM] }),
         );
 
     it('инициализация не сеет шаблон в ответы', () => {
@@ -112,46 +112,37 @@ describe('afterPresentation: блоки с подвопросами', () => {
         expect(state.initialized).toBe(true);
     });
 
-    it('текст блока и ответ на подвопрос собираются в значение поля', () => {
-        let state = run(
+    it('набранный текст — значение поля как есть, пробел в конце не съеден', () => {
+        const state = run(
             init(),
-            afterPresentationActions.setBlockText({
-                id: BLOCK.id,
-                text: 'Консультант',
+            afterPresentationActions.setAnswer({
+                id: ITEM.id,
+                value: 'Консультант, ',
             }),
         );
-        expect(state.checkPresentation.answers[BLOCK.id]).toBe('Консультант');
 
-        state = run(
-            state,
-            afterPresentationActions.setBlockSub({
-                id: BLOCK.id,
-                index: 1,
-                text: '12 000 в месяц',
-            }),
-        );
-        expect(state.checkPresentation.answers[BLOCK.id]).toBe(
-            'Консультант\n2. Сколько платят — 12 000 в месяц',
-        );
+        expect(state.checkPresentation.answers[ITEM.id]).toBe('Консультант, ');
         expect(state.isConfirmed).toBe(false);
     });
 
-    it('разворот не трогает значение и подтверждение', () => {
+    it('ответ прежней формы с подвопросами не теряется и правится как текст', () => {
+        const old = 'Консультант\n2. Сколько платят — 12 000 в месяц';
         let state = run(
             init(),
-            afterPresentationActions.setConfirmed({ status: true }),
+            afterPresentationActions.syncAnswer({ id: ITEM.id, value: old }),
         );
+        expect(state.checkPresentation.answers[ITEM.id]).toBe(old);
+
         state = run(
             state,
-            afterPresentationActions.setBlockExpanded({
-                id: BLOCK.id,
-                expanded: true,
+            afterPresentationActions.setAnswer({
+                id: ITEM.id,
+                value: `${old}\nдоговор до марта`,
             }),
         );
-
-        expect(state.checkPresentation.blocks[BLOCK.id]?.expanded).toBe(true);
-        expect(state.checkPresentation.answers[BLOCK.id]).toBeUndefined();
-        expect(state.isConfirmed).toBe(true);
+        expect(state.checkPresentation.answers[ITEM.id]).toBe(
+            `${old}\nдоговор до марта`,
+        );
     });
 });
 
@@ -216,6 +207,28 @@ describe('afterPresentation: «Желание»', () => {
 
         expect(state.checkPresentation.answers[ID]).toBe(
             'Хочу — что понравилось: Понравился поиск',
+        );
+    });
+
+    it('«Не выяснил» — выбор: значение поля и причина «почему»', () => {
+        let state = run(
+            undefined,
+            afterPresentationActions.setDesireChoice({
+                id: ID,
+                choice: 'unknown',
+            }),
+        );
+        expect(state.checkPresentation.answers[ID]).toBe('Не выяснил');
+
+        state = run(
+            state,
+            afterPresentationActions.setDesireReason({
+                id: ID,
+                reason: 'клиент торопился',
+            }),
+        );
+        expect(state.checkPresentation.answers[ID]).toBe(
+            'Не выяснил — почему: клиент торопился',
         );
     });
 

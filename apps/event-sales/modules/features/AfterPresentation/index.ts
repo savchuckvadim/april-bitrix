@@ -6,3 +6,4 @@ export * from './lib/check-presentation.format';
 export * from './lib/check-presentation.selectors';
 export { PRESENTATION_REPORT_TEXT } from './data/presentation-report.texts';
 export { PresentationReport } from './ui/PresentationReport';
+export { PreflightPresentationReport } from './ui/PreflightPresentationReport';

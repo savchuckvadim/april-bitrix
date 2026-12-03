@@ -16,7 +16,7 @@ import { PRESENTATION_REPORT_TEXT } from './presentation-report.texts';
  * и «Пяти К»): восемь пунктов клиента в порядке набора бэка плюс плановая
  * дата покупки — единственное, что осталось от блока «Итоги».
  *
- * ТЕКСТ ПУНКТОВ СЮДА НЕ КОПИРУЕТСЯ. Заголовки и подвопросы приходят из
+ * ТЕКСТ ПУНКТОВ СЮДА НЕ КОПИРУЕТСЯ. Заголовки и вопросы приходят из
  * `PRESENTATION_REPORT_TEMPLATES` пакета флоу — того же набора, по которому
  * бэк собирает сводку «Хвоста» и отличает нетронутый шаблон от ответа.
  *
@@ -43,9 +43,14 @@ const itemType = (code: string): CheckPresentationFieldType =>
         ? CheckPresentationFieldType.DESIRE
         : CheckPresentationFieldType.STRING;
 
-/** Подвопросы построчно с нумерацией — плейсхолдер пустого поля. */
-const numberedPlaceholder = (questions: readonly string[]): string =>
-    questions.map((question, index) => `${index + 1}. ${question}`).join('\n');
+/**
+ * Вопросы пункта построчно — плейсхолдер его ЕДИНСТВЕННОГО поля (03.12.2026:
+ * разбивки на подвопросы в форме нет, владелец: «лучше сэкономить место и
+ * написать их там плейсхолдерами»). Без нумерации: это подсказка, что
+ * написать, а не пункты, на которые надо ответить по отдельности.
+ */
+const questionsPlaceholder = (questions: readonly string[]): string =>
+    questions.join('\n');
 
 /** Пункт набора бэка → позиция формы. */
 const itemFromTemplate = (
@@ -56,7 +61,7 @@ const itemFromTemplate = (
     type: itemType(template.code),
     code: template.code,
     title: template.title,
-    placeholder: numberedPlaceholder(template.questions),
+    placeholder: questionsPlaceholder(template.questions),
     required: REQUIRED_CODES.has(template.code),
     order,
     questions: [...template.questions],

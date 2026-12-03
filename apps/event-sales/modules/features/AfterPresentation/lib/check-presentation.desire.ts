@@ -9,7 +9,8 @@ import type { CheckPresentationValue } from '../type/check-presentation-type';
 import { PRESENTATION_REPORT_TEXT } from '../data/presentation-report.texts';
 
 /**
- * Пункт «Желание работать с Гарантом»: выбор «Хочу / Не хочу» и причина.
+ * Пункт «Желание работать с Гарантом»: выбор «Хочу / Не хочу / Не выяснил»
+ * и причина.
  *
  * В CRM у пункта одно поле (`op_xvost_desire`) — текст с префиксом выбора.
  * Собирает и разбирает его пакет флоу (`buildDesireAnswer` /
@@ -54,6 +55,7 @@ export const composeDesireValue = (draft: DesireDraft): string =>
 
 /**
  * Пункт заполнен, когда выбор сделан: причина к нему необязательна.
+ * «Не выяснил» — такой же выбор, он пункт закрывает.
  *
  * Судим по черновику, а не по собранному значению: причина без выбора
  * идёт в значение как есть, и набранное в причину ровно «Хочу» разбор
@@ -64,10 +66,22 @@ export const composeDesireValue = (draft: DesireDraft): string =>
 export const isDesireAnswered = (draft: DesireDraft): boolean =>
     draft.choice !== null;
 
-/** Подпись поля причины: «Что понравилось» / «Чего не хватило». */
+/**
+ * Подписи причины, которые не выводятся из вопроса набора бэка: «почему»
+ * одним словом над полем читалось бы обрывком — «Почему не выяснили».
+ */
+const REASON_LABEL_OVERRIDE: Partial<Record<PresentationDesireChoice, string>> =
+    { unknown: PRESENTATION_REPORT_TEXT.desireUnknownReason };
+
+/**
+ * Подпись поля причины: «Что понравилось» / «Чего не хватило» /
+ * «Почему не выяснили».
+ */
 export const desireReasonLabel = (
     choice: PresentationDesireChoice | null,
 ): string => {
+    const override = choice ? REASON_LABEL_OVERRIDE[choice] : undefined;
+    if (override) return override;
     const reason = PRESENTATION_DESIRE_CHOICES.find(
         def => def.code === choice,
     )?.reason;

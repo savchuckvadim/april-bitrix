@@ -1,8 +1,12 @@
 'use client';
 
-import { FC } from 'react';
+import { FC, useState } from 'react';
 import { cn } from '@workspace/ui/lib/utils';
 import { useInlineChecklists } from '../lib/hooks/use-inline-checklists';
+import {
+    missingChecklistKeys,
+    narrowChecklistsToPreflight,
+} from '../lib/checklist-preflight';
 import { ChecklistFieldGroup } from './components/ChecklistFieldGroup';
 
 interface ChecklistInlineCardProps {
@@ -12,6 +16,12 @@ interface ChecklistInlineCardProps {
      * события.
      */
     place?: 'plan' | 'report';
+    /**
+     * Окно «Осталось заполнить»: только вопросы, не закрытые при открытии
+     * окна (снимок при монтировании), и не закрытые сейчас — уже
+     * отвеченные не показываются (`narrowChecklistsToPreflight`).
+     */
+    preflight?: boolean;
 }
 
 /**
@@ -30,8 +40,13 @@ interface ChecklistInlineCardProps {
  */
 export const ChecklistInlineCard: FC<ChecklistInlineCardProps> = ({
     place = 'plan',
+    preflight = false,
 }) => {
-    const { checklists, error } = useInlineChecklists(place);
+    const { checklists: all, error } = useInlineChecklists(place);
+    const [atOpen] = useState(() => missingChecklistKeys(all));
+    const checklists = preflight
+        ? narrowChecklistsToPreflight(all, atOpen)
+        : all;
     if (!checklists.length) return null;
 
     return (

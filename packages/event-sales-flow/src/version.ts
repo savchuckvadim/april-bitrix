@@ -124,4 +124,24 @@ export const FLOW_PARTIAL_SYNCS: readonly FlowPartialSync[] = [
             },
         ],
     },
+    {
+        commit: '3dabf3d3f103a4605707d405c9e312c64ba65664',
+        scope: '«Желание работать с Гарантом»: третий выбор «Не выяснил»',
+        files: [
+            {
+                path: 'src/shared/presentation-survey/presentation-survey.report.ts',
+                part:
+                    'целиком; код — с точностью до импортов (коды реестра из ' +
+                    'типов пакета)',
+            },
+            {
+                path: 'src/shared/presentation-survey/__tests__/presentation-survey.report.spec.ts',
+                part: null,
+            },
+            {
+                path: 'src/shared/presentation-survey/__tests__/presentation-survey.summary.spec.ts',
+                part: null,
+            },
+        ],
+    },
 ];

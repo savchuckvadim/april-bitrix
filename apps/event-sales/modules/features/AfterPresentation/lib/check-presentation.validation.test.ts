@@ -94,4 +94,69 @@ describe('отчёт о презентации: обязательные пун�
             }),
         ).toEqual([]);
     });
+
+    it('«Не выяснил» — ответ: пункт закрыт и с причиной, и без неё', () => {
+        for (const value of [
+            'Не выяснил',
+            'Не выяснил — почему: не дошли до вопроса',
+        ]) {
+            expect(
+                getMissingRequiredIds(checkPresentationData, {
+                    ...FILLED,
+                    op_xvost_desire: value,
+                }),
+            ).toEqual([]);
+        }
+        expect(
+            getMissingRequiredIds(
+                checkPresentationData,
+                { ...FILLED, op_xvost_desire: 'Не выяснил' },
+                { op_xvost_desire: { choice: 'unknown', reason: '' } },
+            ),
+        ).toEqual([]);
+    });
+
+    /*
+     * Окно «Осталось заполнить» берёт снимок пустых пунктов в момент
+     * открытия ЭТИМ ЖЕ правилом: заполнено всё, кроме «Желания», — в окне
+     * только «Желание».
+     */
+    it('пустые на момент открытия окна — только незаполненные обязательные', () => {
+        expect(
+            getMissingRequiredIds(checkPresentationData, {
+                op_xvost_offered: 'Проф, 15 000',
+                op_xvost_price_reaction: 'Дорого',
+                op_xvost_decision_process: 'Решает директор',
+                op_xvost_decision_way: 'Созвон в пятницу',
+            }),
+        ).toEqual(['op_xvost_desire']);
+    });
+
+    /*
+     * Пункт — одно поле: заполненность решает текст. Ответ, сохранённый
+     * прежней формой подвопросами, — тоже текст.
+     */
+    it('пункт заполнен непустым текстом в любом виде', () => {
+        const offered = checkPresentationData.find(
+            entry => entry.code === 'op_xvost_offered',
+        )!;
+
+        expect(isAnswerFilled(offered, 'Проф')).toBe(true);
+        expect(isAnswerFilled(offered, '\n2. По какой цене — 15 000')).toBe(
+            true,
+        );
+        expect(isAnswerFilled(offered, ' \n ')).toBe(false);
+    });
+
+    it('«С какой системой работает» без текста — не заполнен (конкуренты не в счёт)', () => {
+        // Выбор конкурентов пишется в свои поля CRM и в ответы отчёта не
+        // попадает: заполненность пункта решает только текст в поле.
+        const competitor = checkPresentationData.find(
+            entry => entry.code === 'op_5k_competitor',
+        )!;
+
+        expect(isAnswerFilled(competitor, undefined)).toBe(false);
+        expect(isAnswerFilled(competitor, '')).toBe(false);
+        expect(isAnswerFilled(competitor, 'Консультант')).toBe(true);
+    });
 });

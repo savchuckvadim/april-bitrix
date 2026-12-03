@@ -32,56 +32,79 @@ export type PreflightItemKind =
     /** Исправить в окне нельзя — только объяснить (продажа без компании). */
     | 'blocked';
 
+/**
+ * Раздел окна (03.12.2026, по предложению владельца): планирование, затем
+ * отчёт с чек-листом, затем всё остальное перед отправкой.
+ */
+export type PreflightSection = 'planning' | 'report' | 'beforeSend';
+
 export interface PreflightItem {
     kind: PreflightItemKind;
     label: string;
+    /** Раздел окна, в котором стоит пункт. */
+    section: PreflightSection;
     /** Пояснение, когда контрола нет и человек должен уйти чинить в другое место. */
     hint?: string;
 }
 
 /**
- * Реестр пунктов окна: вид → подпись. Единственное место, где они описаны —
- * окно восстанавливает пункт по одному лишь `kind`, поэтому тексты не должны
- * жить в вёрстке.
+ * Реестр пунктов окна: вид → подпись и раздел. Единственное место, где они
+ * описаны — окно восстанавливает пункт по одному лишь `kind`, поэтому
+ * тексты и раскладка не должны жить в вёрстке.
  */
 export const PREFLIGHT_ITEMS: Record<PreflightItemKind, PreflightItem> = {
     blocked: {
         kind: 'blocked',
         label: 'Продажа без компании',
+        section: 'beforeSend',
         hint: 'Привяжите компанию к сделке — без неё сделка продажи не создастся.',
     },
-    planType: { kind: 'planType', label: 'Тип звонка' },
-    planName: { kind: 'planName', label: 'О чём договорились' },
+    planType: { kind: 'planType', label: 'Тип звонка', section: 'planning' },
+    planName: {
+        kind: 'planName',
+        label: 'О чём договорились',
+        section: 'planning',
+    },
     planDeadline: {
         kind: 'planDeadline',
         label: 'Срок следующего события',
+        section: 'planning',
         hint: 'Без срока задача не создаётся — клиент останется без следующего шага.',
     },
-    postFailDate: { kind: 'postFailDate', label: 'Дата следующего звонка' },
+    postFailDate: {
+        kind: 'postFailDate',
+        label: 'Дата следующего звонка',
+        section: 'planning',
+    },
     notCaType: {
         kind: 'notCaType',
         label: 'Тип «не ЦА»',
+        section: 'planning',
         hint: 'Почему клиент не целевой: без типа сделка не уедет в стадию «не ЦА».',
     },
     planChecklist: {
         kind: 'planChecklist',
         label: 'Чек-лист звонка',
-        hint: 'Обязательные вопросы этого звонка — те же, что в колонках плана и отчёта.',
+        section: 'report',
+        hint: 'Обязательные вопросы этого звонка, на которые ещё нет ответа.',
     },
     presentationReport: {
         kind: 'presentationReport',
         label: PRESENTATION_REPORT_TEXT.cardTitle,
-        hint: 'Обязательные пункты отчёта — те же, что в форме на месте комментария.',
+        section: 'report',
+        hint: 'Обязательные пункты отчёта, которые ещё не заполнены.',
     },
-    comment: { kind: 'comment', label: 'Комментарий' },
+    comment: { kind: 'comment', label: 'Комментарий', section: 'beforeSend' },
     leadMarks: {
         kind: 'leadMarks',
         label: 'Заявки не закрыты',
+        section: 'beforeSend',
         hint: 'Продажа и отказ закрывают судьбу заявок: отметьте статус каждой (у «не ЦА» — ещё и тип).',
     },
     companyColor: {
         kind: 'companyColor',
         label: 'Прогноз по компании',
+        section: 'beforeSend',
         hint: 'Портал требует обновить прогноз при каждом результативном отчёте.',
     },
 };

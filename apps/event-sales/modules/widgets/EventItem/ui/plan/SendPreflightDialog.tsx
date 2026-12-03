@@ -1,7 +1,6 @@
 'use client';
 
 import { FC } from 'react';
-import { Check } from 'lucide-react';
 import { GlassDialog } from '@workspace/april-ui/surfaces';
 import {
     DialogDescription,
@@ -9,37 +8,20 @@ import {
     DialogTitle,
 } from '@workspace/ui/components/dialog';
 import { Button } from '@workspace/ui/components/button';
-import { Input } from '@workspace/ui/components/input';
-import { Label } from '@workspace/ui/components/label';
-import { Textarea } from '@workspace/ui/components/textarea';
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
-import {
-    EV_REPORT_PROP,
-    setAndSaveComment,
-} from '@/modules/entities/EventReport';
-import {
-    EV_PLAN_PROP,
-    changeWorkStatusFromDeadline,
-    eventPlanActions,
-} from '@/modules/entities/EventPlan';
-import { fetchPlanDaySchedule } from '@/modules/entities/EventPlan/model/PlanScheduleThunk';
-import { DateTimePicker } from '@workspace/ui/components/date-time-picker';
-import { eventPostFailActions } from '@/modules/entities/EVPostFail';
-import { ProspectScale } from '@/modules/entities/EventCompany';
 import { send } from '@/modules/processes/event';
-import {
-    COMMENT_MAX_LENGTH,
-    PLAN_NAME_MAX_LENGTH,
-} from '@/modules/processes/event/lib/text-limits';
-import type { PreflightItem } from '@/modules/processes/event/lib/send-preflight';
-import { LeadMarksList } from '@/modules/features/LeadMarks';
-import { LeadRequestNotCaSelect } from '@/modules/features/LeadRequestCard/ui/LeadRequestNotCaSelect';
-import { ChecklistInlineCard } from '@/modules/features/CallChecklist/ui/ChecklistInlineCard';
-import { PresentationReport } from '@/modules/features/AfterPresentation';
-import { useRequestLeadIds } from '@/modules/features/LeadRequestCard/lib/hooks/use-request-lead-ids';
+import { groupPreflightItems } from '@/modules/processes/event/lib/send-preflight-sections';
 import { useSendPreflight } from '../../lib/hooks/use-send-preflight';
 import { eventItemActions } from '../../model/EventItemSlice';
-import { PlanTypeRadio } from './PlanTypeRadio';
+import { PreflightItemRow } from './PreflightItemRow';
+
+/**
+ * Окно не выше видимой области фрейма Битрикс24 (она ниже экрана): шапка и
+ * кнопки всегда видны, прокручивается только середина. `dvh` — там, где
+ * поддержан (видимая высота с учётом панелей браузера), иначе `vh`.
+ */
+const CARD_CLASS =
+    'gap-4 overflow-hidden max-h-[calc(100vh-2rem)] supports-[height:100dvh]:max-h-[calc(100dvh-2rem)]';
 
 /**
  * «Осталось заполнить» — окно у кнопки отправки.
@@ -50,6 +32,10 @@ import { PlanTypeRadio } from './PlanTypeRadio';
  * одном окне с РОДНЫМИ контролами — теми же, что в форме, значения общие.
  * Заполнил → «Отправить» в окне шлёт отчёт сразу, без второго захода.
  *
+ * Середина — разделами («Планирование», «Отчёт и чек-лист», «Ещё перед
+ * отправкой»; раскладка — `groupPreflightItems`), пустой раздел не
+ * рисуется. Кнопки — внизу, вне прокрутки.
+ *
  * Список пунктов — снимок на момент открытия (см. useSendPreflight):
  * заполненный помечается галочкой, но остаётся на месте. Пустой список окно
  * не закрывает само — закрывает отправка, чтобы не мигать.
@@ -57,148 +43,12 @@ import { PlanTypeRadio } from './PlanTypeRadio';
 export const SendPreflightDialog: FC = () => {
     const dispatch = useAppDispatch();
     const isOpen = useAppSelector(s => s.eventItemMenu.isPreflightOpen);
-    const preflight = useSendPreflight();
-
-    const comment = useAppSelector(
-        s => s.eventReport.report[EV_REPORT_PROP.COMMENT],
-    );
-    const planName = useAppSelector(s => s.eventPlan[EV_PLAN_PROP.NAME]);
-    const planType = useAppSelector(s => s.eventPlan[EV_PLAN_PROP.TYPE]);
-    const planDeadline = useAppSelector(s => s.eventPlan[EV_PLAN_PROP.DATE]);
-    const daySchedule = useAppSelector(s => s.planSchedule.items);
-    const postFailDate = useAppSelector(s => s.eventPostFail.postFailDate);
     const inProgress = useAppSelector(s => s.preloader.inProgress);
-    const leadIds = useRequestLeadIds();
-    // Продажа: атрибуция «участвовал в продаже» вешается на сделку дела.
-    const saleDealId = useAppSelector(s =>
-        s.eventReport.report[EV_REPORT_PROP.WORK_STATUS].current.code ===
-        'success'
-            ? Number(s.app.bitrix.deal?.ID ?? 0) || null
-            : null,
-    );
+    const preflight = useSendPreflight();
+    const sections = groupPreflightItems(preflight.items);
 
     const close = () =>
         dispatch(eventItemActions.setPreflightOpen({ isOpen: false }));
-
-    const renderItem = (item: PreflightItem) => {
-        switch (item.kind) {
-            case 'planType':
-                return (
-                    <PlanTypeRadio
-                        items={planType.items}
-                        value={
-                            planType.current
-                                ? String(planType.current.id)
-                                : undefined
-                        }
-                        onChange={value =>
-                            dispatch(
-                                eventPlanActions.setPlanProp({
-                                    name: EV_PLAN_PROP.TYPE,
-                                    value,
-                                }),
-                            )
-                        }
-                    />
-                );
-            case 'planName':
-                return (
-                    <Input
-                        value={planName}
-                        placeholder="О чём договорились"
-                        maxLength={PLAN_NAME_MAX_LENGTH}
-                        onChange={e =>
-                            dispatch(
-                                eventPlanActions.setPlanProp({
-                                    name: EV_PLAN_PROP.NAME,
-                                    value: e.target.value,
-                                }),
-                            )
-                        }
-                    />
-                );
-            case 'comment':
-                return (
-                    <Textarea
-                        value={comment}
-                        rows={4}
-                        placeholder="Как прошёл разговор?"
-                        maxLength={COMMENT_MAX_LENGTH}
-                        onChange={e =>
-                            dispatch(setAndSaveComment(e.target.value))
-                        }
-                    />
-                );
-            case 'planDeadline':
-                // Тот же контрол, что в колонке плана: значение общее.
-                return (
-                    <DateTimePicker
-                        value={planDeadline ?? ''}
-                        onChange={value => {
-                            dispatch(
-                                eventPlanActions.setPlanProp({
-                                    name: EV_PLAN_PROP.DATE,
-                                    value,
-                                }),
-                            );
-                            dispatch(changeWorkStatusFromDeadline());
-                        }}
-                        existingEvents={daySchedule}
-                        onDateCommit={date =>
-                            dispatch(fetchPlanDaySchedule(date))
-                        }
-                    />
-                );
-            case 'postFailDate':
-                return (
-                    <Input
-                        type="date"
-                        value={postFailDate}
-                        onChange={e => {
-                            dispatch(
-                                eventPostFailActions.setPostFailDate({
-                                    date: e.target.value,
-                                }),
-                            );
-                            dispatch(
-                                eventPostFailActions.setIsChanged({
-                                    status: true,
-                                }),
-                            );
-                        }}
-                    />
-                );
-            case 'notCaType':
-                return <LeadRequestNotCaSelect />;
-            case 'planChecklist':
-                // Родные контролы: те же карточки, что в колонках — и плана,
-                // и отчёта. Отправку блокируют ОБЕ колонки, а здесь рисовалась
-                // одна: пока все вопросы отчёта были необязательны, это не
-                // стреляло, но портальная анкета вправе сделать обязательным
-                // и вопрос отчёта — и окно требовало бы заполнить то, чего в
-                // нём нет. Карточка без активных вопросов не рисуется сама.
-                return (
-                    <>
-                        <ChecklistInlineCard />
-                        <ChecklistInlineCard place="report" />
-                    </>
-                );
-            case 'presentationReport':
-                // Те же контролы, что в форме на месте комментария, — только
-                // обязательные пункты; значения общие.
-                return <PresentationReport onlyRequired />;
-            case 'leadMarks':
-                return (
-                    <LeadMarksList leadIds={leadIds} saleDealId={saleDealId} />
-                );
-            case 'companyColor':
-                // В окне места хватает: шкала во всю ширину и подпись
-                // «Сейчас: X → Y» — видно и что стоит, и что даст клик.
-                return <ProspectScale block />;
-            case 'blocked':
-                return null;
-        }
-    };
 
     return (
         <GlassDialog
@@ -208,9 +58,9 @@ export const SendPreflightDialog: FC = () => {
             }}
             size="sm"
             intensity="soft"
-            cardClassName="gap-4"
+            cardClassName={CARD_CLASS}
         >
-            <DialogHeader>
+            <DialogHeader className="shrink-0">
                 <DialogTitle>
                     {preflight.isReady
                         ? 'Всё заполнено'
@@ -223,50 +73,28 @@ export const SendPreflightDialog: FC = () => {
                 </DialogDescription>
             </DialogHeader>
 
-            {preflight.items.map(item => {
-                const isDone = preflight.doneKinds.has(item.kind);
-                return (
-                    <div key={item.kind} className="space-y-1.5">
-                        <Label>
-                            {item.label}
-                            {isDone ? (
-                                <Check
-                                    aria-label="заполнено"
-                                    className="ml-1 inline size-3.5 text-success"
-                                />
-                            ) : (
-                                <span
-                                    aria-hidden
-                                    className="ml-0.5 text-destructive"
-                                >
-                                    •
-                                </span>
-                            )}
-                        </Label>
-                        {/*
-                            Подсказка НЕ размонтируется при закрытии пункта —
-                            только гаснет. Окно центрировано трансформом, и
-                            исчезнувшая строка меняла его высоту прямо под
-                            курсором: клик по «Изменить цвет» дёргал окно в
-                            момент нажатия.
-                        */}
-                        {item.hint && (
-                            <p
-                                className={
-                                    isDone
-                                        ? 'text-xs text-muted-foreground/50'
-                                        : 'text-xs text-muted-foreground'
-                                }
-                            >
-                                {item.hint}
-                            </p>
-                        )}
-                        {renderItem(item)}
-                    </div>
-                );
-            })}
+            <div className="-mx-6 min-h-0 flex-1 space-y-5 overflow-x-hidden overflow-y-auto px-6">
+                {sections.map(section => (
+                    <section
+                        key={section.id}
+                        aria-label={section.title}
+                        className="space-y-3"
+                    >
+                        <h3 className="border-b pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                            {section.title}
+                        </h3>
+                        {section.items.map(item => (
+                            <PreflightItemRow
+                                key={item.kind}
+                                item={item}
+                                isDone={preflight.doneKinds.has(item.kind)}
+                            />
+                        ))}
+                    </section>
+                ))}
+            </div>
 
-            <div className="mt-2 flex justify-end gap-2">
+            <div className="flex shrink-0 flex-wrap justify-end gap-2">
                 <Button variant="outline" onClick={close} disabled={inProgress}>
                     Вернуться к форме
                 </Button>

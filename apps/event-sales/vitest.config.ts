@@ -8,6 +8,10 @@ export default defineConfig({
             '@': path.resolve(__dirname, '.'),
         },
     },
+    // Компоненты пишутся без `import React` (новый JSX-рантайм, как у Next):
+    // тесты разметки рендерят их в строку, и классический рантайм esbuild
+    // падал бы на «React is not defined».
+    esbuild: { jsx: 'automatic' },
     test: {
         environment: 'node',
         // `app/**` — серверная часть (реестр метрик, route-хелперы): она

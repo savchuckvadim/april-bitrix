@@ -1,9 +1,4 @@
 import {
-    composeSurveyBlockValue,
-    EMPTY_SURVEY_BLOCK,
-    type SurveyBlockDraft,
-} from '../lib/check-presentation.blocks';
-import {
     composeDesireValue,
     desireDraftFromValue,
     type DesireDraft,
@@ -28,17 +23,11 @@ export const initialState = {
         /** снимок ответов, записанный в карточку и уходящий в payload */
         committed: {} as Record<string, CheckPresentationValue>,
         /**
-         * Черновики блоков с подвопросами (02.09): собственный текст,
-         * ответы по подвопросам, развёрнут ли блок. Значение поля CRM из
-         * черновика собирается в `answers` при каждой правке — всё, что
-         * читает ответы (persist, payload, сводка), видит одну строку.
-         */
-        blocks: {} as Record<string, SurveyBlockDraft>,
-        /**
          * Черновики пункта «Желание» (выбор и причина как набрана). Значение
-         * поля собирается в `answers` так же, как у блоков: причина в
-         * черновике хранится сырой, иначе сборка съедала бы пробел в конце
-         * набираемого слова.
+         * поля собирается из черновика в `answers`: причина в черновике
+         * хранится сырой, иначе сборка съедала бы пробел в конце набираемого
+         * слова. Текстовые пункты черновика не имеют (03.12.2026): поле у
+         * пункта одно, и в `answers` лежит ровно набранное.
          */
         desire: {} as Record<string, DesireDraft>,
     },
@@ -85,7 +74,6 @@ export type AfterPresentationState = typeof initialState;
 export const clearSession = (state: AfterPresentationState): void => {
     state.checkPresentation.answers = {};
     state.checkPresentation.committed = {};
-    state.checkPresentation.blocks = {};
     state.checkPresentation.desire = {};
     state.isConfirmed = false;
     state.isSaving = false;
@@ -99,20 +87,6 @@ export const clearSession = (state: AfterPresentationState): void => {
 export const touch = (state: AfterPresentationState): void => {
     state.isConfirmed = false;
     state.persistError = null;
-};
-
-/** Пересобрать значение блока после правки черновика. */
-export const recomposeBlock = (
-    state: AfterPresentationState,
-    id: string,
-): void => {
-    const item = state.checkPresentation.items.find(entry => entry.id === id);
-    const draft = state.checkPresentation.blocks[id] ?? EMPTY_SURVEY_BLOCK;
-    state.checkPresentation.answers[id] = composeSurveyBlockValue(
-        item?.questions ?? [],
-        draft,
-    );
-    touch(state);
 };
 
 /**

@@ -1,5 +1,6 @@
 import type { BXUser } from '@workspace/bx';
 import type { ClientContext } from '@/modules/app/lib/utills/app-state-util';
+import type { SectionStatus } from '@/modules/shared/SectionState';
 import type { WorkStatusCode } from '@/modules/entities/EventReport/type/event-report-type';
 import {
     type ActingManagerPayload,
@@ -121,9 +122,24 @@ export interface QuickOutcomeButtonState {
 }
 
 /**
+ * Могут ли у клиента быть открытые дела. Пока список грузится или не
+ * загрузился, дела могут быть — уверенно «дел нет» только у загруженного
+ * пустого списка.
+ */
+export const mayHaveOpenEvents = (input: {
+    status: SectionStatus;
+    count: number;
+}): boolean => input.status !== 'ready' || input.count > 0;
+
+/**
  * Какие кнопки показать.
  *
  *  - на экране дела кнопок нет: там открыта форма, и итог ставится в ней;
+ *  - есть открытые дела (или список ещё не загружен) — кнопок нет: итог
+ *    ставится отчётом по делу. Только там отмечают, состоялось ли событие,
+ *    и заполняют анкету презентации и чек-листы события; итог кнопкой мимо
+ *    дел терял факт «презентация проведена» и оставлял презентации висеть
+ *    (владелец, 03.12.2026);
  *  - «Продажа» — только при компании: в сделке без компании она видна, но
  *    серая с подсказкой «Добавьте компанию в сделку»; по лиду её нет; у ТМЦ
  *    статуса «Продажа» нет вовсе;
@@ -133,8 +149,11 @@ export const getQuickOutcomeButtons = (input: {
     isItemScreen: boolean;
     context: ClientContext;
     isTmc: boolean;
+    /** Результат mayHaveOpenEvents по списку дел клиента. */
+    mayHaveOpenEvents: boolean;
 }): QuickOutcomeButtonState[] => {
     if (input.isItemScreen || input.context === 'unknown') return [];
+    if (input.mayHaveOpenEvents) return [];
     const fail: QuickOutcomeButtonState = { kind: QUICK_OUTCOME.fail };
     if (input.isTmc) return [fail];
     if (input.context === 'company') {

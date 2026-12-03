@@ -4,6 +4,7 @@ import { useMemo, type ReactNode } from 'react';
 import type { CallPageDto } from '@/modules/entities/call-page';
 import { resolveCallView } from '@/modules/entities/call-view';
 import { scoreStripCells } from '../lib/call-page-cards';
+import { goalLayoutOf } from '../lib/call-goal-layout';
 import { shapeCallPage } from '../lib/call-page-shape';
 import { useCallPageSelection } from '../model/use-call-page-selection';
 import { CallFactsCard } from './CallFactsCard';
@@ -14,6 +15,7 @@ import { CallScoreStrip } from './CallScoreStrip';
 import { CallSectionsCard } from './CallSectionsCard';
 import { CallSummaryCard } from './CallSummaryCard';
 import { CallTranscriptCard } from './CallTranscriptCard';
+import { CallGoalColumn } from './goal/CallGoalColumn';
 
 interface CallPageViewProps {
     data: CallPageDto;
@@ -35,8 +37,9 @@ interface CallPageViewProps {
  *
  * Вид разбора портала (`data.view`) скрывает оценки, общий разбор,
  * рекомендации и числа сводки методики: скрытое не рисуется, опустевшие
- * карточки тоже. Раскладка «от цели» пока рисуется как полная — значение
- * только переносится в разметку (`data-call-view-mode`).
+ * карточки тоже. Раскладка «от цели» (`mode: goal`) рисует левую колонку
+ * по-своему — цель, бейджи, пункты по группам (CallGoalColumn), — когда в
+ * ответе есть блок цели или группы пунктов; иначе страница как полная.
  */
 export const CallPageView = ({
     data,
@@ -47,6 +50,10 @@ export const CallPageView = ({
 }: CallPageViewProps) => {
     const view = useMemo(() => resolveCallView(data.view), [data.view]);
     const page = useMemo(() => shapeCallPage(data, view), [data, view]);
+    const goalLayout = useMemo(
+        () => goalLayoutOf(view, page.methodology),
+        [view, page.methodology],
+    );
     const state = useCallPageSelection(page);
 
     return (
@@ -61,23 +68,34 @@ export const CallPageView = ({
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,36rem)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,42rem)]">
                 <div className="space-y-4">
                     {leftTop}
-                    <CallSummaryCard data={page} hideScores={view.hideScores} />
-                    <CallFactsCard
-                        facts={page.facts}
-                        onOpenHighlight={state.openHighlightById}
-                    />
-                    <CallObjectionsCard
-                        objections={page.objections}
-                        onOpenHighlight={state.openHighlightById}
-                    />
-                    <CallSectionsCard
-                        sections={page.sections}
-                        onOpenHighlight={state.openHighlightById}
-                    />
-                    <CallMethodologyCard
-                        methodology={page.methodology}
-                        onOpenHighlight={state.openHighlightById}
-                    />
+                    {goalLayout ? (
+                        <CallGoalColumn
+                            layout={goalLayout}
+                            page={page}
+                            hideScores={view.hideScores}
+                            onOpenHighlight={state.openHighlightById}
+                        />
+                    ) : (
+                        <>
+                            <CallSummaryCard data={page} hideScores={view.hideScores} />
+                            <CallFactsCard
+                                facts={page.facts}
+                                onOpenHighlight={state.openHighlightById}
+                            />
+                            <CallObjectionsCard
+                                objections={page.objections}
+                                onOpenHighlight={state.openHighlightById}
+                            />
+                            <CallSectionsCard
+                                sections={page.sections}
+                                onOpenHighlight={state.openHighlightById}
+                            />
+                            <CallMethodologyCard
+                                methodology={page.methodology}
+                                onOpenHighlight={state.openHighlightById}
+                            />
+                        </>
+                    )}
                 </div>
                 <aside className="lg:sticky lg:top-4 lg:self-start">
                     <CallTranscriptCard

@@ -8,23 +8,17 @@
 import type { StatusTone } from '@workspace/april-ui/tones';
 import {
     CALL_PAGE_BADGE_TONE,
-    CALL_PAGE_CHECKPOINT_TONES,
     formatScore,
+    isCallPageCheckpointTone,
     scoreCells,
     type CallPageCheckpointDto,
-    type CallPageCheckpointTone,
     type CallPageDto,
     type CallPageMethodologyDto,
     type CallPageScoreCell,
 } from '@/modules/entities/call-page';
 import type { CallView } from '@/modules/entities/call-view';
 import { CALL_PAGE_CARDS_TEXT as T } from './call-page-cards.texts';
-
-const isNumber = (value: unknown): value is number =>
-    typeof value === 'number' && Number.isFinite(value);
-
-const textOrNull = (value: string | null | undefined): string | null =>
-    typeof value === 'string' && value.trim() !== '' ? value : null;
+import { isNumber, textOrNull } from './call-page-values';
 
 /**
  * Сводка оценок разделов под шапкой. Оценки скрыты — сводки нет; иначе —
@@ -109,10 +103,6 @@ const STATUS_TITLE: Readonly<Record<string, string>> = T.checkpointStatus;
 const own = <V>(map: Readonly<Record<string, V>>, key: string): V | null =>
     Object.hasOwn(map, key) ? (map[key] ?? null) : null;
 
-const isCheckpointTone = (value: unknown): value is CallPageCheckpointTone =>
-    typeof value === 'string' &&
-    (CALL_PAGE_CHECKPOINT_TONES as readonly string[]).includes(value);
-
 /** Статус «к этому звонку не относится» — бейдж приглушён. */
 const NOT_APPLICABLE = 'not_applicable';
 
@@ -126,7 +116,7 @@ function checkpointTone(
     checkpoint: Pick<CallPageCheckpointDto, 'status' | 'tone'>,
 ): StatusTone {
     const byStatus = own(STATUS_TONE, checkpoint.status) ?? 'neutral';
-    if (!isCheckpointTone(checkpoint.tone)) return byStatus;
+    if (!isCallPageCheckpointTone(checkpoint.tone)) return byStatus;
     if (checkpoint.tone !== 'neutral') return CALL_PAGE_BADGE_TONE[checkpoint.tone];
     return checkpoint.status === NOT_APPLICABLE ? byStatus : CALL_PAGE_BADGE_TONE.neutral;
 }

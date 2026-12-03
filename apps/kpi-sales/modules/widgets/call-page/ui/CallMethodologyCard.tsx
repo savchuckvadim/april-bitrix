@@ -3,11 +3,18 @@
 import { SectionCard } from '@workspace/april-ui/surfaces';
 import type { CallPageMethodologyDto } from '@/modules/entities/call-page';
 import { hasMethodologyContent, methodologySummary } from '../lib/call-page-cards';
+import { methodologyGroups } from '../lib/call-methodology-groups';
 import { CallCheckpointRow } from './CallCheckpointRow';
+import { CallMethodologyGroups } from './goal/CallMethodologyGroups';
 
 interface CallMethodologyCardProps {
     methodology: CallPageMethodologyDto | null;
     onOpenHighlight: (id: string | null) => void;
+    /**
+     * Раскладка «от цели»: пункты по группам методики, свёрнутыми. Групп в
+     * ответе нет — список, как раньше.
+     */
+    grouped?: boolean;
 }
 
 /**
@@ -18,8 +25,10 @@ interface CallMethodologyCardProps {
 export const CallMethodologyCard = ({
     methodology,
     onOpenHighlight,
+    grouped = false,
 }: CallMethodologyCardProps) => {
     if (methodology === null || !hasMethodologyContent(methodology)) return null;
+    const groups = grouped ? methodologyGroups(methodology) : null;
     return (
         <SectionCard
             title={methodology.title}
@@ -31,16 +40,23 @@ export const CallMethodologyCard = ({
                         {methodology.spiralsNote}
                     </p>
                 )}
-                {methodology.checkpoints.length > 0 && (
-                    <ul className="space-y-2">
-                        {methodology.checkpoints.map((checkpoint, position) => (
-                            <CallCheckpointRow
-                                key={`${position}-${checkpoint.title}`}
-                                checkpoint={checkpoint}
-                                onOpenHighlight={onOpenHighlight}
-                            />
-                        ))}
-                    </ul>
+                {groups !== null && groups.length > 0 ? (
+                    <CallMethodologyGroups
+                        groups={groups}
+                        onOpenHighlight={onOpenHighlight}
+                    />
+                ) : (
+                    methodology.checkpoints.length > 0 && (
+                        <ul className="space-y-2">
+                            {methodology.checkpoints.map((checkpoint, position) => (
+                                <CallCheckpointRow
+                                    key={`${position}-${checkpoint.title}`}
+                                    checkpoint={checkpoint}
+                                    onOpenHighlight={onOpenHighlight}
+                                />
+                            ))}
+                        </ul>
+                    )
                 )}
             </div>
         </SectionCard>

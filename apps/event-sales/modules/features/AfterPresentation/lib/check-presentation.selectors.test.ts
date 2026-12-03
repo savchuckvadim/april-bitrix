@@ -4,6 +4,7 @@ import { PresentationProp } from '@/modules/entities/EventPresentation/model/Pre
 import { EventItemResultType } from '@/modules/widgets/EventItem/model/EventItemSlice';
 import { checkPresentationData } from '../data/check-presentation';
 import type { CheckPresentationValue } from '../type/check-presentation-type';
+import type { DesireDraft } from './check-presentation.desire';
 import {
     selectPresentationReportFieldCodes,
     selectPresentationReportMissingIds,
@@ -11,6 +12,7 @@ import {
 
 const makeState = (over?: {
     answers?: Record<string, CheckPresentationValue>;
+    desire?: Record<string, DesireDraft>;
     presentationDone?: boolean;
     withCheckPresentation?: boolean;
 }): RootState =>
@@ -25,6 +27,7 @@ const makeState = (over?: {
             checkPresentation: {
                 items: checkPresentationData,
                 answers: over?.answers ?? {},
+                desire: over?.desire ?? {},
             },
         },
         eventPresentation: {
@@ -51,6 +54,20 @@ describe('selectPresentationReportMissingIds', () => {
                 makeState({ presentationDone: false }),
             ),
         ).toEqual([]);
+    });
+
+    it('«Желание»: «Хочу» в причине без выбора не закрывает пункт', () => {
+        const state = makeState({
+            answers: { op_xvost_desire: 'Хочу' },
+            desire: { op_xvost_desire: { choice: null, reason: 'Хочу' } },
+        });
+
+        expect(selectPresentationReportMissingIds(state)).toContain(
+            'op_xvost_desire',
+        );
+        expect(selectPresentationReportFieldCodes(state).answered).not.toContain(
+            'op_xvost_desire',
+        );
     });
 });
 

@@ -24,6 +24,11 @@ export interface WatchFlowOperationOptions {
     tasksStale: boolean;
     /** Что сделать после успеха — например, почистить форму отчёта. */
     onDone?: () => void;
+    /**
+     * Финиш ушёл в ошибку: бэк сообщил о провале или поллинг не дождался
+     * исхода. Отправка «Повторить» идёт с теми же данными формы.
+     */
+    onFailed?: () => void;
 }
 
 /**
@@ -35,7 +40,13 @@ export interface WatchFlowOperationOptions {
  * пережить перезагрузку: список при следующем открытии покажет факт.
  */
 export const watchFlowOperation =
-    ({ operationId, domain, tasksStale, onDone }: WatchFlowOperationOptions) =>
+    ({
+        operationId,
+        domain,
+        tasksStale,
+        onDone,
+        onFailed,
+    }: WatchFlowOperationOptions) =>
     async (dispatch: AppDispatch, getState: AppGetState) => {
         const startedAt = Date.now();
         const deadline = startedAt + FLOW_POLL_TIMEOUT_MS;
@@ -83,6 +94,7 @@ export const watchFlowOperation =
                         operation.error || 'бэкенд сообщил об ошибке flow',
                     ),
                 );
+                onFailed?.();
                 return;
             }
 
@@ -95,4 +107,5 @@ export const watchFlowOperation =
         dispatch(
             flowStatusActions.setError({ message: FLOW_POLL_TIMEOUT_MESSAGE }),
         );
+        onFailed?.();
     };

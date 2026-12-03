@@ -120,7 +120,9 @@ const makeStore = () => {
             isPresentationDone: true,
             isUnplannedPresentation: false,
         },
-        eventItemMenu: { type: 'result' },
+        eventItemMenu: { type: 'result', isActive: true },
+        eventTask: { current: null },
+        eventLead: { lead: null },
         relatedCrm: { details: null },
         headMode: {
             status: 'ready',

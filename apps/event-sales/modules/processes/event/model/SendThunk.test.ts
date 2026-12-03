@@ -21,6 +21,7 @@ import {
     mountKvWindow,
 } from '@/modules/processes/event-outbox/lib/outbox-test-kit';
 import { resetOutboxPersistRequestForTests } from '@/modules/processes/event-outbox/model/OutboxThunk';
+import { afterPresentationActions } from '@/modules/features/AfterPresentation/model/AfterPresentationSlice';
 import { flowStatusActions } from './FlowStatusSlice';
 import { eventActions } from './EventSlice';
 import { sendEvent, retrySendEvent } from './SendThunk';
@@ -374,18 +375,58 @@ describe('sendEvent: черновик комментария', () => {
 
     /*
      * Два «новых» события подряд у одного клиента: ключ события тот же, и
-     * без отвязки ответы отправленного отчёта о презентации открылись бы в
+     * без пометки ответы отправленного отчёта о презентации открылись бы в
      * форме следующего (очистка cleanEvent ждёт done и бывает пропущена).
      */
-    it('accepted: ответы отчёта о презентации отвязаны от события', async () => {
+    it('accepted: отчёт о презентации помечен отправленным этой операцией', async () => {
         sendFlowMock.mockResolvedValue({ operationId: 'x', status: 'queued' });
 
         const { dispatch, actions } = makeHarness();
 
         await dispatch(sendEvent());
 
-        expect(actions.map(action => action.type)).toContain(
-            'afterPresentation/detachFromEvent',
+        const watch = watchMock.mock.calls[0]![0] as { operationId: string };
+        expect(actions).toContainEqual(
+            afterPresentationActions.markSent({
+                operationId: watch.operationId,
+            }),
+        );
+    });
+
+    it('операция упала после приёма — пометка снимается той же операцией', async () => {
+        sendFlowMock.mockResolvedValue({ operationId: 'x', status: 'queued' });
+
+        const { dispatch, actions } = makeHarness();
+
+        await dispatch(sendEvent());
+
+        const watch = watchMock.mock.calls[0]![0] as {
+            operationId: string;
+            onFailed: () => void;
+        };
+        watch.onFailed();
+
+        expect(actions).toContainEqual(
+            afterPresentationActions.markUnsent({
+                operationId: watch.operationId,
+            }),
+        );
+    });
+
+    it('4xx: отчёт о презентации отправленным не помечается', async () => {
+        sendFlowMock.mockRejectedValue(
+            Object.assign(new Error('Bad Request'), {
+                isAxiosError: true,
+                response: { status: 422 },
+            }),
+        );
+
+        const { dispatch, actions } = makeHarness();
+
+        await dispatch(sendEvent());
+
+        expect(actions.map(action => action.type)).not.toContain(
+            afterPresentationActions.markSent.type,
         );
     });
 

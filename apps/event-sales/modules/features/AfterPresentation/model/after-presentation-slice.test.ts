@@ -325,9 +325,12 @@ describe('afterPresentation: два «новых» события подряд �
                 value: 'Проф',
             }),
         );
-        // Отчёт ушёл (sendEvent: accepted / в очереди) — ответы отвязаны.
-        state = run(state, afterPresentationActions.detachFromEvent());
-        // Отвязка экран не трогает: отправленное видно до ухода с формы.
+        // Отчёт ушёл (sendEvent: accepted / в очереди) — помечен отправленным.
+        state = run(
+            state,
+            afterPresentationActions.markSent({ operationId: 'op-1' }),
+        );
+        // Пометка экран не трогает: отправленное видно до ухода с формы.
         expect(state.checkPresentation.answers).toEqual({
             op_xvost_offered: 'Проф',
         });

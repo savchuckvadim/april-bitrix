@@ -120,6 +120,7 @@ export const SurveyBlockField: FC<SurveyBlockFieldProps> = ({
                     rows={collapsedRows(questions)}
                     value={block.text}
                     placeholder={item.placeholder}
+                    aria-label={item.title}
                     aria-invalid={isMissing}
                     onChange={e => onText(e.target.value)}
                 />

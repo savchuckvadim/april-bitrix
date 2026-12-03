@@ -3,7 +3,16 @@ import {
     CheckPresentationItem,
     CheckPresentationValue,
 } from '../type/check-presentation-type';
-import { isDesireAnswered } from './check-presentation.desire';
+import {
+    desireDraftFromValue,
+    isDesireAnswered,
+    type DesireDraft,
+} from './check-presentation.desire';
+
+/** Черновики пункта «Желание» по id пункта (`checkPresentation.desire`). */
+export type DesireDrafts = Readonly<Record<string, DesireDraft>>;
+
+const NO_DRAFTS: DesireDrafts = {};
 
 /**
  * Заполнен ли ответ по пункту (с учётом типа).
@@ -13,15 +22,17 @@ import { isDesireAnswered } from './check-presentation.desire';
  * написал хоть что-то в строке Вопроса или ответил хоть на один
  * подвопрос — это и есть обязательность родителя (02.09).
  *
- * «Желание» заполнено, когда сделан выбор «Хочу / Не хочу»: текст без
- * выбора (старый ответ «Хвоста») ответом на пункт не считается.
+ * «Желание» заполнено, когда сделан выбор «Хочу / Не хочу» — по черновику
+ * формы, а без него по разобранному значению: текст без выбора (старый
+ * ответ «Хвоста», набранная причина) ответом на пункт не считается.
  */
 export const isAnswerFilled = (
     item: CheckPresentationItem,
     value: CheckPresentationValue | undefined,
+    desire?: DesireDraft,
 ): boolean => {
     if (item.type === CheckPresentationFieldType.DESIRE) {
-        return isDesireAnswered(value);
+        return isDesireAnswered(desire ?? desireDraftFromValue(value));
     }
     return typeof value === 'string' && value.trim().length > 0;
 };
@@ -30,9 +41,12 @@ export const isAnswerFilled = (
 export const getMissingRequiredIds = (
     items: CheckPresentationItem[],
     answers: Record<string, CheckPresentationValue>,
+    desire: DesireDrafts = NO_DRAFTS,
 ): string[] =>
     items
         .filter(
-            item => item.required && !isAnswerFilled(item, answers[item.id]),
+            item =>
+                item.required &&
+                !isAnswerFilled(item, answers[item.id], desire[item.id]),
         )
         .map(item => item.id);

@@ -52,10 +52,17 @@ export const composeDesireValue = (draft: DesireDraft): string =>
         ? buildDesireAnswer(draft.choice, draft.reason)
         : draft.reason.trim();
 
-/** Пункт заполнен, когда выбор сделан: причина к нему необязательна. */
-export const isDesireAnswered = (
-    value: CheckPresentationValue | undefined,
-): boolean => typeof value === 'string' && parseDesireAnswer(value) !== null;
+/**
+ * Пункт заполнен, когда выбор сделан: причина к нему необязательна.
+ *
+ * Судим по черновику, а не по собранному значению: причина без выбора
+ * идёт в значение как есть, и набранное в причину ровно «Хочу» разбор
+ * значения принял бы за сделанный выбор. Черновика нет (ответ пришёл
+ * мимо формы — синхронизацией ручной правки поля) — его даёт разбор
+ * значения (`desireDraftFromValue`).
+ */
+export const isDesireAnswered = (draft: DesireDraft): boolean =>
+    draft.choice !== null;
 
 /** Подпись поля причины: «Что понравилось» / «Чего не хватило». */
 export const desireReasonLabel = (

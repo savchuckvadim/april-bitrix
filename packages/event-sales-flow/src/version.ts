@@ -21,8 +21,9 @@ export interface FlowPartialSyncFile {
     readonly path: string;
     /**
      * `null` — файл (каталог) снят целиком и совпадает с донором с точностью
-     * до импортов. Строка — снята только эта часть, остальное в файле
-     * осталось от прошлых синков и с бэком может расходиться.
+     * до импортов. Строка — что именно снято и чем отличается от донора:
+     * часть файла (остальное осталось от прошлых синков и с бэком может
+     * расходиться) или весь файл, но с перечисленной адаптацией.
      */
     readonly part: string | null;
 }
@@ -45,8 +46,45 @@ export const FLOW_PARTIAL_SYNCS: readonly FlowPartialSync[] = [
         commit: '7bde2cda97a25a4c1270f020b19b97ab0267fdf4',
         scope: 'Отчёт о презентации из восьми пунктов (опросник после презентации)',
         files: [
-            { path: 'src/shared/presentation-survey/', part: null },
+            {
+                path: 'src/shared/presentation-survey/',
+                part:
+                    'целиком; код — с точностью до импортов (порт портала ' +
+                    'FlowPortalSource вместо PortalModel, коды реестра из типов ' +
+                    'пакета); спеки __tests__ — с адаптацией под vitest: jest → vi, ' +
+                    '«!» у элементов массива, переносы строк форматтера, путь ' +
+                    'импорта PRESENTATION_SURVEY_FIELD_CODES',
+            },
             { path: 'src/services/entity/event-report-contact-post.ts', part: null },
+            { path: 'src/__tests__/event-report-contact-post.spec.ts', part: null },
+            {
+                path: 'src/__tests__/event-report-presentation-report.spec.ts',
+                part: 'целиком; Logger → AppLogger пакета, jest → vi',
+            },
+            {
+                path: 'src/__tests__/event-report-survey-golden.spec.ts',
+                part:
+                    'целиком; пути импорта, заглушка батча — flush() порта ' +
+                    'пакета вместо api.callBatchWithConcurrency',
+            },
+            {
+                path: 'src/__tests__/event-report-contact-fields.spec.ts',
+                part: 'только кейс «новые пункты отчёта: на контакте пишется только заведённое поле»',
+            },
+            {
+                path: 'src/__tests__/event-report-lead-request-sync.spec.ts',
+                part:
+                    'только кейс «новые пункты отчёта о презентации доезжают ' +
+                    'на связанный лид» (заглушка батча — flush() порта пакета)',
+            },
+            {
+                path: 'src/__tests__/side-flow-job.spec.ts',
+                part: 'только ожидание PRES_5K_SUMMARY: сводку «Пять К» собирает поток',
+            },
+            {
+                path: 'src/zpr-flow/__tests__/zpr-survey-snapshot.spec.ts',
+                part: 'только кейс «восемь пунктов без сводок — ЗПР получает собранные потоком сводки»',
+            },
             {
                 path: 'src/types/pbx-sales-event-field.type.ts',
                 part: 'два поля реестра: op_pres_interlocutor_post, op_pres_company_plan',

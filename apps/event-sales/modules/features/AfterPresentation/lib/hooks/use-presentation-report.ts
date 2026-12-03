@@ -90,7 +90,7 @@ export const usePresentationReport = (
         desireOf: id => desire[id] ?? desireDraftFromValue(answers[id]),
         missingIds:
             showMissing || onlyRequired
-                ? getMissingRequiredIds(visible, answers)
+                ? getMissingRequiredIds(visible, answers, desire)
                 : [],
         isSaving,
         persistError,

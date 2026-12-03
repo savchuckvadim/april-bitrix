@@ -34,9 +34,15 @@ import { translateSurveyCodes } from './check-presentation.persist';
  *   блок того же пункта заменяется, остальные остаются, новые
  *   дописываются. Сводка не становится КОРОЧЕ той, что уже на карточке.
  *
- * Своё у фрейма одно: строк лида и сделки нет (встройка из карточки
- * компании), и сводки компании нет — сводку фрейм не собирает вовсе, не
+ * Лид — тот же, что читает бэк: лид встройки, а во встройке из сделки или
+ * компании (там его нет) — лид задачи, тот, что уходит в payload как
+ * `dto.lead`.
+ *
+ * Своё у фрейма одно: встройка из карточки компании (ни лида, ни сделки
+ * встройки) и сводки компании нет — сводку фрейм не собирает вовсе, не
  * пишет и не шлёт: её соберёт сервер, у которого есть основная сделка.
+ * Лид задачи это решение не меняет — без основной сделки фрейм видит
+ * меньше сервера, и его сводка могла бы оказаться короче серверной.
  */
 
 const FIVE_K_CODES: ReadonlySet<string> = new Set(
@@ -111,7 +117,7 @@ export const selectPresentationReportSummaries = (
 ): PresentationReportSummaries => {
     const { lead, deal, company } = state.app.bitrix;
     const stored = readStoredPresentationSurvey(surveyFieldReader(state), {
-        lead,
+        lead: lead ?? state.eventLead.lead,
         baseDeal: deal,
         company,
     });

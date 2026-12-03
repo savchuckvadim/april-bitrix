@@ -84,6 +84,8 @@ const makeState = (over?: {
     presentationDone?: boolean;
     withCheckPresentation?: boolean;
     lead?: Record<string, unknown> | null;
+    /** Лид задачи (`eventLead`) — во встройке из сделки или компании. */
+    taskLead?: Record<string, unknown> | null;
     deal?: Record<string, unknown> | null;
     company?: Record<string, unknown> | null;
 }): RootState =>
@@ -98,6 +100,7 @@ const makeState = (over?: {
                 company: over?.company ?? null,
             },
         },
+        eventLead: { lead: over?.taskLead ?? null },
         portal: {
             portal: {
                 lead: { bitrixfields: SURVEY_FIELDS },
@@ -298,6 +301,43 @@ describe('selectCheckPresentationSurvey', () => {
 
         expect(survey?.fiveKSummary).toBe(
             'КЛИЕНТ: С лида\nКОНКУРЕНТ: Консультант',
+        );
+    });
+
+    /*
+     * Встройка из сделки: лида встройки нет, а бэк читает лид задачи (его
+     * фронт шлёт как `dto.lead`). Фрейм обязан читать тот же лид — иначе
+     * его сводка, которая у бэка побеждает, теряла бы ответы лида.
+     */
+    it('лида встройки нет — читается лид задачи', () => {
+        const survey = selectCheckPresentationSurvey(
+            makeState({
+                committed: { ...REQUIRED_ONLY, op_5k_competitor: 'Консультант' },
+                taskLead: {
+                    ID: '77',
+                    [uf('op_5k_client')]: 'С лида задачи',
+                    [uf('op_pres_company_plan')]: 'Тендер в мае',
+                },
+            }),
+        );
+
+        expect(survey?.fiveKSummary).toBe(
+            'КЛИЕНТ: С лида задачи\nКОНКУРЕНТ: Консультант',
+        );
+        expect(survey?.xvost).toContain('ПЛАНЫ ПО КОМПАНИИ: Тендер в мае');
+    });
+
+    it('лид встройки есть — лид задачи не читается', () => {
+        const survey = selectCheckPresentationSurvey(
+            makeState({
+                committed: { ...REQUIRED_ONLY, op_5k_competitor: 'Консультант' },
+                lead: { ID: '1', [uf('op_5k_client')]: 'С лида встройки' },
+                taskLead: { ID: '77', [uf('op_5k_client')]: 'С лида задачи' },
+            }),
+        );
+
+        expect(survey?.fiveKSummary).toBe(
+            'КЛИЕНТ: С лида встройки\nКОНКУРЕНТ: Консультант',
         );
     });
 

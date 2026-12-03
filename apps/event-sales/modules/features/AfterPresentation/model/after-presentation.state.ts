@@ -68,6 +68,14 @@ export const initialState = {
      * Открыли другое — ответы прошлого в форму не переезжают.
      */
     eventKey: null as string | null,
+    /**
+     * Отчёт с этими ответами отправлен — id операции отправки. Ответы при
+     * этом остаются на экране и в стейте («Повторить» шлёт их же), но
+     * следующее открытие события начнёт с чистой формы — даже того же
+     * (новое событие того же клиента). Операция упала — признак снимается
+     * (`markUnsent`), и ответы снова ждут менеджера в том же деле.
+     */
+    sentOperationId: null as string | null,
 };
 
 export type AfterPresentationState = typeof initialState;
@@ -83,6 +91,7 @@ export const clearSession = (state: AfterPresentationState): void => {
     state.showMissing = false;
     state.persistError = null;
     state.writeRefused = false;
+    state.sentOperationId = null;
 };
 
 /** Правка ответов снимает подтверждение — см. setAnswer. */

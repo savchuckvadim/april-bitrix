@@ -7,11 +7,13 @@
  *
  * Что чистит cleanEvent, делится на две части:
  * - «форма текущего отчёта» (current задача/контакт, report/plan/presentation,
- *   черновик комментария, меню) — её и защищает это решение;
- * - «процессные флаги» отправки (afterPresentation, presentationLeadLink,
- *   taskLeadLinks, callChecklist, stagePredict) — их при пропуске cleanEvent
- *   всё равно сбросит reloadApp (каталог reload-reset), кроме ТМЦ-меню:
- *   его SendThunk гасит отдельно.
+ *   отчёт о презентации, черновик комментария, меню) — её и защищает это
+ *   решение; ответы отправленного отчёта о презентации в следующую форму
+ *   не переезжают и без cleanEvent (markSent → bindToEvent);
+ * - «процессные флаги» отправки (presentationLeadLink, taskLeadLinks,
+ *   callChecklist, stagePredict) — их при пропуске cleanEvent всё равно
+ *   сбросит reloadApp (каталог reload-reset), кроме ТМЦ-меню: его SendThunk
+ *   гасит отдельно.
  */
 export interface CleanAfterSendInput {
     /** Менеджер ещё на экране финиша (event.isFinish). */

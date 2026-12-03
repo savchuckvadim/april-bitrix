@@ -56,7 +56,6 @@ const EXPECTED_RESET_SLICES = [
     'taskLeadLinks',
     'duplicates',
     'clientWork',
-    'afterPresentation',
     'xvostFields',
     'eventContactSlice',
     'eventHistory',
@@ -124,25 +123,23 @@ describe('reset-редьюсеры reload-каталога', () => {
         );
     });
 
-    it('afterPresentation: сброс гасит и initialized (в отличие от resetForNewEvent)', () => {
-        const initializedState = afterPresentationReducer(
-            undefined,
-            afterPresentationActions.setInitialized({ items: [] }),
-        );
-        const dirty = afterPresentationReducer(
-            initializedState,
+    it('afterPresentation: прогон всех сбросов не трогает заполняемый отчёт', () => {
+        // Отчёт о презентации — часть формы, как комментарий: reload после
+        // отработавшего чужого отчёта не должен стирать ответы.
+        const filling = afterPresentationReducer(
+            afterPresentationReducer(
+                undefined,
+                afterPresentationActions.setInitialized({ items: [] }),
+            ),
             afterPresentationActions.setAnswer({ id: 'op_5k_1', value: 'да' }),
         );
 
-        const afterNewEvent = afterPresentationReducer(
-            dirty,
-            afterPresentationActions.resetForNewEvent(),
+        const after = getReloadResetActions().reduce(
+            (state, action) => afterPresentationReducer(state, action),
+            filling,
         );
-        expect(afterNewEvent.initialized).toBe(true);
 
-        expect(
-            afterPresentationReducer(dirty, afterPresentationActions.reset()),
-        ).toEqual(initialOf(afterPresentationReducer));
+        expect(after).toBe(filling);
     });
 
     it('xvostFields: сброс гасит оверрайды — свежая строка CRM главнее', () => {

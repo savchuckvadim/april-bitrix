@@ -76,6 +76,11 @@ import {
     toSendErrorMessage,
 } from '../lib/send-error-message';
 import { shouldCleanAfterSend } from '../lib/clean-after-send';
+import {
+    isPresentationReportSent,
+    isReportHandedOver,
+} from '../lib/report-handover';
+import { reportFormKey } from '../lib/report-form-key';
 
 /**
  * Отправка отчёта: каталог анкет → валидация → (запись отчёта о
@@ -136,8 +141,16 @@ export const send =
         // клиента. Портал отказал всем целям — отчёт не отправляем, под
         // формой честное сообщение; повтор «Отправить» осмыслен.
         if (selectNeedAfterPresentation(state)) {
+            const formKey = reportFormKey(state);
             const saved = await dispatch(submitCheckPresentation());
             if (!saved) return;
+            // Запись в карточку идёт секунды, а уйти с формы можно и в это
+            // время (строка дела в шапке, «назад» браузера). Отчёт, чья
+            // форма уже закрыта или сменилась, дальше НЕ идёт: payload
+            // собрался бы из чужого стейта — без задачи и без презентации.
+            // Ответы уже в карточке; вернулся к списку и снова в то же
+            // дело — они на месте, и «Отправить» пойдёт без повторной записи.
+            if (reportFormKey(getState()) !== formKey) return;
         }
 
         // Факт презентации + вопрос о связи с заявкой ещё не закрыт → модалка
@@ -296,21 +309,19 @@ export const sendEvent =
          * отчёта через reloadApp → getSavedComment. Форма не трогается:
          * «Повторить» при ошибке шлёт комментарий из стейта.
          */
-        if (
-            summary.status === 'accepted' ||
-            summary.status === 'executed-direct' ||
-            summary.status === 'direct-incomplete' ||
-            summary.persisted
-        ) {
+        if (isReportHandedOver(summary)) {
             void dispatch(clearCommentDraft());
             // Ответы анкет уехали в payload — держать их черновиком дальше
             // значит подставить их в следующий отчёт того же клиента.
             void dispatch(clearChecklistDraft());
+        }
+        if (isPresentationReportSent(summary)) {
             // То же с отчётом о презентации: следующее открытие формы —
             // даже «новое событие» того же клиента — начнётся с чистой
             // формы, а не с ответов уже отправленного отчёта (очистка
-            // cleanEvent ждёт done и бывает пропущена).
-            dispatch(afterPresentationActions.detachFromEvent());
+            // cleanEvent ждёт done и бывает пропущена). Экран не трогаем:
+            // «Повторить» шлёт те же ответы.
+            dispatch(afterPresentationActions.markSent({ operationId }));
         }
 
         if (summary.status === 'direct-incomplete') {
@@ -452,6 +463,15 @@ export const sendEvent =
                     // Раньше после КАЖДОГО отчёта слепок (сотни килобайт)
                     // заново качался с сервера — разбор нагрузки 05.10.2026.
                     dispatch(reinitApp());
+                },
+                // Принятая операция упала (или поллинг не дождался исхода):
+                // финиш предлагает «Повторить», а ответы отчёта о
+                // презентации снова принадлежат делу — менеджер, ушедший к
+                // списку и вернувшийся, не набирает их заново.
+                onFailed: () => {
+                    dispatch(
+                        afterPresentationActions.markUnsent({ operationId }),
+                    );
                 },
             }),
         );

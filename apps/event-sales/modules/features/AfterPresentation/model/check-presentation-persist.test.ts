@@ -121,6 +121,8 @@ const makeState = (over?: {
                 committed: over?.committed ?? ANSWERS,
             },
         },
+        // Лида задачи нет: лид — только встройки.
+        eventLead: { lead: null },
         relatedCrm: { details: null },
         // Обычный менеджер: режим руководителя на правило «своей сделки»
         // не влияет.

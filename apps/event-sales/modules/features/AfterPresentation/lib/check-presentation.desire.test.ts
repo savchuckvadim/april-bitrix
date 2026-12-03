@@ -31,13 +31,10 @@ describe('«Желание»: сборка значения', () => {
     });
 
     it('без выбора — причина как есть, пункт не заполнен', () => {
-        const value = composeDesireValue({
-            choice: null,
-            reason: 'Первое впечатление хорошее',
-        });
+        const draft = { choice: null, reason: 'Первое впечатление хорошее' };
 
-        expect(value).toBe('Первое впечатление хорошее');
-        expect(isDesireAnswered(value)).toBe(false);
+        expect(composeDesireValue(draft)).toBe('Первое впечатление хорошее');
+        expect(isDesireAnswered(draft)).toBe(false);
     });
 });
 
@@ -76,11 +73,33 @@ describe('«Желание»: разбор сохранённого ответа
 
 describe('«Желание»: обязательность и подписи', () => {
     it('заполнено ровно тогда, когда сделан выбор', () => {
-        expect(isDesireAnswered('Хочу')).toBe(true);
-        expect(isDesireAnswered('Не хочу — чего не хватило: цены')).toBe(true);
-        expect(isDesireAnswered('')).toBe(false);
-        expect(isDesireAnswered(undefined)).toBe(false);
-        expect(isDesireAnswered('нравится')).toBe(false);
+        expect(isDesireAnswered({ choice: 'want', reason: '' })).toBe(true);
+        expect(isDesireAnswered({ choice: 'not_want', reason: 'цены' })).toBe(
+            true,
+        );
+        expect(isDesireAnswered(EMPTY_DESIRE)).toBe(false);
+        expect(isDesireAnswered({ choice: null, reason: 'нравится' })).toBe(
+            false,
+        );
+    });
+
+    it('в причину набрали ровно «Хочу», переключатель не тронули — не заполнено', () => {
+        // Значение без выбора — причина как есть, и разбор значения узнал
+        // бы в нём выбор. Заполненность решает сделанный выбор.
+        for (const reason of ['Хочу', 'Не хочу']) {
+            const draft = { choice: null, reason };
+
+            expect(composeDesireValue(draft)).toBe(reason);
+            expect(isDesireAnswered(draft)).toBe(false);
+        }
+    });
+
+    it('ответ, пришедший мимо формы, разбирается в выбор', () => {
+        // Черновика нет (ручная правка поля): выбор берётся из значения.
+        expect(isDesireAnswered(desireDraftFromValue('Хочу'))).toBe(true);
+        expect(
+            isDesireAnswered(desireDraftFromValue('Хочу подумать до пятницы')),
+        ).toBe(false);
     });
 
     it('подпись причины зависит от выбора', () => {

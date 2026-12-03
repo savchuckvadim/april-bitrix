@@ -171,35 +171,52 @@ const afterPresentationSlice = createSlice({
          * Открыто событие (`key` — дело и клиент). Другое — ответы прошлого
          * гаснут: отправка по клиенту А могла встать на окне связи с
          * заявкой или чек-листе, менеджер ушёл к клиенту Б — его форма
-         * обязана открыться чистой. То же событие — ответы остаются.
+         * обязана открыться чистой. То же событие — ответы остаются, если
+         * отчёт с ними ещё не отправлен; отправленный в следующую форму
+         * (даже «новое событие» того же клиента — ключ тот же) не переезжает.
          */
         bindToEvent: (
             state: AfterPresentationState,
             action: PayloadAction<{ key: string }>,
         ) => {
-            if (state.eventKey === action.payload.key) return;
+            if (
+                state.eventKey === action.payload.key &&
+                state.sentOperationId === null
+            ) {
+                return;
+            }
             clearSession(state);
             state.eventKey = action.payload.key;
         },
         /**
-         * Отчёт ушёл: ответы ни к какому событию больше не привязаны, и
-         * следующее открытие (даже «новое событие» того же клиента — ключ
-         * тот же) начнёт с чистой формы. Экран сейчас не трогается.
+         * Отчёт с этими ответами отправлен (операция `operationId`). Экран
+         * не трогается: «Повторить» и «Вернуться к форме» работают с теми же
+         * ответами, чистая форма — только на следующем открытии события.
          */
-        detachFromEvent: (state: AfterPresentationState) => {
-            state.eventKey = null;
+        markSent: (
+            state: AfterPresentationState,
+            action: PayloadAction<{ operationId: string }>,
+        ) => {
+            state.sentOperationId = action.payload.operationId;
+        },
+        /**
+         * Принятая операция упала: ответы снова принадлежат делу и переживут
+         * «ушёл к списку и вернулся». Только если признак ставила ЭТА
+         * операция — отчёт, начатый или отправленный после неё, не трогаем.
+         */
+        markUnsent: (
+            state: AfterPresentationState,
+            action: PayloadAction<{ operationId: string }>,
+        ) => {
+            if (state.sentOperationId === action.payload.operationId) {
+                state.sentOperationId = null;
+            }
         },
         /** сброс перед новым событием (items/initialized сохраняем — грузятся раз на портал) */
         resetForNewEvent: (state: AfterPresentationState) => {
             clearSession(state);
             state.eventKey = null;
         },
-        /**
-         * Полный сброс (reloadApp): в отличие от resetForNewEvent гасит и
-         * initialized — initCheckPresentation на свежем setPortal перечитает
-         * состав формы, а не отсечётся флагом прошлой сессии.
-         */
-        reset: () => initialState,
     },
 });
 

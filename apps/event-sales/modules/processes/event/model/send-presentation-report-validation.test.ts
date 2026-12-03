@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UnknownAction } from '@reduxjs/toolkit';
 
 /**
- * Второе «Отправить» после отказа прямой записи идёт через НАСТОЯЩУЮ
- * проверку отправки: послабление касается только записи в карточку, а не
- * обязательных пунктов отчёта.
+ * Отправка с отчётом о презентации на настоящих проверке и шаге записи:
+ * второе «Отправить» после отказа прямой записи идёт через НАСТОЯЩУЮ
+ * проверку (послабление касается только записи в карточку), а уход с
+ * формы во время записи останавливает отправку.
  */
 
 const { dealUpdate } = vi.hoisted(() => ({ dealUpdate: vi.fn() }));
@@ -87,7 +88,7 @@ const makeStore = () => {
             date: null,
             type: { items: [], current: null },
         },
-        eventItemMenu: { type: 'result' },
+        eventItemMenu: { type: 'result', isActive: true },
         eventPresentation: {
             isPresentationDone: true,
             isUnplannedPresentation: false,
@@ -125,6 +126,7 @@ const makeStore = () => {
                 lead: { bitrixfields: [] },
             },
         },
+        eventLead: { lead: null },
         relatedCrm: { details: null },
         headMode: {
             status: 'ready',
@@ -152,7 +154,7 @@ const makeStore = () => {
         }
         return action;
     }) as AppDispatch;
-    return { dispatch, actions };
+    return { dispatch, getState, actions, base };
 };
 
 beforeEach(() => {
@@ -194,5 +196,44 @@ describe('send() после отказа записи — проверка от�
         await dispatch(send());
         expect(dealUpdate).toHaveBeenCalledTimes(2);
         expect(types()).toContain('test/leadLinkOpened');
+    });
+});
+
+/*
+ * Запись ответов в карточку идёт секунды, а строка дела в шапке и «назад»
+ * браузера в это время не заблокированы. Ушёл — отправка не должна
+ * собирать payload из уже чужого стейта (без задачи и без презентации).
+ */
+describe('send(): ушли с формы, пока ответы пишутся в карточку', () => {
+    it('форма закрылась — отчёт дальше не идёт, кнопка не зависает', async () => {
+        const { dispatch, getState, actions, base } = makeStore();
+        dealUpdate.mockReset().mockImplementation(async () => {
+            // Менеджер ушёл к списку: форма дела закрылась.
+            base.eventItemMenu.isActive = false;
+        });
+
+        await dispatch(send());
+
+        expect(dealUpdate).toHaveBeenCalledTimes(1);
+        expect(actions.map(action => action.type)).not.toContain(
+            'test/leadLinkOpened',
+        );
+        const report = getState().afterPresentation;
+        expect(report.isSaving).toBe(false);
+        // Ответы уже в карточке: вернулся в то же дело — «Отправить»
+        // продолжит без повторной записи.
+        expect(report.isConfirmed).toBe(true);
+        expect(report.checkPresentation.answers).toEqual(FILLED);
+    });
+
+    it('форма та же — отправка продолжается', async () => {
+        const { dispatch, actions } = makeStore();
+        dealUpdate.mockReset().mockResolvedValue(true);
+
+        await dispatch(send());
+
+        expect(actions.map(action => action.type)).toContain(
+            'test/leadLinkOpened',
+        );
     });
 });

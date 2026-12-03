@@ -70,6 +70,7 @@ export const selectPresentationReportMissingIds = (
         ? getMissingRequiredIds(
               state.afterPresentation.checkPresentation.items,
               state.afterPresentation.checkPresentation.answers,
+              state.afterPresentation.checkPresentation.desire,
           )
         : [];
 
@@ -93,11 +94,13 @@ export const selectPresentationReportFieldCodes = (
     state: RootState,
 ): PresentationReportFieldCodes => {
     if (!selectIsCheckPresentationApplicable(state)) return NO_FIELD_CODES;
-    const { items, answers } = state.afterPresentation.checkPresentation;
+    const { items, answers, desire } = state.afterPresentation.checkPresentation;
     return {
         asked: items.map(item => item.code),
         answered: items
-            .filter(item => isAnswerFilled(item, answers[item.id]))
+            .filter(item =>
+                isAnswerFilled(item, answers[item.id], desire[item.id]),
+            )
             .map(item => item.code),
     };
 };

@@ -108,6 +108,7 @@ describe('watchFlowOperation × outbox', () => {
                 domain: TEST_DOMAIN,
                 tasksStale: true,
                 onDone: () => journal.push('onDone'),
+                onFailed: () => journal.push('onFailed'),
             }),
         );
 
@@ -130,6 +131,7 @@ describe('watchFlowOperation × outbox', () => {
             error: 'нет стадии сделки',
         });
 
+        const journal: string[] = [];
         const { dispatch, actions } = makeHarness();
 
         await dispatch(
@@ -137,6 +139,8 @@ describe('watchFlowOperation × outbox', () => {
                 operationId: OP,
                 domain: TEST_DOMAIN,
                 tasksStale: true,
+                onDone: () => journal.push('onDone'),
+                onFailed: () => journal.push('onFailed'),
             }),
         );
 
@@ -147,6 +151,9 @@ describe('watchFlowOperation × outbox', () => {
         expect((error?.payload as { message: string }).message).toBe(
             'нет стадии сделки',
         );
+        // Финиш в ошибке — отправка снова за формой (ответы отчёта о
+        // презентации возвращаются делу).
+        expect(journal).toEqual(['onFailed']);
 
         const stored = await readOutboxEnvelope(TEST_DOMAIN, OP);
 
@@ -166,12 +173,14 @@ describe('watchFlowOperation × outbox', () => {
 
         vi.useFakeTimers();
 
+        const onFailed = vi.fn();
         const { dispatch, actions } = makeHarness();
         const run = dispatch(
             watchFlowOperation({
                 operationId: OP,
                 domain: TEST_DOMAIN,
                 tasksStale: true,
+                onFailed,
             }),
         );
 
@@ -185,6 +194,8 @@ describe('watchFlowOperation × outbox', () => {
         expect((error?.payload as { message: string }).message).toBe(
             FLOW_POLL_TIMEOUT_MESSAGE,
         );
+        // Финиш показывает ошибку с «Повторить» — исход для формы тот же.
+        expect(onFailed).toHaveBeenCalledTimes(1);
 
         const stored = await readOutboxEnvelope(TEST_DOMAIN, OP);
 

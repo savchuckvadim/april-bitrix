@@ -77,4 +77,21 @@ describe('отчёт о презентации: обязательные пун�
             }),
         ).toEqual(['op_xvost_desire']);
     });
+
+    it('в причину набрали «Хочу», выбор не сделан — пункт не закрыт', () => {
+        // Значение поля — «Хочу» (причина без выбора идёт как есть), и
+        // разбор значения принял бы его за выбор. Решает черновик формы.
+        const answers = { ...FILLED, op_xvost_desire: 'Хочу' };
+
+        expect(
+            getMissingRequiredIds(checkPresentationData, answers, {
+                op_xvost_desire: { choice: null, reason: 'Хочу' },
+            }),
+        ).toEqual(['op_xvost_desire']);
+        expect(
+            getMissingRequiredIds(checkPresentationData, answers, {
+                op_xvost_desire: { choice: 'want', reason: '' },
+            }),
+        ).toEqual([]);
+    });
 });

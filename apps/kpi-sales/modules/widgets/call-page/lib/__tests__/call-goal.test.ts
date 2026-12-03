@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { CallPageGoalCriterionDto } from '@/modules/entities/call-page';
 import {
     goalCausesMode,
+    goalCriteriaKey,
     goalCriterionMark,
     goalFailureLabel,
     goalLevelCount,
     goalLevelPill,
     goalLevelStatus,
     goalLevelTexts,
+    goalNeutralNote,
     openGoalLevelCode,
 } from '../call-goal';
 import { criterion, failure, goal, maxLevel, minLevel } from './call-goal.fixtures';
@@ -153,5 +155,39 @@ describe('goalCriterionMark — отметка критерия', () => {
         expect(goalCriterionMark(raw(true)).symbol).toBe('✓');
         expect(goalCriterionMark(raw(false)).symbol).toBe('✕');
         expect(goalCriterionMark(raw(null)).symbol).toBe('?');
+    });
+
+    it('без вердикта (спорный, неприменимый, не оценённый) — нейтральное «не определить», без «спорно»', () => {
+        const mark = goalCriterionMark(criterion({ tone: 'neutral', met: null }));
+        expect(mark).toEqual({ symbol: '?', tone: 'muted', label: 'не определить' });
+        expect(mark.label).not.toMatch(/спорн/i);
+    });
+});
+
+describe('goalNeutralNote — строка под заголовком цели', () => {
+    const neutral = 'Цель не определена: не все критерии удалось оценить';
+
+    it('цель не определена — строка с сервера', () => {
+        expect(goalNeutralNote(goal({ tone: 'neutral', statusTitle: neutral }))).toBe(neutral);
+    });
+
+    it.each(['good', 'warn', 'bad'] as const)('окраска %s — строки нет', tone => {
+        expect(goalNeutralNote(goal({ tone, statusTitle: 'Цель не достигнута' }))).toBeNull();
+    });
+
+    it('пустая строка с сервера — строки нет', () => {
+        expect(goalNeutralNote(goal({ tone: 'neutral', statusTitle: ' ' }))).toBeNull();
+    });
+});
+
+describe('goalCriteriaKey — когда блок критериев собирается заново', () => {
+    it('та же цель — тот же ключ', () => {
+        expect(goalCriteriaKey(goal())).toBe(goalCriteriaKey(goal()));
+    });
+
+    it('другой уровень прокола или другие уровни — другой ключ', () => {
+        const base = goalCriteriaKey(goal());
+        expect(goalCriteriaKey(goal({ mainFailure: null }))).not.toBe(base);
+        expect(goalCriteriaKey(goal({ levels: [minLevel()] }))).not.toBe(base);
     });
 });

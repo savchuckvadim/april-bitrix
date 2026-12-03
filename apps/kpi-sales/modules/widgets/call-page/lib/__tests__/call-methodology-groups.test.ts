@@ -26,9 +26,42 @@ describe('methodologyGroups — порядок и состав групп', () =
 
     it('пункт с незнакомой группой — в «Прочих пунктах»', () => {
         const groups = methodologyGroups(
-            goalMethodology({ checkpoints: [checkpoint({ title: 'Сам по себе', group: 'lost' })] }),
+            goalMethodology({
+                checkpoints: [
+                    checkpoint({ title: 'В группе', group: 'needs' }),
+                    checkpoint({ title: 'Сам по себе', group: 'lost' }),
+                ],
+            }),
         );
-        expect(groups?.map(group => group.title)).toEqual(['Прочие пункты']);
+        expect(groups?.map(group => group.title)).toEqual(['Выяснение задач', 'Прочие пункты']);
+    });
+
+    it('все группы без названия — null (плоский список, как в полном виде)', () => {
+        const untitled = goalGroups().map(group => ({ ...group, title: null }));
+        expect(methodologyGroups(goalMethodology({ groups: untitled }))).toBeNull();
+    });
+
+    it('группы с названием есть, но пунктов в них нет — null', () => {
+        const groups = methodologyGroups(
+            goalMethodology({ checkpoints: [checkpoint({ title: 'Сам по себе' })] }),
+        );
+        expect(groups).toBeNull();
+    });
+
+    it('одна группа с названием и пункты без группы — группа и «Прочие пункты»', () => {
+        const groups = methodologyGroups(
+            goalMethodology({
+                groups: [{ code: 'needs', title: 'Выяснение задач' }],
+                checkpoints: [
+                    checkpoint({ title: 'В группе', group: 'needs' }),
+                    checkpoint({ title: 'Без группы' }),
+                ],
+            }),
+        );
+        expect(groups?.map(group => [group.title, group.checkpoints.map(item => item.title)])).toEqual([
+            ['Выяснение задач', ['В группе']],
+            ['Прочие пункты', ['Без группы']],
+        ]);
     });
 
     it('группа без пунктов не показывается; все пункты в группах — «Прочих» нет', () => {

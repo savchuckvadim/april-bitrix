@@ -1,6 +1,5 @@
 'use client';
 
-import { useId } from 'react';
 import { ToneBadge } from '@workspace/april-ui/badges';
 import type { CallPageGoalLevelDto } from '@/modules/entities/call-page';
 import { goalLevelStatus } from '../../lib/call-goal';
@@ -10,6 +9,8 @@ import { CallGoalCriterionRow } from './CallGoalCriterionRow';
 
 interface CallGoalLevelSectionProps {
     level: CallPageGoalLevelDto;
+    /** id списка критериев на странице — для связи с заголовком. */
+    contentId: string;
     open: boolean;
     onToggle: () => void;
     onOpenHighlight: (id: string | null) => void;
@@ -18,11 +19,11 @@ interface CallGoalLevelSectionProps {
 /** Уровень цели в критериях: заголовок с состоянием, по нажатию — список критериев. */
 export const CallGoalLevelSection = ({
     level,
+    contentId,
     open,
     onToggle,
     onOpenHighlight,
 }: CallGoalLevelSectionProps) => {
-    const contentId = useId();
     const status = goalLevelStatus(level);
     return (
         <li className="space-y-2">

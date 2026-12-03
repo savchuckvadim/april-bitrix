@@ -74,6 +74,22 @@ export function openGoalLevelCode(goal: Pick<CallPageGoalDto, 'levels' | 'mainFa
     return goal.levels[0]?.code ?? null;
 }
 
+/**
+ * Ключ блока критериев: другая цель или другой уровень прокола — блок
+ * собирается заново и раскрывает нужный уровень (начальное раскрытие
+ * берётся один раз).
+ */
+export const goalCriteriaKey = (goal: Pick<CallPageGoalDto, 'levels' | 'mainFailure'>): string =>
+    [...goal.levels.map(level => level.code), openGoalLevelCode(goal) ?? ''].join('|');
+
+/**
+ * Строка под заголовком цели — только когда цель не определена (окраска
+ * «нейтрально»): «Цель не определена: не все критерии удалось оценить». При
+ * остальных окрасках состояние видно по плашкам уровней — строки нет.
+ */
+export const goalNeutralNote = (goal: Pick<CallPageGoalDto, 'tone' | 'statusTitle'>): string | null =>
+    goal.tone === 'neutral' ? textOrNull(goal.statusTitle) : null;
+
 /** Подпись прокола; у цели из нескольких уровней — с уровнем: «Главный прокол · Цель-минимум». */
 export function goalFailureLabel(goal: Pick<CallPageGoalDto, 'levels' | 'mainFailure'>): string {
     const levelTitle = textOrNull(goal.mainFailure?.levelTitle);

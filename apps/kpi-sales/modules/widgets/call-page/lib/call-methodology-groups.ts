@@ -71,7 +71,9 @@ interface GroupBucket {
 
 /**
  * Группы с пунктами по порядку сервера; пустые группы не показываются.
- * Групп в ответе нет — null: карточка методики рисуется списком, как раньше.
+ * Групп в ответе нет или ни одна группа с названием не получила пунктов
+ * (всё ушло бы в одни «Прочие пункты») — null: карточка методики рисуется
+ * плоским списком, как в полном виде.
  */
 export function methodologyGroups(
     methodology: Pick<CallPageMethodologyDto, 'groups' | 'checkpoints' | 'checkpointsTotal'>,
@@ -95,6 +97,7 @@ export function methodologyGroups(
     const views = [...buckets]
         .filter(([, bucket]) => bucket.checkpoints.length > 0)
         .map(([code, bucket]) => ({ key: `group:${code}`, ...bucket }));
+    if (views.length === 0) return null;
     if (other.length > 0) views.push({ key: OTHER_GROUP_KEY, title: T.other, checkpoints: other });
 
     const showNumbers = isNumber(methodology.checkpointsTotal);

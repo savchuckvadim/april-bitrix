@@ -6,6 +6,7 @@ import {
     failure,
     goal,
     goalCheckpoints,
+    goalGroups,
     goalMethodology,
     minLevel,
 } from '../../lib/__tests__/call-goal.fixtures';
@@ -281,5 +282,68 @@ describe('CallMethodologyCard — пункты по группам', () => {
     it('не в раскладке «от цели» группы не применяются', () => {
         expect(card(goalMethodology(), false)).toContain('Выяснил рабочие задачи клиента');
         expect(card(goalMethodology(), false)).not.toContain('Прочие пункты');
+    });
+
+    it('все группы без названия — плоский список, как в полном виде', () => {
+        const untitled = goalMethodology({
+            groups: goalGroups().map(group => ({ ...group, title: null })),
+        });
+        expect(card(untitled, true)).toBe(card(untitled, false));
+        expect(card(untitled, true)).not.toContain('Прочие пункты');
+    });
+
+    it('одна группа с названием и пункты без группы — аккордеон с «Прочими пунктами»', () => {
+        const markup = card(
+            goalMethodology({ groups: [{ code: 'needs', title: 'Выяснение задач' }] }),
+            true,
+        );
+        expectOrder(markup, ['Выяснение задач', 'Прочие пункты']);
+        expect(count(markup, 'aria-expanded="false"')).toBe(2);
+        expect(markup).not.toContain('Выяснил рабочие задачи клиента');
+    });
+});
+
+describe('CallPageView — вид goal, группы без названий', () => {
+    it('раскладка «от цели» есть, а пункты методики — плоским списком', () => {
+        const markup = page({
+            methodology: goalMethodology({
+                goal: undefined,
+                groups: goalGroups().map(group => ({ ...group, title: null })),
+            }),
+            view: callView({ mode: 'goal' }),
+        });
+        expect(markup).toContain('Бейджи');
+        expect(markup).toContain('Выяснил рабочие задачи клиента');
+        expect(markup).not.toContain('Прочие пункты');
+        expect(markup).not.toContain('aria-expanded');
+    });
+});
+
+describe('CallGoalCard — цель не определена', () => {
+    const neutral = 'Цель не определена: не все критерии удалось оценить';
+
+    it('нейтральная окраска — строка с сервера под заголовком', () => {
+        const markup = goalCard(goal({ tone: 'neutral', statusTitle: neutral }));
+        expectOrder(markup, ['Цель презентации', neutral, 'Критерии']);
+    });
+
+    it('другая окраска — строки нет', () => {
+        expect(goalCard(goal())).not.toContain('Цель не достигнута');
+        expect(goalCard(goal({ tone: 'good', statusTitle: neutral }))).not.toContain(neutral);
+    });
+});
+
+describe('CallBadgesCard — плашка с переходом видна без наведения', () => {
+    const markup = render(
+        createElement(CallBadgesCard, { checkpoints: goalCheckpoints(), onOpenHighlight: noop }),
+    );
+
+    it('стрелка только у плашки с местом в разговоре', () => {
+        expect(count(markup, '<svg')).toBe(1);
+        expectOrder(markup, ['<button', 'Выяснил задачи', '<svg', '</button>']);
+    });
+
+    it('для экранного чтения — «…: показать в разговоре»', () => {
+        expect(markup).toContain('aria-label="Выяснил задачи: показать в разговоре"');
     });
 });

@@ -1,6 +1,5 @@
 'use client';
 
-import { useId } from 'react';
 import { ToneBadge } from '@workspace/april-ui/badges';
 import type { CallMethodologyGroupView } from '../../lib/call-methodology-groups';
 import { CallCheckpointRow } from '../CallCheckpointRow';
@@ -9,6 +8,8 @@ import { CallDisclosureButton } from './CallDisclosureButton';
 
 interface CallMethodologyGroupProps {
     group: CallMethodologyGroupView;
+    /** id списка пунктов на странице — для связи с заголовком. */
+    contentId: string;
     open: boolean;
     onToggle: () => void;
     onOpenHighlight: (id: string | null) => void;
@@ -20,11 +21,11 @@ interface CallMethodologyGroupProps {
  */
 export const CallMethodologyGroup = ({
     group,
+    contentId,
     open,
     onToggle,
     onOpenHighlight,
 }: CallMethodologyGroupProps) => {
-    const contentId = useId();
     return (
         <li className="space-y-2 border-t border-border pt-2 first:border-t-0 first:pt-0">
             <CallDisclosureButton open={open} onToggle={onToggle} controlsId={contentId}>

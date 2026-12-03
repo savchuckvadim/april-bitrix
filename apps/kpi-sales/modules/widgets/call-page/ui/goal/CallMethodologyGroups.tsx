@@ -14,10 +14,11 @@ export const CallMethodologyGroups = ({ groups, onOpenHighlight }: CallMethodolo
     const { isOpen, toggle } = useOpenKeys();
     return (
         <ul className="space-y-2">
-            {groups.map(group => (
+            {groups.map((group, position) => (
                 <CallMethodologyGroup
                     key={group.key}
                     group={group}
+                    contentId={`call-methodology-group-${position}`}
                     open={isOpen(group.key)}
                     onToggle={() => toggle(group.key)}
                     onOpenHighlight={onOpenHighlight}

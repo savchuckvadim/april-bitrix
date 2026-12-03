@@ -50,8 +50,30 @@ interface CallPageHighlightLink {
     highlightId?: string | null;
 }
 
-/** Строка «Итогов разговора»; у потребностей, показа, цены и шага — подсветка. */
-export type CallPageFactDto = CallPageFactResponseDto & CallPageHighlightLink;
+/**
+ * Поле `lines` строки итогов, которого клиент API ещё не знает. У чек-листов
+ * «Хвост» и «5К» там строки текста по порядку, у каждой свой тон: первая —
+ * «выполнен» / «не выполнен», дальше пункты, в конце может быть «ИТОГ: …».
+ * У остальных строк, у старого сервера и при нераспознанном тексте поля нет
+ * или оно пустое — тогда рисуется `value` целиком одним цветом строки.
+ *
+ * УДАЛИТЬ после перегенерации клиента API (когда `CallPageFactDto` из
+ * `@workspace/nest-kpi-report-sales-api` получит `lines`): убрать этот
+ * интерфейс и его вхождение в `CallPageFactDto` ниже. Остальной код ничего не
+ * потеряет: поле читается через `factLinesOf`, а тип строки берётся из
+ * `CallPageFactDto['lines']`.
+ */
+interface CallPageFactLinesExtension {
+    lines?: { text: string; tone: CallPageTone }[] | null;
+}
+
+/**
+ * Строка «Итогов разговора»; у потребностей, показа, цены и шага — подсветка,
+ * у чек-листов — строки со своим тоном (`lines`).
+ */
+export type CallPageFactDto = CallPageFactResponseDto &
+    CallPageHighlightLink &
+    CallPageFactLinesExtension;
 
 /** Раздел разбора; подсветка — найденная в расшифровке цитата «как было». */
 export type CallPageSectionDto = CallPageSectionResponseDto &

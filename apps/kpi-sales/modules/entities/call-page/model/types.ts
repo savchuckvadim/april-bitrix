@@ -18,6 +18,40 @@ export type {
 export const CALL_PAGE_CHECKPOINT_TONES = ['good', 'bad', 'neutral'] as const;
 export type CallPageCheckpointTone = (typeof CALL_PAGE_CHECKPOINT_TONES)[number];
 
+/** Вид пункта методики: проверка «менеджер сделал» или ошибка «менеджер допустил». */
+export const CALL_PAGE_CHECKPOINT_KINDS = ['check', 'error'] as const;
+export type CallPageCheckpointKind = (typeof CALL_PAGE_CHECKPOINT_KINDS)[number];
+
+/** Чьи слова подтверждают пункт: менеджера или клиента. */
+export const CALL_PAGE_CHECKPOINT_SUBJECTS = ['manager', 'client'] as const;
+export type CallPageCheckpointSubject = (typeof CALL_PAGE_CHECKPOINT_SUBJECTS)[number];
+
+/**
+ * Поля пункта, которых клиент API ещё не знает: вид, чьи слова и надёжность
+ * вердикта сервер уже присылает, группу и бейдж — по контракту блока цели.
+ * Нет поля — значение по умолчанию: проверка, о менеджере, проверен, не
+ * спорный, без группы и без бейджа.
+ *
+ * УДАЛИТЬ после перегенерации клиента API (когда `CallPageCheckpointDto` из
+ * `@workspace/nest-kpi-report-sales-api` получит эти поля).
+ */
+interface CallPageCheckpointExtension {
+    /** Вид пункта; есть только у ошибки. У ошибки `done` — ошибка допущена. */
+    kind?: CallPageCheckpointKind;
+    /** Чьи слова подтверждают пункт; есть только у пункта о клиенте. */
+    subject?: CallPageCheckpointSubject;
+    /** Не проверен из-за сбоя запроса к модели. */
+    unchecked?: true;
+    /** Вердикт «выполнен» спорный: не засчитывается и не штрафует. */
+    disputed?: true;
+    /** Пункт-правило не оценён: его условие — спорный пункт. */
+    dependsOnDisputed?: true;
+    /** Код группы пункта; название группы — в `groups` методики. */
+    group?: string;
+    /** Короткое название пункта для плашки. */
+    badge?: string;
+}
+
 /**
  * Пункт методики. Поля, которых клиент API ещё не знает, читаются только
  * через этот тип: `tone` — окраска строки (придёт со следующим релизом бэка;
@@ -27,7 +61,89 @@ export type CallPageCheckpointTone = (typeof CALL_PAGE_CHECKPOINT_TONES)[number]
 export type CallPageCheckpointDto = Omit<CallPageCheckpointResponseDto, 'statusTitle'> & {
     statusTitle?: string | null;
     tone?: CallPageCheckpointTone | null;
-};
+} & CallPageCheckpointExtension;
+
+/** Группа пунктов методики; `title` null — у группы нет названия. */
+export interface CallPageMethodologyGroupDto {
+    code: string;
+    title: string | null;
+}
+
+/** Окраска цели целиком: достигнут старший уровень, младший, не достигнута, не определить. */
+export const CALL_PAGE_GOAL_TONES = ['good', 'warn', 'bad', 'neutral'] as const;
+export type CallPageGoalTone = (typeof CALL_PAGE_GOAL_TONES)[number];
+
+/** Критерий уровня цели: пункт методики, от которого зависит уровень. */
+export interface CallPageGoalCriterionDto {
+    title: string;
+    /** true — выполнен; false — не выполнен; null — не определить. */
+    met: boolean | null;
+    tone: CallPageCheckpointTone;
+    quote: string | null;
+    /** Тот же id подсветки, что у строки этого пункта в списке пунктов. */
+    highlightId: string | null;
+    /** Этот критерий — главный прокол. */
+    mainFailure: boolean;
+}
+
+/** Уровень цели: «Цель-максимум», «Цель-минимум». */
+export interface CallPageGoalLevelDto {
+    code: string;
+    title: string;
+    /** Уровень словами клиента; null — текста нет. */
+    text: string | null;
+    achieved: boolean | null;
+    tone: CallPageCheckpointTone;
+    /** «достигнута» | «не достигнута» | «не определить». */
+    statusTitle: string;
+    /** Сколько критериев выполнено; null — число выключено видом разбора портала. */
+    met: number | null;
+    /** Сколько критериев всего; null — то же. */
+    total: number | null;
+    criteria: CallPageGoalCriterionDto[];
+}
+
+/** Причина главного прокола: «за счёт чего». */
+export interface CallPageGoalCauseDto {
+    text: string;
+    quote: string | null;
+    highlightId: string | null;
+}
+
+/** Главный прокол цели. */
+export interface CallPageGoalFailureDto {
+    /** Код уровня из `levels`, к которому относится прокол. */
+    levelCode: string;
+    levelTitle: string;
+    text: string;
+    /** Причины по порядку, первая — первопричина. */
+    causes: CallPageGoalCauseDto[];
+    /** Ошибок менеджера по методике не найдено: критерий не выполнен по обстоятельствам клиента. */
+    circumstances: boolean;
+}
+
+/** Блок цели методики: достигнута ли цель, критерии уровней, главный прокол. */
+export interface CallPageGoalDto {
+    title: string;
+    tone: CallPageGoalTone;
+    statusTitle: string;
+    /** Уровни от старшего к младшему. */
+    levels: CallPageGoalLevelDto[];
+    mainFailure: CallPageGoalFailureDto | null;
+}
+
+/**
+ * Поля методики, которых клиент API ещё не знает: группы пунктов и блок
+ * цели. Старые разборы и методики без целей и групп их не присылают.
+ *
+ * УДАЛИТЬ после перегенерации клиента API.
+ */
+interface CallPageMethodologyGoalExtension {
+    /** Группы в порядке первого появления пунктов; нет пунктов с группой — поля нет. */
+    groups?: CallPageMethodologyGroupDto[];
+    /** Блок цели; есть, только когда у типа звонка заведена цель. */
+    goal?: CallPageGoalDto;
+}
 
 /**
  * Проверка по методике. Числа сводки бывают null: вид разбора портала
@@ -40,7 +156,7 @@ export type CallPageMethodologyDto = Omit<
     checkpointsDone: number | null;
     checkpointsTotal: number | null;
     checkpoints: CallPageCheckpointDto[];
-};
+} & CallPageMethodologyGoalExtension;
 
 /**
  * Ссылка места разбора на подсветку в расшифровке. Поле необязательное:

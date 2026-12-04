@@ -35,9 +35,11 @@ export const checkpoint = (
 });
 
 /**
- * Пункт методики, как его может прислать более новый сервер: незнакомый
- * статус, незнакомая окраска, поля, которых тип ещё не знает (`kind`,
- * `unchecked`, `disputed`). Тип не обещает таких значений — приводим явно.
+ * Пункт методики со значениями, которых тип не обещает: незнакомый статус
+ * («disputed», «constructor»), незнакомая окраска («warn»), неизвестный вид
+ * пункта. Так проверяется, что страница не падает на ответе более нового
+ * сервера, — поэтому приводим явно. Знакомые поля (`kind`, `unchecked`,
+ * `disputed` и др.) тип уже знает: для них — `checkpoint()`.
  */
 export const rawCheckpoint = (fields: Record<string, unknown>): CallPageCheckpointDto =>
     ({ ...checkpoint(), ...fields }) as unknown as CallPageCheckpointDto;

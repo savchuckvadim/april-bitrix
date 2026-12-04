@@ -1,5 +1,15 @@
 import type { StatusTone } from '@workspace/april-ui/tones';
-import type { CallPageSpeaker, CallPageTone } from '../model/types';
+import {
+    CALL_PAGE_CHECKPOINT_TONES,
+    type CallPageCheckpointTone,
+    type CallPageSpeaker,
+    type CallPageTone,
+} from '../model/types';
+
+/** Окраска пункта, уровня или критерия цели — одна из знакомых: хорошо, плохо, нейтрально. */
+export const isCallPageCheckpointTone = (value: unknown): value is CallPageCheckpointTone =>
+    typeof value === 'string' &&
+    (CALL_PAGE_CHECKPOINT_TONES as readonly string[]).includes(value);
 
 /** Окраска страницы звонка → тон дизайн-системы. */
 export const CALL_PAGE_BADGE_TONE: Record<CallPageTone, StatusTone> = {

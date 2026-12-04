@@ -7,6 +7,7 @@
  */
 import type {
     CallPageDto,
+    CallPageGoalDto,
     CallPageMethodologyDto,
     CallPageScoreDto,
     CallPageSectionDto,
@@ -60,6 +61,14 @@ export const shapeSections = (
     return sections.map(section => shapeSection(section, view)).filter(hasSectionContent);
 };
 
+/** Блок цели без чисел уровней («N из M»). */
+const goalWithoutCounts = (goal: CallPageGoalDto): CallPageGoalDto => ({
+    ...goal,
+    levels: Array.isArray(goal.levels)
+        ? goal.levels.map(level => ({ ...level, met: null, total: null }))
+        : goal.levels,
+});
+
 const shapeMethodology = (
     methodology: CallPageMethodologyDto | null,
     view: CallView,
@@ -71,12 +80,14 @@ const shapeMethodology = (
               checkpointsDone: null,
               checkpointsTotal: null,
               spiralsNote: null,
+              ...(methodology.goal && { goal: goalWithoutCounts(methodology.goal) }),
           };
 
 /**
- * Карточка звонка для показа: без оценок, рекомендаций, общего разбора и
- * чисел сводки методики — по виду разбора. Строки итогов и места в
- * разговоре сервер уже отобрал (чек-листы, балл продвижения сделки).
+ * Карточка звонка для показа: без оценок, рекомендаций, общего разбора,
+ * чисел сводки методики и чисел уровней цели — по виду разбора. Строки
+ * итогов и места в разговоре сервер уже отобрал (чек-листы, балл
+ * продвижения сделки).
  */
 export function shapeCallPage(data: CallPageDto, view: CallView): CallPageDto {
     return {

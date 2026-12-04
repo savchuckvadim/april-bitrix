@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hasSectionContent, shapeCallPage, shapeSections } from '../call-page-shape';
+import { goal, goalMethodology } from './call-goal.fixtures';
 import { callPage, callView, methodology, section } from './call-page-view.fixtures';
 
 /*
@@ -96,6 +97,34 @@ describe('shapeCallPage — без числа в сводке методики',
     it('с числом — методика как есть', () => {
         const page = callPage({ methodology: methodology() });
         expect(shapeCallPage(page, callView()).methodology).toBe(page.methodology);
+    });
+
+    it('у уровней цели нет «N из M», остальное блока цели остаётся', () => {
+        const shaped = shapeCallPage(
+            callPage({ methodology: goalMethodology() }),
+            callView({ summaryNumber: false }),
+        );
+        const levels = shaped.methodology?.goal?.levels ?? [];
+        expect(levels.map(level => [level.met, level.total])).toEqual([
+            [null, null],
+            [null, null],
+        ]);
+        expect(levels.map(level => level.statusTitle)).toEqual([
+            'не достигнута',
+            'не достигнута',
+        ]);
+        expect(shaped.methodology?.goal?.mainFailure).toEqual(goal().mainFailure);
+        expect(shaped.methodology?.groups).toEqual(goalMethodology().groups);
+    });
+
+    it('цели нет — поле не появляется', () => {
+        const shaped = shapeCallPage(callPage(), callView({ summaryNumber: false }));
+        expect(shaped.methodology).not.toHaveProperty('goal');
+    });
+
+    it('с числом — числа уровней цели остаются', () => {
+        const shaped = shapeCallPage(callPage({ methodology: goalMethodology() }), callView());
+        expect(shaped.methodology?.goal?.levels.map(level => level.met)).toEqual([2, 4]);
     });
 });
 

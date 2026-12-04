@@ -7,7 +7,8 @@ import type {
 /**
  * Разделы окна «Осталось заполнить» по порядку и их заголовки (03.12.2026,
  * предложение владельца: «обязательные поля планирования | чек-лист,
- * незаполненные поля | продолжение»). Кнопки отправки — под разделами,
+ * незаполненные поля | продолжение»). Разделы — колонками рядом, слева
+ * направо в этом порядке; кнопки отправки — под колонками во всю ширину,
  * вне прокрутки.
  */
 export const PREFLIGHT_SECTIONS: readonly {
@@ -64,3 +65,38 @@ export const groupPreflightItems = (
             .filter(item => item.section === section.id)
             .sort((a, b) => orderOf(a.kind) - orderOf(b.kind)),
     })).filter(section => section.items.length > 0);
+
+/**
+ * Ширина окна по числу колонок (04.12.2026: разделы — колонками рядом, «в
+ * ширину, как договаривались»). Одна колонка — узкое окно, как было; две —
+ * `lg`, три — `xl` (реестр размеров `GlassDialog`).
+ */
+export const PREFLIGHT_DIALOG_SIZE = { 1: 'sm', 2: 'lg', 3: 'xl' } as const;
+
+/** Колонок в окне: по одной на непустой раздел. */
+export type PreflightColumns = keyof typeof PREFLIGHT_DIALOG_SIZE;
+
+export interface PreflightDialogLayout {
+    columns: PreflightColumns;
+    size: (typeof PREFLIGHT_DIALOG_SIZE)[PreflightColumns];
+}
+
+const toColumns = (filled: number): PreflightColumns => {
+    if (filled >= 3) return 3;
+    if (filled === 2) return 2;
+    return 1;
+};
+
+/**
+ * Сколько колонок в окне и какой ширины окно — по числу НЕПУСТЫХ разделов.
+ * Разделов нет (окно только открылось, снимок ещё не собран) — одна колонка
+ * и узкое окно, как у одного раздела.
+ */
+export const preflightDialogLayout = (
+    sections: readonly PreflightSectionView[],
+): PreflightDialogLayout => {
+    const columns = toColumns(
+        sections.filter(section => section.items.length > 0).length,
+    );
+    return { columns, size: PREFLIGHT_DIALOG_SIZE[columns] };
+};

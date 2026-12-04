@@ -62,7 +62,9 @@ export const PREFLIGHT_ITEMS: Record<PreflightItemKind, PreflightItem> = {
     planType: { kind: 'planType', label: 'Тип звонка', section: 'planning' },
     planName: {
         kind: 'planName',
-        label: 'О чём договорились',
+        // В окне рядом может стоять пункт отчёта «О чём договорились» — у
+        // названия следующего дела своя подпись, чтобы их не путать.
+        label: 'Название следующего дела',
         section: 'planning',
     },
     planDeadline: {

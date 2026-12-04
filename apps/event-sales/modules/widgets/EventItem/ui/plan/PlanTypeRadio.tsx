@@ -16,8 +16,10 @@ interface PlanTypeRadioProps {
     value: string | undefined;
     onChange: (value: string) => void;
     /**
-     * Компактно — для окна «Осталось заполнить»: варианты в две колонки и
-     * без своей подписи (её даёт пункт окна). В колонке плана — столбиком.
+     * Компактно — для окна «Осталось заполнить»: без своей подписи (её даёт
+     * пункт окна), варианты в две колонки, а в тесной колонке окна — в одну
+     * (запрос по ширине колонки окна, `@container`). В колонке плана —
+     * столбиком.
      */
     compact?: boolean;
 }
@@ -53,7 +55,9 @@ export const PlanTypeRadio: FC<PlanTypeRadioProps> = ({
                 value={value ?? ''}
                 onValueChange={onChange}
                 className={
-                    compact ? 'grid-cols-2 gap-x-3 gap-y-1.5' : 'space-y-1'
+                    compact
+                        ? 'grid-cols-1 gap-x-3 gap-y-1.5 @[17rem]:grid-cols-2'
+                        : 'space-y-1'
                 }
             >
                 {items.map(item => {

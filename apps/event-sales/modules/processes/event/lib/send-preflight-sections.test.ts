@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PREFLIGHT_ITEMS, type PreflightItemKind } from './send-preflight';
 import {
     groupPreflightItems,
+    preflightDialogLayout,
     PREFLIGHT_ORDER,
     PREFLIGHT_SECTIONS,
 } from './send-preflight-sections';
@@ -90,5 +91,54 @@ describe('раскладка окна по разделам', () => {
             expect(sections.has(PREFLIGHT_ITEMS[kind].section)).toBe(true);
             expect(PREFLIGHT_ITEMS[kind].kind).toBe(kind);
         }
+    });
+
+    it('название следующего дела подписано иначе, чем пункт отчёта', () => {
+        expect(PREFLIGHT_ITEMS.planName.label).toBe('Название следующего дела');
+    });
+});
+
+/*
+ * Разделы — колонками рядом (04.12.2026): окну нужна ширина под них, одна
+ * колонка остаётся узким окном, как было.
+ */
+describe('колонки и ширина окна', () => {
+    const layoutOf = (...kinds: PreflightItemKind[]) =>
+        preflightDialogLayout(groupPreflightItems(items(...kinds)));
+
+    it('один непустой раздел — одна колонка, узкое окно', () => {
+        expect(layoutOf('planName', 'planType')).toEqual({
+            columns: 1,
+            size: 'sm',
+        });
+    });
+
+    it('два непустых раздела — две колонки, окно lg', () => {
+        expect(layoutOf('planName', 'comment')).toEqual({
+            columns: 2,
+            size: 'lg',
+        });
+    });
+
+    it('три непустых раздела — три колонки, окно xl', () => {
+        expect(
+            layoutOf('planName', 'presentationReport', 'companyColor'),
+        ).toEqual({ columns: 3, size: 'xl' });
+    });
+
+    it('пустые разделы не считаются', () => {
+        const sections = PREFLIGHT_SECTIONS.map(section => ({
+            ...section,
+            items: section.id === 'report' ? items('planChecklist') : [],
+        }));
+
+        expect(preflightDialogLayout(sections)).toEqual({
+            columns: 1,
+            size: 'sm',
+        });
+    });
+
+    it('разделов ещё нет — как у одного: узкое окно', () => {
+        expect(preflightDialogLayout([])).toEqual({ columns: 1, size: 'sm' });
     });
 });

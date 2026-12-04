@@ -102,9 +102,12 @@ export const PreflightItemControl: FC<{ kind: PreflightItemKind }> = ({
                 />
             );
         case 'planDeadline':
-            // Тот же контрол, что в колонке плана: значение общее.
+            // Тот же контрол, что в колонке плана: значение общее. Колонка
+            // окна узкая — дата и время рядом, только если ей хватает
+            // ширины (запрос по колонке окна, как в колонке плана).
             return (
                 <DateTimePicker
+                    className="grid-cols-1 @[17rem]:grid-cols-2"
                     value={planDeadline ?? ''}
                     onChange={value => {
                         dispatch(

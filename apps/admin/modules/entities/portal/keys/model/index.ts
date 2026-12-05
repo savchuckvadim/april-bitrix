@@ -66,4 +66,10 @@ export const PORTAL_KEY_META: PortalKeyMeta[] = [
         label: 'Vibe',
         description: 'Ключ интеграции Vibe.',
     },
+    {
+        name: PortalKeyResponseDtoKeyName.onecKey,
+        label: '1С: обмен оплатами',
+        description:
+            'Ключ, с которым 1С бухгалтера присылает оплаты в конструктор (Authorization: Bearer). Придумайте длинную случайную строку, сохраните здесь и передайте бухгалтеру: в 1С это поле «Токен обмена». Ещё нужна включённая настройка конструктора «Счета и оплаты из 1С».',
+    },
 ];

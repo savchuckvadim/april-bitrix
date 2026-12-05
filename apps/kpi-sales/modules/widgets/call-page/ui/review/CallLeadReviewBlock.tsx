@@ -50,6 +50,7 @@ export const CallLeadReviewBlock = ({
             description={T.block.description}
             accent
             tone="primary"
+            collapsible
             footer={
                 expires ? (
                     <span className="text-xs text-muted-foreground">{T.expiresAt(expires)}</span>

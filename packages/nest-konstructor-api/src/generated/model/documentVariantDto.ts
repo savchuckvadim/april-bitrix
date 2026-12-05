@@ -15,6 +15,7 @@ import type { SupplyDto } from './supplyDto';
 import type { ProductRowDto } from './productRowDto';
 import type { DocumentVariantSetsDto } from './documentVariantSetsDto';
 import type { ContractSpecificationDto } from './contractSpecificationDto';
+import type { ContractSpecificationLtDto } from './contractSpecificationLtDto';
 
 export interface DocumentVariantDto {
     /**
@@ -42,4 +43,6 @@ export interface DocumentVariantDto {
     total: ProductRowDto;
     /** Спецификация договора варианта — для заявки RPA и договора */
     contractSpecificationState?: ContractSpecificationDto;
+    /** Legal Tech варианта: бесплатная часть комплекта и платные пакеты (`paidPackets`: название пакета-товара и его состав). Заявка RPA печатает по нему «Бесплатный» и «Платный LegalTech» участника. Тот же объект, что фронт шлёт в `lt` формы договора. Без поля платные пакеты берутся из LT-строк `sets.general` (название — по товару-пакету), бесплатная часть остаётся из спецификации заявки */
+    lt?: ContractSpecificationLtDto;
 }

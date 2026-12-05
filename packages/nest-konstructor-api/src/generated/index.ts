@@ -2,6 +2,7 @@
 // перезаписывается на каждом `pnpm generate`. Barrel тег-клиентов + схемы.
 
 export * from './model';
+export * from './1с-обмен/1с-обмен';
 export * from './app-cache/app-cache';
 export * from './bitrix-domain-department/bitrix-domain-department';
 export * from './bitrix-domain-team/bitrix-domain-team';
@@ -22,6 +23,7 @@ export * from './konstructor-deal-library/konstructor-deal-library';
 export * from './konstructor-deal-send/konstructor-deal-send';
 export * from './konstructor-document-supply-report/konstructor-document-supply-report';
 export * from './konstructor-document-templates/konstructor-document-templates';
+export * from './konstructor-inn/konstructor-inn';
 export * from './konstructor-offer-template/konstructor-offer-template';
 export * from './konstructor-offer-template-image/konstructor-offer-template-image';
 export * from './konstructor-public-access/konstructor-public-access';

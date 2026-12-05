@@ -58,6 +58,11 @@ export interface ContractGenerateDto {
     contractStart?: string;
     /** Contract end of the contract */
     contractEnd?: string;
+    /**
+     * Число месяцев действия договора (целое больше нуля). Фронт выбирает его сам: из дат «с–по», иначе из поля срока, иначе из количества. Учитывается у бюджетников на договоре услуг: общая сумма договора = сумма за месяц за одну единицу × contractMonths. Не пришло — прежний расчёт (цена × количество) и запись в лог; не целое или меньше 1 — ошибка валидации.
+     * @minimum 1
+     */
+    contractMonths?: number;
     /** Contract number of the contract */
     contractNumber?: string;
     /** Contract create date of the contract */
@@ -74,4 +79,6 @@ export interface ContractGenerateDto {
     bxrq?: BxRqDto;
     /** Contract specification state of the contract */
     contractSpecificationState: ContractSpecificationDto;
+    /** Сообщить о документе в поток продаж: стадия основной сделки, KPI и список «История». Новый фронт передаёт true для отдела продаж. Без поля или с false документ формируется как раньше и в поток продаж ничего не уходит. Сбой постановки события документ не отменяет */
+    salesFlow?: boolean;
 }

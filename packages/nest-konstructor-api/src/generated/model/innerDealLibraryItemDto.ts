@@ -7,6 +7,7 @@
  */
 import type { InnerDealLibraryItemDtoKind } from './innerDealLibraryItemDtoKind';
 import type { InnerDealLibraryItemDtoVisibility } from './innerDealLibraryItemDtoVisibility';
+import type { InnerDealLibraryItemDtoSummary } from './innerDealLibraryItemDtoSummary';
 
 export interface InnerDealLibraryItemDto {
     id: number;
@@ -29,6 +30,11 @@ export interface InnerDealLibraryItemDto {
      * @nullable
      */
     departmentId: string | null;
+    /**
+     * Краткий состав слепка для карточки списка. Пусто (null), когда слепок не читается или в общем наборе нет строк
+     * @nullable
+     */
+    summary?: InnerDealLibraryItemDtoSummary;
     /** Текущий пользователь может переименовать/сменить видимость/удалить */
     canEdit: boolean;
     isArchived: boolean;

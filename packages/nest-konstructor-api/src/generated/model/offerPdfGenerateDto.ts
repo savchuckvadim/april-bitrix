@@ -23,6 +23,7 @@ import type { OfferPdfSettingsDto } from './offerPdfSettingsDto';
 import type { OfferPdfLetterDto } from './offerPdfLetterDto';
 import type { DocumentVariantDto } from './documentVariantDto';
 import type { ComplectCompositionDto } from './complectCompositionDto';
+import type { SalesDocumentPresentationDto } from './salesDocumentPresentationDto';
 
 export interface OfferPdfGenerateDto {
     /** Domain of the company */
@@ -61,9 +62,9 @@ export interface OfferPdfGenerateDto {
     recipient: IOfferWordGenerateRecipientDto;
     /** Manager of the contract */
     manager: IOfferWordGenerateManagerDto;
-    /** Данные счёта: нужен ли общий счёт и счета по наборам для сравнения, дата оплаты, номер. Нужен хотя бы один из флагов needGeneralInvoice и needManyInvoices: тогда после КП собираются счета тем же шаблоном, что у Word-КП (шаблон подбирается по порталу, поставщику, типу клиента и виду поставки), и переводятся в PDF. Без поля счёт не делается. Превью (preview) счёт не собирает никогда. */
+    /** Данные счёта: нужен ли общий счёт и счета по наборам для сравнения, дата оплаты, номер. Нужен хотя бы один из флагов needGeneralInvoice и needManyInvoices: тогда после КП счета рисуются сразу в PDF (без Word-шаблона и LibreOffice) по тем же данным, что идут в Word-счёт: реквизиты поставщика, получатель, строки, итоги. Печать и подписи идут по settings.withStamps, QR для оплаты печатается, когда он загружен у реквизитов поставщика (роль qr). Скидка в счёте видна всегда, когда она есть у строк. Без поля счёт не делается. Превью (preview) счёт не собирает никогда. */
     invoice?: InvoiceDataDto;
-    /** Идентификатор шаблона счёта. Пустой или не передан — шаблон подбирается сам по порталу, поставщику, типу клиента и виду поставки. */
+    /** Не используется: счёт PDF-КП рисуется без Word-шаблона. Поле оставлено, чтобы прежние запросы проходили проверку. */
     invoiceTemplateId?: string;
     /** Код встроенного PDF-шаблона (список — GET /offer-pdf/templates). */
     templateCode?: OfferPdfTemplateCode;
@@ -81,4 +82,8 @@ export interface OfferPdfGenerateDto {
     variants?: DocumentVariantDto[];
     /** Настройки сборки нескольких вариантов: режим (compare, multi_contract, single_contract) и настройки КП. Без них несколько вариантов печатаются как compare: открывается первый, остальные показываются наборами «для сравнения», если включён showAlternatives. */
     composition?: ComplectCompositionDto;
+    /** Сообщить о документе в поток продаж: стадия основной сделки, KPI и список «История». Новый фронт передаёт true для отдела продаж. Без поля или с false документ формируется как раньше и в поток продаж ничего не уходит. Сбой постановки события документ не отменяет */
+    salesFlow?: boolean;
+    /** Документ в продолжение презентации. Блок передан: поток продаж считает документ «после презентации» и пишет счётчики и товарные строки ещё и в сделку презентации. Пустой объект: поток продаж сам берёт последнюю презентацию основной сделки. Действует вместе с salesFlow: true */
+    presentation?: SalesDocumentPresentationDto;
 }

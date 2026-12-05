@@ -49,6 +49,8 @@ export const DealSendFieldDtoCode = {
     op_contacts: 'op_contacts',
     op_offer_date: 'op_offer_date',
     op_invoice_date: 'op_invoice_date',
+    op_invoice_paid_date: 'op_invoice_paid_date',
+    op_invoice_paid_sum: 'op_invoice_paid_sum',
     op_contract_date: 'op_contract_date',
     contract_start: 'contract_start',
     contract_end: 'contract_end',

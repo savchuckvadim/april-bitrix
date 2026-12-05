@@ -38,6 +38,19 @@ export const getDocumentCounterNumbers = () => {
         });
     };
     /**
+     * Следующий номер без выдачи: число может уйти другому документу, если между просмотром и формированием номер возьмёт кто-то ещё. Счётчик остаётся прежним, в базу ничего не пишется. Формат и значение совпадают с ответом ближайшего next. Если для пары rqId + type нет связи со счётчиком, отдаётся запасной номер, как у next и peek.
+     * @summary Следующий номер без выдачи
+     */
+    const counterNumberPreviewNextNumber = (
+        rqId: number,
+        type: 'invoice' | 'offer' | 'contract',
+    ) => {
+        return customAxios<DocumentNumberResponseDto>({
+            url: `/api/document-counter/preview/${rqId}/${type}`,
+            method: 'GET',
+        });
+    };
+    /**
      * Задаёт текущее значение счётчика для пары rqId + type. Следующий вызов next вернёт номер, рассчитанный от нового значения.
      * @summary Set current counter value (admin)
      */
@@ -56,6 +69,7 @@ export const getDocumentCounterNumbers = () => {
     return {
         counterNumberGetNextNumber,
         counterNumberPeekCurrentNumber,
+        counterNumberPreviewNextNumber,
         counterNumberSetCurrentNumber,
     };
 };
@@ -74,6 +88,15 @@ export type CounterNumberPeekCurrentNumberResult = NonNullable<
             ReturnType<
                 typeof getDocumentCounterNumbers
             >['counterNumberPeekCurrentNumber']
+        >
+    >
+>;
+export type CounterNumberPreviewNextNumberResult = NonNullable<
+    Awaited<
+        ReturnType<
+            ReturnType<
+                typeof getDocumentCounterNumbers
+            >['counterNumberPreviewNextNumber']
         >
     >
 >;

@@ -11,8 +11,8 @@ import { customAxios } from '../../lib/konstructor-api';
 
 export const getKonstructorBitrixHelper = () => {
     /**
-     * Прокси одного REST-вызова Bitrix24. Ручка только для dev-режима легаси-фронта конструктора: вне iframe Bitrix у фронта нет `BX24.callMethod`, и те же (method, params) он шлёт сюда, а бэк авторизуется на портале через PBXService (вебхук или OAuth маркетплейса). В проде фронт ходит в Bitrix сам — ручка не используется. Замена `helper/bitrix/method` старой сборки back.april-app.ru.
-     * @summary Вызвать REST-метод Bitrix24 от имени портала (dev-режим легаси-фронта)
+     * Прокси одного REST-вызова Bitrix24 для разработки легаси-фронта конструктора: вне iframe Bitrix у фронта нет `BX24.callMethod`, и те же (method, params) он шлёт сюда, а бэк авторизуется на портале через PBXService (вебхук или OAuth маркетплейса). Ручка выполняет любой метод, включая запись и удаление, поэтому отвечает только на запрос со служебным ключом April в заголовке `x-april-internal-key` (переменная окружения APRIL_INTERNAL_API_KEY). Если ключ на сервере не задан, ручка закрыта для всех (403); режим APRIL_INTERNAL_GUARD_MODE на неё не действует — off и report её не открывают. Боевые фронты и роботы Битрикса ручку не вызывают. Замена `helper/bitrix/method` старой сборки back.april-app.ru.
+     * @summary Вызвать REST-метод Bitrix24 от имени портала — только со служебным ключом (разработка легаси-фронта)
      */
     const bitrixHelperCallMethod = (bitrixMethodDto: BitrixMethodDto) => {
         return customAxios<BitrixMethodResponseDto>({

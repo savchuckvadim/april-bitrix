@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0
  */
 import type { PlacementDto } from './placementDto';
+import type { SupplyReportFormat } from './supplyReportFormat';
 import type { DocumentSupplyReportGenerateDtoContractType } from './documentSupplyReportGenerateDtoContractType';
 import type { ComplectDto } from './complectDto';
 import type { SupplyReportSupplyDto } from './supplyReportSupplyDto';
@@ -48,6 +49,8 @@ export interface DocumentSupplyReportGenerateDto {
     providerId: number;
     /** ID of the user */
     userId: number;
+    /** Формат отчёта. docx (по умолчанию): Word по шаблону и PDF-копия через LibreOffice. pdf: отчёт рисуется сразу в PDF из данных отчёта, шаблон Word не нужен; ссылки link, document и file ведут на PDF. */
+    format?: SupplyReportFormat;
     /** Type of the contract */
     contractType: DocumentSupplyReportGenerateDtoContractType;
     /** Complect of the contract */

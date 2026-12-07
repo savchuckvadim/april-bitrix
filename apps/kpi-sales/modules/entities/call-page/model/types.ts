@@ -239,10 +239,26 @@ interface CallPageRecordPlace {
     recordStartSec?: number;
 }
 
+/**
+ * Поля шапки, которых бэк страницы звонка ещё не присылает (в списке
+ * разборов они есть под теми же именами): номер разбора и клиент. Нет поля
+ * — в шапке его нет.
+ *
+ * УДАЛИТЬ после того, как бэк начнёт их отдавать и клиент API
+ * перегенерируют.
+ */
+interface CallPageCallHeaderExtension {
+    /** Номер разбора (расшифровки) — тот, что в списке разборов. */
+    transcriptionId?: string | number | null;
+    /** Клиент: компания или имя из CRM. */
+    client?: string | null;
+}
+
 /** Шапка страницы; `conversation` есть только у разговора из нескольких записей. */
-export type CallPageCallDto = CallPageCallResponseDto & {
-    conversation?: CallPageConversation;
-};
+export type CallPageCallDto = CallPageCallResponseDto &
+    CallPageCallHeaderExtension & {
+        conversation?: CallPageConversation;
+    };
 
 /** Реплика расшифровки; у разговора из нескольких записей — с номером записи. */
 export type CallPageSegmentDto = CallPageSegmentResponseDto &

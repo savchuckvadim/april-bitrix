@@ -7,6 +7,7 @@
  */
 import type {
     CallPageDto,
+    CallPageFactDto,
     CallPageGoalDto,
     CallPageMethodologyDto,
     CallPageScoreDto,
@@ -84,15 +85,34 @@ const shapeMethodology = (
           };
 
 /**
- * Карточка звонка для показа: без оценок, рекомендаций, общего разбора,
- * чисел сводки методики и чисел уровней цели — по виду разбора. Строки
- * итогов и места в разговоре сервер уже отобрал (чек-листы, балл
- * продвижения сделки).
+ * Строки итогов, которые по сути — оценка менеджера словами («Речь
+ * менеджера»: «сумбурность… около 75 %»). Кода у строки итогов в ответе
+ * нет — только подпись, поэтому узнаём по точной подписи сервера
+ * (call-page-facts.presenter.ts бэка). Появится код строки — сравнивать по
+ * нему.
+ */
+export const CALL_PAGE_SCORING_FACT_LABELS: readonly string[] = ['Речь менеджера'];
+
+/** Оценки скрыты — без оценочных строк итогов; иначе как есть. */
+export const shapeFacts = (
+    facts: readonly CallPageFactDto[],
+    view: Pick<CallView, 'hideScores'>,
+): CallPageFactDto[] =>
+    view.hideScores
+        ? facts.filter(fact => !CALL_PAGE_SCORING_FACT_LABELS.includes(fact.label.trim()))
+        : [...facts];
+
+/**
+ * Карточка звонка для показа: без оценок (и оценочных строк итогов),
+ * рекомендаций, общего разбора, чисел сводки методики и чисел уровней цели
+ * — по виду разбора. Остальные строки итогов и места в разговоре сервер уже
+ * отобрал (чек-листы, балл продвижения сделки).
  */
 export function shapeCallPage(data: CallPageDto, view: CallView): CallPageDto {
     return {
         ...data,
         score: shapeScore(data.score, view),
+        facts: shapeFacts(data.facts, view),
         recommendations: view.recommendationsShown ? data.recommendations : [],
         employeeRecommendations: view.recommendationsShown
             ? data.employeeRecommendations

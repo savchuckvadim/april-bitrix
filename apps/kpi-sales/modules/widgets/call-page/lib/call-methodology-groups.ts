@@ -45,8 +45,8 @@ const notApplicableTail = (count: number, showNumbers: boolean): string => {
 
 /**
  * Слова об обязательных проверках — только по применимым пунктам: с числами
- * «выполнено 1 из 1, неприменимо 6», без чисел «всё выполнено, часть
- * неприменима».
+ * «выполнено 1 из 1, неприменимо 6», без чисел «применимое выполнено, часть
+ * неприменима» (не «всё выполнено»: применим мог быть один пункт из семи).
  */
 const checksText = (
     done: number,
@@ -54,7 +54,8 @@ const checksText = (
     notApplicable: number,
     showNumbers: boolean,
 ): string => {
-    const words = done < total ? T.missed : T.allDone;
+    const allDone = notApplicable > 0 ? T.applicableDone : T.allDone;
+    const words = done < total ? T.missed : allDone;
     const head = showNumbers ? T.done(done, total) : words;
     return head + notApplicableTail(notApplicable, showNumbers);
 };

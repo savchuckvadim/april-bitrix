@@ -14,6 +14,11 @@ export const CALL_PAGE_CARDS_TEXT = {
     sectionScore: (score: string) => `${score} из 10`,
     methodologyDone: (done: number, total: number) =>
         `Выполнено пунктов: ${done} из ${total}`,
+    /**
+     * Подпись цитаты у невыполненного пункта: цитата — не доказательство, а
+     * место в разговоре, ближайшее к тому, что должно было прозвучать.
+     */
+    nearestQuote: 'Ближайшее место в разговоре:',
     /** Статус пункта методики, если сервер не прислал его словами. */
     checkpointStatus: {
         done: 'Выполнен',

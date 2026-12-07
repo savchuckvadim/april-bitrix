@@ -21,6 +21,8 @@ export interface CallBadgePillView {
     text: string;
     tone: StatusTone;
     highlightId: string | null;
+    /** Обязательная проверка не выполнена: такие плашки сначала видны не все. */
+    notDone: boolean;
 }
 
 export interface CallBadgeRows {
@@ -45,6 +47,7 @@ interface BadgePlace {
     row: keyof CallBadgeRows;
     tone: StatusTone;
     text: string;
+    notDone?: true;
 }
 
 /**
@@ -65,7 +68,7 @@ function placeBadge(checkpoint: BadgeSource, badge: string): BadgePlace | null {
     }
     if (done) return { row: 'manager', tone: 'success', text: badge };
     return checkpoint.mandatory
-        ? { row: 'manager', tone: 'destructive', text: T.notDone(badge) }
+        ? { row: 'manager', tone: 'destructive', text: T.notDone(badge), notDone: true }
         : null;
 }
 
@@ -82,6 +85,7 @@ export function callBadgeRows(checkpoints: readonly BadgeSource[]): CallBadgeRow
             text: place.text,
             tone: place.tone,
             highlightId: checkpoint.highlightId ?? null,
+            notDone: place.notDone === true,
         });
     });
     return rows;

@@ -140,7 +140,7 @@ describe('methodologyGroupMark — отметка группы', () => {
         ).toBe('выполнено 1 из 1');
     });
 
-    it('спорные, непроверенные и неприменимые в счёт не идут', () => {
+    it('спорные, непроверенные и неприменимые в счёт «из M» не идут; неприменимые — довеском', () => {
         const mark = methodologyGroupMark(
             [
                 checkpoint(),
@@ -151,13 +151,57 @@ describe('methodologyGroupMark — отметка группы', () => {
             ],
             true,
         );
-        expect(mark).toEqual({ tone: 'success', text: 'выполнено 1 из 1' });
+        expect(mark).toEqual({ tone: 'success', text: 'выполнено 1 из 1, неприменимо 1' });
     });
 
     it('сказать нечего — отметки нет', () => {
         expect(methodologyGroupMark([checkpoint({ mandatory: false })], true)).toBeNull();
-        expect(methodologyGroupMark([checkpoint({ status: 'not_applicable' })], true)).toBeNull();
         expect(methodologyGroupMark([], true)).toBeNull();
+    });
+});
+
+describe('methodologyGroupMark — группа, где почти всё неприменимо', () => {
+    const notApplicable = () =>
+        checkpoint({ status: 'not_applicable', statusTitle: 'Не относится к звонку' });
+    const oneDoneSixNa = [checkpoint(), ...Array.from({ length: 6 }, notApplicable)];
+
+    it('1 выполнен + 6 неприменимо — «выполнено 1 из 1, неприменимо 6», не «всё выполнено»', () => {
+        expect(methodologyGroupMark(oneDoneSixNa, true)).toEqual({
+            tone: 'success',
+            text: 'выполнено 1 из 1, неприменимо 6',
+        });
+    });
+
+    it('без чисел — «применимое выполнено, часть неприменима», не «всё выполнено»', () => {
+        expect(methodologyGroupMark(oneDoneSixNa, false)?.text).toBe(
+            'применимое выполнено, часть неприменима',
+        );
+    });
+
+    it('без чисел и без неприменимых — по-прежнему «всё выполнено»', () => {
+        expect(methodologyGroupMark([checkpoint(), checkpoint()], false)?.text).toBe(
+            'всё выполнено',
+        );
+    });
+
+    it('с пропуском — счёт по применимым, красная', () => {
+        const mark = methodologyGroupMark(
+            [checkpoint(), checkpoint({ status: 'missed' }), notApplicable()],
+            true,
+        );
+        expect(mark).toEqual({ tone: 'destructive', text: 'выполнено 1 из 2, неприменимо 1' });
+    });
+
+    it('применимых нет — «к звонку не применимо», нейтрально', () => {
+        const expected = { tone: 'neutral', text: 'к звонку не применимо' };
+        expect(methodologyGroupMark([notApplicable()], true)).toEqual(expected);
+        expect(methodologyGroupMark([notApplicable(), notApplicable()], false)).toEqual(expected);
+    });
+
+    it('непроверенный из-за сбоя — не «неприменимо»', () => {
+        expect(
+            methodologyGroupMark([checkpoint({ status: 'not_applicable', unchecked: true })], true),
+        ).toBeNull();
     });
 
     it('числа в группах следуют числу в сводке методики', () => {

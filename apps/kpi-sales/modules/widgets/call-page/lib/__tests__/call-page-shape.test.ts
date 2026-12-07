@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { hasSectionContent, shapeCallPage, shapeSections } from '../call-page-shape';
+import {
+    CALL_PAGE_SCORING_FACT_LABELS,
+    hasSectionContent,
+    shapeCallPage,
+    shapeFacts,
+    shapeSections,
+} from '../call-page-shape';
 import { goal, goalMethodology } from './call-goal.fixtures';
 import { callPage, callView, methodology, section } from './call-page-view.fixtures';
 
@@ -125,6 +131,34 @@ describe('shapeCallPage — без числа в сводке методики',
     it('с числом — числа уровней цели остаются', () => {
         const shaped = shapeCallPage(callPage({ methodology: goalMethodology() }), callView());
         expect(shaped.methodology?.goal?.levels.map(level => level.met)).toEqual([2, 4]);
+    });
+});
+
+describe('shapeFacts — оценочные строки итогов при скрытых оценках', () => {
+    const speech = {
+        label: 'Речь менеджера',
+        value: 'Сумбурность речи, слова-паразиты; связность около 75 %.',
+        tone: 'neutral' as const,
+    };
+    const step = { label: 'Следующий шаг', value: 'Встреча в пятницу', tone: 'good' as const };
+    const hvost = { label: 'Чек-лист ХВОСТ', value: 'выполнен', tone: 'good' as const };
+
+    it('оценки скрыты — «Речь менеджера» не показывается, остальные строки остаются', () => {
+        expect(
+            shapeFacts([step, speech, hvost], callView({ hideScores: true })).map(
+                fact => fact.label,
+            ),
+        ).toEqual(['Следующий шаг', 'Чек-лист ХВОСТ']);
+    });
+
+    it('оценки видны — строка остаётся', () => {
+        expect(shapeFacts([step, speech], callView())).toEqual([step, speech]);
+    });
+
+    it('через shapeCallPage: оценки скрыты — строки нет', () => {
+        const page = callPage({ facts: [step, speech] });
+        expect(shapeCallPage(page, callView({ hideScores: true })).facts).toEqual([step]);
+        expect(CALL_PAGE_SCORING_FACT_LABELS).toContain('Речь менеджера');
     });
 });
 

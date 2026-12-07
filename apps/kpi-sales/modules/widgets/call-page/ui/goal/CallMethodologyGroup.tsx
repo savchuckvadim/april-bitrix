@@ -17,7 +17,8 @@ interface CallMethodologyGroupProps {
 
 /**
  * Группа пунктов методики: название и короткая отметка состояния, по
- * нажатию — пункты той же строкой, что в обычном списке методики.
+ * нажатию — пункты той же строкой, что в обычном списке методики. Без
+ * разделителей между группами — как уровни в критериях цели.
  */
 export const CallMethodologyGroup = ({
     group,
@@ -27,7 +28,7 @@ export const CallMethodologyGroup = ({
     onOpenHighlight,
 }: CallMethodologyGroupProps) => {
     return (
-        <li className="space-y-2 border-t border-border pt-2 first:border-t-0 first:pt-0">
+        <li className="space-y-2">
             <CallDisclosureButton open={open} onToggle={onToggle} controlsId={contentId}>
                 <span className="break-words font-medium">{group.title}</span>
                 {group.mark && (

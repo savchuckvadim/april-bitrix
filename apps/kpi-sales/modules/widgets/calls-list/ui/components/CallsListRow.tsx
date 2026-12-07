@@ -59,7 +59,9 @@ export const CallsListRow = ({
             <TableCell>
                 <CallsListCellLink href={href}>
                     {item.callTypeTitle ? (
-                        <ToneBadge tone="primary" variant="soft" size="sm">
+                        // Текст — цветом обычного текста таблицы: бледная
+                        // синяя мелкая плашка не читалась (обзор 07.12).
+                        <ToneBadge tone="neutral" variant="soft">
                             {item.callTypeTitle}
                         </ToneBadge>
                     ) : (

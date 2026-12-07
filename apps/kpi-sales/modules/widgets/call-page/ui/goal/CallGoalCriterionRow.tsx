@@ -5,6 +5,8 @@ import { TONE_SOFT } from '@workspace/april-ui/tones';
 import type { CallPageGoalCriterionDto } from '@/modules/entities/call-page';
 import { goalCriterionMark } from '../../lib/call-goal';
 import { CALL_GOAL_LAYOUT_TEXT } from '../../lib/call-goal-layout.texts';
+import { criterionQuoteCaption } from '../../lib/call-quote-caption';
+import { CallQuote } from '../CallQuote';
 import { CallShowInTextButton } from '../CallShowInTextButton';
 
 const T = CALL_GOAL_LAYOUT_TEXT.goal;
@@ -16,8 +18,9 @@ interface CallGoalCriterionRowProps {
 
 /**
  * Критерий уровня цели: отметка (✓ выполнен, ✕ не выполнен, ? не
- * определить), название, цитата, переход к месту в разговоре. Главный
- * прокол помечен плашкой.
+ * определить), название, цитата (у невыполненного — с подписью «Ближайшее
+ * место в разговоре:»), переход к месту в разговоре. Главный прокол помечен
+ * плашкой.
  */
 export const CallGoalCriterionRow = ({ criterion, onOpenHighlight }: CallGoalCriterionRowProps) => {
     const mark = goalCriterionMark(criterion);
@@ -39,9 +42,7 @@ export const CallGoalCriterionRow = ({ criterion, onOpenHighlight }: CallGoalCri
                         </ToneBadge>
                     )}
                 </div>
-                {criterion.quote && (
-                    <p className="break-words text-muted-foreground">«{criterion.quote}»</p>
-                )}
+                <CallQuote quote={criterion.quote} caption={criterionQuoteCaption(criterion)} />
                 <CallShowInTextButton
                     highlightId={criterion.highlightId}
                     onOpen={onOpenHighlight}

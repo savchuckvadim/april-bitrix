@@ -4,11 +4,13 @@ import { ToneBadge } from '@workspace/april-ui/badges';
 import { cn } from '@workspace/ui/lib/utils';
 import type { CallPageCheckpointDto } from '@/modules/entities/call-page';
 import { checkpointBadge } from '../lib/call-page-cards';
+import { checkpointQuoteCaption } from '../lib/call-quote-caption';
 import { checkpointReviewTarget } from '../lib/call-review-targets';
 import {
     CALL_REVIEW_MARKED_CLASS,
     useCallReviewMarked,
 } from '../model/call-review-marks.context';
+import { CallQuote } from './CallQuote';
 import { CallShowInTextButton } from './CallShowInTextButton';
 import { CallReviewMarkButton } from './review/CallReviewMarkButton';
 
@@ -19,7 +21,8 @@ interface CallCheckpointRowProps {
 
 /**
  * Пункт методики: статус, название, цитата. Цвет статуса — по окраске с
- * сервера, а без неё — по статусу (checkpointBadge). В режиме руководителя —
+ * сервера, а без неё — по статусу (checkpointBadge). У пропущенного пункта
+ * цитата подписана «Ближайшее место в разговоре:». В режиме руководителя —
  * «Не так»; отмеченный пункт подсвечен.
  */
 export const CallCheckpointRow = ({
@@ -48,9 +51,10 @@ export const CallCheckpointRow = ({
                     <CallReviewMarkButton target={target} />
                 </span>
             </div>
-            {checkpoint.quote && (
-                <p className="text-muted-foreground">«{checkpoint.quote}»</p>
-            )}
+            <CallQuote
+                quote={checkpoint.quote}
+                caption={checkpointQuoteCaption(checkpoint)}
+            />
             <CallShowInTextButton
                 highlightId={checkpoint.highlightId}
                 onOpen={onOpenHighlight}

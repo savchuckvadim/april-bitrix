@@ -38,8 +38,11 @@ export const CALLS_LIST_DEBOUNCE_MS = 350;
 /** Приставка id пункта методики в списке «Добавить фильтр» и в настройках. */
 export const CALLS_LIST_POINT_ID_PREFIX = 'm:';
 
-/** Сколько бейджей показывать в строке таблицы; остальные — «+N». */
-export const CALLS_LIST_ROW_BADGES_MAX = 4;
+/**
+ * Сколько бейджей показывать в строке таблицы; остальные — «+N» (на
+ * коротких звонках бейджей много — строка не должна разрастаться).
+ */
+export const CALLS_LIST_ROW_BADGES_MAX = 3;
 
 /** Окраска бейджа с бэка → тон дизайн-системы. */
 export const CALLS_LIST_BADGE_TONE: Record<CallsListBadgeTone, StatusTone> = {

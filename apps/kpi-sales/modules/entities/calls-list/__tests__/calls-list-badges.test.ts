@@ -241,20 +241,20 @@ describe('calls-list-badges — бейджи строки таблицы', () =>
         expect(callsListRowBadges([])).toEqual(empty);
     });
 
-    it('до четырёх бейджей показываются все', () => {
-        const badges = ['a', 'b', 'c', 'd'].map(rowBadge);
+    it('до трёх бейджей показываются все', () => {
+        const badges = ['a', 'b', 'c'].map(rowBadge);
         const view = callsListRowBadges(badges);
         expect(view.shown).toEqual(badges);
         expect(view.hiddenCount).toBe(0);
         expect(view.hiddenTitle).toBe('');
     });
 
-    it('больше четырёх: первые четыре, число скрытых и их названия для подсказки', () => {
+    it('больше трёх: первые три, число скрытых и их названия для подсказки', () => {
         const badges = ['a', 'b', 'c', 'd', 'e', 'f'].map(rowBadge);
         const view = callsListRowBadges(badges);
-        expect(view.shown.map(item => item.id)).toEqual(['a', 'b', 'c', 'd']);
-        expect(view.hiddenCount).toBe(2);
-        expect(view.hiddenTitle).toBe('Бейдж e, Бейдж f');
+        expect(view.shown.map(item => item.id)).toEqual(['a', 'b', 'c']);
+        expect(view.hiddenCount).toBe(3);
+        expect(view.hiddenTitle).toBe('Бейдж d, Бейдж e, Бейдж f');
     });
 
     it('своё ограничение', () => {

@@ -7,7 +7,7 @@ import type {
 import { goalCausesMode, goalFailureLabel } from '../../lib/call-goal';
 import { CALL_GOAL_LAYOUT_TEXT } from '../../lib/call-goal-layout.texts';
 import { CALL_GOAL_SUBHEADING } from './call-goal.classes';
-import { CallGoalCauseRow } from './CallGoalCauseRow';
+import { CallGoalCauses } from './CallGoalCauses';
 
 const T = CALL_GOAL_LAYOUT_TEXT.goal;
 
@@ -19,8 +19,9 @@ interface CallGoalFailureProps {
 
 /**
  * Главный прокол: формулировка и «за счёт чего» — причины по порядку,
- * первая — первопричина. Ошибок менеджера не нашлось — спокойная строка про
- * обстоятельства клиента; причин нет и обстоятельств нет — только прокол.
+ * первая — первопричина (сначала видны две, остальные — по «ещё N»).
+ * Ошибок менеджера не нашлось — спокойная строка про обстоятельства
+ * клиента; причин нет и обстоятельств нет — только прокол.
  */
 export const CallGoalFailure = ({ goal, failure, onOpenHighlight }: CallGoalFailureProps) => {
     const mode = goalCausesMode(failure);
@@ -32,19 +33,7 @@ export const CallGoalFailure = ({ goal, failure, onOpenHighlight }: CallGoalFail
                 <p className="text-muted-foreground">{T.circumstances}</p>
             )}
             {mode === 'causes' && (
-                <div className="space-y-2">
-                    <p className="font-medium">{T.causes}</p>
-                    <ol className="space-y-2">
-                        {failure.causes.map((cause, position) => (
-                            <CallGoalCauseRow
-                                key={`${position}-${cause.text}`}
-                                cause={cause}
-                                root={position === 0}
-                                onOpenHighlight={onOpenHighlight}
-                            />
-                        ))}
-                    </ol>
-                </div>
+                <CallGoalCauses causes={failure.causes} onOpenHighlight={onOpenHighlight} />
             )}
         </section>
     );

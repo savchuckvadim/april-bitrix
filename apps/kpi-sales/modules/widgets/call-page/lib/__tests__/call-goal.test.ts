@@ -159,7 +159,8 @@ describe('goalCriterionMark — отметка критерия', () => {
 
     it('без вердикта (спорный, неприменимый, не оценённый) — нейтральное «не определить», без «спорно»', () => {
         const mark = goalCriterionMark(criterion({ tone: 'neutral', met: null }));
-        expect(mark).toEqual({ symbol: '?', tone: 'muted', label: 'не определить' });
+        // Тон — как у плашки уровня «не определить»: одинаковый по всей раскладке.
+        expect(mark).toEqual({ symbol: '?', tone: 'neutral', label: 'не определить' });
         expect(mark.label).not.toMatch(/спорн/i);
     });
 });

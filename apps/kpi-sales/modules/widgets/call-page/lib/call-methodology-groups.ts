@@ -2,7 +2,8 @@
  * Пункты методики по группам для раскладки «от цели»: порядок групп — как
  * прислал сервер, группа без названия и пункты без группы — «Прочие пункты»
  * в конце. У группы — короткая отметка: есть ли невыполненные обязательные
- * проверки и найденные ошибки. Чистые функции.
+ * проверки и найденные ошибки, сколько пунктов к звонку неприменимы.
+ * Чистые функции.
  */
 import type { StatusTone } from '@workspace/april-ui/tones';
 import type {
@@ -32,17 +33,39 @@ export interface CallMethodologyGroupView {
     mark: CallGroupMark | null;
 }
 
-/** Слова об обязательных проверках: с числами — «выполнено 3 из 5». */
-const checksText = (done: number, total: number, showNumbers: boolean): string => {
-    if (showNumbers) return T.done(done, total);
-    return done < total ? T.missed : T.allDone;
+/** Пункт к звонку не относится (не путать с непроверенным из-за сбоя). */
+const isNotApplicable = (item: CallPageCheckpointDto): boolean =>
+    item.status === 'not_applicable' && item.unchecked !== true;
+
+/** «, неприменимо 6»; неприменимых нет — пусто. */
+const notApplicableTail = (count: number, showNumbers: boolean): string => {
+    if (count === 0) return '';
+    return `, ${showNumbers ? T.notApplicable(count) : T.someNotApplicable}`;
+};
+
+/**
+ * Слова об обязательных проверках — только по применимым пунктам: с числами
+ * «выполнено 1 из 1, неприменимо 6», без чисел «всё выполнено, часть
+ * неприменима».
+ */
+const checksText = (
+    done: number,
+    total: number,
+    notApplicable: number,
+    showNumbers: boolean,
+): string => {
+    const words = done < total ? T.missed : T.allDone;
+    const head = showNumbers ? T.done(done, total) : words;
+    return head + notApplicableTail(notApplicable, showNumbers);
 };
 
 /**
  * Отметка группы. Считаются только пункты с известным вердиктом:
- * обязательные проверки (выполнено ли всё) и ошибки (найдена ли хоть одна).
- * Числа — только если портал их не выключил. Сказать нечего (в группе
- * только неприменимые, спорные или необязательные пункты) — null.
+ * обязательные проверки (выполнено ли всё) и ошибки (найдена ли хоть одна);
+ * неприменимые к звонку — отдельным довеском, в счёт «из M» не идут. Все
+ * пункты группы неприменимы — «к звонку не применимо», нейтрально (а не
+ * «всё выполнено»). Числа — только если портал их не выключил. Сказать
+ * нечего (только спорные или необязательные пункты) — null.
  */
 export function methodologyGroupMark(
     checkpoints: readonly CallPageCheckpointDto[],
@@ -53,9 +76,16 @@ export function methodologyGroupMark(
     const done = checks.filter(item => item.status === 'done').length;
     const errors = known.filter(isErrorCheckpoint);
     const errorsFound = errors.filter(item => item.status === 'done').length;
+    const notApplicable = checkpoints.filter(isNotApplicable).length;
+
+    if (checkpoints.length > 0 && notApplicable === checkpoints.length) {
+        return { tone: 'neutral', text: T.noneApplicable };
+    }
 
     const parts: string[] = [];
-    if (checks.length > 0) parts.push(checksText(done, checks.length, showNumbers));
+    if (checks.length > 0) {
+        parts.push(checksText(done, checks.length, notApplicable, showNumbers));
+    }
     if (errorsFound > 0) parts.push(T.errors);
     else if (checks.length === 0 && errors.length > 0) parts.push(T.noErrors);
     if (parts.length === 0) return null;

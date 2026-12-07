@@ -116,10 +116,14 @@ export interface CallGoalCriterionMark {
     label: string;
 }
 
+/**
+ * Цвета — те же, что у плашек уровней и статусов пунктов методики
+ * (CALL_PAGE_BADGE_TONE): «не определить» везде одного тона.
+ */
 const CRITERION_MARK: Readonly<Record<CallPageCheckpointTone, CallGoalCriterionMark>> = {
-    good: { symbol: '✓', tone: 'success', label: T.criterion.good },
-    bad: { symbol: '✕', tone: 'destructive', label: T.criterion.bad },
-    neutral: { symbol: '?', tone: 'muted', label: T.criterion.neutral },
+    good: { symbol: '✓', tone: CALL_PAGE_BADGE_TONE.good, label: T.criterion.good },
+    bad: { symbol: '✕', tone: CALL_PAGE_BADGE_TONE.bad, label: T.criterion.bad },
+    neutral: { symbol: '?', tone: CALL_PAGE_BADGE_TONE.neutral, label: T.criterion.neutral },
 };
 
 const toneByMet = (met: boolean | null): CallPageCheckpointTone => {

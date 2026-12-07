@@ -23,7 +23,7 @@ export const CallBadgesCard = ({ checkpoints, onOpenHighlight }: CallBadgesCardP
     if (!hasBadges(rows)) return null;
     return (
         <SectionCard title={T.title}>
-            <div className="space-y-3 text-sm">
+            <div className="space-y-4 text-sm">
                 <CallBadgeRow
                     title={T.client}
                     pills={rows.client}

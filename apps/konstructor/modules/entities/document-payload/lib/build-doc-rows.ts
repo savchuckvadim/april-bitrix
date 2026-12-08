@@ -1,5 +1,5 @@
 import { resolveSupply, type Catalog } from '../../catalog';
-import { buildTotalRow, measureNameOf, type KRow, type RowSet } from '../../row-set';
+import { buildTotalRow, measureNameOf, rowDocName, type KRow, type RowSet } from '../../row-set';
 import type { DocProduct, DocRow, DocRowPrice, DocRowSet, DocRowSets } from '../model/dto';
 import { complectNumberOf, contractNumberOf } from './legacy-numbers.util';
 import { toDocContract, toDocSupply } from './build-doc-refs';
@@ -75,7 +75,8 @@ export const toDocRow = (
     const docSupply = supply ? toDocSupply(catalog, supply) : null;
     return {
         number: index,
-        name: row.names.name,
+        // своё имя с «Цен» — в name, как легаси: бэк печатает name
+        name: rowDocName(row),
         shortName: row.names.shortName,
         alternativeName: row.names.alternativeName ?? undefined,
         type: kind,

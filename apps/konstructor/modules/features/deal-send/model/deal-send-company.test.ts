@@ -67,6 +67,7 @@ const companyState = (): RootState => {
                 user: { ID: 5 } as unknown as RootState['app']['bitrix']['user'],
                 deal: null,
                 company: { ID: '9', TITLE: 'ООО Ромашка' } as unknown as RootState['app']['bitrix']['company'],
+                assignedUser: null,
             },
         },
     };

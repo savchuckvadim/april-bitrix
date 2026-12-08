@@ -4,6 +4,7 @@ import { selectClientType } from '../../deal';
 import { buildOfferPayload, type OfferGenerateRequest, type OfferInvoice } from '../../document-payload';
 import {
     alternativeComplectsFields,
+    documentSignerOf,
     managerFromBxUser,
     offerBlocker,
     offerGenerateBlocker,
@@ -150,7 +151,7 @@ export const buildOfferPdfGenerateRequest = (
         general: state.rowSet.general,
         alternative: state.rowSet.alternative,
         recipient: state.offerDocument.recipient,
-        manager: managerFromBxUser(bitrix.user),
+        manager: managerFromBxUser(documentSignerOf(bitrix)),
         invoice: state.offerDocument.invoice,
     });
     if (!payload) return null;

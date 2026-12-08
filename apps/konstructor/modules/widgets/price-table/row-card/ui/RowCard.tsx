@@ -7,8 +7,8 @@ import {
     getComplectIcon,
     getComplectStyleOverride,
 } from '@/modules/entities/catalog';
-import type { KRow } from '@/modules/entities/row-set';
-import { getRowDisplayName } from '../../lib/row-display.util';
+import { rowDocName, type KRow } from '@/modules/entities/row-set';
+import { getRowSupplySuffix } from '../../lib/row-display.util';
 import { CommercialInputs } from '../../commercial-inputs';
 import { RowName } from './RowName';
 import { RowRefsLine } from './RowRefsLine';
@@ -42,7 +42,8 @@ export const RowCard = ({ row, collapsed }: RowCardProps) => {
                     className="h-4 w-4 shrink-0 text-complect-current"
                 />
                 <RowName
-                    displayName={getRowDisplayName(row, card.catalog)}
+                    displayName={rowDocName(row)}
+                    suffix={getRowSupplySuffix(row, card.catalog)}
                     isCustom={Boolean(row.names.alternativeName)}
                     canEdit={!card.isBlurred}
                     onRename={card.rename}

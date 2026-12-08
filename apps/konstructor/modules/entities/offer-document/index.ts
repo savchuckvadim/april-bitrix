@@ -34,7 +34,7 @@ export { selectModeVariantsPayload, selectOfferVariantsPayload } from './lib/sel
 export { buildDealProductRows, type DealProductRowsInput, type DealProductRowsResult } from './lib/build-deal-product-rows';
 export { dealProductRowsBlocker, selectDealProductRows } from './lib/select-deal-product-rows';
 export { skippedVariantsBlocker } from './lib/skipped-variants-blocker';
-export { managerFromBxUser } from './lib/manager.util';
+export { documentSignerOf, managerFromBxUser } from './lib/manager.util';
 export { CLIENT_TYPE_REQUIRED_BLOCKER, clientTypeBlocker, toOfferClientType } from './lib/client-type.util';
 export { selectHasComparisonSets, selectInvoiceRequested, selectOfferRequestInvoice } from './lib/select-invoice';
 export {

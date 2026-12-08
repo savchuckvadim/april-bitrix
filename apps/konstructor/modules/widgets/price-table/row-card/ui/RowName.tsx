@@ -5,6 +5,8 @@ import { Pencil } from 'lucide-react';
 
 interface RowNameProps {
     displayName: string;
+    /** Дописывается после имени и в правку не входит (вид поставки) */
+    suffix?: string;
     isCustom: boolean;
     canEdit: boolean;
     onRename: (alternativeName: string | null) => void;
@@ -13,6 +15,7 @@ interface RowNameProps {
 /** Имя строки: карандаш/даблклик → inline-правка; кастомное имя подчёркнуто */
 export const RowName = ({
     displayName,
+    suffix,
     isCustom,
     canEdit,
     onRename,
@@ -57,9 +60,12 @@ export const RowName = ({
                 className={`truncate text-sm font-medium ${
                     isCustom ? 'underline decoration-dotted' : ''
                 }`}
-                title={displayName}
+                title={suffix ? `${displayName} ${suffix}` : displayName}
             >
                 {displayName}
+                {suffix ? (
+                    <span className="font-normal text-muted-foreground"> {suffix}</span>
+                ) : null}
             </span>
             {canEdit ? (
                 <button

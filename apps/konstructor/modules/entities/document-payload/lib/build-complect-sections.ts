@@ -1,5 +1,5 @@
 import { resolveSupply, type Catalog } from '../../catalog';
-import { garantRows, type KRow, type RowSet } from '../../row-set';
+import { garantRows, rowDocName, type KRow, type RowSet } from '../../row-set';
 import type { DocComplectSection } from '../model/dto';
 import { buildComplectGroups } from './build-complect-groups';
 import { rowDocComposition } from './doc-composition';
@@ -26,7 +26,7 @@ export const hasComplectSections = (general: RowSet): boolean =>
     garantRows(general).filter(hasComposition).length >= MIN_COMPLECT_SECTIONS;
 
 /** Название комплекта в разделе: пользовательское название строки, иначе полное название комплекта. */
-const sectionTitleOf = (row: KRow): string => row.names.alternativeName?.trim() || row.names.name;
+const sectionTitleOf = (row: KRow): string => rowDocName(row);
 
 /**
  * Разделы наполнения по комплектам одного набора: по элементу на garant-строку

@@ -2,15 +2,14 @@ import { resolveSupply, type Catalog } from '@/modules/entities/catalog';
 import type { KRow } from '@/modules/entities/row-set';
 
 /**
- * Отображаемое имя строки: пользовательское (alternativeName) побеждает;
- * дефолт garant-строки — «Комплект + Вид поставки» (легаси-формат).
- * resolveSupply — справочник или синтетическая X-ОД.
+ * Вид поставки рядом с именем garant-строки («Комплект + Вид поставки»,
+ * легаси-формат). В имя не входит: КП печатает поставку отдельной строкой,
+ * поэтому переименование меняет только комплект. resolveSupply — справочник
+ * или синтетическая X-ОД.
  */
-export const getRowDisplayName = (row: KRow, catalog: Catalog): string => {
-    if (row.names.alternativeName) return row.names.alternativeName;
-    if (row.productType !== 'garant') return row.names.name;
-    const supply = resolveSupply(catalog, row.refs.supplyCode);
-    return supply ? `${row.names.name} ${supply.name}` : row.names.name;
+export const getRowSupplySuffix = (row: KRow, catalog: Catalog): string => {
+    if (row.productType !== 'garant') return '';
+    return resolveSupply(catalog, row.refs.supplyCode)?.name ?? '';
 };
 
 /** Подпись рефов сервисной строки: «Вид поставки • Договор» */

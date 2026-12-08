@@ -1,5 +1,6 @@
 import type { KRow, RowSet } from '../../model/types';
 import { round2 } from '../round.util';
+import { rowDocName } from '../row/row-name.util';
 
 /**
  * Свёрнутая total-строка: имена через « + », цены суммируются, количество
@@ -45,7 +46,7 @@ export const buildTotalRow = (set: RowSet): KRow | null => {
         productType: 'garant',
         refs: first.refs,
         names: {
-            name: set.rows.map(row => row.names.name).join(' + '),
+            name: set.rows.map(rowDocName).join(' + '),
             shortName: set.rows.map(row => row.names.shortName).join(' + '),
             alternativeName: null,
         },

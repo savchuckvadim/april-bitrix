@@ -17,6 +17,11 @@ const initialState = {
         user: null as IBXUser | null,
         deal: null as IBXDeal | null,
         company: null as IBXCompany | null,
+        /**
+         * Ответственный сделки (без сделки — компании): от его лица подписаны
+         * документы. null — не прочитан или это текущий пользователь.
+         */
+        assignedUser: null as IBXUser | null,
     },
 
     // отдел продаж по умолчанию; сервисный выставляет initPortal по категории сделки
@@ -63,6 +68,7 @@ const appSlice = createSlice({
             state.bitrix.user = payload.user;
             state.bitrix.deal = payload.deal;
             state.bitrix.company = payload.company;
+            state.bitrix.assignedUser = null;
             state.placement = payload.placement ?? null;
             state.initialized = true;
         },
@@ -93,6 +99,10 @@ const appSlice = createSlice({
         setDeal: (state: AppState, action: PayloadAction<IBXDeal>) => {
             state.bitrix.deal = action.payload;
             state.dealId = Number(action.payload.ID);
+        },
+        /** Ответственный прочитан из Битрикса (слушатель deal-assignee) */
+        setAssignedUser: (state: AppState, action: PayloadAction<IBXUser | null>) => {
+            state.bitrix.assignedUser = action.payload;
         },
         setInitializedSuccess: (state: AppState, action: PayloadAction<{}>) => {
             state.initialized = true;

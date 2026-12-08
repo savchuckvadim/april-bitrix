@@ -4,7 +4,7 @@ import { Trash2 } from 'lucide-react';
 import { MicroSelect } from '@workspace/april-ui/fields';
 import { academyPackageLabel } from '@/modules/entities/catalog';
 import { LtPacketEditButton, RowCompositionButton } from '@/modules/features/composition-editor';
-import type { KRow } from '@/modules/entities/row-set';
+import { rowDocName, type KRow } from '@/modules/entities/row-set';
 import { getServiceRefsLabel } from '../../lib/row-display.util';
 import { CommercialInputs } from '../../commercial-inputs';
 import { RowName } from './RowName';
@@ -52,7 +52,7 @@ export const ServiceRowCard = ({ row, collapsed }: ServiceRowCardProps) => {
                     {PRODUCT_TYPE_LABEL[row.productType] ?? row.productType}
                 </span>
                 <RowName
-                    displayName={row.names.alternativeName ?? row.names.name}
+                    displayName={rowDocName(row)}
                     isCustom={Boolean(row.names.alternativeName)}
                     canEdit={!card.isBlurred}
                     onRename={row.productType === 'lt_other' ? service.renameLtOther : card.rename}

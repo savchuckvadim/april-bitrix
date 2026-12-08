@@ -20,7 +20,7 @@ import { offerLetterFields, selectOfferWithLetter } from './offer-letter';
 import { presentationBlocker } from './presentation-choice.util';
 import { selectInvoiceRequested, selectOfferRequestInvoice } from './select-invoice';
 import { selectOfferSalesFlowFields } from './select-sales-flow';
-import { managerFromBxUser } from './manager.util';
+import { documentSignerOf, managerFromBxUser } from './manager.util';
 import {
     alternativeComplectsFields,
     selectAlternativeComplectsEnabled,
@@ -159,7 +159,7 @@ export const buildOfferGenerateRequest = (state: RootState): OfferWordRequest | 
         general: state.rowSet.general,
         alternative: state.rowSet.alternative,
         recipient: state.offerDocument.recipient,
-        manager: managerFromBxUser(bitrix.user),
+        manager: managerFromBxUser(documentSignerOf(bitrix)),
         // счёт с нормализацией: без наборов для сравнения «все товары» уходит false, оба «нет» — пустой счёт
         invoice: selectOfferRequestInvoice(state),
         isWord: true,

@@ -1,6 +1,7 @@
 'use client';
 
 import { FC } from 'react';
+import { cn } from '@workspace/ui/lib/utils';
 import type { PreflightItemKind } from '@/modules/processes/event/lib/send-preflight';
 import type { PreflightSectionView } from '@/modules/processes/event/lib/send-preflight-sections';
 import { PreflightItemRow } from './PreflightItemRow';
@@ -9,6 +10,8 @@ interface PreflightSectionColumnProps {
     section: PreflightSectionView;
     /** Виды, которые уже заполнены, — пункт на месте, с галочкой. */
     doneKinds: ReadonlySet<PreflightItemKind>;
+    /** Доп. классы раздела — например на две колонки сетки. */
+    className?: string;
 }
 
 /**
@@ -22,10 +25,11 @@ interface PreflightSectionColumnProps {
 export const PreflightSectionColumn: FC<PreflightSectionColumnProps> = ({
     section,
     doneKinds,
+    className,
 }) => (
     <section
         aria-label={section.title}
-        className="@container min-w-0 space-y-3"
+        className={cn('@container min-w-0 space-y-3', className)}
     >
         <h3 className="border-b pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
             {section.title}

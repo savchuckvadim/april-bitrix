@@ -39,7 +39,9 @@ export const PresentationReport: FC<PresentationReportProps> = ({
 
     if (onlyIds) {
         return (
-            <div className="grid gap-3">
+            // Окно «Осталось заполнить»: вопросы в две колонки, когда
+            // раздел достаточно широкий (раздел — `@container`).
+            <div className="grid gap-3 @lg:grid-cols-2">
                 {view.items.map(item => (
                     <PresentationReportItem
                         key={item.id}

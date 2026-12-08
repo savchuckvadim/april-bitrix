@@ -110,6 +110,7 @@ describe('колонки и ширина окна', () => {
         expect(layoutOf('planName', 'planType')).toEqual({
             columns: 1,
             size: 'sm',
+            wideSection: null,
         });
     });
 
@@ -117,13 +118,14 @@ describe('колонки и ширина окна', () => {
         expect(layoutOf('planName', 'comment')).toEqual({
             columns: 2,
             size: 'lg',
+            wideSection: null,
         });
     });
 
     it('три непустых раздела — три колонки, окно xl', () => {
         expect(
             layoutOf('planName', 'presentationReport', 'companyColor'),
-        ).toEqual({ columns: 3, size: 'xl' });
+        ).toEqual({ columns: 3, size: 'xl', wideSection: null });
     });
 
     it('пустые разделы не считаются', () => {
@@ -135,10 +137,41 @@ describe('колонки и ширина окна', () => {
         expect(preflightDialogLayout(sections)).toEqual({
             columns: 1,
             size: 'sm',
+            wideSection: null,
         });
     });
 
     it('разделов ещё нет — как у одного: узкое окно', () => {
-        expect(preflightDialogLayout([])).toEqual({ columns: 1, size: 'sm' });
+        expect(preflightDialogLayout([])).toEqual({
+            columns: 1,
+            size: 'sm',
+            wideSection: null,
+        });
+    });
+
+    /*
+     * Отчёт о презентации — много своих полей (08.12.2026: «колбаса»):
+     * его разделу лишняя колонка, окно шире.
+     */
+    it('только отчёт о презентации — окно lg, раздел на две колонки', () => {
+        expect(layoutOf('presentationReport')).toEqual({
+            columns: 2,
+            size: 'lg',
+            wideSection: 'report',
+        });
+    });
+
+    it('планирование и отчёт о презентации — окно xl, отчёт на две колонки', () => {
+        expect(layoutOf('planType', 'presentationReport')).toEqual({
+            columns: 3,
+            size: 'xl',
+            wideSection: 'report',
+        });
+    });
+
+    it('три раздела с отчётом — колонок не больше трёх, растягивать некуда', () => {
+        expect(
+            layoutOf('planName', 'presentationReport', 'companyColor'),
+        ).toEqual({ columns: 3, size: 'xl', wideSection: null });
     });
 });

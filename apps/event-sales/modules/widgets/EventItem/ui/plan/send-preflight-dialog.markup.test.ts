@@ -31,6 +31,7 @@ const render = (...kinds: PreflightItemKind[]): string => {
         createElement(PreflightDialogBody, {
             sections,
             columns: preflightDialogLayout(sections).columns,
+            wideSection: preflightDialogLayout(sections).wideSection,
             doneKinds: new Set<PreflightItemKind>(),
             isReady: false,
             inProgress: false,
@@ -61,9 +62,10 @@ describe('окно «Осталось заполнить» — колонки в
     it('одна прокрутка на все колонки, кнопки — после неё, вне колонок', () => {
         expect(html.startsWith('<div class="@container')).toBe(true);
         expect(count(html, /overflow-y-auto/g)).toBe(1);
-        // Последняя колонка закрывает сетку и прокрутку — дальше кнопки.
+        // Последняя колонка закрывает сетку и прокрутку — дальше строка
+        // «что мешает отправке» (если есть) и кнопки.
         expect(html).toMatch(
-            /<\/section><\/div><\/div><div data-preflight-actions="true"[^>]*><button/,
+            /<\/section><\/div><\/div>(<p data-preflight-missing[^>]*>[^<]*<\/p>)?<div data-preflight-actions="true"[^>]*><button/,
         );
         const actions = html.slice(html.indexOf('data-preflight-actions'));
         expect(actions).toContain('Вернуться к форме');
@@ -84,5 +86,19 @@ describe('окно «Осталось заполнить» — колонки в
     it('название следующего дела подписано «Название следующего дела»', () => {
         expect(html).toContain('Название следующего дела');
         expect(html).not.toContain('О чём договорились');
+    });
+});
+
+describe('окно «Осталось заполнить» — что мешает отправке', () => {
+    it('незаполненное перечислено над кнопками', () => {
+        const html = render('planType', 'presentationReport');
+        const hint = html.slice(html.indexOf('data-preflight-missing'));
+        expect(hint).toContain('Чтобы отправить, заполните:');
+        expect(hint).toContain(PREFLIGHT_ITEMS.planType.label);
+    });
+
+    it('отчёт о презентации рядом с планированием — на две колонки', () => {
+        const html = render('planType', 'presentationReport');
+        expect(html).toContain('@3xl:col-span-2');
     });
 });

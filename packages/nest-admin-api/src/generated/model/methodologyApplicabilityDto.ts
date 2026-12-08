@@ -5,6 +5,8 @@
  * API приложения admin
  * OpenAPI spec version: 1.0
  */
+import type { MethodologyApplicabilityDtoStrict } from './methodologyApplicabilityDtoStrict';
+import type { MethodologyApplicabilityDtoNeverMissed } from './methodologyApplicabilityDtoNeverMissed';
 
 export interface MethodologyApplicabilityDto {
   /**
@@ -25,4 +27,8 @@ export interface MethodologyApplicabilityDto {
    * @maxItems 5
    */
   requiredWhenDone?: string[];
+  /** Строгие ворота: когда по onlyWhenDone или notWhenDone пункт неприменим, он «неприменимо» при любом ответе модели — и «выполнен», и спорном, и неустойчивом (не проверенный из-за сбоя не меняется). Только вместе с onlyWhenDone или notWhenDone; true или без поля. */
+  strict?: MethodologyApplicabilityDtoStrict;
+  /** Пункт-ворота: у него бывает только «выполнен» или «неприменимо» — ответ модели «не выполнен» становится «неприменимо». Может стоять без списков; true или без поля. */
+  neverMissed?: MethodologyApplicabilityDtoNeverMissed;
 }

@@ -13,4 +13,6 @@ export type PortalAiSettingsResponseDtoAnalysisRulesItem = typeof PortalAiSettin
 export const PortalAiSettingsResponseDtoAnalysisRulesItem = {
   cold_demo: 'cold_demo',
   connection_lost: 'connection_lost',
+  agreed_step: 'agreed_step',
+  client_story: 'client_story',
 } as const;

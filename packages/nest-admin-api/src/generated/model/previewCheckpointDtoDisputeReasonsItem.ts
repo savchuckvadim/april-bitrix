@@ -14,4 +14,5 @@ export const PreviewCheckpointDtoDisputeReasonsItem = {
   quote_not_found: 'quote_not_found',
   wrong_speaker: 'wrong_speaker',
   quote_not_proving: 'quote_not_proving',
+  facts_conflict: 'facts_conflict',
 } as const;

@@ -7,7 +7,7 @@
  */
 
 /**
- * Код причины: quote_not_found — цитата не нашлась в расшифровке, wrong_speaker — слова другой стороны, quote_not_proving — модель сочла, что цитата пункт не доказывает.
+ * Код причины: quote_not_found — цитата не нашлась в расшифровке, wrong_speaker — слова другой стороны, quote_not_proving — модель сочла, что цитата пункт не доказывает, facts_conflict — вердикт спорит с фактами того же разбора.
  */
 export type CatalogDisputeReasonDtoCode = typeof CatalogDisputeReasonDtoCode[keyof typeof CatalogDisputeReasonDtoCode];
 
@@ -17,4 +17,5 @@ export const CatalogDisputeReasonDtoCode = {
   quote_not_found: 'quote_not_found',
   wrong_speaker: 'wrong_speaker',
   quote_not_proving: 'quote_not_proving',
+  facts_conflict: 'facts_conflict',
 } as const;

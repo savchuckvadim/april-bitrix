@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0
  */
 import type { MethodologyApplicabilityDto } from './methodologyApplicabilityDto';
+import type { MethodologyCheckpointFactsDto } from './methodologyCheckpointFactsDto';
 import type { CatalogCheckpointDtoEvidence } from './catalogCheckpointDtoEvidence';
 import type { MethodologyConditionDto } from './methodologyConditionDto';
 import type { CatalogCheckpointDtoKind } from './catalogCheckpointDtoKind';
@@ -26,6 +27,8 @@ export interface CatalogCheckpointDto {
   excludedBy?: string[];
   /** Применимость пункта, которую решает код по статусам других пунктов: граница «не сделано / неприменимо» там, где она однозначно следует из них. Хотя бы один список непуст. «Сделан» пункт не меняется никогда. Только у пункта-проверки без правила. */
   applicable?: MethodologyApplicabilityDto;
+  /** Сверка вердикта модели с фактами разбора; хотя бы один список. Только у пункта-проверки без правила. Не задано — сверки нет. */
+  facts?: MethodologyCheckpointFactsDto;
   /** Код пункта: латиница, точка, подчёркивание, дефис. */
   code: string;
   /** Формулировка, которую менеджер увидит дословно. */

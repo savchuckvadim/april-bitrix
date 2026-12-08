@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0
  */
 import type {
+  GrafanaAlertWebhookDto,
   TelegramSendMessageDto
 } from '.././model';
 
@@ -42,6 +43,21 @@ const telegramGetTelegramOriginal = (
     },
       );
     }
-  return {telegramGetTelegram,telegramGetTelegramOriginal}};
+  /**
+ * Вебхук контакта Grafana Alerting. Нужен заголовок Authorization: Bearer с секретом GRAFANA_ALERT_WEBHOOK_TOKEN.
+ * @summary Принять тревогу Grafana и отправить её в Telegram
+ */
+const grafanaAlertReceive = (
+    grafanaAlertWebhookDto: GrafanaAlertWebhookDto,
+ ) => {
+      return customAxios<void>(
+      {url: `/api/telegram/grafana-alert`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: grafanaAlertWebhookDto
+    },
+      );
+    }
+  return {telegramGetTelegram,telegramGetTelegramOriginal,grafanaAlertReceive}};
 export type TelegramGetTelegramResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getTelegram>['telegramGetTelegram']>>>
 export type TelegramGetTelegramOriginalResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getTelegram>['telegramGetTelegramOriginal']>>>
+export type GrafanaAlertReceiveResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getTelegram>['grafanaAlertReceive']>>>

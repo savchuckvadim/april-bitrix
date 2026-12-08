@@ -28,7 +28,7 @@ export const TranscriptionSpendCard = ({ portalId, domain }: { portalId: number;
     return (
         <SectionCard
             title={data ? `Распознавание звонков · ${monthLabel(data.month)}` : 'Распознавание звонков'}
-            description="Платим только за Яндекс; VibeCode и свой Whisper — бесплатно."
+            description="Платим за Яндекс и запасной Whisper в Cloud.ru; VibeCode, Groq и свой Whisper — бесплатно."
             actions={
                 data && data.totals.rub > 0 ? (
                     <ToneBadge tone="warning" size="sm">
@@ -61,6 +61,12 @@ export const TranscriptionSpendCard = ({ portalId, domain }: { portalId: number;
                             >
                                 {budgetLabel(data.totals.rub, data.yandexBudgetRub)}
                             </dd>
+                        </>
+                    )}
+                    {data.totals.cloudruRub > 0 && (
+                        <>
+                            <dt className="text-muted-foreground">Whisper · Cloud.ru</dt>
+                            <dd className="text-right">{rubLabel(data.totals.cloudruRub)}</dd>
                         </>
                     )}
                     <dt className="text-muted-foreground">Бесплатно</dt>

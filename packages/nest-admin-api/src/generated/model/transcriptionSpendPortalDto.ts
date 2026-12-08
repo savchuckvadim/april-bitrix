@@ -18,6 +18,8 @@ export interface TranscriptionSpendPortalDto {
   domain: string;
   /** Цена минуты Яндекса в копейках. */
   kopecksPerMinute: number;
+  /** Цена минуты облачного Whisper Cloud.ru в копейках (может быть дробной). */
+  cloudruKopecksPerMinute: number;
   /**
    * Месячный лимит расхода портала на Яндекс, рублей (настройка AI портала); null — лимит не задан.
    * @nullable

@@ -38,7 +38,11 @@ export const SpendTotalsTiles = ({ month, totals, previous }: SpendTotalsTilesPr
             <SpendTile
                 label="Бесплатно"
                 value={`${free.toLocaleString('ru-RU')} звонков`}
-                hint="VibeCode и свой Whisper"
+                hint={
+                    totals.cloudruRub > 0
+                        ? `VibeCode и Whisper; из них Cloud.ru платный — ${rubLabel(totals.cloudruRub)}`
+                        : 'VibeCode и Whisper'
+                }
                 tone={free > 0 ? 'success' : 'muted'}
             />
         </div>

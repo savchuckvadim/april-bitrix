@@ -26,6 +26,8 @@ export const MethodologyConditionDtoField = {
   nextStepClientAction: 'nextStepClientAction',
   nextStepManagerAction: 'nextStepManagerAction',
   nextStepComplete: 'nextStepComplete',
+  nextStepKind: 'nextStepKind',
+  nextStepHasWhen: 'nextStepHasWhen',
   talkRatioPct: 'talkRatioPct',
   questionsCount: 'questionsCount',
   interlocutorRole: 'interlocutorRole',

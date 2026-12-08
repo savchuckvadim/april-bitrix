@@ -5,6 +5,7 @@
  * API приложения admin
  * OpenAPI spec version: 1.0
  */
+import type { AiAnalyticsReanalyzeCallTypeDto } from './aiAnalyticsReanalyzeCallTypeDto';
 
 export interface AiAnalyticsReanalyzeListRunDto {
   /** Домен портала Bitrix24, чьи звонки переразбирать. */
@@ -23,4 +24,9 @@ export interface AiAnalyticsReanalyzeListRunDto {
   quota?: number;
   /** Без вызовов модели: только кандидаты с пропусками по причинам и оценка стоимости в запись статуса. */
   dryRun?: boolean;
+  /**
+   * Тип звонка, заданный вручную для отдельных номеров списка (когда классификатор ошибся): звонок переразбирается по заданию и методике этого типа — даже если уже переразобран этим прогоном с другим типом, — тип сохраняется в разборе и действует при следующих переразборах. Номер — только из transcriptionIds, каждый не больше одного раза, всего до 50. Ключ прогона от поля не зависит. Не задано — тип берётся из прежнего разбора.
+   * @maxItems 50
+   */
+  callTypes?: AiAnalyticsReanalyzeCallTypeDto[];
 }

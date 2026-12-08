@@ -7,6 +7,9 @@ const PROVIDER_LABELS: Readonly<Record<string, string>> = {
     yandex: 'Яндекс',
     'bitrix-vibecode': 'VibeCode',
     'local-whisper': 'Свой Whisper',
+    // С 08.12.2026 облако Whisper пишется через двоеточие.
+    'local-whisper:groq': 'Whisper · Groq',
+    'local-whisper:cloudru': 'Whisper · Cloud.ru',
 };
 
 const STATUS_LABELS: Readonly<Record<string, string>> = {

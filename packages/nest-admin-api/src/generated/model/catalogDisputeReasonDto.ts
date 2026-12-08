@@ -8,7 +8,7 @@
 import type { CatalogDisputeReasonDtoCode } from './catalogDisputeReasonDtoCode';
 
 export interface CatalogDisputeReasonDto {
-  /** Код причины: quote_not_found — цитата не нашлась в расшифровке, wrong_speaker — слова другой стороны, quote_not_proving — модель сочла, что цитата пункт не доказывает. */
+  /** Код причины: quote_not_found — цитата не нашлась в расшифровке, wrong_speaker — слова другой стороны, quote_not_proving — модель сочла, что цитата пункт не доказывает, facts_conflict — вердикт спорит с фактами того же разбора. */
   code: CatalogDisputeReasonDtoCode;
   /** Причина словами, со строчной: «спорно: …». */
   title: string;

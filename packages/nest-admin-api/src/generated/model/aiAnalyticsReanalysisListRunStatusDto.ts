@@ -7,6 +7,7 @@
  */
 import type { AiAnalyticsReanalysisListRunStatusDtoSkippedBy } from './aiAnalyticsReanalysisListRunStatusDtoSkippedBy';
 import type { AiAnalyticsReanalysisListRunStatusDtoEstimate } from './aiAnalyticsReanalysisListRunStatusDtoEstimate';
+import type { AiAnalyticsReanalyzeCallTypeDto } from './aiAnalyticsReanalyzeCallTypeDto';
 
 export interface AiAnalyticsReanalysisListRunStatusDto {
   /** Домен портала. */
@@ -85,4 +86,6 @@ export interface AiAnalyticsReanalysisListRunStatusDto {
   runKey?: string;
   /** Номера транскрипций прогона. Период (from/to) у прогона по списку — пустые строки, сотрудники (userIds) — null. */
   transcriptionIds?: string[];
+  /** Типы звонков, заданные вручную в последнем запуске прогона (номер транскрипции и код типа); не задавались — поля нет. */
+  callTypes?: AiAnalyticsReanalyzeCallTypeDto[];
 }

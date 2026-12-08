@@ -8,19 +8,19 @@
 import type { TranscriptionSpendProviderDtoProvider } from './transcriptionSpendProviderDtoProvider';
 
 export interface TranscriptionSpendProviderDto {
-  /** Распознаватель: yandex — Yandex SpeechKit (платный), vibecode — VibeCode, whisper — свой Whisper, other — прочие записи. */
+  /** Распознаватель: yandex — Yandex SpeechKit (платный), vibecode — VibeCode, whisper-groq — облачный Whisper в Groq (бесплатно), whisper-cloudru — облачный Whisper в Cloud.ru (платный), whisper — свой Whisper (свой сервер, Whisper портала, записи до 08.12.2026 и длинные звонки кусками), other — прочие записи. */
   provider: TranscriptionSpendProviderDtoProvider;
   /** Название распознавателя для показа. */
   label: string;
-  /** Платный ли распознаватель: деньги идут только Яндексу. */
+  /** Платный ли распознаватель: деньги идут Яндексу и Cloud.ru. */
   paid: boolean;
   /** Сколько звонков распознано. */
   calls: number;
   /** Сумма длительностей звонков, минут (один знак после запятой). */
   minutes: number;
-  /** Оплачиваемые минуты: звонок короче 15 секунд — как 15 секунд. У бесплатных распознавателей — 0. */
+  /** Оплачиваемые минуты. У Яндекса звонок короче 15 секунд — как 15 секунд; у Cloud.ru — фактические минуты, без минимума. У бесплатных распознавателей — 0. */
   billedMinutes: number;
-  /** Расход в рублях по цене минуты из «Настроек приложения». У бесплатных распознавателей — 0. */
+  /** Расход в рублях по цене минуты из «Настроек приложения» (своя у Яндекса и у Cloud.ru). У бесплатных распознавателей — 0. */
   rub: number;
   /** Звонков без длительности: в минуты и рубли не попали, расход по ним занижен. */
   unknownDurationCalls: number;

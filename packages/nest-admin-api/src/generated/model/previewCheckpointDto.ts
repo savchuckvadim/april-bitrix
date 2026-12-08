@@ -63,7 +63,7 @@ export interface PreviewCheckpointDto {
   unchecked?: PreviewCheckpointDtoUnchecked;
   /** Вердикт «выполнен» спорный (проверка вердиктов черновика, verify): статус done, но пункт — «не знаем»: не засчитывается и не штрафует — ни в выполненных, ни в применимых, ограничители по нему не срабатывают. Нет — вердикт не оспорен. */
   disputed?: PreviewCheckpointDtoDisputed;
-  /** Почему спорно: quote_not_found — цитата не нашлась в расшифровке, wrong_speaker — слова другой стороны, quote_not_proving — модель сочла, что цитата пункт не доказывает. */
+  /** Почему спорно: quote_not_found — цитата не нашлась в расшифровке, wrong_speaker — слова другой стороны, quote_not_proving — модель сочла, что цитата пункт не доказывает, facts_conflict — вердикт спорит с фактами того же разбора. */
   disputeReasons?: PreviewCheckpointDtoDisputeReasonsItem[];
   /** Пункт-правило не оценён: его условие — спорный пункт. Статус not_applicable, в счёт не входит, но это не «не относится к разговору». Нет — оценён. */
   dependsOnDisputed?: PreviewCheckpointDtoDependsOnDisputed;

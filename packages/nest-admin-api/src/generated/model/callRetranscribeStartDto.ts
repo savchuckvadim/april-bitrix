@@ -18,4 +18,6 @@ export interface CallRetranscribeStartDto {
    * @maxItems 50
    */
   transcriptionIds: string[];
+  /** Только расшифровка: разбор и карточка в Битриксе не трогаются, новый разбор не запускается; разбор обновляется переразбором по списку (admin/ai-analytics/reanalyze-calls). Нет или false — как раньше: после удачи новый разбор и обновление карточки. */
+  textOnly?: boolean;
 }

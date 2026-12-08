@@ -7,7 +7,7 @@
  */
 
 /**
- * Распознаватель: yandex — Yandex SpeechKit (платный), vibecode — VibeCode, whisper — свой Whisper, other — прочие записи.
+ * Распознаватель: yandex — Yandex SpeechKit (платный), vibecode — VibeCode, whisper-groq — облачный Whisper в Groq (бесплатно), whisper-cloudru — облачный Whisper в Cloud.ru (платный), whisper — свой Whisper (свой сервер, Whisper портала, записи до 08.12.2026 и длинные звонки кусками), other — прочие записи.
  */
 export type TranscriptionSpendProviderDtoProvider = typeof TranscriptionSpendProviderDtoProvider[keyof typeof TranscriptionSpendProviderDtoProvider];
 
@@ -16,6 +16,8 @@ export type TranscriptionSpendProviderDtoProvider = typeof TranscriptionSpendPro
 export const TranscriptionSpendProviderDtoProvider = {
   yandex: 'yandex',
   vibecode: 'vibecode',
+  'whisper-groq': 'whisper-groq',
+  'whisper-cloudru': 'whisper-cloudru',
   whisper: 'whisper',
   other: 'other',
 } as const;

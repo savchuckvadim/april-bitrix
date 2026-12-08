@@ -13,4 +13,6 @@ export type UpdatePortalAiSettingsDtoAnalysisRulesItem = typeof UpdatePortalAiSe
 export const UpdatePortalAiSettingsDtoAnalysisRulesItem = {
   cold_demo: 'cold_demo',
   connection_lost: 'connection_lost',
+  agreed_step: 'agreed_step',
+  client_story: 'client_story',
 } as const;

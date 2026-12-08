@@ -26,6 +26,7 @@ const result = (over: Partial<LlmPromptRunResult> = {}): LlmPromptRunResult => (
     model: 'bitrix/bitrixgpt-5.5',
     elapsedMs: 4321,
     usage: { promptTokens: 10, completionTokens: 5, totalTokens: 15 },
+    temperatureSent: true,
     ...over,
 });
 

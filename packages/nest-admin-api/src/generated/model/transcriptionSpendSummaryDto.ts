@@ -13,6 +13,8 @@ export interface TranscriptionSpendSummaryDto {
   month: string;
   /** Цена минуты Яндекса в копейках, по которой посчитаны рубли. */
   kopecksPerMinute: number;
+  /** Цена минуты облачного Whisper Cloud.ru в копейках (может быть дробной), по которой посчитаны рубли. */
+  cloudruKopecksPerMinute: number;
   /** Итог по всем порталам. */
   totals: TranscriptionSpendTotalsDto;
   /** Порталы: сначала самые дорогие, затем по числу звонков. */

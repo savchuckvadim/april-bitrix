@@ -5,6 +5,7 @@
  * API приложения admin
  * OpenAPI spec version: 1.0
  */
+import type { AiAnalyticsReanalyzeCallTypeDto } from './aiAnalyticsReanalyzeCallTypeDto';
 
 export interface AiAnalyticsReanalyzeListRunResultDto {
   /** Домен портала. */
@@ -29,4 +30,6 @@ export interface AiAnalyticsReanalyzeListRunResultDto {
   reason: string | null;
   /** Квота звонков на часть, с которой уйдёт прогон. */
   quota: number;
+  /** Типы звонков, заданные вручную и принятые к работе (номера без ведущих нулей); не задавались — пустой массив. */
+  callTypes: AiAnalyticsReanalyzeCallTypeDto[];
 }

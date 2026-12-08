@@ -41,7 +41,7 @@ services:
     image: ghcr.io/${GHCR_OWNER:-savchuckvadim}/april-front-bitrix:${IMAGE_TAG:-latest}
     container_name: front-bitrix-${SUFFIX}
     ports:
-      - "${PORT_BITRIX}:3000"
+      - "127.0.0.1:${PORT_BITRIX}:3000"
     env_file:
       - ./apps/bitrix/.env
     environment: *front-env
@@ -51,7 +51,7 @@ services:
     image: ghcr.io/${GHCR_OWNER:-savchuckvadim}/april-front-admin:${IMAGE_TAG:-latest}
     container_name: front-admin-${SUFFIX}
     ports:
-      - "${PORT_ADMIN}:3000"
+      - "127.0.0.1:${PORT_ADMIN}:3000"
     env_file:
       - ./apps/admin/.env
     environment: *front-env
@@ -61,7 +61,7 @@ services:
     image: ghcr.io/${GHCR_OWNER:-savchuckvadim}/april-front-kpi-sales:${IMAGE_TAG:-latest}
     container_name: april-kpi-sales-${SUFFIX}
     ports:
-      - "${PORT_KPI_SALES}:3000"
+      - "127.0.0.1:${PORT_KPI_SALES}:3000"
     env_file:
       - ./apps/kpi-sales/.env
     environment: *front-env
@@ -71,7 +71,7 @@ services:
     image: ghcr.io/${GHCR_OWNER:-savchuckvadim}/april-front-kpi-service:${IMAGE_TAG:-latest}
     container_name: april-kpi-service-${SUFFIX}
     ports:
-      - "${PORT_KPI_SERVICE}:3000"
+      - "127.0.0.1:${PORT_KPI_SERVICE}:3000"
     env_file:
       - ./apps/kpi-service/.env
     environment: *front-env
@@ -81,7 +81,7 @@ services:
     image: ghcr.io/${GHCR_OWNER:-savchuckvadim}/april-front-konstructor:${IMAGE_TAG:-latest}
     container_name: front-konstructor-${SUFFIX}
     ports:
-      - "${PORT_KONSTRUCTOR}:3000"
+      - "127.0.0.1:${PORT_KONSTRUCTOR}:3000"
     env_file:
       - ./apps/konstructor/.env
     environment: *front-env
@@ -91,7 +91,7 @@ services:
     image: ghcr.io/${GHCR_OWNER:-savchuckvadim}/april-front-event-sales:${IMAGE_TAG:-latest}
     container_name: front-event-sales-${SUFFIX}
     ports:
-      - "${PORT_EVENT_SALES}:3000"
+      - "127.0.0.1:${PORT_EVENT_SALES}:3000"
     env_file:
       - ./apps/event-sales/.env
     environment: *front-env
@@ -101,7 +101,7 @@ services:
     image: ghcr.io/${GHCR_OWNER:-savchuckvadim}/april-front-event-service:${IMAGE_TAG:-latest}
     container_name: front-event-service-${SUFFIX}
     ports:
-      - "${PORT_EVENT_SERVICE}:3000"
+      - "127.0.0.1:${PORT_EVENT_SERVICE}:3000"
     env_file:
       - ./apps/event-service/.env
     environment: *front-env

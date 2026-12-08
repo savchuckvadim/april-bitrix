@@ -3,10 +3,14 @@
 import { useMemo, useState } from 'react';
 import type { SectionStatus } from '@/modules/shared/SectionState';
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
+import { EVHistoryRecord } from '../../model/history-record.type';
 import {
-    EVHistoryGroupState,
-    EVHistoryRecord,
-} from '../../model/history-record.type';
+    buildHistoryEntityGroups,
+    byDateDesc,
+    type HistoryEntityGroup,
+} from '../history-groups';
+
+export type { HistoryEntityGroup } from '../history-groups';
 
 /** Режим группировки ленты (as const — литеральные типы). */
 export const EHistoryViewMode = {
@@ -16,14 +20,6 @@ export const EHistoryViewMode = {
 
 export type HistoryViewMode =
     (typeof EHistoryViewMode)[keyof typeof EHistoryViewMode];
-
-/** Группа для режима «по сущностям»: записи без повторов между группами. */
-export interface HistoryEntityGroup {
-    group: EVHistoryGroupState;
-    records: EVHistoryRecord[];
-    /** Сколько записей группы скрыто как повторы из групп выше. */
-    hiddenDuplicates: number;
-}
 
 export interface HistoryView {
     status: SectionStatus;
@@ -53,34 +49,14 @@ export const useHistoryView = (): HistoryView => {
     const groups = useAppSelector(s => s.eventHistory.groups);
     const [mode, setMode] = useState<HistoryViewMode>(EHistoryViewMode.ENTITY);
 
-    const entityGroups = useMemo<HistoryEntityGroup[]>(() => {
-        const seen = new Set<number>();
-        return groups
-            .map(group => {
-                const own: EVHistoryRecord[] = [];
-                let hidden = 0;
-                for (const id of group.ids) {
-                    const record = records[id];
-                    if (!record) continue;
-                    if (seen.has(id)) {
-                        hidden += 1;
-                        continue;
-                    }
-                    seen.add(id);
-                    own.push(record);
-                }
-                return { group, records: own, hiddenDuplicates: hidden };
-            })
-            .filter(
-                item => item.records.length > 0 || item.group.next !== null,
-            );
-    }, [groups, records]);
+    const entityGroups = useMemo<HistoryEntityGroup[]>(
+        () => buildHistoryEntityGroups(groups, records),
+        [groups, records],
+    );
 
     const dateRecords = useMemo<EVHistoryRecord[]>(
         () =>
-            Object.values(records).sort(
-                (a, b) => (b.dateTs ?? 0) - (a.dateTs ?? 0),
-            ),
+            Object.values(records).sort(byDateDesc),
         [records],
     );
 

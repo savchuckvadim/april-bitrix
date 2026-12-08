@@ -15,7 +15,10 @@ import {
 } from '@/modules/processes/event/lib/send-preflight-sections';
 import { useSendPreflight } from '../../lib/hooks/use-send-preflight';
 import { eventItemActions } from '../../model/EventItemSlice';
-import { PREFLIGHT_CARD_CLASS } from './preflight-dialog-style';
+import {
+    PREFLIGHT_CARD_CLASS,
+    PREFLIGHT_DIALOG_CLASS,
+} from './preflight-dialog-style';
 import { PreflightDialogBody } from './PreflightDialogBody';
 
 /**
@@ -44,6 +47,11 @@ export const SendPreflightDialog: FC = () => {
     const preflight = useSendPreflight();
     const sections = groupPreflightItems(preflight.items);
     const layout = preflightDialogLayout(sections);
+    // Заголовок считает НЕзаполненное: снимок пунктов не сжимается, и
+    // «Осталось: 3» при одном пустом поле путал (08.12.2026).
+    const remaining = preflight.items.filter(
+        item => !preflight.doneKinds.has(item.kind),
+    ).length;
 
     const close = () =>
         dispatch(eventItemActions.setPreflightOpen({ isOpen: false }));
@@ -56,13 +64,14 @@ export const SendPreflightDialog: FC = () => {
             }}
             size={layout.size}
             intensity="soft"
+            className={PREFLIGHT_DIALOG_CLASS}
             cardClassName={PREFLIGHT_CARD_CLASS}
         >
             <DialogHeader className="shrink-0">
                 <DialogTitle>
                     {preflight.isReady
                         ? 'Всё заполнено'
-                        : `Осталось заполнить: ${preflight.items.length}`}
+                        : `Осталось заполнить: ${remaining}`}
                 </DialogTitle>
                 <DialogDescription>
                     {preflight.isReady
@@ -74,6 +83,7 @@ export const SendPreflightDialog: FC = () => {
             <PreflightDialogBody
                 sections={sections}
                 columns={layout.columns}
+                wideSection={layout.wideSection}
                 doneKinds={preflight.doneKinds}
                 isReady={preflight.isReady}
                 inProgress={inProgress}

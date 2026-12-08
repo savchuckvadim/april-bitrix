@@ -76,9 +76,23 @@ export const PREFLIGHT_DIALOG_SIZE = { 1: 'sm', 2: 'lg', 3: 'xl' } as const;
 /** Колонок в окне: по одной на непустой раздел. */
 export type PreflightColumns = keyof typeof PREFLIGHT_DIALOG_SIZE;
 
+/**
+ * Пункты со множеством своих полей (отчёт о презентации — пять-шесть
+ * вопросов): разделу с таким пунктом нужна двойная ширина, иначе поля
+ * встают одной длинной «колбасой» (владелец 08.12.2026).
+ */
+export const PREFLIGHT_WIDE_KINDS: readonly PreflightItemKind[] = [
+    'presentationReport',
+];
+
+const isWideSection = (section: PreflightSectionView): boolean =>
+    section.items.some(item => PREFLIGHT_WIDE_KINDS.includes(item.kind));
+
 export interface PreflightDialogLayout {
     columns: PreflightColumns;
     size: (typeof PREFLIGHT_DIALOG_SIZE)[PreflightColumns];
+    /** Раздел на две колонки сетки; null — все разделы по одной. */
+    wideSection: PreflightSection | null;
 }
 
 const toColumns = (filled: number): PreflightColumns => {
@@ -95,8 +109,13 @@ const toColumns = (filled: number): PreflightColumns => {
 export const preflightDialogLayout = (
     sections: readonly PreflightSectionView[],
 ): PreflightDialogLayout => {
-    const columns = toColumns(
-        sections.filter(section => section.items.length > 0).length,
-    );
-    return { columns, size: PREFLIGHT_DIALOG_SIZE[columns] };
+    const filled = sections.filter(section => section.items.length > 0);
+    const wide = filled.find(isWideSection) ?? null;
+    // Широкому разделу — лишняя колонка, пока колонок хватает (до трёх).
+    const columns = toColumns(filled.length + (wide ? 1 : 0));
+    return {
+        columns,
+        size: PREFLIGHT_DIALOG_SIZE[columns],
+        wideSection: wide && columns > filled.length ? wide.id : null,
+    };
 };

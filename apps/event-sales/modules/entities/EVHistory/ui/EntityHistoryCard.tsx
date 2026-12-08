@@ -172,8 +172,11 @@ export const EntityHistoryCard: FC<EntityHistoryCardProps> = ({
                                  * скроллятся внутри, дозагрузка — «показать
                                  * ещё» по привязке.
                                  */
+                                // Потолок fill-режима — от высоты фрейма,
+                                // а не 32rem: на вкладке во весь экран
+                                // история занимала полэкрана (08.12.2026).
                                 fill
-                                    ? 'min-h-0 max-h-[32rem] flex-1'
+                                    ? 'min-h-0 max-h-[max(32rem,calc(100vh-10rem))] flex-1'
                                     : 'max-h-96 min-h-40',
                             )}
                         >

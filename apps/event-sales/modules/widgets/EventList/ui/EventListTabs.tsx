@@ -106,11 +106,13 @@ export const EventListTabs: FC = () => {
                 <DuplicatesPanel />
                 <PurchaseSignalsCard />
             </TabsContent>
+            {/* Во всю высоту вкладки (08.12.2026: было полэкрана и
+                прокрутка при свободном месте ниже). */}
             <TabsContent
                 value="history"
-                className="min-h-0 flex-1 space-y-2 p-2"
+                className="flex min-h-0 flex-1 flex-col p-2"
             >
-                <EntityHistoryCard />
+                <EntityHistoryCard fill />
             </TabsContent>
             <TabsContent
                 value="contacts"

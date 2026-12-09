@@ -13,20 +13,29 @@ import {
     type MergedRowAdapter,
 } from "./merge-core.util";
 
-/** Строки таблицы экрана: показатели — RTableAction, ключ колонки — название. */
+/**
+ * Строки таблицы экрана: показатели — RTableAction, ключ колонки — название,
+ * код — `code` (innerCode события, см. getReportTableData).
+ */
 const TABLE_ROW_ADAPTER: MergedRowAdapter<RTableRow, RTableAction> = {
     idOf: row => row.id,
     cellsOf: row => row.actions,
     nameOf: action => action.name,
+    codeOf: action => action.code,
     zeroOf: ({ name, code }) =>
         code === undefined ? { name, value: 0 } : { name, code, value: 0 },
 };
 
-/** Строки Excel для сервера: показатели — DownloadReportKpiItemDto, ключ колонки — action. */
+/**
+ * Строки Excel для сервера: показатели — DownloadReportKpiItemDto, ключ
+ * колонки — action, код — `id` (у события это его innerCode: бэк
+ * kpi-report.use-case; у звонков — id бакета).
+ */
 const EXCEL_ROW_ADAPTER: MergedRowAdapter<DownloadKpiReportItemDto, DownloadReportKpiItemDto> = {
     idOf: row => row.id,
     cellsOf: row => row.kpi,
     nameOf: kpi => kpi.action,
+    codeOf: kpi => kpi.id,
     zeroOf: ({ id, action }) => ({ id, action, count: 0 }),
 };
 

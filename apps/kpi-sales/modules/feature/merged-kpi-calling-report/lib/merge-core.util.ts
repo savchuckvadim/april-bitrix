@@ -1,4 +1,4 @@
-import { getIsFiltredKpiReportForMergedReport } from '@/modules/shared/lib/merged-actions.util';
+import { isMergedKpiCode } from '@/modules/shared/lib/merged-actions.util';
 
 /**
  * Общее ядро объединённого отчёта (события + звонки). Не зависит от формы
@@ -13,9 +13,24 @@ export interface MergedRowAdapter<TRow, TCell> {
     cellsOf: (row: TRow) => readonly TCell[];
     /** Название показателя — ключ колонки. */
     nameOf: (cell: TCell) => string;
+    /**
+     * Код показателя: innerCode события или id бакета звонков. По нему
+     * решается, входит ли показатель событий в объединённый отчёт
+     * (merged-actions.util); колонка без кода остаётся как есть.
+     */
+    codeOf: (cell: TCell) => string | undefined;
     /** Нулевая ячейка для колонки, значения которой у сотрудника нет. */
     zeroOf: (column: TCell) => TCell;
 }
+
+/** Показатель событий входит в объединённый отчёт (по коду; без кода — входит). */
+const isMergedCell = <TCell>(
+    cell: TCell,
+    codeOf: (cell: TCell) => string | undefined,
+): boolean => {
+    const code = codeOf(cell);
+    return code === undefined || isMergedKpiCode(code);
+};
 
 /** Из какого источника брать шапку строки (id, имя), когда сотрудник есть в обоих. */
 export type MergedHeaderSource = 'calling' | 'kpi';
@@ -114,7 +129,7 @@ const alignCells = <TRow, TCell>(
 /**
  * Объединяет строки звонков и событий по сотруднику: состав — сотрудники
  * из обоих источников, колонки — показатели звонков, затем показатели
- * событий (только допустимые для объединённого отчёта и без названий,
+ * событий (только входящие в объединённый отчёт по коду и без названий,
  * уже занятых звонками). Чего у сотрудника нет — ноль. Входные строки
  * не изменяются.
  */
@@ -124,13 +139,11 @@ export const mergeRowsByUser = <TRow, TCell>(
     adapter: MergedRowAdapter<TRow, TCell>,
     headerFrom: MergedHeaderSource,
 ): MergedUserRow<TRow, TCell>[] => {
-    const { cellsOf, nameOf } = adapter;
+    const { cellsOf, nameOf, codeOf } = adapter;
     const callingColumns = collectColumns(callingRows.map(cellsOf), nameOf);
     const kpiColumns = collectColumns(
         kpiRows.map(row =>
-            cellsOf(row).filter(cell =>
-                getIsFiltredKpiReportForMergedReport(nameOf(cell)),
-            ),
+            cellsOf(row).filter(cell => isMergedCell(cell, codeOf)),
         ),
         nameOf,
         new Set(callingColumns.map(nameOf)),

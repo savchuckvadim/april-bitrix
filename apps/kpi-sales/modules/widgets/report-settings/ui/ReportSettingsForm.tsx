@@ -77,6 +77,7 @@ export const ReportSettingsForm = ({ settings, options }: ReportSettingsFormProp
                         form={form}
                         onLabelChange={settings.setLabel}
                         onLabelReset={settings.resetLabel}
+                        onDueChange={settings.setDueEnabled}
                         onSwitchChange={settings.setPlanColumnsSwitch}
                         onPlanColumnShown={settings.setPlanColumnShown}
                     />

@@ -7,7 +7,7 @@ import {
 } from '../lib/portal-view-labels-normalize';
 import { portalViewActions, portalViewReducer } from '../model/portal-view-slice';
 
-describe('свои названия и колонки планов в ответе portal-view', () => {
+describe('свои названия, «К исполнению» и колонки планов в ответе portal-view', () => {
     it('полный ответ: названия, флаги и скрытые колонки планов проходят как есть', () => {
         const view = {
             labels: { 'ev:presentation_plan': 'Назначенная презентация', 'call:30': 'Дозвоны' },
@@ -15,11 +15,12 @@ describe('свои названия и колонки планов в ответ
             plansMerged: true,
             plansCallings: false,
             planColumnsHidden: ['sales_count', 'calls_over_30s'],
+            dueEnabled: true,
         };
         expect(normalizePortalViewResponse({ view }).view).toMatchObject(view);
     });
 
-    it('старый бэк без новых полей — своих названий нет, колонки планов выключены', () => {
+    it('старый бэк без новых полей — своих названий нет, колонки планов и «К исполнению» выключены', () => {
         const result = normalizePortalViewResponse({
             view: { tabsHidden: ['ai'], chartsEnabled: true, badgesMain: [] },
             options: { tabs: [], badges: [], methodology: null },
@@ -30,17 +31,25 @@ describe('свои названия и колонки планов в ответ
             plansMerged: false,
             plansCallings: false,
             planColumnsHidden: [],
+            dueEnabled: false,
         });
         expect(result.options.indicators).toEqual([]);
     });
 
     it('флаги — только настоящий boolean', () => {
         const result = normalizePortalViewResponse({
-            view: { plansEvents: 'true', plansMerged: 1, plansCallings: null },
+            view: { plansEvents: 'true', plansMerged: 1, plansCallings: null, dueEnabled: 'yes' },
         });
         expect(result.view.plansEvents).toBe(false);
         expect(result.view.plansMerged).toBe(false);
         expect(result.view.plansCallings).toBe(false);
+        expect(result.view.dueEnabled).toBe(false);
+    });
+
+    it('«К исполнению» включено — проходит', () => {
+        expect(normalizePortalViewResponse({ view: { dueEnabled: true } }).view.dueEnabled).toBe(
+            true,
+        );
     });
 
     it('мусор в списке скрытых колонок планов отбрасывается', () => {

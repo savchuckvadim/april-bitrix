@@ -25,6 +25,20 @@ export const INDICATORS: PortalViewIndicator[] = [
     indicator('plan:calls_over_30s', 'plans', 'Звонки > 30 сек', 'call:30'),
 ];
 
+/**
+ * Показатели «К исполнению» — бэк включает их в каталог только при
+ * включённой настройке портала (сводный и по группам).
+ */
+export const DUE_INDICATORS: PortalViewIndicator[] = [
+    indicator('ev:result_communication_due', 'events', 'К исполнению'),
+    indicator('ev:call_due', 'events', 'К исполнению: звонок'),
+    indicator('ev:site_due', 'events', 'К исполнению: заявка с сайта'),
+    indicator('ev:presentation_due', 'events', 'К исполнению: презентация'),
+];
+
+/** Каталог портала с включёнными показателями «К исполнению». */
+export const INDICATORS_WITH_DUE: PortalViewIndicator[] = [...INDICATORS, ...DUE_INDICATORS];
+
 /** Сохранённые настройки портала: ничего своего, колонки планов выключены. */
 export const portalView = (patch: Partial<PortalViewSettings> = {}): PortalViewSettings => ({
     tabsHidden: [],
@@ -35,6 +49,7 @@ export const portalView = (patch: Partial<PortalViewSettings> = {}): PortalViewS
     plansMerged: false,
     plansCallings: false,
     planColumnsHidden: [],
+    dueEnabled: false,
     updatedBy: null,
     updatedAt: null,
     ...patch,

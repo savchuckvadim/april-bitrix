@@ -15,7 +15,7 @@ import {
     Tooltip,
     Legend,
 } from 'chart.js';
-import { getColors } from '../../lib/colors';
+import { colorOfAction } from '../../lib/colors';
 import ReportInfo from '../widget/ReportInfo';
 import { EyeClosed, Eye } from 'lucide-react';
 import { cn } from '@workspace/ui/lib/utils';
@@ -75,7 +75,7 @@ const KPIChart: React.FC<KPIChartProps> = ({
                 kpi.action.name ?? '',
             ),
             data,
-            backgroundColor: getColors([{ action: kpi.action }])[0] as string,
+            backgroundColor: colorOfAction(kpi.action.innerCode),
         };
     });
     const data = {

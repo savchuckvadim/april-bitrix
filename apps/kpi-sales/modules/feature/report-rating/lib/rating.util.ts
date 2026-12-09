@@ -4,7 +4,7 @@ import type {
     ReportData,
 } from '@/modules/entities/report';
 import type { StructureSection } from '@/modules/entities/department';
-import { getIsFiltredKpiReportForMergedReport } from '@/modules/shared';
+import { isMergedKpiCode } from '@/modules/shared';
 
 export interface RatingAction {
     code: string;
@@ -98,8 +98,9 @@ export const buildCallingRatingDataset = (
 };
 
 /**
- * Объединённый отчёт: фактические звонки + KPI-события без «План»,
- * «Результативные» и звонковых действий (та же компоновка, что в таблице).
+ * Объединённый отчёт: фактические звонки + KPI-события без сводных «План»
+ * и «Результативные», «К исполнению» и звонковых действий — отбор по коду
+ * показателя (та же компоновка, что в таблице: merged-actions.util).
  *
  * Состав сотрудников — как в объединённой таблице (merge-core.util): все
  * из обоих источников, сначала в порядке звонков, затем те, кто есть только
@@ -114,7 +115,7 @@ export const buildMergedRatingDataset = (
     const callingDataset = buildCallingRatingDataset(callings);
 
     const isMergedKpi = (kpi: ReportData['kpi'][number]): boolean =>
-        getIsFiltredKpiReportForMergedReport(kpi.action.name || '');
+        isMergedKpiCode(kpi.action.innerCode);
     const callingNames = new Set(
         callingDataset.actions.map(action => action.name),
     );

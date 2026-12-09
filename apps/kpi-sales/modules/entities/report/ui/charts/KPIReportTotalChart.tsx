@@ -16,7 +16,7 @@ import {
     type IndicatorLabeler,
 } from '@/modules/shared/lib/indicator-labels';
 import { ReportData } from '../../model/types/report/report-type';
-import { getColors } from '../../lib/colors';
+import { colorOfAction } from '../../lib/colors';
 import { getReportTotalColumns } from '../../lib/report-totals.util';
 
 ChartJS.register(
@@ -45,13 +45,11 @@ export const KPIReportTotalChart: React.FC<KPIReportTotalChartProps> = ({
             return { labels: [], datasets: [] };
         }
 
-        // Получаем цвета для каждого действия
-        const colors = getColors(totals.map(t => ({ action: t.action })));
-
         return {
             labels: ['Итого'],
-            datasets: totals.map((item, index) => {
-                const bgColor = colors[index] || `rgba(${30 + index * 30}, ${144 + index * 20}, 255, 0.8)`;
+            datasets: totals.map(item => {
+                // Цвет — по коду показателя, не по месту колонки
+                const bgColor = colorOfAction(item.code);
                 const borderColor = bgColor.includes('0.8')
                     ? bgColor.replace('0.8', '1')
                     : bgColor.includes('rgba')

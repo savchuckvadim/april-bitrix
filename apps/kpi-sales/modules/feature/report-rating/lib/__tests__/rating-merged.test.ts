@@ -25,10 +25,10 @@ const kpiRow = (
         })),
     }) as unknown as ReportData;
 
-/** Названия действий: «План», «Результативные» и «…звонок…» в объединённый не идут. */
+/** Сводные (result_communication_*) и звонковые (call_*) действия в объединённый не идут — отбор по коду. */
 const KPI_NAMES: Record<string, string> = {
-    plan: 'План',
-    result: 'Результативные',
+    result_communication_plan: 'План',
+    result_communication_done: 'Результативные',
     call_done: 'Звонок',
     presentation_done: 'Презентация',
     offer: 'КП',
@@ -49,7 +49,7 @@ const callingRow = (
         })),
     }) as unknown as ReportCallingData;
 
-const ALL_KPI = { plan: 9, result: 8, call_done: 7, presentation_done: 3, offer: 2 };
+const ALL_KPI = { result_communication_plan: 9, result_communication_done: 8, call_done: 7, presentation_done: 3, offer: 2 };
 const CALLS = { 'Наборов номера': 40, 'Звонки > 30 сек': 12 };
 
 describe('buildMergedRatingDataset — показатели', () => {

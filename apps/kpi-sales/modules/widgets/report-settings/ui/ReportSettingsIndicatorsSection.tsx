@@ -7,6 +7,7 @@ import type {
     PlanColumnsSwitch,
     ReportSettingsIndicatorsForm,
 } from '../lib/report-settings-indicators';
+import { ReportSettingsDueCard } from './ReportSettingsDueCard';
 import { ReportSettingsLabelsCard } from './ReportSettingsLabelsCard';
 import { ReportSettingsPlanColumnsCard } from './ReportSettingsPlanColumnsCard';
 import { ReportSettingsSectionHead } from './ReportSettingsSectionHead';
@@ -19,20 +20,22 @@ interface ReportSettingsIndicatorsSectionProps {
     form: ReportSettingsIndicatorsForm;
     onLabelChange: (key: string, value: string) => void;
     onLabelReset: (key: string) => void;
+    onDueChange: (enabled: boolean) => void;
     onSwitchChange: (flag: PlanColumnsSwitch, on: boolean) => void;
     onPlanColumnShown: (code: string, shown: boolean) => void;
 }
 
 /**
- * Раздел «Показатели»: свои названия показателей и колонки планов — двумя
- * карточками друг под другом. Своё название, набранное в первой карточке,
- * сразу видно в подписях второй.
+ * Раздел «Показатели»: свои названия показателей, показатели «К исполнению»
+ * и колонки планов — тремя карточками друг под другом. Своё название,
+ * набранное в первой карточке, сразу видно в подписях последней.
  */
 export const ReportSettingsIndicatorsSection = ({
     indicators,
     form,
     onLabelChange,
     onLabelReset,
+    onDueChange,
     onSwitchChange,
     onPlanColumnShown,
 }: ReportSettingsIndicatorsSectionProps) => {
@@ -46,6 +49,7 @@ export const ReportSettingsIndicatorsSection = ({
                 onChange={onLabelChange}
                 onReset={onLabelReset}
             />
+            <ReportSettingsDueCard enabled={form.dueEnabled} onChange={onDueChange} />
             <ReportSettingsPlanColumnsCard
                 form={form}
                 rows={view.planRows}

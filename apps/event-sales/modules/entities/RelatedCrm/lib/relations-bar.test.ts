@@ -40,6 +40,31 @@ describe('buildRelationsBar', () => {
         expect(view.minis.map(item => item.id)).toEqual([2]);
     });
 
+    it('граф не привёз код воронки — берём у привязки, ОП Основная главнее свежей презентации', () => {
+        const view = buildRelationsBar({
+            deals: [
+                deal(282185, {
+                    dateCreate: '2026-11-23',
+                    stage: { bitrixId: 'C5:PRESENTATION' },
+                } as Partial<RelatedDeal>),
+                deal(286735, {
+                    dateCreate: '2026-12-09',
+                    stage: {
+                        bitrixId: 'C9:PENDING',
+                        categoryCode: 'sales_presentation',
+                    },
+                } as Partial<RelatedDeal>),
+            ],
+            boundDeals: [
+                deal(282185, {
+                    stage: { bitrixId: 'C5:PRESENTATION', categoryCode: 'sales_base' },
+                } as Partial<RelatedDeal>),
+            ],
+        });
+        expect(view.main?.id).toBe(282185);
+        expect(view.minis.map(item => item.id)).toEqual([286735]);
+    });
+
     it('из двух sales_base главная — сделка встройки, даже более ранняя (бэк двигает её)', () => {
         const view = buildRelationsBar({
             deals: [

@@ -35,6 +35,7 @@ export const portalView = (patch: Partial<PortalViewSettings> = {}): PortalViewS
     plansMerged: false,
     plansCallings: false,
     planColumnsHidden: [],
+    dueEnabled: false,
     updatedBy: null,
     updatedAt: null,
     ...patch,

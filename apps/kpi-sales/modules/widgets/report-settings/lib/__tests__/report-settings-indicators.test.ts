@@ -12,6 +12,7 @@ import {
     labelDraft,
     labelsToSave,
     resetLabel,
+    setDueEnabled,
     setLabel,
     setPlanColumnShown,
     setPlanColumnsSwitch,
@@ -19,13 +20,57 @@ import {
 import { INDICATORS, portalView } from './report-settings-indicators.fixtures';
 
 /*
- * Раздел «Показатели»: свои названия и колонки планов в форме настроек.
- * Сохраняется только изменённое; свои названия уходят целиком (бэк
- * заменяет набор), без пробелов по краям и без пустых.
+ * Раздел «Показатели»: свои названия, показатели «К исполнению» и колонки
+ * планов в форме настроек. Сохраняется только изменённое; свои названия
+ * уходят целиком (бэк заменяет набор), без пробелов по краям и без пустых.
  */
 
 const CATALOG: ReportSettingsCatalog = { badges: [], indicators: INDICATORS };
 const NO_CATALOG: ReportSettingsCatalog = { badges: [], indicators: [] };
+
+describe('показатели «К исполнению» в форме', () => {
+    it('форма берёт флаг из настроек портала', () => {
+        expect(formFromView(portalView()).dueEnabled).toBe(false);
+        expect(formFromView(portalView({ dueEnabled: true })).dueEnabled).toBe(true);
+    });
+
+    it('включить и выключить; исходная форма не меняется', () => {
+        const start = formFromView(portalView());
+        const on = setDueEnabled(start, true);
+        expect(on.dueEnabled).toBe(true);
+        expect(setDueEnabled(on, false).dueEnabled).toBe(false);
+        expect(start.dueEnabled).toBe(false);
+    });
+
+    it('переключили — в теле только флаг; вернули как было — изменений нет', () => {
+        const current = portalView();
+        const on = setDueEnabled(formFromView(current), true);
+        expect(isFormDirty(current, on, CATALOG)).toBe(true);
+        expect(buildSaveBody(current, on, CATALOG)).toEqual({ dueEnabled: true });
+        expect(isFormDirty(current, setDueEnabled(on, false), CATALOG)).toBe(false);
+    });
+
+    it('выключение на портале, где включено, уходит как false', () => {
+        const current = portalView({ dueEnabled: true });
+        const off = setDueEnabled(formFromView(current), false);
+        expect(buildSaveBody(current, off, CATALOG)).toEqual({ dueEnabled: false });
+    });
+
+    it('флаг и свои названия уходят одним телом', () => {
+        const current = portalView();
+        const form = setLabel(setDueEnabled(formFromView(current), true), 'call:30', 'Дозвоны');
+        expect(buildSaveBody(current, form, CATALOG)).toEqual({
+            labels: { 'call:30': 'Дозвоны' },
+            dueEnabled: true,
+        });
+    });
+
+    it('без каталога флаг всё равно сохраняется — ему проверка по каталогу не нужна', () => {
+        const current = portalView();
+        const form = setDueEnabled(formFromView(current), true);
+        expect(buildSaveBody(current, form, NO_CATALOG)).toEqual({ dueEnabled: true });
+    });
+});
 
 describe('свои названия в форме', () => {
     it('поле хранит набранное как есть, пробелы убираются только при сохранении', () => {

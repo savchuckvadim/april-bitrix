@@ -20,13 +20,16 @@ export const makeUser = (id: number, name: string, lastName: string): BXUser =>
 const makeFilter = (innerCode: string, name: string): Filter =>
     ({ innerCode, name, code: innerCode }) as unknown as Filter;
 
-/** Показатель событий: id, внутренний код, название и значение. */
-export const makeKpi = (
-    id: number,
-    innerCode: string,
-    name: string,
-    count: number,
-): KPI => ({ id, action: makeFilter(innerCode, name), count });
+/**
+ * Показатель событий: внутренний код, название и значение. Id — сам код,
+ * как на проде (бэк kpi-report.use-case): по нему строки Excel узнают
+ * состав объединённого отчёта и свои названия.
+ */
+export const makeKpi = (innerCode: string, name: string, count: number): KPI => ({
+    id: innerCode as unknown as number,
+    action: makeFilter(innerCode, name),
+    count,
+});
 
 /** Показатель звонков: id длительности, название и значение. */
 export const makeCall = (
@@ -73,9 +76,10 @@ export const EV_OFFER = 'КП отправлено';
 
 /**
  * Показатели событий сотрудника: три «лишних» для объединённого отчёта
- * (План, Результативные, Звонок совершен) и два нужных. Если задан
- * collidingWithCall — ещё один показатель с названием показателя звонков
- * (экран объединённого отчёта его не дублирует).
+ * (сводные «План» и «Результативные», звонковое «Звонок совершен» — отбор
+ * по коду) и два нужных. Если задан collidingWithCall — ещё один показатель
+ * с названием показателя звонков (экран объединённого отчёта его не
+ * дублирует); код у него не звонковый, иначе его отсеял бы состав.
  */
 export const eventKpi = (
     plan: number,
@@ -85,14 +89,14 @@ export const eventKpi = (
     offer: number,
     collidingWithCall?: number,
 ): KPI[] => [
-    makeKpi(100, 'result_communication_plan', EV_PLAN, plan),
-    makeKpi(101, 'result_communication_done', EV_EFFECTIVE, effective),
-    makeKpi(102, 'call_done', EV_CALL_DONE, callDone),
-    makeKpi(103, 'presentation_done', EV_PRESENTATION, presentation),
-    makeKpi(104, 'ev_offer_act_send', EV_OFFER, offer),
+    makeKpi('result_communication_plan', EV_PLAN, plan),
+    makeKpi('result_communication_done', EV_EFFECTIVE, effective),
+    makeKpi('call_done', EV_CALL_DONE, callDone),
+    makeKpi('presentation_done', EV_PRESENTATION, presentation),
+    makeKpi('ev_offer_act_send', EV_OFFER, offer),
     ...(collidingWithCall === undefined
         ? []
-        : [makeKpi(105, 'call_pound', CALL_HALF, collidingWithCall)]),
+        : [makeKpi('presentation_pound', CALL_HALF, collidingWithCall)]),
 ];
 
 /** Показатели звонков сотрудника: три колонки в фиксированном порядке. */

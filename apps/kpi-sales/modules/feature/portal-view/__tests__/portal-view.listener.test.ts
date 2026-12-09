@@ -44,6 +44,7 @@ const RESPONSE: PortalViewResponse = {
         plansMerged: false,
         plansCallings: false,
         planColumnsHidden: [],
+        dueEnabled: false,
         updatedBy: 'Иванов Иван',
         updatedAt: '2026-11-20T09:30:00.000Z',
     },

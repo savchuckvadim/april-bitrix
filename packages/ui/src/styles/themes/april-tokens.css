@@ -348,11 +348,19 @@
 :root {
     --kpi-action-result-communication-plan: rgba(160, 200, 220, 0.81);
     --kpi-action-result-communication-done: rgba(120, 180, 220, 0.76);
+    /* «К исполнению» — один оттенок (индиго) на блок, светлее по группам. */
+    --kpi-action-result-communication-due: rgba(79, 70, 229, 0.85);
+    --kpi-action-call-due: rgba(99, 102, 241, 1);
+    --kpi-action-site-due: rgba(129, 140, 248, 1);
+    --kpi-action-presentation-due: rgba(165, 180, 252, 1);
     --kpi-action-call-plan: rgba(135, 206, 250, 1);
     --kpi-action-call-done: rgba(30, 144, 255, 1);
     --kpi-action-call-expired: rgba(200, 200, 200, 1);
     --kpi-action-call-pound: rgba(180, 180, 180, 1);
     --kpi-action-call-act-noresult-fail: rgba(160, 160, 160, 1);
+    /* Заявка с сайта — свой оттенок (лайм). */
+    --kpi-action-site-plan: rgba(190, 227, 110, 1);
+    --kpi-action-site-done: rgba(132, 204, 22, 1);
     --kpi-action-presentation-plan: rgba(255, 215, 0, 1);
     --kpi-action-presentation-done: rgba(255, 140, 0, 1);
     --kpi-action-presentation-expired: rgba(255, 200, 0, 1);

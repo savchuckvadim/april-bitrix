@@ -9,6 +9,8 @@ import {
 interface Cell {
     name: string;
     value: number;
+    /** Код показателя (innerCode события); у ячеек звонков в этих тестах нет. */
+    code?: string;
 }
 interface Row {
     id?: number;
@@ -20,7 +22,9 @@ const ADAPTER: MergedRowAdapter<Row, Cell> = {
     idOf: row => row.id,
     cellsOf: row => row.cells,
     nameOf: cell => cell.name,
-    zeroOf: ({ name }) => ({ name, value: 0 }),
+    codeOf: cell => cell.code,
+    zeroOf: ({ name, code }) =>
+        code === undefined ? { name, value: 0 } : { name, value: 0, code },
 };
 
 const row = (id: number | undefined, label: string, cells: Cell[]): Row => ({
@@ -29,7 +33,8 @@ const row = (id: number | undefined, label: string, cells: Cell[]): Row => ({
     cells,
 });
 
-const cell = (name: string, value: number): Cell => ({ name, value });
+const cell = (name: string, value: number, code?: string): Cell =>
+    code === undefined ? { name, value } : { name, value, code };
 
 describe('mergeRowsByUser', () => {
     it('сотрудники: сначала звонки по порядку, затем только из событий', () => {
@@ -61,15 +66,15 @@ describe('mergeRowsByUser', () => {
         expect(onlyKpi[0]?.row.label).toBe('события');
     });
 
-    it('колонки: звонки, затем события; события без допустимых названий отбрасываются', () => {
+    it('колонки: звонки, затем события; события вне объединённого отчёта отбрасываются по коду', () => {
         const callings = [row(1, 'c', [cell('Звонки > 30 сек', 5), cell('Наборов номера', 9)])];
         const kpis = [
             row(1, 'k', [
-                cell('План', 1),
-                cell('Результативные', 2),
-                cell('Звонок совершен', 3),
-                cell('Презентация', 4),
-                cell('Звонки > 30 сек', 99),
+                cell('План', 1, 'result_communication_plan'),
+                cell('Результативные', 2, 'result_communication_done'),
+                cell('Звонок', 3, 'call_done'),
+                cell('Презентация', 4, 'presentation_done'),
+                cell('Звонки > 30 сек', 99, 'presentation_pound'),
             ]),
         ];
 
@@ -78,8 +83,40 @@ describe('mergeRowsByUser', () => {
         expect(merged?.cells).toEqual([
             cell('Звонки > 30 сек', 5),
             cell('Наборов номера', 9),
-            cell('Презентация', 4),
+            cell('Презентация', 4, 'presentation_done'),
         ]);
+    });
+
+    it('«К исполнению» (сводная и по группам) в объединённый отчёт не входит, как бы ни называлась', () => {
+        const kpis = [
+            row(1, 'k', [
+                cell('К исполнению', 7, 'result_communication_due'),
+                cell('Звонки на день', 3, 'call_due'),
+                cell('Заявки на день', 2, 'site_due'),
+                cell('Презентации на день', 2, 'presentation_due'),
+                cell('Заявка', 4, 'site_done'),
+            ]),
+        ];
+
+        const [merged] = mergeRowsByUser([], kpis, ADAPTER, 'calling');
+
+        expect(merged?.cells).toEqual([cell('Заявка', 4, 'site_done')]);
+    });
+
+    it('состав — по коду, не по названию: своё название со словом «звонок» колонку не исключает', () => {
+        const kpis = [row(1, 'k', [cell('Звонок-встреча', 4, 'presentation_done')])];
+
+        const [merged] = mergeRowsByUser([], kpis, ADAPTER, 'calling');
+
+        expect(merged?.cells).toEqual([cell('Звонок-встреча', 4, 'presentation_done')]);
+    });
+
+    it('колонка событий без кода остаётся', () => {
+        const kpis = [row(1, 'k', [cell('Без кода', 4)])];
+
+        const [merged] = mergeRowsByUser([], kpis, ADAPTER, 'calling');
+
+        expect(merged?.cells).toEqual([cell('Без кода', 4)]);
     });
 
     it('у отсутствующего источника — нули по его колонкам', () => {

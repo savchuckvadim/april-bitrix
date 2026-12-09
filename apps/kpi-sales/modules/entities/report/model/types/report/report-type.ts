@@ -1,5 +1,6 @@
 import { BXDepartment, BXUser } from '@workspace/bx';
 import { PBXDepartament, PBXFieldItem } from '@workspace/pbx';
+import type { MergedExcludedKpiCode } from '@/modules/shared/lib/merged-actions.util';
 
 export interface IFilterResponse {
     filter: Array<FilterInnerCode>;
@@ -62,6 +63,9 @@ export type FilterCode =
     | 'call_in_money_done'
     | 'call_in_money_pound'
     | 'call_in_money_act_noresult_fail'
+    // Заявка с сайта — свои колонки «План Заявка» / «Заявка».
+    | 'site_plan'
+    | 'site_done'
     | 'presentation_plan'
     | 'presentation_expired'
     | 'presentation_done'
@@ -82,14 +86,30 @@ export type FilterCode =
     | 'ev_success_done'
     | 'ev_fail_done';
 
+/**
+ * Коды показателей строки отчёта — как у бэка (kpi-report-sales,
+ * shared/dto/kpi.dto.ts). Порядок колонок в ответе: сводные «План» и
+ * «Результативные», затем «К исполнению» (сводная и по группам — только при
+ * включённой настройке портала), затем действия: звонок, заявка с сайта,
+ * презентации, документы, исходы.
+ */
 export type FilterInnerCode =
     | 'result_communication_done'
     | 'result_communication_plan'
+    // «К исполнению»: клиенты, запланированные на период по дате следующей
+    // коммуникации. Бэк отдаёт эти колонки только при включённой настройке.
+    | 'result_communication_due'
+    | 'call_due'
+    | 'site_due'
+    | 'presentation_due'
     | 'call_plan'
     | 'call_expired'
     | 'call_done'
     | 'call_pound'
     | 'call_act_noresult_fail'
+    // Заявка с сайта — свои колонки, входят в сводные «План» и «Результативные».
+    | 'site_plan'
+    | 'site_done'
     | 'presentation_plan'
     | 'presentation_expired'
     | 'presentation_done'
@@ -109,6 +129,16 @@ export type FilterInnerCode =
     | 'ev_contract_act_send'
     | 'ev_success_done'
     | 'ev_fail_done';
+
+/**
+ * Сверка: коды, не входящие в объединённый отчёт (shared/lib/
+ * merged-actions.util — shared типов сущности не знает), — коды показателей
+ * отчёта. Чужой или устаревший код там — ошибка компиляции здесь.
+ */
+type MergedExcludedKpiCodesMatch = [MergedExcludedKpiCode] extends [FilterInnerCode]
+    ? true
+    : false;
+export const MERGED_EXCLUDED_KPI_CODES_MATCH: MergedExcludedKpiCodesMatch = true;
 
 export type DISPLAY_VALUES_FORM = {
     [key: string]: string;

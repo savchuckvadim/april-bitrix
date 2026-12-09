@@ -8,7 +8,7 @@ import {
     createIndicatorLabeler,
     labelTableRows,
 } from '@/modules/shared/lib/indicator-labels';
-import { getIsFiltredKpiReportForMergedReport } from '@/modules/shared/lib/merged-actions.util';
+import { isMergedKpiCode } from '@/modules/shared/lib/merged-actions.util';
 import {
     getKpidReportsExcelData,
     getMergedReportsData,
@@ -36,8 +36,8 @@ import {
 
 /*
  * Свои названия показателей в объединённом отчёте — ТОЛЬКО в выводе.
- * Объединение, состав колонок (merged-actions.util) и выбор «Колонки»
- * (хранится исходными названиями) работают по исходным названиям.
+ * Объединение и выбор «Колонки» (хранится исходными названиями) работают по
+ * исходным названиям, состав колонок (merged-actions.util) — по кодам.
  */
 
 /** Экран: те же шаги, что в MergedReportTable (таблицы из сырых отчётов → merge). */
@@ -49,16 +49,6 @@ const mergedRows = (
         getReportTableData(events),
         getCallingStatisticsTableData(callings),
     ).data;
-
-/** На проде id показателя события — его innerCode (бэк: kpi-report.use-case). */
-const withCodeIds = (rows: ReportData[]): ReportData[] =>
-    rows.map(row => ({
-        ...row,
-        kpi: row.kpi.map(kpi => ({
-            ...kpi,
-            id: kpi.action.innerCode as unknown as number,
-        })),
-    }));
 
 const names = (row: RTableRow | undefined): string[] =>
     row?.actions.map(action => action.name) ?? [];
@@ -128,7 +118,7 @@ describe('два показателя с одинаковым своим наз�
 
     it('оба остаются в строках Excel с прежними id', () => {
         const rows = labelExcelRows(
-            getMergedReportsExcelData(withCodeIds(EVENTS_PLAIN), CALLINGS_ALL, [], []),
+            getMergedReportsExcelData(EVENTS_PLAIN, CALLINGS_ALL, [], []),
             labelOf,
         );
         expect(rows[0]?.kpi).toEqual([
@@ -141,7 +131,7 @@ describe('два показателя с одинаковым своим наз�
     });
 });
 
-describe('состав объединённого отчёта — по исходным названиям', () => {
+describe('состав объединённого отчёта — по кодам показателей', () => {
     const labelOf = createIndicatorLabeler({
         'ev:presentation_done': 'Звонок-встреча',
         'ev:call_done': 'Дозвоны',
@@ -149,12 +139,12 @@ describe('состав объединённого отчёта — по исхо
     });
 
     it('своё название со словом «звонок» колонку не исключает', () => {
-        expect(getIsFiltredKpiReportForMergedReport('Звонок-встреча')).toBe(false);
+        expect(isMergedKpiCode('presentation_done')).toBe(true);
         const shown = labelTableRows(mergedRows(), labelOf);
         expect(names(shown[0])).toContain('Звонок-встреча');
     });
 
-    it('исходно исключённые («План», «Звонок совершен») не возвращаются своим названием', () => {
+    it('исключённые по коду («План», «Звонок совершен») не возвращаются своим названием', () => {
         const shown = labelTableRows(mergedRows(), labelOf);
         expect(names(shown[0])).not.toContain('Дозвоны');
         expect(names(shown[0])).not.toContain('Запланировано');
@@ -176,7 +166,7 @@ describe('Excel: свои названия последним шагом', () =>
     });
 
     it('события: заголовки — свои, id, значения и порядок прежние', () => {
-        const raw = getKpidReportsExcelData(withCodeIds(EVENTS_PLAIN));
+        const raw = getKpidReportsExcelData(EVENTS_PLAIN);
         const labeled = labelExcelRows(raw, labelOf);
 
         expect(labeled.map(row => row.id)).toEqual(raw.map(row => row.id));
@@ -199,7 +189,7 @@ describe('Excel: свои названия последним шагом', () =>
 
     it('объединённый: выбор по исходным названиям, затем свои заголовки', () => {
         const rows = labelExcelRows(
-            getMergedReportsExcelData(withCodeIds(EVENTS_PLAIN), CALLINGS_ALL, [], [
+            getMergedReportsExcelData(EVENTS_PLAIN, CALLINGS_ALL, [], [
                 CALL_HALF,
                 EV_PRESENTATION,
             ]),

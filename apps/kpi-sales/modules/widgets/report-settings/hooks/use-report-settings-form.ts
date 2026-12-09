@@ -25,6 +25,7 @@ import {
 } from '../lib/report-settings-form';
 import {
     resetLabel,
+    setDueEnabled,
     setLabel,
     setPlanColumnShown,
     setPlanColumnsSwitch,
@@ -80,6 +81,7 @@ export const useReportSettingsForm = () => {
         resetBadges: () => change(resetBadgesToDefault(form)),
         setLabel: (key: string, value: string) => change(setLabel(form, key, value)),
         resetLabel: (key: string) => change(resetLabel(form, key)),
+        setDueEnabled: (enabled: boolean) => change(setDueEnabled(form, enabled)),
         setPlanColumnsSwitch: (flag: PlanColumnsSwitch, on: boolean) =>
             change(setPlanColumnsSwitch(form, flag, on)),
         setPlanColumnShown: (code: string, shown: boolean) =>

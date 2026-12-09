@@ -87,8 +87,8 @@ const legacyExcelRow = (
         excelKpi('all', CALL_ALL, all),
         excelKpi('30', CALL_HALF, half),
         excelKpi('60', CALL_MINUTE, minute),
-        excelKpi('103', EV_PRESENTATION, presentation),
-        excelKpi('104', EV_OFFER, offer),
+        excelKpi('presentation_done', EV_PRESENTATION, presentation),
+        excelKpi('ev_offer_act_send', EV_OFFER, offer),
     ],
 });
 
@@ -215,9 +215,9 @@ describe('getMergedReportsData', () => {
                 makeEventsRow(10, 'Иван', 'Иванов', eventKpi(0, 0, 0, 3, 2)),
                 makeEventsRow(40, 'Анна', 'Антонова', [
                     ...eventKpi(0, 0, 0, 7, 6),
-                    makeKpi(106, 'ev_invoice_act_send', 'Счёт выставлен', 4),
-                    makeKpi(107, 'ev_contract_act_send', 'Договор отправлен', 1),
-                    makeKpi(108, 'ev_success_done', 'Оплачен', 9),
+                    makeKpi('ev_invoice_act_send', 'Счёт выставлен', 4),
+                    makeKpi('ev_contract_act_send', 'Договор отправлен', 1),
+                    makeKpi('ev_success_done', 'Оплачен', 9),
                 ]),
             ];
             const result = screen(events, callings);
@@ -375,12 +375,12 @@ describe('getMergedReportsExcelData', () => {
                 {
                     id: 10,
                     userName: 'Иван Иванов',
-                    kpi: [excelKpi('60', CALL_MINUTE, 12), excelKpi('104', EV_OFFER, 2)],
+                    kpi: [excelKpi('60', CALL_MINUTE, 12), excelKpi('ev_offer_act_send', EV_OFFER, 2)],
                 },
                 {
                     id: 30,
                     userName: 'Сидор Сидоров',
-                    kpi: [excelKpi('60', CALL_MINUTE, 1), excelKpi('104', EV_OFFER, 0)],
+                    kpi: [excelKpi('60', CALL_MINUTE, 1), excelKpi('ev_offer_act_send', EV_OFFER, 0)],
                 },
             ]);
         });
@@ -441,8 +441,8 @@ describe('getMergedReportsExcelData', () => {
                     excelKpi('all', CALL_ALL, 10),
                     excelKpi('30', CALL_HALF, 5),
                     excelKpi('60', CALL_MINUTE, 1),
-                    excelKpi('103', EV_PRESENTATION, 0),
-                    excelKpi('104', EV_OFFER, 0),
+                    excelKpi('presentation_done', EV_PRESENTATION, 0),
+                    excelKpi('ev_offer_act_send', EV_OFFER, 0),
                 ],
             });
         });
@@ -455,8 +455,8 @@ describe('getMergedReportsExcelData', () => {
                     excelKpi('all', CALL_ALL, 0),
                     excelKpi('30', CALL_HALF, 0),
                     excelKpi('60', CALL_MINUTE, 0),
-                    excelKpi('103', EV_PRESENTATION, 7),
-                    excelKpi('104', EV_OFFER, 6),
+                    excelKpi('presentation_done', EV_PRESENTATION, 7),
+                    excelKpi('ev_offer_act_send', EV_OFFER, 6),
                 ],
             });
         });
@@ -562,8 +562,8 @@ describe('getMergedReportsExcelData', () => {
 
             expect(result.map(row => row.id)).toEqual([10, 20, 30]);
             expect(result[0]?.kpi).toEqual([
-                excelKpi('103', EV_PRESENTATION, 3),
-                excelKpi('104', EV_OFFER, 2),
+                excelKpi('presentation_done', EV_PRESENTATION, 3),
+                excelKpi('ev_offer_act_send', EV_OFFER, 2),
             ]);
         });
 

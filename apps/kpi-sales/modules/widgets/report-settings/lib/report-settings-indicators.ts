@@ -9,14 +9,17 @@ import { PORTAL_VIEW_LABEL_MAX_LENGTH } from '@/modules/feature/portal-view/cons
 import { sameRecord, sameSet } from './report-settings-compare';
 
 /**
- * Часть формы раздела «Показатели»: свои названия показателей и колонки
- * планов. Повторяет модель бэка: `labels` — свои названия по ключу
- * показателя (`ev:`/`call:`/`plan:`), флаги — колонки планов на вкладках,
- * `planColumnsHidden` — коды плановых показателей без колонки.
+ * Часть формы раздела «Показатели»: свои названия показателей, показатели
+ * «К исполнению» и колонки планов. Повторяет модель бэка: `labels` — свои
+ * названия по ключу показателя (`ev:`/`call:`/`plan:`), `dueEnabled` —
+ * колонки «К исполнению» в таблице событий, флаги — колонки планов на
+ * вкладках, `planColumnsHidden` — коды плановых показателей без колонки.
  */
 export interface ReportSettingsIndicatorsForm {
     /** Свои названия, как набраны в полях; пустое поле — ключа нет. */
     labels: Record<string, string>;
+    /** Показатели «К исполнению» включены на портале. */
+    dueEnabled: boolean;
     plansEvents: boolean;
     plansMerged: boolean;
     plansCallings: boolean;
@@ -38,11 +41,18 @@ export const indicatorsFormFromView = (
     view: PortalViewSettings,
 ): ReportSettingsIndicatorsForm => ({
     labels: { ...view.labels },
+    dueEnabled: view.dueEnabled,
     plansEvents: view.plansEvents,
     plansMerged: view.plansMerged,
     plansCallings: view.plansCallings,
     planColumnsHidden: [...view.planColumnsHidden],
 });
+
+/** Включить или выключить показатели «К исполнению» на портале. */
+export const setDueEnabled = <F extends ReportSettingsIndicatorsForm>(
+    form: F,
+    dueEnabled: boolean,
+): F => ({ ...form, dueEnabled });
 
 const withoutKey = (
     labels: Readonly<Record<string, string>>,
@@ -121,7 +131,8 @@ export const labelsToSave = (
 /**
  * Изменения раздела «Показатели» для тела сохранения — только то, что
  * отличается от сохранённого. Названия сравниваются после чистки
- * (labelsToSave) и уходят целиком: бэк заменяет набор.
+ * (labelsToSave) и уходят целиком: бэк заменяет набор. Флаг «К исполнению»
+ * уходит вместе с названиями одним запросом.
  */
 export const indicatorsChanges = (
     view: PortalViewSettings,
@@ -131,6 +142,7 @@ export const indicatorsChanges = (
     const body: PortalViewSaveBody = {};
     const labels = labelsToSave(form.labels, indicators);
     if (!sameRecord(labelsToSave(view.labels, indicators), labels)) body.labels = labels;
+    if (view.dueEnabled !== form.dueEnabled) body.dueEnabled = form.dueEnabled;
     PLAN_COLUMNS_SWITCHES.forEach(flag => {
         if (view[flag] !== form[flag]) body[flag] = form[flag];
     });

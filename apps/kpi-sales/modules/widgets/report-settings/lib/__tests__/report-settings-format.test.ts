@@ -11,6 +11,7 @@ const view = (patch: Partial<PortalViewSettings> = {}): PortalViewSettings => ({
     plansMerged: false,
     plansCallings: false,
     planColumnsHidden: [],
+    dueEnabled: false,
     updatedBy: null,
     updatedAt: null,
     ...patch,

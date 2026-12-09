@@ -17,16 +17,31 @@ import {
     setPlanColumnShown,
     setPlanColumnsSwitch,
 } from '../report-settings-indicators';
-import { INDICATORS, portalView } from './report-settings-indicators.fixtures';
+import {
+    INDICATORS,
+    INDICATORS_WITH_DUE,
+    portalView,
+} from './report-settings-indicators.fixtures';
 
 /*
  * Раздел «Показатели»: свои названия, показатели «К исполнению» и колонки
  * планов в форме настроек. Сохраняется только изменённое; свои названия
  * уходят целиком (бэк заменяет набор), без пробелов по краям и без пустых.
+ * При выключенных «К исполнению» названия их колонок не уходят.
  */
 
 const CATALOG: ReportSettingsCatalog = { badges: [], indicators: INDICATORS };
 const NO_CATALOG: ReportSettingsCatalog = { badges: [], indicators: [] };
+/** Каталог портала, где «К исполнению» включено: его показатели в списке. */
+const CATALOG_WITH_DUE: ReportSettingsCatalog = { badges: [], indicators: INDICATORS_WITH_DUE };
+
+/** Свои названия всех четырёх колонок «К исполнению». */
+const DUE_LABELS = {
+    'ev:result_communication_due': 'На сегодня',
+    'ev:call_due': 'Звонки на сегодня',
+    'ev:site_due': 'Заявки на сегодня',
+    'ev:presentation_due': 'Презентации на сегодня',
+};
 
 describe('показатели «К исполнению» в форме', () => {
     it('форма берёт флаг из настроек портала', () => {
@@ -69,6 +84,41 @@ describe('показатели «К исполнению» в форме', () =>
         const current = portalView();
         const form = setDueEnabled(formFromView(current), true);
         expect(buildSaveBody(current, form, NO_CATALOG)).toEqual({ dueEnabled: true });
+    });
+
+    it('при включённом флаге свои названия «К исполнению» уходят вместе с остальными', () => {
+        const current = portalView({ dueEnabled: true });
+        const form = setLabel(formFromView(current), 'ev:call_due', 'Звонки на сегодня');
+        expect(buildSaveBody(current, form, CATALOG_WITH_DUE)).toEqual({
+            labels: { 'ev:call_due': 'Звонки на сегодня' },
+        });
+    });
+
+    it('выключили флаг и переименовали другое — названия «К исполнению» в тело не попадают', () => {
+        // Иначе бэк без этих показателей отклонил бы весь запрос (400).
+        const current = portalView({ dueEnabled: true, labels: DUE_LABELS });
+        const form = setLabel(
+            setDueEnabled(formFromView(current), false),
+            'call:30',
+            'Дозвоны',
+        );
+        expect(buildSaveBody(current, form, CATALOG_WITH_DUE)).toEqual({
+            labels: { 'call:30': 'Дозвоны' },
+            dueEnabled: false,
+        });
+    });
+
+    it('только выключили флаг — уходит один флаг, сохранённые названия «К исполнению» не трогаются', () => {
+        const current = portalView({ dueEnabled: true, labels: DUE_LABELS });
+        const form = setDueEnabled(formFromView(current), false);
+        expect(buildSaveBody(current, form, CATALOG_WITH_DUE)).toEqual({ dueEnabled: false });
+    });
+
+    it('флаг выключен, набрали название колонки «К исполнению» — изменением не считается', () => {
+        const current = portalView({ dueEnabled: false });
+        const form = setLabel(formFromView(current), 'ev:site_due', 'Заявки на сегодня');
+        expect(isFormDirty(current, form, CATALOG_WITH_DUE)).toBe(false);
+        expect(buildSaveBody(current, form, CATALOG_WITH_DUE)).toEqual({});
     });
 });
 
@@ -148,18 +198,33 @@ describe('labelsToSave — свои названия к сохранению', (
             labelsToSave(
                 { 'call:30': '  Дозвоны ', 'call:all': '', 'ev:presentation_done': '   ' },
                 INDICATORS,
+                true,
             ),
         ).toEqual({ 'call:30': 'Дозвоны' });
     });
 
     it('ключ не из каталога (показатель убран с портала) не уходит', () => {
         expect(
-            labelsToSave({ 'ev:gone': 'Старое', 'plan:calls_over_30s': 'План' }, INDICATORS),
+            labelsToSave(
+                { 'ev:gone': 'Старое', 'plan:calls_over_30s': 'План' },
+                INDICATORS,
+                true,
+            ),
         ).toEqual({ 'plan:calls_over_30s': 'План' });
     });
 
     it('без каталога сохранять нечего', () => {
-        expect(labelsToSave({ 'call:30': 'Дозвоны' }, [])).toEqual({});
+        expect(labelsToSave({ 'call:30': 'Дозвоны' }, [], true)).toEqual({});
+    });
+
+    it('«К исполнению» включено — названия всех его колонок уходят', () => {
+        expect(labelsToSave(DUE_LABELS, INDICATORS_WITH_DUE, true)).toEqual(DUE_LABELS);
+    });
+
+    it('«К исполнению» выключено — его ключи не уходят, даже если они в каталоге', () => {
+        expect(
+            labelsToSave({ ...DUE_LABELS, 'call:30': 'Дозвоны' }, INDICATORS_WITH_DUE, false),
+        ).toEqual({ 'call:30': 'Дозвоны' });
     });
 });
 

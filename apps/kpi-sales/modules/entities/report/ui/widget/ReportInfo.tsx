@@ -1,6 +1,6 @@
 import React, { FC } from 'react';
 import { KPI } from '../../model/types/report/report-type';
-import { getColors } from '../../lib/colors';
+import { colorOfAction } from '../../lib/colors';
 import { useReport } from '../../model/useReport';
 import {
     defaultIndicatorLabeler,
@@ -17,7 +17,6 @@ const ReportInfo: FC<ReportInfoProps> = ({
     labelOf = defaultIndicatorLabeler,
 }) => {
     const { totalKPI, mediumKPI } = useReport();
-    const colors = getColors(totalKPI);
 
     return (
         <div className="flex flex-row w-full justify-center">
@@ -28,7 +27,6 @@ const ReportInfo: FC<ReportInfoProps> = ({
                         <ReportInfoItem
                             key={i}
                             action={action}
-                            color={colors[i] || ''}
                             i={i}
                             labelOf={labelOf}
                         />
@@ -41,7 +39,6 @@ const ReportInfo: FC<ReportInfoProps> = ({
                         <ReportInfoItem
                             key={i}
                             action={action}
-                            color={colors[i] || ''}
                             i={i}
                             labelOf={labelOf}
                         />
@@ -52,17 +49,17 @@ const ReportInfo: FC<ReportInfoProps> = ({
     );
 };
 
+/** Строка легенды: цвет — по коду показателя (как у чартов), не по месту в списке. */
 const ReportInfoItem: FC<{
     action: KPI;
-    color: string;
     i: number;
     labelOf: IndicatorLabeler;
-}> = ({ action, color, i, labelOf }) => {
+}> = ({ action, i, labelOf }) => {
     return (
         <div key={i} className="flex items-center text-sm text-foreground">
             <div
                 className="w-[30px] h-[11px] mr-3 inline-block"
-                style={{ backgroundColor: color }}
+                style={{ backgroundColor: colorOfAction(action.action.innerCode) }}
             />
             <p>
                 –{' '}

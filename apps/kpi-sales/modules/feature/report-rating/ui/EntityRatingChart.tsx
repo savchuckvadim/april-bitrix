@@ -25,7 +25,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@workspace/ui/components/select';
-import { getColors } from '@/modules/entities/report';
+import { colorOfAction } from '@/modules/entities/report';
 import type { StructureSection } from '@/modules/feature/report-tabs';
 import { useChartsVisible, usePersistedSelection } from '@/modules/shared';
 import {
@@ -84,8 +84,7 @@ export const EntityRatingChart: React.FC<EntityRatingChartProps> = ({
             return { labels: [], datasets: [] };
         }
         const backgroundColor = selectedAction.filterAction
-            ? getColors([{ action: selectedAction.filterAction }])[0] ||
-              'rgba(30, 144, 255, 0.8)'
+            ? colorOfAction(selectedAction.filterAction.innerCode)
             : 'rgba(30, 144, 255, 0.8)';
 
         return {

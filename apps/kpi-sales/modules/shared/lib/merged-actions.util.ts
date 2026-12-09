@@ -10,15 +10,28 @@
  * `FilterInnerCode` — в entities/report (report-type.ts): чужой код здесь —
  * ошибка компиляции там.
  */
+
+/**
+ * Коды показателей «К исполнению»: сводный и по группам (звонок, заявка с
+ * сайта, презентация). Бэк считает и отдаёт их только при включённой
+ * настройке портала; одно место для всех, кто различает эти колонки.
+ */
+export const DUE_KPI_CODES = [
+    'result_communication_due',
+    'call_due',
+    'site_due',
+    'presentation_due',
+] as const;
+
+export type DueKpiCode = (typeof DUE_KPI_CODES)[number];
+
+/** Коды показателей событий, которые в объединённый отчёт не входят. */
 export const MERGED_EXCLUDED_KPI_CODES = [
     // Сводные: сумма звонка, заявки с сайта и презентации.
     'result_communication_plan',
     'result_communication_done',
     // «К исполнению»: сводная и по группам.
-    'result_communication_due',
-    'call_due',
-    'site_due',
-    'presentation_due',
+    ...DUE_KPI_CODES,
     // Звонковые действия — в объединённом отчёте звонки из статистики звонков.
     'call_plan',
     'call_done',

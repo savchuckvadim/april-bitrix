@@ -13,7 +13,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@workspace/ui/components/card';
 import { Label } from '@workspace/ui/components/label';
 import { ReportData } from '../../model/types/report/report-type';
-import { getColors } from '../../lib/colors';
+import { colorOfAction } from '../../lib/colors';
 import {
     Select,
     SelectContent,
@@ -94,9 +94,8 @@ export const KPISingleActionChart: React.FC<KPISingleActionChartProps> = ({
             return kpi?.count || 0;
         });
 
-        // Получаем цвет для действия
-        const colors = getColors([{ action: selectedAction.action }]);
-        const backgroundColor = colors[0] || 'rgba(30, 144, 255, 0.8)';
+        // Цвет — по коду показателя
+        const backgroundColor = colorOfAction(selectedAction.innerCode);
         const borderColor = backgroundColor.includes('0.8')
             ? backgroundColor.replace('0.8', '1')
             : backgroundColor.includes('rgba')

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { MERGED_EXCLUDED_KPI_CODES, isMergedKpiCode } from '../merged-actions.util';
+import {
+    DUE_KPI_CODES,
+    MERGED_EXCLUDED_KPI_CODES,
+    isMergedKpiCode,
+} from '../merged-actions.util';
 
 /*
  * Состав объединённого отчёта решается по коду показателя: сводные «План» и
@@ -58,5 +62,23 @@ describe('isMergedKpiCode', () => {
     it('список исключённых без повторов и совпадает с проверкой', () => {
         expect(new Set(MERGED_EXCLUDED_KPI_CODES).size).toBe(MERGED_EXCLUDED_KPI_CODES.length);
         MERGED_EXCLUDED_KPI_CODES.forEach(code => expect(isMergedKpiCode(code)).toBe(false));
+    });
+});
+
+describe('DUE_KPI_CODES — коды «К исполнению»', () => {
+    it('сводный и три группы: звонок, заявка с сайта, презентация', () => {
+        expect([...DUE_KPI_CODES]).toEqual([
+            'result_communication_due',
+            'call_due',
+            'site_due',
+            'presentation_due',
+        ]);
+    });
+
+    it('все они исключены из объединённого отчёта — список один', () => {
+        DUE_KPI_CODES.forEach(code => {
+            expect(MERGED_EXCLUDED_KPI_CODES).toContain(code);
+            expect(isMergedKpiCode(code)).toBe(false);
+        });
     });
 });

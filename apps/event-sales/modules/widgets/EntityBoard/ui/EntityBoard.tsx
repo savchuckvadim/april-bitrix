@@ -89,6 +89,10 @@ export const EntityBoard: FC = () => {
     // ИНН договора живёт на сделке: без сделки в контексте секции нет вовсе.
     const hasDeal = useAppSelector(state => Boolean(state.app.bitrix.deal));
     const panelLeadId = usePanelLeadId();
+    // Настройка портала: где лиды не преобразуют, блока «Лид» нет вовсе.
+    const withLeadRequestPanel = useAppSelector(
+        s => s.app.config.withLeadRequestPanel,
+    );
 
     if (!descriptor) {
         return (
@@ -163,7 +167,9 @@ export const EntityBoard: FC = () => {
                     {/* Карточка заявки: лид из связей клиента, пока их не
                         запрашивали — из привязок дел, иначе лид контекста
                         встройки (панель сама скрывается). */}
-                    <LeadRequestPanel leadId={panelLeadId} />
+                    {withLeadRequestPanel && (
+                        <LeadRequestPanel leadId={panelLeadId} />
+                    )}
                     {/* Дальше — по требованию: фрейм открывают на каждый
                         звонок, а эти блоки смотрят единицы (владелец,
                         05.10.2026). До клика они в Битрикс не ходят. */}

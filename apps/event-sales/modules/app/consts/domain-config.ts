@@ -55,6 +55,11 @@ export interface DomainFeatureConfig {
     withNoReschedle: boolean;
     withPostFail: boolean;
     withNoCall: boolean;
+    /**
+     * Блок «Лид» (карточка заявки) на экране клиента — с «Преобразовать в
+     * работу». Выключается там, где лиды не преобразуют (gsirk, 09.12.2026).
+     */
+    withLeadRequestPanel: boolean;
     withTM: boolean;
     withRecords: boolean;
     withTranscribation: boolean;
@@ -142,6 +147,7 @@ const DEFAULT_CONFIG: DomainFeatureConfig = {
     withNoReschedle: false,
     withPostFail: false,
     withNoCall: false,
+    withLeadRequestPanel: true,
     withTM: false,
     withRecords: true,
     withTranscribation: false,
@@ -190,6 +196,8 @@ const DOMAIN_OVERRIDES: Record<string, Partial<DomainFeatureConfig>> = {
         withRecords: true,
         withTranscribation: true,
         withAI: true,
+        // Лиды на gsirk не преобразуют — блок «Лид» не нужен (09.12.2026).
+        withLeadRequestPanel: false,
         taskGroupId: 107,
         bossId: 2153, // vadim
     },

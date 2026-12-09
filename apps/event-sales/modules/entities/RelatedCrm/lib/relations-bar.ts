@@ -112,16 +112,28 @@ const leadItem = (lead: RelatedLead): RelationBarItem => ({
 
 /**
  * Граф клиента + привязки задач, дедуп по id. Версия графа богаче
- * (ответственный, категория с бэка) — при совпадении остаётся она,
+ * (ответственный, стадия с бэка) — при совпадении остаётся она,
  * привязки только добавляют сделки, которых граф не увидел.
+ *
+ * Код воронки граф может не привезти (стадии нет в слепке портала), а у
+ * привязки он есть всегда, если воронка есть в слепке. Без него «ОП
+ * Основная» не узнаётся и главной становится свежая презентация (gsirk,
+ * 09.12.2026) — поэтому код воронки берём у привязки.
  */
 const mergeDealSources = (
     deals: RelatedDeal[],
     boundDeals: RelatedDeal[],
 ): RelatedDeal[] => {
     if (!boundDeals.length) return deals;
+    const boundById = new Map(boundDeals.map(deal => [deal.id, deal]));
+    const enriched = deals.map(deal => {
+        const categoryCode = boundById.get(deal.id)?.stage?.categoryCode;
+        return categoryCode && !deal.stage?.categoryCode
+            ? { ...deal, stage: { ...deal.stage, categoryCode } }
+            : deal;
+    });
     const known = new Set(deals.map(deal => deal.id));
-    return [...deals, ...boundDeals.filter(deal => !known.has(deal.id))];
+    return [...enriched, ...boundDeals.filter(deal => !known.has(deal.id))];
 };
 
 /**

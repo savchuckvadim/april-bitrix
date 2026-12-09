@@ -50,3 +50,4 @@ export type { EntityDescriptor } from './lib/entity-descriptor';
 export { getFinishTarget } from './lib/finish-target';
 export type { FinishTarget } from './lib/finish-target';
 export { useOpenEntityCard } from './lib/hooks/use-open-entity-card';
+export { isBaseSalesDeal } from './lib/deal-category';

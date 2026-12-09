@@ -9,6 +9,7 @@ import {
     runDeepDuplicateCheck,
 } from '../model/LeadRequestThunk';
 import { useOpenCrmCard } from '../lib/hooks/use-open-crm-card';
+import { useOpenCompanyWork } from '../lib/hooks/use-open-company-work';
 import { LEAD_REQUEST_TEXT } from '../consts/lead-request.const';
 
 /**
@@ -19,7 +20,9 @@ import { LEAD_REQUEST_TEXT } from '../consts/lead-request.const';
  *    вкладку незачем: закрыл слайдер — снова в заявке);
  *  - мы уже В этой сделке → кнопки нет, вместо неё строка «работа по заявке —
  *    эта сделка»: открывать сделку поверх самой себя незачем;
- *  - сделки нет → «Преобразовать в работу» (lead-to-work from_lead);
+ *  - сделки нет → «Преобразовать в работу» (lead-to-work from_lead); если у
+ *    клиента уже открыта «ОП Основная» — та же операция называется
+ *    «Присоединить к текущей работе»: бэк присоединяет лид к ней;
  *  - всегда → «Проверить на дубли» (deep, итог в timeline лида).
  */
 export const LeadRequestActionsBar: FC = () => {
@@ -27,6 +30,7 @@ export const LeadRequestActionsBar: FC = () => {
     const card = useAppSelector(state => state.leadRequest.card);
     const saving = useAppSelector(state => state.leadRequest.saving);
     const openCrmCard = useOpenCrmCard();
+    const companyWork = useOpenCompanyWork();
     const currentDealId = useAppSelector(state =>
         Number(state.app.bitrix.deal?.ID ?? 0),
     );
@@ -60,10 +64,16 @@ export const LeadRequestActionsBar: FC = () => {
                     size="sm"
                     variant="outline"
                     disabled={saving}
-                    title={LEAD_REQUEST_TEXT.convertHint}
+                    title={
+                        companyWork
+                            ? LEAD_REQUEST_TEXT.joinHint
+                            : LEAD_REQUEST_TEXT.convertHint
+                    }
                     onClick={() => dispatch(convertLeadToWork())}
                 >
-                    {LEAD_REQUEST_TEXT.convertButton}
+                    {companyWork
+                        ? LEAD_REQUEST_TEXT.joinButton
+                        : LEAD_REQUEST_TEXT.convertButton}
                 </Button>
             )}
             <Button

@@ -34,6 +34,7 @@ const okResult = (): EventReportFlowResult => ({
     batchResults: [],
     errors: [],
     deferredErrors: [],
+    nonCriticalErrors: [],
     deferred: [{ kind: 'kpi' }],
     addedTaskId: null,
 });

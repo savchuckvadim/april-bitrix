@@ -594,9 +594,12 @@ export const runDirectDelivery = async (
     // упавшие команды из ответа, и «команда без ответа» это ЕДИНСТВЕННЫЙ
     // след её падения (адаптер транспорта подставляет его сам). Ошибки
     // опциональных групп с deferred-представлением use-case уже
-    // конвертировал (deferredErrors); всё остальное — провал обязательной
-    // части.
-    const converted = new Set(result.deferredErrors.map(f => f.cmd));
+    // конвертировал (deferredErrors); сбои некритичных команд (запись в
+    // таймлайн — nonCriticalErrors) провалом не считаются, только журнал;
+    // всё остальное — провал обязательной части.
+    const converted = new Set(
+        [...result.deferredErrors, ...result.nonCriticalErrors].map(f => f.cmd),
+    );
     const fatal = result.errors.filter(f => !converted.has(f.cmd));
 
     if (fatal.length > 0) {
@@ -623,6 +626,11 @@ export const runDirectDelivery = async (
     if (result.deferredErrors.length > 0) {
         log(
             `тонкий раскрой: в досылку конвертированы ${describeFailures(result.deferredErrors)}`,
+        );
+    }
+    if (result.nonCriticalErrors.length > 0) {
+        log(
+            `некритичные команды не применились, отчёт записан: ${describeFailures(result.nonCriticalErrors)}`,
         );
     }
 

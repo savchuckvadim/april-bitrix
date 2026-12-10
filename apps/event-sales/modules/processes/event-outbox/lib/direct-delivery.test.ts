@@ -74,6 +74,7 @@ const okResult = (
     batchResults: [],
     errors: [],
     deferredErrors: [],
+    nonCriticalErrors: [],
     deferred: [
         { kind: 'kpi' },
         {
@@ -780,6 +781,31 @@ describe('runDirectDelivery — ошибки исполнения', () => {
         expect((outcome as { detail: string }).detail).toContain(
             'ACCESS_DENIED',
         );
+    });
+
+    it('сбой записи в таймлайн (некритичная команда) — executed, не incomplete', async () => {
+        const timelineFailure = {
+            cmd: 'add_timeline_0_company_12',
+            error: {
+                error: 'NO_RESPONSE',
+                error_description: 'команда без ответа батча',
+            },
+        };
+        const { deps } = makeDeps({
+            execute: async () =>
+                okResult({
+                    errors: [timelineFailure],
+                    deferredErrors: [],
+                    nonCriticalErrors: [timelineFailure],
+                }),
+        });
+
+        const outcome = await runDirectDelivery(makeTaskEnvelope(), deps);
+
+        expect(outcome).toMatchObject({
+            status: 'executed',
+            executedDirect: true,
+        });
     });
 
     it('команда БЕЗ ОТВЕТА (фрейм прячет result_error) судится как провал обязательной части', async () => {

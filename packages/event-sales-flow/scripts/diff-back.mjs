@@ -136,6 +136,8 @@ const PACKAGE_ONLY_PREFIXES = [
     'src/services/entity/__tests__/',
     // спека досылки исполнителя + dry-run-транспорт golden-сверки (А2) — доноров нет
     'src/use-cases/__tests__/',
+    // некритичные команды прямого пути (таймлайн) — шов конверта, донора нет
+    'src/use-cases/non-critical-commands.ts',
     // локальные структурные копии типов back/libs/bitrix — поимённо:
     // prepare-batch-results.util рядом с ними ЗЕРКАЛИТ app-шаред бэка и
     // обязан оставаться под контролем дрейфа (catch-all каталога снят)

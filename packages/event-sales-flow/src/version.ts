@@ -192,4 +192,16 @@ export const FLOW_PARTIAL_SYNCS: readonly FlowPartialSync[] = [
             },
         ],
     },
+    {
+        commit: '0fc74250bd94de6e3568fd3e8ef88bf03f32d96e',
+        scope: 'Таймлайн: автоназвание «от <дата>» отсеивается по шаблону, без happenedAt',
+        files: [
+            { path: 'src/services/timeline/event-report-timeline.formatter.ts', part: null },
+            {
+                path: 'src/services/timeline/event-report-timeline.service.ts',
+                part: 'только снятое поле happenedAt (прочие адаптации — прошлый синк)',
+            },
+            { path: 'src/__tests__/event-report-timeline.formatter.spec.ts', part: null },
+        ],
+    },
 ];

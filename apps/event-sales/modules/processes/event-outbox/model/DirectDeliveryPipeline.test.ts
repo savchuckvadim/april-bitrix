@@ -64,6 +64,7 @@ const packageResult = (): EventReportFlowResult => ({
     batchResults: [],
     errors: [],
     deferredErrors: [],
+    nonCriticalErrors: [],
     deferred: [
         { kind: 'kpi' },
         {

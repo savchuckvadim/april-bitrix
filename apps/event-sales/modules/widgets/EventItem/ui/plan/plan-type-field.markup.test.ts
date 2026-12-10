@@ -47,6 +47,16 @@ describe('выбор типа планируемого события', () => {
         expect(html).toContain('Тип события');
     });
 
+    it('кнопки: в Tab-порядке одна плитка — выбранная, без выбора первая', () => {
+        const selected = render('buttons', '2');
+        expect(count(selected, /tabindex="0"/g)).toBe(1);
+        expect(selected).toMatch(/tabindex="0"[^>]*>Презентация</);
+        const none = render('buttons');
+        expect(count(none, /tabindex="0"/g)).toBe(1);
+        expect(none).toMatch(/tabindex="0"[^>]*>Звонок</);
+        expect(count(none, /tabindex="-1"/g)).toBe(ITEMS.length - 1);
+    });
+
     it('список: «Не выбран», пока тип не задан', () => {
         const html = render('select');
         expect(html).toContain('Не выбран');

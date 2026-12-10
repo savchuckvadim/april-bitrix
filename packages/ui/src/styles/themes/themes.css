@@ -28,6 +28,19 @@
 @import './aurora-dark.css';
 @import './april-tokens.css';
 /*
+ * Группа «Новые» — ПОСЛЕ april-tokens.css: там :root[class*='-dark'] той же
+ * силы, что :root.<схема>-dark, и стоящий позже перебивал бы цвета событий
+ * тёмного режима. Сами токены схем (фон, карточки) с april-tokens не
+ * пересекаются, но держим группу вместе.
+ */
+@import './bitrix-light.css';
+@import './bitrix-dark.css';
+@import './white-light.css';
+@import './white-dark.css';
+@import './host-group-events.css';
+/* Оформление по чертам темы (data-атрибуты на <html>). */
+@import './theme-traits.css';
+/*
 @theme inline {
     --color-background: var(--background);
     --color-foreground: var(--foreground);

@@ -1,0 +1,73 @@
+/*
+ * Оформление по чертам темы (packages/theme/src/model/theme-traits.ts).
+ *
+ * Черты ставятся data-атрибутами на <html> (ThemeInitScript до гидратации,
+ * провайдер при смене схемы). У классических схем атрибутов нет — ни одно
+ * правило этого файла для них не срабатывает.
+ *
+ * Компоненты помечают себя атрибутами (контракт):
+ *  · data-slot="card"       — карточка shadcn (и SectionCard поверх неё);
+ *  · data-april-card        — карточкоподобный блок, свёрстанный руками;
+ *  · data-card-state        — у карточки рамка состояния (ошибка/внимание):
+ *                             её не гасим — это смысл, а не украшение;
+ *  · data-accent-edge="tone"  — цветная левая кромка в цвет события;
+ *    data-accent-edge="tint"  — кромка + тонировка фона/рамки (EventCard);
+ *    data-accent-edge="line"  — одиночная кромка у строки, без карточки;
+ *    data-accent-edge="state" — кромка-сигнал (ошибка): не гасится;
+ *  · data-host-frame="outer|inner" — каркас фрейма (HostFrame).
+ *
+ * Файл подключён вне @layer (как tokens/effects.css), поэтому его правила
+ * перебивают утилиты Tailwind без !important. Без :has/@container/color-mix —
+ * Chrome 99–109.
+ */
+
+:root {
+    /* Тень карточки без рамки; темы группы задают свою (или none). */
+    --flat-card-shadow: none;
+}
+
+/* ── noAccentEdge: без цветной кромки ──────────────────────────────────── */
+:root[data-no-accent-edge] [data-accent-edge='tone'],
+:root[data-no-accent-edge] [data-accent-edge='tint'] {
+    border-left-width: 1px;
+    border-left-color: var(--border);
+}
+
+:root[data-no-accent-edge] [data-accent-edge='tint'] {
+    border-top-color: var(--border);
+    border-right-color: var(--border);
+    border-bottom-color: var(--border);
+    background-color: var(--card);
+}
+
+:root[data-no-accent-edge] [data-accent-edge='line'] {
+    border-left-width: 0;
+}
+
+/* ── flatCards: у карточек нет рамок ───────────────────────────────────── */
+/* Кромку-сигнал (state) и кромку при выключенном noAccentEdge оставляем:
+   гасим верх/право/низ, а левую — только у карточек без кромки. */
+:root[data-flat] [data-slot='card']:not([data-card-state]),
+:root[data-flat] [data-april-card]:not([data-card-state]) {
+    border-top-color: transparent;
+    border-right-color: transparent;
+    border-bottom-color: transparent;
+    box-shadow: var(--flat-card-shadow);
+}
+
+:root[data-flat] [data-slot='card']:not([data-card-state]):not([data-accent-edge]),
+:root[data-flat] [data-april-card]:not([data-card-state]):not([data-accent-edge]),
+:root[data-flat][data-no-accent-edge] [data-accent-edge='tone'],
+:root[data-flat][data-no-accent-edge] [data-accent-edge='tint'] {
+    border-left-color: transparent;
+}
+
+/* ── hostSeamless: фрейм без рамки, фон приложения = фон карточки ──────── */
+:root[data-host-seamless] [data-host-frame='outer'] {
+    background-color: var(--background);
+}
+
+:root[data-host-seamless] [data-host-frame='inner'] {
+    border-width: 0;
+    border-radius: 0;
+}

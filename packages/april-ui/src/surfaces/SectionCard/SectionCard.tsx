@@ -76,6 +76,25 @@ const STATE_BORDER: Record<ToneState, string> = {
     error: 'border-destructive',
 };
 
+/**
+ * Метки для оформления по чертам темы (theme-traits.css): у новых схем CSS
+ * гасит рамку карточки и цветную кромку, но рамку состояния (ошибка,
+ * внимание) оставляет — это смысл, а не украшение. Атрибуты, а не проп из
+ * хука: так карточка ведёт себя одинаково во всех приложениях и без
+ * мигания до гидратации.
+ */
+const traitMarks = (accent: boolean, state: ToneState) => {
+    const hasStateBorder = state === 'warning' || state === 'error';
+    return {
+        'data-accent-edge': accent
+            ? hasStateBorder
+                ? 'state'
+                : 'tone'
+            : undefined,
+        'data-card-state': hasStateBorder ? state : undefined,
+    };
+};
+
 const STATE_MESSAGE: Record<ToneState, string> = {
     default: 'text-muted-foreground',
     disabled: 'text-muted-foreground',
@@ -210,6 +229,7 @@ export const SectionCard = ({
             <GlassCard
                 intensity="liquid"
                 aria-disabled={isDisabled || undefined}
+                {...traitMarks(accent, state)}
                 className={cn(
                     'flex flex-col rounded-xl',
                     compact ? 'gap-4 py-4' : 'gap-6 py-6',
@@ -228,6 +248,7 @@ export const SectionCard = ({
         <Card
             className={shellClassName}
             aria-disabled={isDisabled || undefined}
+            {...traitMarks(accent, state)}
         >
             {inner}
         </Card>

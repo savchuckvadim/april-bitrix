@@ -1,0 +1,61 @@
+/*
+ * «Белая», тёмный режим — та же идея «минимум цвета, отделение
+ * пространством» на нейтральном тёмном: без синевы, карточки на ступень
+ * светлее фона, графит вместо цветного акцента. Чёрная тема с пасхалками —
+ * отдельная схема (этап B), здесь не она.
+ *
+ * Только hex/rgb. Стекло не задаётся (см. bitrix-light.css).
+ */
+:root.white-dark {
+    --radius: 0.75rem;
+
+    --background: #18191b;
+    --foreground: #e8e9eb;
+
+    --card: #202225;
+    --card-foreground: #e8e9eb;
+
+    --popover: #232528;
+    --popover-foreground: #e8e9eb;
+
+    --primary: #e8e9eb;
+    --primary-foreground: #18191b;
+
+    --secondary: #2a2d31;
+    --secondary-foreground: #e8e9eb;
+
+    --muted: #26282c;
+    --muted-foreground: #9a9fa6;
+
+    --accent: #2a2d31;
+    --accent-foreground: #e8e9eb;
+
+    --destructive: #e0645e;
+    --destructive-foreground: #ffffff;
+
+    --border: #2e3135;
+    --input: #3d4146;
+    --ring: #7d838a;
+
+    /* charts */
+    --chart-1: #e8e9eb;
+    --chart-2: #6aa6e0;
+    --chart-3: #9a9fa6;
+    --chart-4: #6b7078;
+    --chart-5: #3d4146;
+
+    /* sidebar */
+    --sidebar: #202225;
+    --sidebar-foreground: #e8e9eb;
+    --sidebar-primary: #e8e9eb;
+    --sidebar-primary-foreground: #18191b;
+    --sidebar-accent: #2a2d31;
+    --sidebar-accent-foreground: #e8e9eb;
+    --sidebar-border: #2e3135;
+    --sidebar-ring: #7d838a;
+
+    --action: #e8e9eb;
+    --action-foreground: #18191b;
+
+    --flat-card-shadow: none;
+}

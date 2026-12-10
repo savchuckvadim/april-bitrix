@@ -1,0 +1,62 @@
+/*
+ * «Белая» — группа «Новые», подгруппа «как часть Битрикса» (10.12.2026).
+ *
+ * Фон белый, карточки без рамок: отделяются пространством и едва заметной
+ * заливкой (#f7f8f9), а не линиями. Минимум цвета — графитовый primary,
+ * цветные элементы приглушены (палитра типов событий — host-group-events.css).
+ *
+ * Только hex/rgb. Стекло не задаётся (см. bitrix-light.css).
+ */
+:root.white-light {
+    --radius: 0.75rem;
+
+    --background: #ffffff;
+    --foreground: #1f2328;
+
+    --card: #f7f8f9;
+    --card-foreground: #1f2328;
+
+    --popover: #ffffff;
+    --popover-foreground: #1f2328;
+
+    --primary: #2b3137;
+    --primary-foreground: #ffffff;
+
+    --secondary: #f1f2f4;
+    --secondary-foreground: #1f2328;
+
+    --muted: #f1f2f4;
+    --muted-foreground: #646b73;
+
+    --accent: #eef0f2;
+    --accent-foreground: #1f2328;
+
+    --destructive: #cf3f3a;
+    --destructive-foreground: #ffffff;
+
+    --border: #e6e8eb;
+    --input: #d6dade;
+    --ring: #8c939b;
+
+    /* charts — оттенки графита и один сдержанный синий */
+    --chart-1: #2b3137;
+    --chart-2: #2066b0;
+    --chart-3: #8c939b;
+    --chart-4: #b6bcc2;
+    --chart-5: #d6dade;
+
+    /* sidebar */
+    --sidebar: #ffffff;
+    --sidebar-foreground: #1f2328;
+    --sidebar-primary: #2b3137;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #f1f2f4;
+    --sidebar-accent-foreground: #1f2328;
+    --sidebar-border: #e6e8eb;
+    --sidebar-ring: #8c939b;
+
+    --action: #2b3137;
+    --action-foreground: #ffffff;
+
+    --flat-card-shadow: none;
+}

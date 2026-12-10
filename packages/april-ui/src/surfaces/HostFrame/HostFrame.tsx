@@ -21,8 +21,15 @@ export interface HostFrameProps {
  * (`watchSmallFrameHeight` из @workspace/bitrix), а не под контент.
  */
 export const HostFrame = ({ framed, children, className }: HostFrameProps) => (
-    <div className={cn('h-svh', framed && 'bg-air-host-background')}>
+    // data-host-frame — метки для черты темы hostSeamless (theme-traits.css):
+    // у схем «как часть Битрикса» рамка, скругление и подложка снимаются, и
+    // фон приложения сливается с фоном карточки Битрикса.
+    <div
+        data-host-frame="outer"
+        className={cn('h-svh', framed && 'bg-air-host-background')}
+    >
         <div
+            data-host-frame="inner"
             className={cn(
                 'h-full bg-background',
                 framed && 'overflow-hidden rounded-xl border border-border/60',

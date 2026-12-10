@@ -1,0 +1,70 @@
+/*
+ * «Битрикс» — группа «Новые», подгруппа «как часть Битрикса» (10.12.2026).
+ *
+ * Приложение должно выглядеть частью карточки CRM: фон — ровно фон карточки
+ * сущности Битрикса (#eef2f4 = --air-host-background), поэтому границы между
+ * фреймом и приложением не видно; карточки белые, без рамок и почти без
+ * теней; акцент — сдержанный синий ссылок Битрикса (#2066b0), без кислотных
+ * цветов. Поведение (без рамок, без кромок, тихая шапка…) задают черты темы
+ * — packages/theme/src/model/theme-traits.ts и theme-traits.css.
+ *
+ * Только hex/rgb: старые Windows (Chrome 99–109) понимают их без фоллбэков.
+ * Стекло (--fx-glass-*) здесь НЕ задаётся: селектор темы той же силы, что
+ * :root[data-glass='off'], и стоит позже — переопределение включило бы стекло
+ * обратно во фрейме «Звонков».
+ */
+:root.bitrix-light {
+    --radius: 0.75rem;
+
+    --background: #eef2f4;
+    --foreground: #333333;
+
+    --card: #ffffff;
+    --card-foreground: #333333;
+
+    --popover: #ffffff;
+    --popover-foreground: #333333;
+
+    --primary: #2066b0;
+    --primary-foreground: #ffffff;
+
+    --secondary: #f1f4f6;
+    --secondary-foreground: #333333;
+
+    --muted: #f5f7f8;
+    --muted-foreground: #6a737f;
+
+    --accent: #eef2f4;
+    --accent-foreground: #333333;
+
+    --destructive: #d9534f;
+    --destructive-foreground: #ffffff;
+
+    --border: #e1e6e9;
+    --input: #c9d0d6;
+    --ring: #2066b0;
+
+    /* charts — сдержанные синие и серые */
+    --chart-1: #2066b0;
+    --chart-2: #6a9fd4;
+    --chart-3: #a8adb4;
+    --chart-4: #828b95;
+    --chart-5: #c9d6e2;
+
+    /* sidebar */
+    --sidebar: #ffffff;
+    --sidebar-foreground: #333333;
+    --sidebar-primary: #2066b0;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #eef2f4;
+    --sidebar-accent-foreground: #333333;
+    --sidebar-border: #e1e6e9;
+    --sidebar-ring: #2066b0;
+
+    /* «Отправить» — тот же сдержанный синий, без зелёной кнопки действия */
+    --action: #2066b0;
+    --action-foreground: #ffffff;
+
+    /* Карточка без рамки отделяется белизной на сером; тень — едва */
+    --flat-card-shadow: 0 1px 2px rgba(51, 51, 51, 0.04);
+}

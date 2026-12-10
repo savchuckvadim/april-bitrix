@@ -1,0 +1,60 @@
+/*
+ * «Битрикс», тёмный режим — тёмно-серый, как тёмная тема самого Битрикса:
+ * нейтральный графит без синевы, белые карточки становятся на ступень
+ * светлее фона, акцент — тот же синий Битрикса, приподнятый для тёмного.
+ *
+ * Только hex/rgb. Стекло не задаётся (см. bitrix-light.css).
+ */
+:root.bitrix-dark {
+    --radius: 0.75rem;
+
+    --background: #22272b;
+    --foreground: #e6e9ec;
+
+    --card: #2c3237;
+    --card-foreground: #e6e9ec;
+
+    --popover: #2c3237;
+    --popover-foreground: #e6e9ec;
+
+    --primary: #3b7fc4;
+    --primary-foreground: #ffffff;
+
+    --secondary: #343b41;
+    --secondary-foreground: #e6e9ec;
+
+    --muted: #30363b;
+    --muted-foreground: #9aa3ab;
+
+    --accent: #343b41;
+    --accent-foreground: #e6e9ec;
+
+    --destructive: #e06c66;
+    --destructive-foreground: #ffffff;
+
+    --border: #394047;
+    --input: #4a525a;
+    --ring: #6aa6e0;
+
+    /* charts */
+    --chart-1: #6aa6e0;
+    --chart-2: #3b7fc4;
+    --chart-3: #9aa3ab;
+    --chart-4: #6b737c;
+    --chart-5: #4a6a8c;
+
+    /* sidebar */
+    --sidebar: #2c3237;
+    --sidebar-foreground: #e6e9ec;
+    --sidebar-primary: #3b7fc4;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #343b41;
+    --sidebar-accent-foreground: #e6e9ec;
+    --sidebar-border: #394047;
+    --sidebar-ring: #6aa6e0;
+
+    --action: #3b7fc4;
+    --action-foreground: #ffffff;
+
+    --flat-card-shadow: none;
+}

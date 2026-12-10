@@ -1,0 +1,67 @@
+/*
+ * Приглушённые цвета типов событий для подгруппы «как часть Битрикса»
+ * («Битрикс», «Белая»). Тип по-прежнему различим, но не кричит: мягкие
+ * серо-цветные оттенки вместо кислотного лайма и мадженты.
+ *
+ * Общий файл на обе схемы — палитра у них одна, дублировать её по файлам тем
+ * значило бы разводить копии. Подключается ПОСЛЕ april-tokens.css: там
+ * :root[class*='-dark'] той же силы, что :root.bitrix-dark, и при раннем
+ * подключении он перебивал бы тёмную палитру здесь.
+ *
+ * Только hex: Chrome 99–109.
+ */
+:root.bitrix-light,
+:root.white-light {
+    --event-cold: #c9d9e4;
+    --event-cold-foreground: #2f3b46;
+    --event-warm: #cfdfd1;
+    --event-warm-foreground: #2c3a2e;
+    --event-pres: #ebe4c4;
+    --event-pres-foreground: #4d4526;
+    --event-hot: #ead2c7;
+    --event-hot-foreground: #4a2f25;
+    --event-refine: #ece0c4;
+    --event-refine-foreground: #4a3d22;
+    --event-money: #dcd4e6;
+    --event-money-foreground: #3a2f4a;
+    --event-lead: #e6d3dc;
+    --event-lead-foreground: #4a2c3a;
+    --event-ss: #cde0e4;
+    --event-ss-foreground: #24393d;
+    --event-supply: #ccd5e2;
+    --event-supply-foreground: #26324a;
+    --event-doc: #d6dade;
+    --event-doc-foreground: #2f3640;
+    --event-renew: #d9e3c9;
+    --event-renew-foreground: #33401f;
+    --event-gold: #ebe1c2;
+    --event-gold-foreground: #4a3f1f;
+}
+
+:root.bitrix-dark,
+:root.white-dark {
+    --event-cold: #4f6574;
+    --event-cold-foreground: #eef1f3;
+    --event-warm: #526b58;
+    --event-warm-foreground: #eef1f3;
+    --event-pres: #716b47;
+    --event-pres-foreground: #f3f1e6;
+    --event-hot: #735548;
+    --event-hot-foreground: #f3ece9;
+    --event-refine: #716446;
+    --event-refine-foreground: #f3efe6;
+    --event-money: #615775;
+    --event-money-foreground: #efecf3;
+    --event-lead: #6e5260;
+    --event-lead-foreground: #f3ecef;
+    --event-ss: #4f6c71;
+    --event-ss-foreground: #ecf2f3;
+    --event-supply: #4d5a70;
+    --event-supply-foreground: #eceff3;
+    --event-doc: #575e66;
+    --event-doc-foreground: #eceef0;
+    --event-renew: #5d6b49;
+    --event-renew-foreground: #eff2ea;
+    --event-gold: #716846;
+    --event-gold-foreground: #f3f0e6;
+}

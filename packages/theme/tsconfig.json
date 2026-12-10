@@ -20,5 +20,7 @@
             "module": "CommonJS"
         }
     },
-    "include": ["src/**/*", "src/global.d.ts"]
+    "include": ["src/**/*", "src/global.d.ts"],
+    // Тесты гоняет vitest приложения event-sales (своего у пакета нет).
+    "exclude": ["node_modules", "src/**/__tests__"]
 }

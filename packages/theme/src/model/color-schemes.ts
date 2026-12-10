@@ -21,7 +21,10 @@ export type ColorScheme =
     | 'explosive-pink'
     | 'air'
     | 'claude'
-    | 'aurora';
+    | 'aurora'
+    // Группа «Новые», подгруппа «как часть Битрикса» (10.12.2026)
+    | 'bitrix'
+    | 'white';
 
 export const ColorSchemes = [
     'default',
@@ -38,6 +41,8 @@ export const ColorSchemes = [
     'air',
     'claude',
     'aurora',
+    'bitrix',
+    'white',
 ] as const;
 
 /**
@@ -64,6 +69,8 @@ export const COLOR_SCHEME_SWATCH: Record<ColorScheme, string> = {
     air: '#3773e0',
     claude: '#D97757',
     aurora: '#7c5cff',
+    bitrix: '#eef2f4',
+    white: '#ffffff',
 };
 
 /*

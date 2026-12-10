@@ -4,15 +4,21 @@ import { useState, useRef, useLayoutEffect } from 'react';
 import { useColorScheme } from '../hook/useColorScheme';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useOutsideClick } from '../hook/useOutsideClick';
-import { ColorSchemes, COLOR_SCHEME_SWATCH } from '../model/color-schemes';
+import { COLOR_SCHEME_SWATCH } from '../model/color-schemes';
+import {
+    COLOR_SCHEME_GROUPS,
+    COLOR_SCHEME_LABEL,
+} from '../model/scheme-catalog';
 import {
     PICKER_VIEWPORT_PADDING_PX,
     PickerSide,
     resolvePickerSide,
 } from '../model/picker-side';
-import { ColorScheme } from '../provider/Theme';
 
-/** Схем 14 — ровно два ряда по 7: прямоугольник без хвоста. */
+/**
+ * Колонок 7: «Классические» (14) — ровно два ряда, «Новые» растут рядами
+ * под ними. Ширина панели от числа схем не зависит (см. picker-side.ts).
+ */
 const GRID_COLUMNS = 7;
 
 export interface ColorSchemePickerProps {
@@ -103,39 +109,60 @@ export const ColorSchemePicker = ({
                         animate={{ opacity: 1, scale: 1 }}
                         exit={{ opacity: 0, scale: 0.95 }}
                         transition={{ duration: 0.15 }}
-                        className={`absolute top-full z-50 mt-1 grid w-max gap-1.5 rounded-lg border border-border bg-popover p-2 shadow-lg ${
+                        className={`absolute top-full z-50 mt-1 flex w-max flex-col gap-2 rounded-lg border border-border bg-popover p-2 shadow-lg ${
                             side === 'end' ? 'right-0' : 'left-0'
                         }`}
                         style={{
-                            gridTemplateColumns: `repeat(${GRID_COLUMNS}, 1.25rem)`,
                             // Страховка для совсем узких экранов: даже
                             // отзеркалив панель, места может не хватить —
                             // тогда она ужимается, а не уезжает за край.
                             maxWidth: `calc(100vw - ${2 * PICKER_VIEWPORT_PADDING_PX}px)`,
                         }}
                     >
-                        {ColorSchemes.map(value => (
-                            <button
-                                key={value}
-                                type="button"
-                                className={`cursor-pointer rounded-md border border-border transition hover:scale-110 ${
-                                    scheme === value
-                                        ? 'ring-2 ring-foreground ring-offset-1 ring-offset-popover'
-                                        : ''
-                                }`}
-                                style={{
-                                    width: '1.25rem',
-                                    height: '1.25rem',
-                                    backgroundColor: COLOR_SCHEME_SWATCH[value],
-                                }}
-                                title={value}
-                                aria-label={`Цветовая схема ${value}`}
-                                aria-pressed={scheme === value}
-                                onClick={() => {
-                                    setScheme(value as ColorScheme);
-                                    setOpen(false);
-                                }}
-                            />
+                        {COLOR_SCHEME_GROUPS.filter(
+                            group => group.schemes.length > 0,
+                        ).map(group => (
+                            <div
+                                key={group.id}
+                                role="group"
+                                aria-label={group.label}
+                                className="flex flex-col gap-1"
+                            >
+                                <span className="text-[0.625rem] font-medium leading-none text-muted-foreground">
+                                    {group.label}
+                                </span>
+                                <div
+                                    className="grid gap-1.5"
+                                    style={{
+                                        gridTemplateColumns: `repeat(${GRID_COLUMNS}, 1.25rem)`,
+                                    }}
+                                >
+                                    {group.schemes.map(value => (
+                                        <button
+                                            key={value}
+                                            type="button"
+                                            className={`cursor-pointer rounded-md border border-border transition hover:scale-110 ${
+                                                scheme === value
+                                                    ? 'ring-2 ring-foreground ring-offset-1 ring-offset-popover'
+                                                    : ''
+                                            }`}
+                                            style={{
+                                                width: '1.25rem',
+                                                height: '1.25rem',
+                                                backgroundColor:
+                                                    COLOR_SCHEME_SWATCH[value],
+                                            }}
+                                            title={COLOR_SCHEME_LABEL[value]}
+                                            aria-label={`Цветовая схема «${COLOR_SCHEME_LABEL[value]}»`}
+                                            aria-pressed={scheme === value}
+                                            onClick={() => {
+                                                setScheme(value);
+                                                setOpen(false);
+                                            }}
+                                        />
+                                    ))}
+                                </div>
+                            </div>
                         ))}
                     </motion.div>
                 )}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useEffect, useState } from 'react';
 import { useTheme } from 'next-themes';
 
 /*
@@ -10,6 +10,17 @@ import { useTheme } from 'next-themes';
  */
 import { ColorSchemes, UIScales } from '../model/color-schemes';
 import type { ColorScheme, UIScale } from '../model/color-schemes';
+import {
+    DEFAULT_UI_SCALE,
+    UI_SCALE_EXPLICIT_STORAGE_KEY,
+    UI_SCALE_STORAGE_KEY,
+    resolveEffectiveScale,
+} from '../model/effective-scale';
+import {
+    applyThemeTraitDataset,
+    getThemeTraits,
+    type ThemeTraits,
+} from '../model/theme-traits';
 
 export { ColorSchemes, UIScales };
 export type { ColorScheme, UIScale };
@@ -17,8 +28,19 @@ export type { ColorScheme, UIScale };
 interface ColorContextValue {
     scheme: ColorScheme;
     setScheme: (s: ColorScheme) => void;
+    /**
+     * Итоговый масштаб — тот, что стоит на <html> (с учётом fontBoost схемы).
+     */
     scale: UIScale;
+    /**
+     * Программная установка масштаба (подсказка встройки и т. п.): явным
+     * выбором пользователя НЕ считается, fontBoost схемы поверх неё действует.
+     */
     setScale: (s: UIScale) => void;
+    /** Выбор пользователя (кнопки −/%/+): дальше fontBoost его не трогает. */
+    chooseScale: (s: UIScale) => void;
+    /** Черты текущей схемы — см. model/theme-traits.ts. */
+    traits: ThemeTraits;
 }
 
 export const ColorContext = createContext<ColorContextValue | null>(null);
@@ -65,18 +87,44 @@ export const AprilThemeProvider = ({
     // Дефолт compact: приложения живут во фреймах насыщенного UI Bitrix24,
     // мелкий масштаб роднее; пользовательский выбор персистится в localStorage.
     const [scheme, setScheme] = useState<ColorScheme>('default');
-    const [scale, setScale] = useState<UIScale>('compact');
+    const [scale, setScale] = useState<UIScale>(DEFAULT_UI_SCALE);
+    const [scaleExplicit, setScaleExplicit] = useState(false);
+    /*
+     * Сохранённый выбор прочитан. До этого <html> не трогаем: его уже
+     * правильно расставил ThemeInitScript, а состояние провайдера ещё
+     * дефолтное — запись в DOM на первом проходе на кадр перекрашивала бы
+     * страницу в default и снимала черты схемы.
+     */
+    const [ready, setReady] = useState(false);
     const { theme } = useTheme();
+    const traits = getThemeTraits(scheme);
+    const effectiveScale = resolveEffectiveScale({
+        scale,
+        explicit: scaleExplicit,
+        fontBoost: traits.fontBoost,
+    });
+
+    const chooseScale = useCallback((next: UIScale) => {
+        setScale(next);
+        setScaleExplicit(true);
+        localStorage.setItem(UI_SCALE_EXPLICIT_STORAGE_KEY, '1');
+    }, []);
 
     const fromTheme = splitTheme(theme);
 
     useEffect(() => {
         const stored = localStorage.getItem('color-scheme') as ColorScheme;
         if (stored && ColorSchemes.includes(stored)) setScheme(stored);
-        const storedScale = localStorage.getItem('ui-scale') as UIScale;
+        const storedScale = localStorage.getItem(
+            UI_SCALE_STORAGE_KEY,
+        ) as UIScale;
         if (storedScale && UIScales.includes(storedScale)) {
             setScale(storedScale);
         }
+        setScaleExplicit(
+            localStorage.getItem(UI_SCALE_EXPLICIT_STORAGE_KEY) === '1',
+        );
+        setReady(true);
     }, []);
 
     /*
@@ -91,21 +139,45 @@ export const AprilThemeProvider = ({
     }, [fromTheme.scheme]);
 
     useEffect(() => {
+        if (!ready) return;
         const className = `${scheme}-${fromTheme.mode}`;
         document.documentElement.classList.remove(
             ...ColorSchemes.flatMap(s => [`${s}-light`, `${s}-dark`]),
         );
         document.documentElement.classList.add(className);
         localStorage.setItem('color-scheme', scheme);
-    }, [scheme, fromTheme.mode]);
+    }, [ready, scheme, fromTheme.mode]);
+
+    // Черты схемы — data-атрибутами на <html> (их же ставит ThemeInitScript
+    // до гидратации): CSS гасит рамки и кромки, не дожидаясь React.
+    useEffect(() => {
+        if (!ready) return;
+        applyThemeTraitDataset(document.documentElement, traits);
+    }, [ready, traits]);
+
+    // На <html> — итог, в хранилище — выбор: вернулся на классическую
+    // схему — получил ровно свой масштаб.
+    useEffect(() => {
+        if (!ready) return;
+        document.documentElement.dataset.scale = effectiveScale;
+    }, [ready, effectiveScale]);
 
     useEffect(() => {
-        document.documentElement.dataset.scale = scale;
-        localStorage.setItem('ui-scale', scale);
-    }, [scale]);
+        if (!ready) return;
+        localStorage.setItem(UI_SCALE_STORAGE_KEY, scale);
+    }, [ready, scale]);
 
     return (
-        <ColorContext.Provider value={{ scheme, setScheme, scale, setScale }}>
+        <ColorContext.Provider
+            value={{
+                scheme,
+                setScheme,
+                scale: effectiveScale,
+                setScale,
+                chooseScale,
+                traits,
+            }}
+        >
             {children}
         </ColorContext.Provider>
     );

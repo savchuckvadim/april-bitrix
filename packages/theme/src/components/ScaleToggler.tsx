@@ -12,12 +12,14 @@ import { useUIScale } from '../hook/useUIScale';
  * зеркалом CSS: копия неизбежно разъезжается, и подпись начинает врать.
  */
 export const ScaleToggler = () => {
-    const { scale, setScale } = useUIScale();
+    // chooseScale, а не setScale: нажатие −/%/+ — явный выбор, после него
+    // черта схемы fontBoost масштаб больше не поднимает.
+    const { scale, chooseScale } = useUIScale();
     const index = UIScales.indexOf(scale);
 
     const step = (delta: number) => {
         const next = UIScales[index + delta];
-        if (next) setScale(next);
+        if (next) chooseScale(next);
     };
 
     return (
@@ -31,7 +33,7 @@ export const ScaleToggler = () => {
                 <Minus size={14} />
             </button>
             <button
-                onClick={() => setScale('comfortable')}
+                onClick={() => chooseScale('comfortable')}
                 className="cursor-pointer min-w-9 px-0.5 py-1 rounded-md text-xs tabular-nums text-center hover:bg-muted transition"
                 title="Сбросить масштаб к 100%"
             >

@@ -10,10 +10,13 @@
  * Модуль без DOM: функции принимают dataset, их можно проверить в node.
  */
 import {
+    CHECKLIST_CHOICE_VIEWS,
+    CHECKLIST_CHOICE_VIEW_DATASET_KEY,
     DEFAULT_THEME_TRAITS,
     PLAN_TYPE_VIEWS,
     PLAN_TYPE_VIEW_DATASET_KEY,
     THEME_TRAIT_DATASET_KEY,
+    type ChecklistChoiceView,
     type PlanTypeView,
     type ThemeTraits,
 } from './theme-traits';
@@ -25,6 +28,11 @@ type BooleanTraitKey = keyof typeof THEME_TRAIT_DATASET_KEY;
 const isPlanTypeView = (value: string | undefined): value is PlanTypeView =>
     (PLAN_TYPE_VIEWS as readonly string[]).indexOf(value ?? '') !== -1;
 
+const isChecklistChoiceView = (
+    value: string | undefined,
+): value is ChecklistChoiceView =>
+    (CHECKLIST_CHOICE_VIEWS as readonly string[]).indexOf(value ?? '') !== -1;
+
 /** dataset <html> → черты. Обратная к themeTraitDataset. */
 export const readThemeTraitDataset = (dataset: Dataset): ThemeTraits => {
     const traits: ThemeTraits = { ...DEFAULT_THEME_TRAITS };
@@ -35,6 +43,8 @@ export const readThemeTraitDataset = (dataset: Dataset): ThemeTraits => {
     );
     const view = dataset[PLAN_TYPE_VIEW_DATASET_KEY];
     if (isPlanTypeView(view)) traits.planTypeView = view;
+    const choice = dataset[CHECKLIST_CHOICE_VIEW_DATASET_KEY];
+    if (isChecklistChoiceView(choice)) traits.checklistChoiceView = choice;
     return traits;
 };
 
@@ -70,4 +80,5 @@ export const createTraitSnapshot = (
 export const THEME_TRAIT_ATTRIBUTES: readonly string[] = [
     ...Object.values(THEME_TRAIT_DATASET_KEY),
     PLAN_TYPE_VIEW_DATASET_KEY,
+    CHECKLIST_CHOICE_VIEW_DATASET_KEY,
 ].map(key => `data-${key.replace(/[A-Z]/g, ch => `-${ch.toLowerCase()}`)}`);

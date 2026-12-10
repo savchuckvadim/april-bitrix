@@ -44,6 +44,7 @@ describe('черты темы: классические схемы не меня
             flatCards: false,
             noAccentEdge: false,
             planTypeView: 'radio',
+            checklistChoiceView: 'chips',
             quietHeader: false,
             listAlwaysTable: false,
             singleSubmit: false,
@@ -63,6 +64,7 @@ describe('черты темы: подгруппа «как часть Битри
             flatCards: true,
             noAccentEdge: true,
             planTypeView: 'buttons',
+            checklistChoiceView: 'select',
             quietHeader: true,
             listAlwaysTable: true,
             singleSubmit: true,
@@ -87,6 +89,7 @@ describe('черты темы: подгруппа «как часть Битри
             fontBoost: '',
             hostSeamless: '',
             planTypeView: 'buttons',
+            checklistChoiceView: 'select',
         });
     });
 });
@@ -126,6 +129,27 @@ describe('черты темы: подгруппа «с пасхалками»', 
         expect(dataset.planTypeView).toBeUndefined();
         expect(dataset.hostSeamless).toBeUndefined();
         expect(dataset.flat).toBe('');
+    });
+});
+
+describe('черта checklistChoiceView — справочники чек-листа', () => {
+    it.each(CLASSIC)('%s — чипы, как было', scheme => {
+        expect(THEME_TRAITS[scheme].checklistChoiceView).toBe('chips');
+    });
+
+    it.each([
+        'bitrix',
+        'white',
+        'black',
+        'sociopath',
+        'coqueta',
+        'mediterranean',
+        'cristal',
+    ] as const)('%s — выпадающий список', scheme => {
+        expect(THEME_TRAITS[scheme].checklistChoiceView).toBe('select');
+        expect(themeTraitDataset(THEME_TRAITS[scheme]).checklistChoiceView).toBe(
+            'select',
+        );
     });
 });
 

@@ -8,7 +8,7 @@ export interface ChoiceChipOption {
     name: string;
 }
 
-interface ChoiceChipsProps {
+export interface ChoiceChipsProps {
     options: ChoiceChipOption[];
     selected: string[];
     onToggle: (code: string) => void;

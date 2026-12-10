@@ -21,6 +21,15 @@ export type PlanTypeView = 'radio' | 'buttons' | 'select';
 
 export const PLAN_TYPE_VIEWS = ['radio', 'buttons', 'select'] as const;
 
+/**
+ * Как выбирают несколько вариантов справочника в чек-листе (причина
+ * доработки, возражения): чипами — все варианты видны сразу, или
+ * выпадающим списком — компактно, варианты спрятаны до раскрытия.
+ */
+export type ChecklistChoiceView = 'chips' | 'select';
+
+export const CHECKLIST_CHOICE_VIEWS = ['chips', 'select'] as const;
+
 export interface ThemeTraits {
     /** У карточек нет рамок — отделение заливкой и пространством. */
     flatCards: boolean;
@@ -28,6 +37,11 @@ export interface ThemeTraits {
     noAccentEdge: boolean;
     /** Выбор типа планируемого звонка. */
     planTypeView: PlanTypeView;
+    /**
+     * Многозначный справочник чек-листа. CSS она не нужна, но атрибут на
+     * <html> есть: useThemeTraits читает черты оттуда (без мигания).
+     */
+    checklistChoiceView: ChecklistChoiceView;
     /** В шапке нет цветных бейджей: счётчики скрыты, предупреждения нейтральны. */
     quietHeader: boolean;
     /** Во вкладке карточки (small display) задачи всегда таблицей. */
@@ -45,6 +59,7 @@ export const DEFAULT_THEME_TRAITS: ThemeTraits = Object.freeze({
     flatCards: false,
     noAccentEdge: false,
     planTypeView: 'radio',
+    checklistChoiceView: 'chips',
     quietHeader: false,
     listAlwaysTable: false,
     singleSubmit: false,
@@ -54,6 +69,9 @@ export const DEFAULT_THEME_TRAITS: ThemeTraits = Object.freeze({
 
 /** Подгруппа «как часть Битрикса»: включено всё. */
 const HOST_TRAITS: Omit<ThemeTraits, 'planTypeView'> = {
+    // Все новые схемы прячут варианты чек-листа в список (решение владельца
+    // 10.12.2026 после просмотра: «причину доработки — в выпадающий селект»).
+    checklistChoiceView: 'select',
     flatCards: true,
     noAccentEdge: true,
     quietHeader: true,
@@ -107,7 +125,11 @@ export const THEME_TRAITS: Record<ColorScheme, ThemeTraits> = {
 export const getThemeTraits = (scheme: ColorScheme): ThemeTraits =>
     THEME_TRAITS[scheme] ?? DEFAULT_THEME_TRAITS;
 
-type BooleanTraitKey = Exclude<keyof ThemeTraits, 'planTypeView'>;
+/** Черты-перечисления пишутся в dataset значением, а не флагом. */
+type BooleanTraitKey = Exclude<
+    keyof ThemeTraits,
+    'planTypeView' | 'checklistChoiceView'
+>;
 
 /**
  * Ключи dataset на <html> для булевых черт (camelCase → data-kebab-case):
@@ -127,10 +149,14 @@ export const THEME_TRAIT_DATASET_KEY: Record<BooleanTraitKey, string> = {
 /** data-plan-type-view="buttons|select"; у radio атрибута нет. */
 export const PLAN_TYPE_VIEW_DATASET_KEY = 'planTypeView';
 
+/** data-checklist-choice-view="select"; у chips атрибута нет. */
+export const CHECKLIST_CHOICE_VIEW_DATASET_KEY = 'checklistChoiceView';
+
 /** Все ключи dataset, которыми управляют черты — для снятия при смене схемы. */
 export const THEME_TRAIT_DATASET_KEYS: readonly string[] = [
     ...Object.values(THEME_TRAIT_DATASET_KEY),
     PLAN_TYPE_VIEW_DATASET_KEY,
+    CHECKLIST_CHOICE_VIEW_DATASET_KEY,
 ];
 
 /**
@@ -148,6 +174,9 @@ export const themeTraitDataset = (
     );
     if (traits.planTypeView !== 'radio') {
         dataset[PLAN_TYPE_VIEW_DATASET_KEY] = traits.planTypeView;
+    }
+    if (traits.checklistChoiceView !== 'chips') {
+        dataset[CHECKLIST_CHOICE_VIEW_DATASET_KEY] = traits.checklistChoiceView;
     }
     return dataset;
 };

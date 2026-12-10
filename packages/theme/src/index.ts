@@ -20,12 +20,17 @@ export type { PickerSide } from './model/picker-side';
 // Черты темы — флаги поведения интерфейса по схеме (группа «Новые»).
 export { useThemeTraits } from './hook/useThemeTraits';
 export {
+    CHECKLIST_CHOICE_VIEWS,
     DEFAULT_THEME_TRAITS,
     PLAN_TYPE_VIEWS,
     THEME_TRAITS,
     getThemeTraits,
 } from './model/theme-traits';
-export type { PlanTypeView, ThemeTraits } from './model/theme-traits';
+export type {
+    ChecklistChoiceView,
+    PlanTypeView,
+    ThemeTraits,
+} from './model/theme-traits';
 export {
     COLOR_SCHEME_LABEL,
     COLOR_SCHEME_ORDER,

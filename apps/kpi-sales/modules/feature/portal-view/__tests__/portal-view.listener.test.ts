@@ -46,6 +46,9 @@ const RESPONSE: PortalViewResponse = {
         planColumnsHidden: [],
         dueEnabled: false,
         decisionCallsEnabled: false,
+        tasksOverdueEnabled: false,
+        tagColumns: [],
+        clientTypeSplit: [],
         updatedBy: 'Иванов Иван',
         updatedAt: '2026-11-20T09:30:00.000Z',
     },
@@ -65,6 +68,8 @@ const RESPONSE: PortalViewResponse = {
         ],
         methodology: null,
         indicators: [],
+        tags: [],
+        breakdownBases: [],
     },
 };
 

@@ -75,6 +75,8 @@ export const ReportSettingsForm = ({ settings, options }: ReportSettingsFormProp
                     <ReportSettingsIndicatorsSection
                         indicators={options.indicators}
                         form={form}
+                        breakdownsCatalog={options}
+                        breakdowns={settings.breakdowns}
                         onLabelChange={settings.setLabel}
                         onLabelReset={settings.resetLabel}
                         onDueChange={settings.setDueEnabled}

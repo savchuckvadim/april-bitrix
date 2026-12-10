@@ -2,11 +2,14 @@
 
 import type { PortalViewIndicator } from '@/modules/feature/portal-view';
 import { REPORT_SETTINGS_TEXT } from '../consts/report-settings.texts';
+import type { ReportSettingsBreakdownsActions } from '../hooks/use-report-settings-breakdowns';
 import { useReportSettingsIndicators } from '../hooks/use-report-settings-indicators';
+import type { BreakdownsCatalog } from '../lib/report-settings-breakdown-rows';
 import type {
     PlanColumnsSwitch,
     ReportSettingsIndicatorsForm,
 } from '../lib/report-settings-indicators';
+import { ReportSettingsBreakdownsCards } from './ReportSettingsBreakdownsCards';
 import { ReportSettingsDecisionCallsCard } from './ReportSettingsDecisionCallsCard';
 import { ReportSettingsDueCard } from './ReportSettingsDueCard';
 import { ReportSettingsLabelsCard } from './ReportSettingsLabelsCard';
@@ -19,6 +22,10 @@ interface ReportSettingsIndicatorsSectionProps {
     /** Каталог показателей портала (options.indicators). */
     indicators: readonly PortalViewIndicator[];
     form: ReportSettingsIndicatorsForm;
+    /** Справочники подколонок: каталог показателей, признаки, базовые колонки. */
+    breakdownsCatalog: BreakdownsCatalog;
+    /** Действия над «Просрочено (задачи)» и подколонками. */
+    breakdowns: ReportSettingsBreakdownsActions;
     onLabelChange: (key: string, value: string) => void;
     onLabelReset: (key: string) => void;
     onDueChange: (enabled: boolean) => void;
@@ -29,12 +36,15 @@ interface ReportSettingsIndicatorsSectionProps {
 
 /**
  * Раздел «Показатели»: свои названия показателей, показатели «К исполнению»,
- * звонки по решению отдельно и колонки планов — карточками друг под другом. Своё название,
- * набранное в первой карточке, сразу видно в подписях последней.
+ * звонки по решению отдельно, «Просрочено по задачам», подколонки по признакам,
+ * разрез по типу клиента и колонки планов — карточками друг под другом. Своё
+ * название, набранное в первой карточке, сразу видно в подписях следующих.
  */
 export const ReportSettingsIndicatorsSection = ({
     indicators,
     form,
+    breakdownsCatalog,
+    breakdowns,
     onLabelChange,
     onLabelReset,
     onDueChange,
@@ -56,6 +66,11 @@ export const ReportSettingsIndicatorsSection = ({
             <ReportSettingsDecisionCallsCard
                 enabled={form.decisionCallsEnabled}
                 onChange={onDecisionCallsChange}
+            />
+            <ReportSettingsBreakdownsCards
+                form={form}
+                catalog={breakdownsCatalog}
+                actions={breakdowns}
             />
             <ReportSettingsPlanColumnsCard
                 form={form}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     DUE_KPI_CODES,
     MERGED_EXCLUDED_KPI_CODES,
+    TASKS_OVERDUE_KPI_CODE,
     isMergedKpiCode,
 } from '../merged-actions.util';
 
@@ -61,6 +62,20 @@ describe('isMergedKpiCode', () => {
 
     it('неизвестный код входит: новая колонка не пропадает молча', () => {
         expect(isMergedKpiCode('something_new')).toBe(true);
+    });
+
+    it('«Просрочено (задачи)» — обычный показатель: входит', () => {
+        expect(isMergedKpiCode(TASKS_OVERDUE_KPI_CODE)).toBe(true);
+    });
+
+    it.each([
+        'presentation_done__tag__law_forum',
+        'call_done__tag__taken_to_work',
+        'call_done__ct__state',
+        'call_done__tag__taken_to_work__ct__commerc',
+        'ev_offer_act_send__ct__other',
+    ])('подколонка %s не входит — детализация своей базы', code => {
+        expect(isMergedKpiCode(code)).toBe(false);
     });
 
     it('список исключённых без повторов и совпадает с проверкой', () => {

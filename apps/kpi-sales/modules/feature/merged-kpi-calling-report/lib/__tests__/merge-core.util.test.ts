@@ -87,6 +87,23 @@ describe('mergeRowsByUser', () => {
         ]);
     });
 
+    it('подколонки (признак, разрез по типу клиента) не входят, «Просрочено (задачи)» — входит', () => {
+        const kpis = [
+            row(1, 'k', [
+                cell('Презентация', 4, 'presentation_done'),
+                cell('Презентация в т. ч. Юрфорум', 2, 'presentation_done__tag__law_forum'),
+                cell('Презентация: бюджет', 1, 'presentation_done__ct__state'),
+                cell('Звонок в т. ч. Взят в работу: бюджет', 1, 'call_done__tag__taken_to_work__ct__state'),
+                cell('Просрочено (задачи)', 6, 'tasks_overdue'),
+            ]),
+        ];
+        const [merged] = mergeRowsByUser([], kpis, ADAPTER, 'calling');
+        expect(merged?.cells).toEqual([
+            cell('Презентация', 4, 'presentation_done'),
+            cell('Просрочено (задачи)', 6, 'tasks_overdue'),
+        ]);
+    });
+
     it('«К исполнению» (сводная и по группам) в объединённый отчёт не входит, как бы ни называлась', () => {
         const kpis = [
             row(1, 'k', [

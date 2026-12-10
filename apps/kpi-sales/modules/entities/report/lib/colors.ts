@@ -1,4 +1,9 @@
-import { FilterInnerCode } from '../model/types/report/report-type';
+import {
+    isKpiBreakdownCode,
+    kpiBreakdownBaseCode,
+} from '@/modules/shared/lib/kpi-breakdown-codes.util';
+import type { StaticFilterInnerCode } from '../model/types/report/report-type';
+import { breakdownShadeFactor, shadeColor } from './color-shade';
 
 export const getChartColorsArray = (colors: string) => {
     const parsedColors = JSON.parse(colors);
@@ -29,9 +34,10 @@ export const getChartColorsArray = (colors: string) => {
  * Цвета показателей по коду (innerCode). Порядок записей ни на что не
  * влияет: цвет берётся по коду показателя, а не по его месту среди колонок,
  * поэтому колонки, которых у портала нет (например, «К исполнению» или
- * заявка с сайта), не сдвигают цвета соседних.
+ * заявка с сайта), не сдвигают цвета соседних. Подколонки здесь не
+ * перечислены: их цвет — оттенок базовой колонки (color-shade).
  */
-const ACTION_COLORS: Record<FilterInnerCode, string> = {
+const ACTION_COLORS: Record<StaticFilterInnerCode, string> = {
     result_communication_plan: 'rgba(160, 200, 220, 0.81)',
     result_communication_done: 'rgba(120, 180, 220, 0.76)',
     // «К исполнению» — один оттенок (индиго) на блок, светлее по группам.
@@ -71,12 +77,14 @@ const ACTION_COLORS: Record<FilterInnerCode, string> = {
     ev_supply_done: 'rgba(14, 116, 144, 1)',
     ev_success_done: 'rgba(35, 186, 35, 1)',
     ev_fail_done: 'rgba(255, 96, 85, 1)',
+    // Просрочено по задачам — свой тёмно-розовый, не путается с отказом.
+    tasks_overdue: 'rgba(190, 18, 60, 1)',
 };
 
 /** Нейтральный серый для показателя, чьего кода фронт ещё не знает. */
 export const NEUTRAL_ACTION_COLOR = 'rgba(176, 176, 176, 1)';
 
-const isKnownActionCode = (innerCode: string): innerCode is FilterInnerCode =>
+const isKnownActionCode = (innerCode: string): innerCode is StaticFilterInnerCode =>
     Object.hasOwn(ACTION_COLORS, innerCode);
 
 /**
@@ -84,7 +92,7 @@ const isKnownActionCode = (innerCode: string): innerCode is FilterInnerCode =>
  * packages/ui/.../april-tokens.css), фолбэк — значение из словаря выше.
  * Canvas-чарты требуют готовую строку цвета, поэтому getComputedStyle.
  */
-const resolveActionColor = (code: FilterInnerCode, fallback: string): string => {
+const resolveActionColor = (code: StaticFilterInnerCode, fallback: string): string => {
     if (typeof window === 'undefined') return fallback;
     const token = getComputedStyle(document.documentElement)
         .getPropertyValue(`--kpi-action-${code.replace(/_/g, '-')}`)
@@ -97,7 +105,21 @@ const resolveActionColor = (code: FilterInnerCode, fallback: string): string => 
  * код (новая колонка бэка, которую фронт ещё не знает) — нейтральный серый:
  * колонка не остаётся без цвета и не берёт чужой.
  */
-export const colorOfAction = (innerCode: string): string =>
+const colorOfStaticAction = (innerCode: string): string =>
     isKnownActionCode(innerCode)
         ? resolveActionColor(innerCode, ACTION_COLORS[innerCode])
         : NEUTRAL_ACTION_COLOR;
+
+/**
+ * Цвет показателя отчёта по его коду — для чартов и легенды. Подколонка —
+ * оттенок цвета своей базовой колонки (светлее; разрез по типу клиента —
+ * ещё светлее). Неизвестный код (новая колонка бэка, которую фронт ещё не
+ * знает) — нейтральный серый: колонка не остаётся без цвета и не берёт чужой.
+ */
+export const colorOfAction = (innerCode: string): string =>
+    isKpiBreakdownCode(innerCode)
+        ? shadeColor(
+              colorOfStaticAction(kpiBreakdownBaseCode(innerCode)),
+              breakdownShadeFactor(innerCode),
+          )
+        : colorOfStaticAction(innerCode);

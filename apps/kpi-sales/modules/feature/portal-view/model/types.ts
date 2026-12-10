@@ -12,6 +12,20 @@ export type PortalViewBadgeGroup = 'general' | 'methodology';
 export type PortalViewIndicatorGroup =
     (typeof PORTAL_VIEW_INDICATOR_GROUPS)[number];
 
+/** Признак события и показатели, у которых есть подколонка «в т. ч. <признак>». */
+export interface PortalViewTagColumn {
+    /** Код признака. */
+    tag: string;
+    /** Коды показателей (колонок событий) с подколонкой; пустым набор не хранится. */
+    indicators: string[];
+}
+
+/** Признак события портала: код и название для человека. */
+export interface PortalViewTagOption {
+    code: string;
+    title: string;
+}
+
 /** Портальные настройки вида отчёта. */
 export interface PortalViewSettings {
     /** Коды скрытых вкладок: events | callings | merged | digest | finance | ai | call_reviews. */
@@ -47,6 +61,19 @@ export interface PortalViewSettings {
      * Выключено — бэк колонки не считает и не отдаёт, в каталоге их нет.
      */
     decisionCallsEnabled: boolean;
+    /**
+     * «Просрочено (задачи)» последней колонкой таблицы событий: задачи
+     * группы обзвона со сроком в периоде, закрытые позже срока или не
+     * закрытые после него. Выключено — бэк колонку не считает и не отдаёт.
+     */
+    tasksOverdueEnabled: boolean;
+    /** Подколонки «в т. ч. <признак>»: признак и коды показателей с подколонкой. */
+    tagColumns: PortalViewTagColumn[];
+    /**
+     * Разрез по типу клиента (бюджет / коммерсы / прочие): коды показателей
+     * или подколонок признака (`<база>__tag__<признак>`).
+     */
+    clientTypeSplit: string[];
     /**
      * Вид разбора звонка: раскладка страницы звонка и что сервер скрывает.
      * Нет поля — сервер этих настроек ещё не знает (страница настроек
@@ -108,6 +135,10 @@ export interface PortalViewOptions {
     methodology: PortalViewMethodology | null;
     /** Каталог показателей: события в порядке отчёта, бакеты звонков, колонки планов. */
     indicators: PortalViewIndicator[];
+    /** Признаки портала с названиями (всегда есть «Взят в работу»). */
+    tags: PortalViewTagOption[];
+    /** Коды колонок событий, у которых могут быть подколонки, в порядке отчёта. */
+    breakdownBases: string[];
 }
 
 /** Ответ обеих ручек (get и save). */
@@ -141,6 +172,12 @@ export interface PortalViewSaveBody {
     dueEnabled?: boolean;
     /** Звонки по решению отдельными колонками у всех на портале. */
     decisionCallsEnabled?: boolean;
+    /** «Просрочено (задачи)» у всех на портале. */
+    tasksOverdueEnabled?: boolean;
+    /** Подколонки признаков целиком (набор заменяется). */
+    tagColumns?: PortalViewTagColumn[];
+    /** Разрез по типу клиента целиком (список заменяется). */
+    clientTypeSplit?: string[];
     /** Вид разбора звонка: меняются только переданные поля. */
     callView?: Partial<CallViewSettings>;
 }

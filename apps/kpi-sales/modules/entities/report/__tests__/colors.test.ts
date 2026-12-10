@@ -33,6 +33,7 @@ const FULL_REPORT: KPI[] = [
     kpi('presentation_done'),
     kpi('ev_supply_done'),
     kpi('ev_success_done'),
+    kpi('tasks_overdue'),
 ];
 
 /**

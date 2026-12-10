@@ -18,8 +18,8 @@ export const PORTAL_VIEW_LABEL_MAX_LENGTH = 60;
 
 /**
  * Безопасные значения до ответа бэка и при его сбое: ничего не скрыто,
- * графики есть, своих названий нет, колонки планов, «К исполнению» и
- * отдельные звонки по решению выключены.
+ * графики есть, своих названий нет, колонки планов, «К исполнению»,
+ * отдельные звонки по решению и «Просрочено (задачи)» выключены, подколонок нет.
  */
 export const defaultPortalViewSettings = (): PortalViewSettings => ({
     tabsHidden: [],
@@ -32,6 +32,9 @@ export const defaultPortalViewSettings = (): PortalViewSettings => ({
     planColumnsHidden: [],
     dueEnabled: false,
     decisionCallsEnabled: false,
+    tasksOverdueEnabled: false,
+    tagColumns: [],
+    clientTypeSplit: [],
     updatedBy: null,
     updatedAt: null,
 });

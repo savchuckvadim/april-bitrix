@@ -1,6 +1,13 @@
 import { BXDepartment, BXUser } from '@workspace/bx';
 import { PBXDepartament, PBXFieldItem } from '@workspace/pbx';
-import type { MergedExcludedKpiCode } from '@/modules/shared/lib/merged-actions.util';
+import type {
+    MergedExcludedKpiCode,
+    TASKS_OVERDUE_KPI_CODE,
+} from '@/modules/shared/lib/merged-actions.util';
+import type {
+    KpiClientTypeSeparator,
+    KpiTagSeparator,
+} from '@/modules/shared/lib/kpi-breakdown-codes.util';
 
 export interface IFilterResponse {
     filter: Array<FilterInnerCode>;
@@ -88,13 +95,13 @@ export type FilterCode =
     | 'ev_fail_done';
 
 /**
- * Коды показателей строки отчёта — как у бэка (kpi-report-sales,
+ * Коды обычных колонок отчёта — как у бэка (kpi-report-sales,
  * shared/dto/kpi.dto.ts). Порядок колонок в ответе: сводные «План» и
  * «Результативные», затем «К исполнению» (сводная и по группам — только при
  * включённой настройке портала), затем действия: звонок, заявка с сайта,
- * презентации, документы, исходы.
+ * презентации, документы, исходы. Любая из них может быть базой подколонок.
  */
-export type FilterInnerCode =
+export type BaseFilterInnerCode =
     | 'result_communication_done'
     | 'result_communication_plan'
     // «К исполнению»: клиенты, запланированные на период по дате следующей
@@ -139,11 +146,33 @@ export type FilterInnerCode =
     | 'ev_fail_done';
 
 /**
+ * «Просрочено (задачи)» — всегда последней колонкой, только при включённой
+ * настройке портала. Базой подколонок не бывает.
+ */
+export type TasksOverdueInnerCode = typeof TASKS_OVERDUE_KPI_CODE;
+
+/** Коды колонок с постоянным кодом: обычные и «Просрочено (задачи)». */
+export type StaticFilterInnerCode = BaseFilterInnerCode | TasksOverdueInnerCode;
+
+/**
+ * Коды подколонок (shared/lib/kpi-breakdown-codes.util) — стоят вплотную за
+ * своей базой, только при настройках портала: `<база>__tag__<признак>`
+ * («в т. ч. <признак>», в т. ч. с разрезом `…__ct__<корзина>`) и
+ * `<база>__ct__<корзина>` (разрез по типу клиента).
+ */
+export type BreakdownFilterInnerCode =
+    | `${BaseFilterInnerCode}${KpiTagSeparator}${string}`
+    | `${BaseFilterInnerCode}${KpiClientTypeSeparator}${string}`;
+
+/** Коды показателей строки отчёта: постоянные и подколонки. */
+export type FilterInnerCode = StaticFilterInnerCode | BreakdownFilterInnerCode;
+
+/**
  * Сверка: коды, не входящие в объединённый отчёт (shared/lib/
  * merged-actions.util — shared типов сущности не знает), — коды показателей
  * отчёта. Чужой или устаревший код там — ошибка компиляции здесь.
  */
-type MergedExcludedKpiCodesMatch = [MergedExcludedKpiCode] extends [FilterInnerCode]
+type MergedExcludedKpiCodesMatch = [MergedExcludedKpiCode] extends [StaticFilterInnerCode]
     ? true
     : false;
 export const MERGED_EXCLUDED_KPI_CODES_MATCH: MergedExcludedKpiCodesMatch = true;

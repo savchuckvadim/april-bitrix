@@ -20,6 +20,7 @@ import {
 import {
     INDICATORS,
     INDICATORS_WITH_DUE,
+    NO_BREAKDOWNS,
     portalView,
 } from './report-settings-indicators.fixtures';
 
@@ -193,7 +194,7 @@ describe('колонки планов в форме', () => {
 });
 
 describe('labelsToSave — свои названия к сохранению', () => {
-    const ALL_ON = { dueEnabled: true, decisionCallsEnabled: true };
+    const ALL_ON = { dueEnabled: true, decisionCallsEnabled: true, ...NO_BREAKDOWNS };
 
     it('пробелы по краям убраны, пустые и пробельные — не названия', () => {
         expect(
@@ -228,6 +229,7 @@ describe('labelsToSave — свои названия к сохранению', (
             labelsToSave({ ...DUE_LABELS, 'call:30': 'Дозвоны' }, INDICATORS_WITH_DUE, {
                 dueEnabled: false,
                 decisionCallsEnabled: true,
+                ...NO_BREAKDOWNS,
             }),
         ).toEqual({ 'call:30': 'Дозвоны' });
     });

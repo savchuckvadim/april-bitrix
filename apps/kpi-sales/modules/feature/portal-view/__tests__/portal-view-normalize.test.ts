@@ -19,6 +19,9 @@ const FULL = {
         planColumnsHidden: ['sales_count'],
         dueEnabled: true,
         decisionCallsEnabled: false,
+        tasksOverdueEnabled: true,
+        tagColumns: [{ tag: 'taken_to_work', indicators: ['call_done'] }],
+        clientTypeSplit: ['call_done__tag__taken_to_work'],
         updatedBy: 'Иванов Иван',
         updatedAt: '2026-11-20T09:30:00.000Z',
     },
@@ -63,6 +66,8 @@ const FULL = {
                 factKey: 'call:30',
             },
         ],
+        tags: [{ code: 'taken_to_work', title: 'Взят в работу' }],
+        breakdownBases: ['call_done', 'presentation_done'],
     },
 };
 
@@ -85,12 +90,22 @@ describe('normalizePortalViewResponse — значения по умолчани
             planColumnsHidden: [],
             dueEnabled: false,
             decisionCallsEnabled: false,
+            tasksOverdueEnabled: false,
+            tagColumns: [],
+            clientTypeSplit: [],
             updatedBy: null,
             updatedAt: null,
         },
         canEdit: false,
         supportUrl: null,
-        options: { tabs: [], badges: [], methodology: null, indicators: [] },
+        options: {
+            tabs: [],
+            badges: [],
+            methodology: null,
+            indicators: [],
+            tags: [],
+            breakdownBases: [],
+        },
     };
 
     it.each([

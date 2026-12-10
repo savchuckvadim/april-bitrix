@@ -10,6 +10,14 @@ import {
     usePortalView,
 } from '@/modules/feature/portal-view';
 import type { CallViewSettings } from '@/modules/entities/call-view';
+import {
+    addTagColumn,
+    changeTagColumnTag,
+    removeTagColumn,
+    setClientTypeSplit,
+    setTagIndicator,
+    setTasksOverdueEnabled,
+} from '../lib/report-settings-breakdowns';
 import { setCallView } from '../lib/report-settings-call-view';
 import {
     buildSaveBody,
@@ -32,6 +40,7 @@ import {
     setPlanColumnsSwitch,
     type PlanColumnsSwitch,
 } from '../lib/report-settings-indicators';
+import type { ReportSettingsBreakdownsActions } from './use-report-settings-breakdowns';
 
 const NO_CATALOG: ReportSettingsCatalog = { badges: [], indicators: [] };
 
@@ -47,6 +56,7 @@ export const useReportSettingsForm = () => {
     const canEdit = useCanEditPortalView();
     const catalog: ReportSettingsCatalog = portal.options ?? NO_CATALOG;
     const { badges } = catalog;
+    const tags = portal.options?.tags ?? [];
 
     const [form, setForm] = useState<ReportSettingsForm>(() => formFromView(portal.view));
     const [syncedView, setSyncedView] = useState(portal.view);
@@ -61,6 +71,15 @@ export const useReportSettingsForm = () => {
         setForm(next);
         setSaved(false);
         if (portal.error) dispatch(portalViewActions.clearError());
+    };
+
+    const breakdowns: ReportSettingsBreakdownsActions = {
+        setTasksOverdueEnabled: enabled => change(setTasksOverdueEnabled(form, enabled)),
+        addTagColumn: () => change(addTagColumn(form, tags)),
+        removeTagColumn: tag => change(removeTagColumn(form, tag)),
+        changeTagColumnTag: (from, to) => change(changeTagColumnTag(form, from, to)),
+        setTagIndicator: (tag, base, on) => change(setTagIndicator(form, tag, base, on)),
+        setClientTypeSplit: (code, on) => change(setClientTypeSplit(form, code, on)),
     };
 
     const save = async () => {
@@ -89,6 +108,7 @@ export const useReportSettingsForm = () => {
             change(setPlanColumnsSwitch(form, flag, on)),
         setPlanColumnShown: (code: string, shown: boolean) =>
             change(setPlanColumnShown(form, code, shown)),
+        breakdowns,
         setCallView: (patch: Partial<CallViewSettings>) => change(setCallView(form, patch)),
         save,
         retryLoad: () => dispatch(loadPortalView()),

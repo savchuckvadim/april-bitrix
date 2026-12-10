@@ -112,6 +112,20 @@ const FILE_OVERRIDES = new Map([
         'apps/event-sales/src/event-report/services/init/event-report-init.service.ts'],
     ['src/services/init/resolve-context.ts',
         'apps/event-sales/src/event-report/services/init/event-report-init.service.ts'],
+    // признаки записей KPI («Отчёт alfacentr», 10.12.2026): каталог признаков
+    // из portal-lib, снимок типа клиента из модуля client-type event-sales
+    ['src/shared/event-tags/event-tags.const.ts',
+        'libs/portal-lib/store/app-settings/lib/event-tags.const.ts'],
+    ['src/shared/event-tags/__tests__/event-tags.const.spec.ts',
+        'libs/portal-lib/store/app-settings/__tests__/event-tags.const.spec.ts'],
+    ['src/shared/client-type/client-type.const.ts',
+        'apps/event-sales/src/client-type/lib/client-type.const.ts'],
+    ['src/shared/client-type/client-type-field.map.ts',
+        'apps/event-sales/src/client-type/lib/client-type-field.map.ts'],
+    ['src/shared/client-type/client-type-snapshot.ts',
+        'apps/event-sales/src/client-type/lib/client-type-snapshot.ts'],
+    ['src/shared/client-type/__tests__/client-type-snapshot.spec.ts',
+        'apps/event-sales/src/client-type/__tests__/client-type-snapshot.spec.ts'],
     // исполнитель А2: имя отражает форму (функция executeEventReportFlow),
     // донор — бэковый класс-оркестратор
     ['src/use-cases/execute-event-report.use-case.ts',

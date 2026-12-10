@@ -29,6 +29,7 @@ import { LeadMarksList } from '@/modules/features/LeadMarks';
 import { LeadRequestNotCaSelect } from '@/modules/features/LeadRequestCard/ui/LeadRequestNotCaSelect';
 import { ChecklistInlineCard } from '@/modules/features/CallChecklist/ui/ChecklistInlineCard';
 import { PreflightPresentationReport } from '@/modules/features/AfterPresentation';
+import { ClientTypeChip } from '@/modules/features/ClientType';
 import { PlanTypeRadio } from './PlanTypeRadio';
 
 /**
@@ -167,6 +168,10 @@ export const PreflightItemControl: FC<{ kind: PreflightItemKind }> = ({
             return <PreflightPresentationReport />;
         case 'leadMarks':
             return <LeadMarksList leadIds={leadIds} saleDealId={saleDealId} />;
+        case 'clientType':
+            // Тот же выбор, что чип в шапке: пишет тип в компанию и
+            // открытую сделку сразу, значение общее с шапкой.
+            return <ClientTypeChip />;
         case 'companyColor':
             // В окне места хватает: шкала во всю ширину и подпись
             // «Сейчас: X → Y» — видно и что стоит, и что даст клик.

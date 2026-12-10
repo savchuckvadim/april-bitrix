@@ -12,6 +12,8 @@ import {
     getAppConfigCacheKey,
     isAppSettingsPayload,
 } from '@/modules/app/lib/cache/app-config-cache';
+// Прямой путь: барель признаков тянет UI блока.
+import { parseEventTags } from '@/modules/features/EventTags/lib/event-tags-catalog';
 
 /**
  * Карта прав прямого исполнения (доктрина плана А4) и сборка FlowSettings
@@ -49,6 +51,8 @@ export const DIRECT_CAPABILITY_DEFAULTS: DirectCapabilityMap = {
  *   нет ЛИБО ключей в записи нет (кэш прошлой схемы) — undefined, и
  *   use-case работает на дефолтах СХЕМЫ (DEFAULT_FIELD_POLICY_SETTINGS) —
  *   ровно бэковая ветка «настройки недоступны»;
+ * - `eventTags` — каталог признаков (бэковый `EventReportSettingsResolver.eventTags`,
+ *   тот же разбор JSON); настроек нет — пустой каталог;
  * - `leadUfDefinitions` не собираются: они нужны только lead-request-sync,
  *   а он при дефолтной карте прав всегда уходит досылкой.
  */
@@ -77,6 +81,7 @@ export const buildDirectFlowSettings = (
         withTaskChecklist: raw ? Boolean(raw.withTaskChecklist) : false,
         fieldPolicySettings,
         stageRuleSettings,
+        eventTags: raw ? parseEventTags(raw.eventTags) : [],
         capabilities: { ...DIRECT_CAPABILITY_DEFAULTS },
     };
 };

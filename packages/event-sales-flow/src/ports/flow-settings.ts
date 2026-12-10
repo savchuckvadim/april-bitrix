@@ -13,6 +13,7 @@ import type {
     EventStageRuleSettings,
 } from '../services/entity/field-policy';
 import type { LeadUfDefinitions } from '../shared/portal-fields';
+import type { EventTagDefinition } from '../shared/event-tags/event-tags.const';
 
 /**
  * Настройки чек-листов задач (`withTaskChecklist` бэкового флоу):
@@ -108,6 +109,13 @@ export interface FlowSettings {
      * дефолте с префиксом (см. EventReportLeadRequestSyncService).
      */
     leadUfDefinitions?: LeadUfDefinitions;
+    /**
+     * Каталог признаков событий портала (`event_tags`) — итог бэкового
+     * `EventReportSettingsResolver.eventTags` (разбор JSON — забота
+     * сборщика настроек). Отсутствует → пустой каталог: ручные признаки
+     * не пишутся, автоматический «Взят в работу» — пишется.
+     */
+    eventTags?: readonly EventTagDefinition[];
     capabilities?: DirectCapabilityMap;
     directMarker?: DirectExecutionMarker;
 }

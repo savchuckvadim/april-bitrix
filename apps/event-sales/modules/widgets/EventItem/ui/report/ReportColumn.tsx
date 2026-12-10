@@ -10,6 +10,7 @@ import {
 } from '@/modules/entities/EventContact';
 import { ContactDetailsDialog } from './contact';
 import { ChecklistInlineCard } from '@/modules/features/CallChecklist';
+import { EventTagsBlock } from '@/modules/features/EventTags';
 import { ReportPult } from './ReportPult';
 import { ReportSideMinis } from './ReportSideMinis';
 import { RequestDialog } from './RequestDialog';
@@ -58,6 +59,10 @@ export const ReportColumn: FC<ReportColumnProps> = ({
             разговор своими словами уже ниже. Набор пуст (настройка выключена,
             тип другой) — не рендерится ничего. */}
         <ChecklistInlineCard place="report" />
+
+        {/* Признаки события по каталогу портала («Юрфорум» и др.): уходят
+            в записи отчётности. Каталог пуст — блока нет. */}
+        <EventTagsBlock />
 
         {records}
 

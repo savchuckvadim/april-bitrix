@@ -144,4 +144,66 @@ export const FLOW_PARTIAL_SYNCS: readonly FlowPartialSync[] = [
             },
         ],
     },
+    {
+        commit: '2455ae5965c38eb006f52e860a835a4ab7806c8d',
+        scope: 'Признаки события и тип клиента в записях KPI и «ОП История» (отчёт alfacentr, этапы 1–2)',
+        files: [
+            {
+                path: 'src/shared/event-tags/event-tags.const.ts',
+                part: null,
+            },
+            {
+                path: 'src/shared/event-tags/__tests__/event-tags.const.spec.ts',
+                part: null,
+            },
+            {
+                path: 'src/shared/client-type/',
+                part:
+                    'client-type.const.ts, client-type-field.map.ts, ' +
+                    'client-type-snapshot.ts и спека снимка — целиком; код с ' +
+                    'точностью до импортов (порт портала FlowPortalSource ' +
+                    'вместо PortalModel, коды реестра из типов пакета)',
+            },
+            {
+                path: 'src/services/kpi-list/event-report-kpi-signs.ts',
+                part:
+                    'целиком, кроме гейта !ctx.isTmcMode в isTakenToWorkReport: ' +
+                    'режима ТМЦ в контексте пакета нет (package-adapted)',
+            },
+            {
+                path: 'src/__tests__/event-report-kpi-signs.spec.ts',
+                part: 'целиком; путь импорта типа payload',
+            },
+            {
+                path: 'src/services/kpi-list/event-report-kpi-payload.builder.ts',
+                part: 'только assemble: поля tags и client_type, импорт kpiRecordTags',
+            },
+            {
+                path: 'src/services/context/event-report.context.ts',
+                part: 'только kpiSigns / setKpiSigns (снимок признаков записи)',
+            },
+            {
+                path: 'src/shared/kpi-list-flow/type/kpi-event-payload.type.ts',
+                part: 'только поля tags и client_type в KpiEventScalarValues',
+            },
+            {
+                path: 'src/shared/kpi-list-flow/models/kpi-event-item.model.ts',
+                part: 'только appendScalars: пустой массив многозначного поля не пишется',
+            },
+            {
+                path: 'src/services/init/resolve-context.ts',
+                part: 'только DEAL_KPI_SNAPSHOT_FIELD_CODES в buildDealListSelect',
+            },
+            {
+                path: 'src/dto/event-sale-flow/report.dto.ts',
+                part: 'только поле tags',
+            },
+            {
+                path: 'src/use-cases/execute-event-report.use-case.ts',
+                part:
+                    'только setKpiSigns: каталог приходит готовым в ' +
+                    'FlowSettings.eventTags (у бэка — EventReportSettingsResolver.eventTags)',
+            },
+        ],
+    },
 ];

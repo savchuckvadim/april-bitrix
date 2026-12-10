@@ -4,6 +4,17 @@ import { checkPresentationData } from '@/modules/features/AfterPresentation/data
 import { validateSend } from './send-validation';
 import { EV_ERROR_CODE } from '../types/event-types';
 
+/** Поле «Тип Клиента» компании в слепке портала. */
+const CLIENT_TYPE_FIELD = {
+    code: 'op_client_type',
+    bitrixId: 'OP_CLIENT_TYPE',
+    items: [
+        { code: 'state', bitrixId: 5695, name: 'Бюджетники' },
+        { code: 'commerc', bitrixId: 5697, name: 'Коммерческие' },
+    ],
+};
+const CLIENT_TYPE_UF = 'UF_CRM_OP_CLIENT_TYPE';
+
 /**
  * Минимальный срез стейта для validateSend. Дефолт: отчёт «в работе»
  * с комментарием, план активен и пуст — то есть валидация должна
@@ -32,6 +43,12 @@ const makeState = (over?: {
     reportAnswers?: Record<string, string>;
     /** Портал требует обновлять прогноз по компании. */
     withColorRequired?: boolean;
+    /** Портал требует тип клиента (requireClientType). */
+    requireClientType?: boolean;
+    /** Поле «Тип Клиента» есть у компании на портале (по умолчанию — да). */
+    withClientTypeField?: boolean;
+    /** Недозвон: меню результата «нет результата». */
+    isNoResult?: boolean;
     /**
      * Презентация проведена при результативном итоге — независимо от
      * того, включена ли форма отчёта настройкой портала.
@@ -57,10 +74,11 @@ const makeState = (over?: {
             type: { items: [], current: over?.planType ?? null },
         },
         eventItemMenu: {
-            type:
-                over?.withCheckPresentation || over?.presentationDone
-                    ? 'result'
-                    : 'CURRENT',
+            type: over?.isNoResult
+                ? 'noresult'
+                : over?.withCheckPresentation || over?.presentationDone
+                  ? 'result'
+                  : 'CURRENT',
         },
         eventPresentation: {
             isPresentationDone:
@@ -95,6 +113,18 @@ const makeState = (over?: {
             finalSync: { notCaTypeCode: over?.notCaTypeCode ?? null },
         },
         company: { color: { isChanged: false } },
+        portal: {
+            portal: {
+                company: {
+                    bitrixfields:
+                        over?.withClientTypeField === false
+                            ? []
+                            : [CLIENT_TYPE_FIELD],
+                },
+                bitrixDeal: { bitrixfields: [] },
+            },
+        },
+        clientType: { saved: null },
         // Анкет в каталоге нет — этот тест проверяет остальные правила
         // валидации (состав анкет проверяется в тестах движка).
         questionnaireCatalog: { defs: [] },
@@ -102,6 +132,7 @@ const makeState = (over?: {
             config: {
                 withPostFail: over?.withPostFail ?? false,
                 withColorRequired: over?.withColorRequired ?? false,
+                requireClientType: over?.requireClientType ?? false,
                 withCheckPresentation: !!over?.withCheckPresentation,
             },
             bitrix: over?.bitrix ?? { company: null },
@@ -401,5 +432,65 @@ describe('validateSend — отчёт о презентации', () => {
         );
 
         expect(isColorRequiredError).toBe(true);
+    });
+});
+
+/*
+ * Обязательный тип клиента (requireClientType, 10.12.2026) — по правилам
+ * обязательного прогноза: только при компании и не при недозвоне.
+ */
+describe('validateSend — обязательный тип клиента', () => {
+    const withCompany = (value: string) => ({
+        company: { ID: '5', [CLIENT_TYPE_UF]: value },
+    });
+
+    it('настройка включена, у компании типа нет — ошибка', () => {
+        const { result } = validateSend(
+            makeState({
+                isPlanActive: false,
+                requireClientType: true,
+                bitrix: withCompany(''),
+            }),
+        );
+        expect(result.errors[EV_ERROR_CODE.CLIENT_TYPE]).toBe(
+            'Выберите тип клиента',
+        );
+        expect(result.isError).toBe(true);
+    });
+
+    it('тип выбран — ошибки нет', () => {
+        const { result } = validateSend(
+            makeState({
+                isPlanActive: false,
+                requireClientType: true,
+                bitrix: withCompany('5697'),
+            }),
+        );
+        expect(result.errors[EV_ERROR_CODE.CLIENT_TYPE]).toBeFalsy();
+        expect(result.isError).toBe(false);
+    });
+
+    it('без компании, при недозвоне, без поля и без настройки — не требуется', () => {
+        const cases = [
+            makeState({ isPlanActive: false, requireClientType: true }),
+            makeState({
+                isPlanActive: false,
+                requireClientType: true,
+                isNoResult: true,
+                bitrix: withCompany(''),
+            }),
+            makeState({
+                isPlanActive: false,
+                requireClientType: true,
+                withClientTypeField: false,
+                bitrix: withCompany(''),
+            }),
+            makeState({ isPlanActive: false, bitrix: withCompany('') }),
+        ];
+        for (const state of cases) {
+            expect(
+                validateSend(state).result.errors[EV_ERROR_CODE.CLIENT_TYPE],
+            ).toBeFalsy();
+        }
     });
 });

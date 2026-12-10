@@ -26,6 +26,8 @@ export enum EV_ERROR_CODE {
     PRESENTATION_REPORT = 'presentationReport',
     /** Статус работы недоступен в текущем контексте (продажа без компании). */
     WORK_STATUS = 'workStatus',
+    /** Тип клиента не выбран, а портал его требует (requireClientType). */
+    CLIENT_TYPE = 'clientType',
     CONTACT_NAME = 'contactName',
     CONTACT_PHONE = 'contactPhone',
     CONTACT_EMAIL = 'contactEmail',

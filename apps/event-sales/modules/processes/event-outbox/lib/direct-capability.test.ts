@@ -72,6 +72,15 @@ describe('buildDirectFlowSettings — зеркало бэковых выраже
         expect(settings.fieldPolicySettings).toBeUndefined();
     });
 
+    it('каталог признаков событий — разбор JSON настройки; настроек нет — пусто', () => {
+        const tag = { code: 'law_forum', title: 'Юрфорум', types: ['presentation'] };
+
+        expect(
+            buildDirectFlowSettings({ eventTags: JSON.stringify([tag]) }).eventTags,
+        ).toEqual([tag]);
+        expect(buildDirectFlowSettings(null).eventTags).toEqual([]);
+    });
+
     it('капабилити — копия дефолтов, а не общая ссылка', () => {
         const settings = buildDirectFlowSettings(null);
 

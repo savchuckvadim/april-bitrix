@@ -9,6 +9,12 @@ import './theme-backdrop.css';
 export interface ThemeBackdropProps {
     /** Вкладка карточки CRM (isTight): картинка меньше, без сплошных слоёв. */
     compact: boolean;
+    /**
+     * Вкладка задачи (isSelfSized): фрейм растёт по контенту, его «окно» —
+     * вся высота экрана дел, и центр уезжает вниз за видимую часть. Фон
+     * ставится у верха, без подписи в нижнем углу.
+     */
+    selfSized?: boolean;
 }
 
 /** CSS-переменная пропорции картинки — её читает theme-backdrop.css. */
@@ -27,7 +33,10 @@ type BackdropStyle = CSSProperties & { '--art-ratio': number };
  * не внутрь карточек. Картинка — маской (`-webkit-mask` для Chrome 99–109):
  * её цвет берётся из темы, а не из файла.
  */
-export const ThemeBackdrop = ({ compact }: ThemeBackdropProps) => {
+export const ThemeBackdrop = ({
+    compact,
+    selfSized = false,
+}: ThemeBackdropProps) => {
     const { scheme } = useColorScheme();
     const art = getBackdropArt(scheme);
     if (!art) return null;
@@ -45,6 +54,7 @@ export const ThemeBackdrop = ({ compact }: ThemeBackdropProps) => {
             className="es-theme-backdrop"
             data-art={art.id}
             data-compact={compact ? '' : undefined}
+            data-self-sized={selfSized ? '' : undefined}
         >
             {art.wash && !compact && (
                 <div
@@ -58,7 +68,7 @@ export const ThemeBackdrop = ({ compact }: ThemeBackdropProps) => {
                     <div className="es-theme-backdrop__drop" />
                 )}
             </div>
-            {art.extra === 'signature' && !compact && (
+            {art.extra === 'signature' && !compact && !selfSized && (
                 <span className="es-theme-backdrop__signature">sociopath.</span>
             )}
         </div>

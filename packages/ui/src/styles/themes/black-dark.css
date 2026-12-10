@@ -41,9 +41,10 @@
     --accent-foreground: #ececec;
 
     /* красный gran-kush (#c0162a) на графите нечитаем мелким текстом —
-       ошибкам чуть светлее; сам #c0162a остался у капли крови */
-    --destructive: #e5484d;
-    --destructive-foreground: #ffffff;
+       ошибкам светлее, а текст на красной кнопке тёмный: и то и другое
+       ≥ 4,5:1 (тест контраста). Сам #c0162a остался у капли крови. */
+    --destructive: #f06a70;
+    --destructive-foreground: #0a0a0a;
 
     --border: #2e2e2e;
     --input: #3a3a3a;

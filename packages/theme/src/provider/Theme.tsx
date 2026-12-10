@@ -16,12 +16,12 @@ import {
     UI_SCALE_STORAGE_KEY,
     resolveEffectiveScale,
 } from '../model/effective-scale';
+import { forcedSchemeMode, resolveSchemeMode } from '../model/scheme-modes';
 import {
-    forcedSchemeMode,
-    preferredSchemeMode,
-    resolveSchemeMode,
-} from '../model/scheme-modes';
-import { themeWithMode } from '../model/theme-mode';
+    THEME_BEFORE_SCHEME_STORAGE_KEY,
+    planSchemeTheme,
+    type SchemeThemeReason,
+} from '../model/theme-memory';
 import {
     applyThemeTraitDataset,
     getThemeTraits,
@@ -128,19 +128,37 @@ export const AprilThemeProvider = ({
     const modeLocked = forcedSchemeMode(scheme) !== null;
 
     /*
-     * Выбор схемы пользователем: схема со своим режимом переводит в него и
-     * саму тему next-themes — тогда класс .dark (Tailwind dark:) и иконка
-     * переключателя совпадают с тем, что видно.
+     * Тема next-themes под схему (model/theme-memory.ts): схема со своим
+     * режимом переводит в него и саму тему — тогда .dark (Tailwind dark:) и
+     * иконка переключателя совпадают с тем, что видно; прежняя тема
+     * пользователя запоминается и возвращается на схеме без своего режима.
      */
+    const applySchemeTheme = useCallback(
+        (target: ColorScheme, reason: SchemeThemeReason) => {
+            const plan = planSchemeTheme({
+                scheme: target,
+                theme,
+                saved: localStorage.getItem(THEME_BEFORE_SCHEME_STORAGE_KEY),
+                reason,
+            });
+            if (plan.save !== undefined) {
+                localStorage.setItem(THEME_BEFORE_SCHEME_STORAGE_KEY, plan.save);
+            }
+            if (plan.clear) {
+                localStorage.removeItem(THEME_BEFORE_SCHEME_STORAGE_KEY);
+            }
+            if (plan.setTheme !== undefined) setTheme(plan.setTheme);
+        },
+        [setTheme, theme],
+    );
+
+    /* Выбор схемы пользователем в палитре. */
     const selectScheme = useCallback(
         (next: ColorScheme) => {
             setScheme(next);
-            const preferred = preferredSchemeMode(next);
-            if (preferred && preferred !== fromTheme.mode) {
-                setTheme(themeWithMode(theme, preferred));
-            }
+            applySchemeTheme(next, 'select');
         },
-        [fromTheme.mode, setTheme, theme],
+        [applySchemeTheme],
     );
 
     useEffect(() => {
@@ -180,15 +198,16 @@ export const AprilThemeProvider = ({
     }, [ready, scheme, mode]);
 
     /*
-     * Схема с одним режимом, а тема в другом (сохранена так, переключена в
-     * соседнем приложении того же домена): возвращаем теме режим схемы, как
-     * SkinModeScript в gran-kush. Класс схемы уже верный (mode выше) — это
-     * только для .dark и иконки.
+     * Схема уже стоит, а тема с ней разошлась: «Чёрная» при светлой теме
+     * (сохранена так, переключена в соседнем приложении того же домена) —
+     * возвращаем теме тёмный режим, как SkinModeScript в gran-kush; схема без
+     * своего режима при запомненной теме — возвращаем её (инлайн-скрипт уже
+     * нарисовал первый кадр ею). Класс схемы верен и без этого (mode выше).
      */
     useEffect(() => {
         if (!ready || theme === undefined) return;
-        if (mode !== fromTheme.mode) setTheme(themeWithMode(theme, mode));
-    }, [ready, theme, mode, fromTheme.mode, setTheme]);
+        applySchemeTheme(scheme, 'sync');
+    }, [ready, theme, scheme, applySchemeTheme]);
 
     // Черты схемы — data-атрибутами на <html> (их же ставит ThemeInitScript
     // до гидратации): CSS гасит рамки и кромки, не дожидаясь React.

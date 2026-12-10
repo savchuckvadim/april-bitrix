@@ -99,6 +99,24 @@ describe('скрипт инициализации темы', () => {
         expect(root.dataset.planTypeView).toBe('buttons');
     });
 
+    it('после «Чёрной» на другой схеме — первый кадр запомненной темой', () => {
+        const root = run({
+            theme: 'dark',
+            'color-scheme': 'blue',
+            'theme-before-scheme': 'light',
+        });
+        expect(root.classes).toEqual(['light', 'blue-light']);
+    });
+
+    it('на «Социопате» запомненную тему не возвращаем', () => {
+        const root = run({
+            theme: 'dark',
+            'color-scheme': 'sociopath',
+            'theme-before-scheme': 'light',
+        });
+        expect(root.classes).toEqual(['dark', 'sociopath-dark']);
+    });
+
     it('стекло выключено жёстко — data-glass="off"', () => {
         const root = run({ 'ui-glass': 'on' }, 'light', 'off');
         expect(root.dataset.glass).toBe('off');

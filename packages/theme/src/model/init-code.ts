@@ -22,7 +22,8 @@
  *
  * Режим схемы с одним режимом (scheme-modes.ts) подменяется здесь же: иначе
  * до гидратации «Чёрная» в светлом режиме получила бы класс black-light, под
- * который нет токенов.
+ * который нет токенов. И наоборот: тема, запомненная до «Чёрной»/«Социопата»
+ * (theme-memory.ts), на схеме без своего режима ставится сразу.
  *
  * ui-glass пишем только при явном выборе ('on'|'off'). Отсутствие атрибута —
  * это режим «как решит система»: CSS сам учтёт prefers-reduced-transparency
@@ -36,7 +37,8 @@ import {
     UI_SCALE_EXPLICIT_STORAGE_KEY,
     UI_SCALE_STORAGE_KEY,
 } from './effective-scale';
-import { forcedSchemeModes } from './scheme-modes';
+import { forcedSchemeModes, preferredSchemeMode } from './scheme-modes';
+import { THEME_BEFORE_SCHEME_STORAGE_KEY } from './theme-memory';
 import { THEME_TRAITS, themeTraitDataset } from './theme-traits';
 
 /** dataset черт по схемам — только у схем, где он не пустой. */
@@ -48,6 +50,10 @@ const traitDatasetByScheme = (): Record<string, Record<string, string>> => {
     });
     return result;
 };
+
+/** Схемы со своим режимом: на них запомненную тему не возвращаем. */
+const ownModeSchemes = (): string[] =>
+    ColorSchemes.filter(scheme => preferredSchemeMode(scheme) !== null);
 
 const fontBoostSchemes = (): string[] =>
     ColorSchemes.filter(scheme => THEME_TRAITS[scheme].fontBoost);
@@ -62,9 +68,14 @@ var scale=localStorage.getItem(${JSON.stringify(UI_SCALE_STORAGE_KEY)})||${JSON.
 d.dataset.scale=scale;
 
 var t=localStorage.getItem('theme')||${JSON.stringify(defaultTheme)};
+var s=localStorage.getItem('color-scheme');
+
+/* схема без своего режима, а тема запомнена до «Чёрной»/«Социопата» —
+   первый кадр рисуем возвращённой темой (её же вернёт провайдер) */
+var before=localStorage.getItem(${JSON.stringify(THEME_BEFORE_SCHEME_STORAGE_KEY)});
+if(before&&s&&${JSON.stringify(ownModeSchemes())}.indexOf(s)===-1){t=before;}
 if(t==='system'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}
 
-var s=localStorage.getItem('color-scheme');
 var mode=t;
 var composite=false;
 var i=t.lastIndexOf('-');

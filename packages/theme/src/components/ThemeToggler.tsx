@@ -8,6 +8,7 @@ import { ColorSchemePicker } from './ColorSchemePicker';
 import { useColorScheme } from '../hook/useColorScheme';
 import { COLOR_SCHEME_LABEL } from '../model/scheme-catalog';
 import { isDarkTheme, toggledTheme } from '../model/theme-mode';
+import { THEME_BEFORE_SCHEME_STORAGE_KEY } from '../model/theme-memory';
 
 /*
  * Имя темы и переворот режима — model/theme-mode.ts (простые `light`/`dark`
@@ -55,7 +56,12 @@ export const ThemeToggler = ({
         <div className="text-foreground flex items-center gap-2">
             <button
                 type="button"
-                onClick={() => setTheme(toggledTheme(theme))}
+                onClick={() => {
+                    // Режим выбран руками — запомненную до «Социопата» тему
+                    // больше не возвращаем (model/theme-memory.ts).
+                    localStorage.removeItem(THEME_BEFORE_SCHEME_STORAGE_KEY);
+                    setTheme(toggledTheme(theme));
+                }}
                 disabled={locked}
                 aria-label={label}
                 title={label}

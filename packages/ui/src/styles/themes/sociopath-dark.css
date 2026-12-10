@@ -16,8 +16,10 @@
     --popover: #2a2a2a;
     --popover-foreground: #f4f4f4;
 
-    --primary: #f44848;
-    --primary-foreground: #ffffff;
+    /* белый на #f44848 — 3,6:1; кнопка с тёмным текстом, красный чуть
+       светлее, чтобы и ссылки на карточке были ≥ 4,5:1 */
+    --primary: #ff5a5a;
+    --primary-foreground: #141414;
 
     --secondary: #383838;
     --secondary-foreground: #f4f4f4;
@@ -46,15 +48,15 @@
 
     --sidebar: #1c1c1c;
     --sidebar-foreground: #f4f4f4;
-    --sidebar-primary: #f44848;
-    --sidebar-primary-foreground: #ffffff;
+    --sidebar-primary: #ff5a5a;
+    --sidebar-primary-foreground: #141414;
     --sidebar-accent: #3a2222;
     --sidebar-accent-foreground: #f4f4f4;
     --sidebar-border: #343434;
     --sidebar-ring: #f44848;
 
-    --action: #f44848;
-    --action-foreground: #ffffff;
+    --action: #ff5a5a;
+    --action-foreground: #141414;
 
     --flat-card-shadow: 0 14px 36px -16px rgba(0, 0, 0, 0.85);
 }

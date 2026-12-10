@@ -54,7 +54,7 @@ export const App = ({ children }: { children: React.ReactNode }) => {
     return (
         <AppFrame selfSized={isSelfSized} framed={isTight}>
             {/* Фон-призрак схем «с пасхалками» (только в «Звонках»). */}
-            <ThemeBackdrop compact={isTight} />
+            <ThemeBackdrop compact={isTight} selfSized={isSelfSized} />
             <BootPreloaderGate ready={isReady} />
             {/* Реинициализация ПОСЛЕ первого старта (кнопка ⟳ и любые
                 будущие reloadApp): boot-прелоадер уже удалён из DOM, гасить

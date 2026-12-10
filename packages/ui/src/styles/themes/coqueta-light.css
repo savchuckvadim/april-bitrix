@@ -21,7 +21,8 @@
     --popover: #ffffff;
     --popover-foreground: #3b0a26;
 
-    --primary: #e2127a;
+    /* малиновый gran-kush #e2127a на розовом фоне — 4,1:1; на тон глубже */
+    --primary: #c80f6b;
     --primary-foreground: #ffffff;
 
     --secondary: #ffe0ee;
@@ -46,19 +47,19 @@
     --chart-4: #ffb347;
     --chart-5: #4ad7d1;
 
-    --success: #0f8a5f;
+    --success: #0b7a53;
     --warning: #b85c00;
 
     --sidebar: #ffe4f0;
     --sidebar-foreground: #3b0a26;
-    --sidebar-primary: #e2127a;
+    --sidebar-primary: #c80f6b;
     --sidebar-primary-foreground: #ffffff;
     --sidebar-accent: #ffd6ea;
     --sidebar-accent-foreground: #3b0a26;
     --sidebar-border: #ffcfe4;
     --sidebar-ring: #ff6fb3;
 
-    --action: #e2127a;
+    --action: #c80f6b;
     --action-foreground: #ffffff;
 
     /* мягкая розоватая тень — без «глянцевой» светлой кромки */

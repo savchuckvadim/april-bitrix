@@ -70,6 +70,15 @@ describe('фон-призрак: разметка', () => {
         expect(compact).not.toContain('sociopath.<');
     });
 
+    it('вкладка задачи — метка у верха, без подписи в углу', () => {
+        scheme.current = 'sociopath';
+        const html = renderToStaticMarkup(
+            createElement(ThemeBackdrop, { compact: false, selfSized: true }),
+        );
+        expect(html).toContain('data-self-sized=""');
+        expect(html).not.toContain('sociopath.<');
+    });
+
     it('во вкладке карточки нет сплошных слоёв', () => {
         expect(render('cristal')).toContain('data-wash="photo"');
         expect(render('cristal', true)).not.toContain('data-wash');
@@ -97,6 +106,12 @@ describe('theme-backdrop.css — разные экраны и старый Chrom
 
     it('без анимаций, blur, color-mix, :has и @container', () => {
         expect(css).not.toMatch(/animation|@keyframes|blur\(|color-mix\(|:has\(|@container/);
+    });
+
+    it('во вкладке задачи — у верха, сдвиг только по горизонтали', () => {
+        expect(css).toMatch(
+            /\[data-self-sized\] \.es-theme-backdrop__figure \{[^}]*top: 140px;[^}]*transform: translateX\(-50%\);/,
+        );
     });
 
     it('у каждой картинки есть размер во вкладке карточки', () => {

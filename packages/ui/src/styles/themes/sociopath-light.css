@@ -23,8 +23,9 @@
     --popover: #ffffff;
     --popover-foreground: #212121;
 
-    /* красный gran-kush #f44848 чуть плотнее — белый текст кнопки читается */
-    --primary: #e23c3c;
+    /* красный gran-kush #f44848 плотнее: белый текст кнопки и красный текст
+       на сером фоне — оба ≥ 4,5:1; исходный #f44848 остался у фокуса */
+    --primary: #c62f2f;
     --primary-foreground: #ffffff;
 
     --secondary: #e8e8e8;
@@ -49,19 +50,19 @@
     --chart-4: #ff9d9d;
     --chart-5: #595959;
 
-    --success: #2f8a57;
-    --warning: #b8740f;
+    --success: #2a7a4c;
+    --warning: #9a640e;
 
     --sidebar: #f4f4f4;
     --sidebar-foreground: #212121;
-    --sidebar-primary: #e23c3c;
+    --sidebar-primary: #c62f2f;
     --sidebar-primary-foreground: #ffffff;
     --sidebar-accent: #fde4e4;
     --sidebar-accent-foreground: #212121;
     --sidebar-border: #dddddd;
     --sidebar-ring: #f44848;
 
-    --action: #e23c3c;
+    --action: #c62f2f;
     --action-foreground: #ffffff;
 
     --flat-card-shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.28);

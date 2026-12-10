@@ -1,4 +1,5 @@
 import { createSelector } from '@reduxjs/toolkit';
+import { normalizeEventReportEventType } from '@workspace/event-sales-flow';
 import type { RootState } from '@/modules/app/model/store';
 import { isPresentationDone } from '@/modules/entities/EventPresentation/lib/presentation-done';
 // Прямой путь: барель отчёта о презентации тянет UI формы.
@@ -7,17 +8,17 @@ import { EventItemResultType } from '@/modules/widgets/EventItem/model/EventItem
 import { parseEventTags } from './event-tags-catalog';
 import { buildEventTagOptions, type EventTagOption } from './event-tags-options';
 
-/** Код задачи фрейма → код типа события бэка (`ss` у бэка — звонок). */
-const TASK_TYPE_TO_EVENT_TYPE: Readonly<Record<string, string>> = {
-    ss: 'warm',
-};
 const PRESENTATION = 'presentation';
 const WARM = 'warm';
 
 /**
  * Типы события ЭТОГО отчёта в кодах бэка: тип дела, а при проведённой
  * презентации — и «презентация». Презентация без отметки «проведена» при
- * результативном отчёте уходит звонком (как в build-flow-payload).
+ * результативном отчёте уходит звонком (как в build-flow-payload). Код дела
+ * приводится той же нормализацией, что у бэка
+ * (`normalizeEventReportEventType` зеркального пакета): `ss`/`event` →
+ * звонок, старые синонимы → свои коды, неизвестное → звонок, — иначе блок
+ * показал бы признак, который сервер отбросит, или спрятал бы нужный.
  */
 export const selectReportEventTypesKey = (state: RootState): string => {
     const raw = state.eventTask.current?.eventType ?? null;
@@ -27,7 +28,7 @@ export const selectReportEventTypesKey = (state: RootState): string => {
         raw === PRESENTATION && !done && isResult
             ? WARM
             : raw
-              ? (TASK_TYPE_TO_EVENT_TYPE[raw] ?? raw)
+              ? normalizeEventReportEventType(raw)
               : null;
     const types = [taskType, done ? PRESENTATION : null].filter(
         (type): type is string => Boolean(type),

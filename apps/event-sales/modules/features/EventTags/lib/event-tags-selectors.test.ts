@@ -65,6 +65,16 @@ describe('selectReportEventTypesKey', () => {
         );
         expect(selectReportEventTypesKey(makeState({ eventType: null }))).toBe('');
     });
+    it('старые синонимы и неизвестный код — как нормализация бэка', () => {
+        const key = (eventType: string) =>
+            selectReportEventTypesKey(makeState({ eventType }));
+        expect(key('cold')).toBe('xo');
+        expect(key('in_progress')).toBe('hot');
+        expect(key('money_await')).toBe('moneyAwait');
+        expect(key('event')).toBe('warm');
+        expect(key('xoRequest')).toBe('xoRequest');
+        expect(key('nonsense')).toBe('warm');
+    });
 });
 
 describe('selectReportTags', () => {

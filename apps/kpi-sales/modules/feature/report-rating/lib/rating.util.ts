@@ -4,7 +4,11 @@ import type {
     ReportData,
 } from '@/modules/entities/report';
 import type { StructureSection } from '@/modules/entities/department';
-import { isKpiBreakdownCode, isMergedKpiCode } from '@/modules/shared';
+import {
+    isKpiBreakdownCode,
+    isLowerBetterKpiCode,
+    isMergedKpiCode,
+} from '@/modules/shared';
 
 export interface RatingAction {
     code: string;
@@ -201,6 +205,15 @@ export const applyMergedSelection = (
         : dataset.rows,
 });
 
+/**
+ * Порядок мест: победители сверху; у «меньше — лучше» («Просрочено
+ * (задачи)») — по возрастанию.
+ */
+const ratingOrder =
+    (actionCode: string) =>
+    (a: RatingRow, b: RatingRow): number =>
+        isLowerBetterKpiCode(actionCode) ? a.value - b.value : b.value - a.value;
+
 /** Рейтинг сущностей (отделы/группы): сумма по секции, победители сверху. */
 export const buildSectionRating = (
     dataset: RatingDataset,
@@ -215,7 +228,7 @@ export const buildSectionRating = (
                 .reduce((sum, row) => sum + (row.values[actionCode] ?? 0), 0);
             return { name: section.name, value };
         })
-        .sort((a, b) => b.value - a.value);
+        .sort(ratingOrder(actionCode));
 
 /** Рейтинг сотрудников: значение показателя, победители сверху. */
 export const buildUserRating = (
@@ -224,4 +237,4 @@ export const buildUserRating = (
 ): RatingRow[] =>
     dataset.rows
         .map(row => ({ name: row.name, value: row.values[actionCode] ?? 0 }))
-        .sort((a, b) => b.value - a.value);
+        .sort(ratingOrder(actionCode));

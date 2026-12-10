@@ -37,7 +37,12 @@ export const EVENT_TAG_LIMITS = {
     titleLength: 60,
 } as const;
 
-const EVENT_TAG_CODE_PATTERN = /^[a-z][a-z0-9_]*$/;
+/**
+ * Код признака: с буквы, строчная латиница и цифры, слова через одиночный
+ * «_» (без «__» и «_» на конце) — как EVENT_TAG_CODE_PATTERN бэка и пакета:
+ * такие коды отчёт KPI отбрасывает, форма их не предлагает.
+ */
+const EVENT_TAG_CODE_PATTERN = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
 const EVENT_TYPE_CODE_PATTERN = /^[A-Za-z]+$/;
 const UF_FIELD_PATTERN = /^UF_[A-Z0-9_]+$/;
 

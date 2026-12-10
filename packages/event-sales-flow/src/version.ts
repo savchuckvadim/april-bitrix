@@ -206,4 +206,31 @@ export const FLOW_PARTIAL_SYNCS: readonly FlowPartialSync[] = [
             },
         ],
     },
+    {
+        commit: 'f9d4e8e44a55e9061558852d821284f0ddd66ff5',
+        scope:
+            'Отчёт alfacentr после слияния: один строгий шаблон кода признака ' +
+            '(isEventTagCode, eventTagTitles) и новое правило «Взят в работу» ' +
+            '(любой план, в работе/отложено, основная может уже быть)',
+        files: [
+            {
+                path: 'src/shared/event-tags/event-tags.const.ts',
+                part: null,
+            },
+            {
+                path: 'src/shared/event-tags/__tests__/event-tags.const.spec.ts',
+                part: null,
+            },
+            {
+                path: 'src/services/kpi-list/event-report-kpi-signs.ts',
+                part:
+                    'весь файл; адаптация прежняя — гейт !ctx.isTmcMode срезан ' +
+                    '(режима ТМЦ в контексте пакета нет)',
+            },
+            {
+                path: 'src/__tests__/event-report-kpi-signs.spec.ts',
+                part: null,
+            },
+        ],
+    },
 ];

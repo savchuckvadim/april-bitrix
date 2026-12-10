@@ -31,6 +31,8 @@ describe('parseEventTags', () => {
     it('негодные записи, повторы и автоматический признак отбрасываются', () => {
         const tags = parseEventTags([
             { code: 'Bad', title: 'Заглавная' },
+            { code: 'a__b', title: 'Двойное подчёркивание' },
+            { code: 'tail_', title: 'Подчёркивание на конце' },
             { code: 'no_title', title: '' },
             { code: 'taken_to_work', title: 'Взят в работу' },
             { code: 'ok', title: 'Первый' },

@@ -41,10 +41,23 @@ export const DECISION_CALL_KPI_CODES = [
 /**
  * «Просрочено (задачи)»: задачи группы обзвона со сроком в периоде, закрытые
  * позже срока или не закрытые после него. Бэк отдаёт колонку последней
- * только при включённой настройке портала. Обычный показатель: входит и в
- * объединённый отчёт, и в рейтинги.
+ * только при включённой настройке портала. Входит и в объединённый отчёт,
+ * и в рейтинги — как «меньше — лучше» ({@link isLowerBetterKpiCode}).
  */
 export const TASKS_OVERDUE_KPI_CODE = 'tasks_overdue';
+
+/**
+ * Показатели «меньше — лучше»: в рейтингах места по возрастанию, первое —
+ * у наименьшего значения. Зеркало REPORT_LOWER_IS_BETTER_CODES бэка (листы
+ * рейтингов в Excel).
+ */
+export const LOWER_IS_BETTER_KPI_CODES: ReadonlySet<string> = new Set([
+    TASKS_OVERDUE_KPI_CODE,
+]);
+
+/** Показатель «меньше — лучше» (по коду колонки). */
+export const isLowerBetterKpiCode = (code: string): boolean =>
+    LOWER_IS_BETTER_KPI_CODES.has(code);
 
 /** Коды показателей событий, которые в объединённый отчёт не входят. */
 export const MERGED_EXCLUDED_KPI_CODES = [

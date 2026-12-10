@@ -43,6 +43,7 @@ const view = (patch: Partial<PortalViewSettings> = {}): PortalViewSettings => ({
     plansCallings: false,
     planColumnsHidden: [],
     dueEnabled: false,
+    decisionCallsEnabled: false,
     updatedBy: null,
     updatedAt: null,
     ...patch,
@@ -62,6 +63,7 @@ describe('formFromView — начальное состояние формы', ()
             plansCallings: true,
             planColumnsHidden: ['calls_done'],
             dueEnabled: true,
+            decisionCallsEnabled: false,
         });
         const form = formFromView(source);
         expect(form).toEqual({
@@ -74,6 +76,7 @@ describe('formFromView — начальное состояние формы', ()
             plansCallings: true,
             planColumnsHidden: ['calls_done'],
             dueEnabled: true,
+            decisionCallsEnabled: false,
             // Старый сервер вида разбора не знает — в форме null.
             callView: null,
         });

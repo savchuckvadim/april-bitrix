@@ -50,6 +50,7 @@ export const portalView = (patch: Partial<PortalViewSettings> = {}): PortalViewS
     plansCallings: false,
     planColumnsHidden: [],
     dueEnabled: false,
+    decisionCallsEnabled: false,
     updatedBy: null,
     updatedAt: null,
     ...patch,

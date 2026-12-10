@@ -18,7 +18,8 @@ export const PORTAL_VIEW_LABEL_MAX_LENGTH = 60;
 
 /**
  * Безопасные значения до ответа бэка и при его сбое: ничего не скрыто,
- * графики есть, своих названий нет, колонки планов и «К исполнению» выключены.
+ * графики есть, своих названий нет, колонки планов, «К исполнению» и
+ * отдельные звонки по решению выключены.
  */
 export const defaultPortalViewSettings = (): PortalViewSettings => ({
     tabsHidden: [],
@@ -30,6 +31,7 @@ export const defaultPortalViewSettings = (): PortalViewSettings => ({
     plansCallings: false,
     planColumnsHidden: [],
     dueEnabled: false,
+    decisionCallsEnabled: false,
     updatedBy: null,
     updatedAt: null,
 });

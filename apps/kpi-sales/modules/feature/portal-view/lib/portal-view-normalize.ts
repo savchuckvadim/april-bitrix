@@ -68,6 +68,10 @@ const normalizeView = (raw: unknown): PortalViewSettings => {
         planColumnsHidden: stringList(raw.planColumnsHidden),
         // Старый бэк поля не знает — выключено, как по умолчанию на портале.
         dueEnabled: booleanOr(raw.dueEnabled, defaults.dueEnabled),
+        decisionCallsEnabled: booleanOr(
+            raw.decisionCallsEnabled,
+            defaults.decisionCallsEnabled,
+        ),
         updatedBy: nonEmptyString(raw.updatedBy),
         updatedAt: nonEmptyString(raw.updatedAt),
     };

@@ -35,6 +35,8 @@ describe('isMergedKpiCode', () => {
         'call_expired',
         'call_pound',
         'call_act_noresult_fail',
+        'call_in_progress_plan',
+        'call_in_progress_done',
     ])('звонковое действие %s не входит — звонки из статистики', code => {
         expect(isMergedKpiCode(code)).toBe(false);
     });
@@ -49,6 +51,8 @@ describe('isMergedKpiCode', () => {
         'ev_offer_act_send',
         'ev_invoice_act_send',
         'ev_contract_act_send',
+        // Поставка — документ, а не звонок: входит.
+        'ev_supply_done',
         'ev_success_done',
         'ev_fail_done',
     ])('%s входит', code => {

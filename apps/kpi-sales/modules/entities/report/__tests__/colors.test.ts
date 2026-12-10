@@ -25,16 +25,25 @@ const FULL_REPORT: KPI[] = [
     kpi('presentation_due'),
     kpi('call_plan'),
     kpi('call_done'),
+    kpi('call_in_progress_plan'),
+    kpi('call_in_progress_done'),
     kpi('site_plan'),
     kpi('site_done'),
     kpi('presentation_plan'),
     kpi('presentation_done'),
+    kpi('ev_supply_done'),
     kpi('ev_success_done'),
 ];
 
-/** Тот же портал без заявки с сайта и без «К исполнению» (настройка выключена). */
+/**
+ * Тот же портал без заявки с сайта, без «К исполнению» и без отдельных
+ * звонков по решению (настройки выключены).
+ */
 const SHORT_REPORT: KPI[] = FULL_REPORT.filter(
-    item => !item.action.innerCode.startsWith('site_') && !item.action.innerCode.endsWith('_due'),
+    item =>
+        !item.action.innerCode.startsWith('site_') &&
+        !item.action.innerCode.startsWith('call_in_progress_') &&
+        !item.action.innerCode.endsWith('_due'),
 );
 
 const colorsByCode = (report: readonly KPI[]): Record<string, string> =>

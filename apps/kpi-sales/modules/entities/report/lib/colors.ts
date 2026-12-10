@@ -44,6 +44,9 @@ const ACTION_COLORS: Record<FilterInnerCode, string> = {
     call_expired: 'rgba(200, 200, 200, 1)',
     call_pound: 'rgba(180, 180, 180, 1)',
     call_act_noresult_fail: 'rgba(160, 160, 160, 1)',
+    // Звонок по решению отдельно — «в т. ч.» к звонку: тот же синий, глубже.
+    call_in_progress_plan: 'rgba(125, 170, 230, 1)',
+    call_in_progress_done: 'rgba(37, 99, 235, 1)',
     // Заявка с сайта — свой оттенок (лайм), не путается со звонком и презентацией.
     site_plan: 'rgba(190, 227, 110, 1)',
     site_done: 'rgba(132, 204, 22, 1)',
@@ -64,6 +67,8 @@ const ACTION_COLORS: Record<FilterInnerCode, string> = {
     ev_invoice_act_send: 'rgba(30, 178, 178, 1)',
     ev_invoice_pres_act_send: 'rgba(68, 213, 144, 1)',
     ev_contract_act_send: 'rgba(35, 186, 35, 1)',
+    // Поставка — свой оттенок (тёмный циан) рядом с документами.
+    ev_supply_done: 'rgba(14, 116, 144, 1)',
     ev_success_done: 'rgba(35, 186, 35, 1)',
     ev_fail_done: 'rgba(255, 96, 85, 1)',
 };

@@ -358,6 +358,9 @@
     --kpi-action-call-expired: rgba(200, 200, 200, 1);
     --kpi-action-call-pound: rgba(180, 180, 180, 1);
     --kpi-action-call-act-noresult-fail: rgba(160, 160, 160, 1);
+    /* Звонок по решению отдельно — «в т. ч.» к звонку. */
+    --kpi-action-call-in-progress-plan: rgba(125, 170, 230, 1);
+    --kpi-action-call-in-progress-done: rgba(37, 99, 235, 1);
     /* Заявка с сайта — свой оттенок (лайм). */
     --kpi-action-site-plan: rgba(190, 227, 110, 1);
     --kpi-action-site-done: rgba(132, 204, 22, 1);
@@ -378,6 +381,7 @@
     --kpi-action-ev-invoice-act-send: rgba(30, 178, 178, 1);
     --kpi-action-ev-invoice-pres-act-send: rgba(68, 213, 144, 1);
     --kpi-action-ev-contract-act-send: rgba(35, 186, 35, 1);
+    --kpi-action-ev-supply-done: rgba(14, 116, 144, 1);
     --kpi-action-ev-success-done: rgba(35, 186, 35, 1);
     --kpi-action-ev-fail-done: rgba(255, 96, 85, 1);
 }

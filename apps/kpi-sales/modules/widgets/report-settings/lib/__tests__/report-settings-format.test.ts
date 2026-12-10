@@ -12,6 +12,7 @@ const view = (patch: Partial<PortalViewSettings> = {}): PortalViewSettings => ({
     plansCallings: false,
     planColumnsHidden: [],
     dueEnabled: false,
+    decisionCallsEnabled: false,
     updatedBy: null,
     updatedAt: null,
     ...patch,

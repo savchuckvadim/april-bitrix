@@ -52,6 +52,18 @@ describe('свои названия, «К исполнению» и колонк
         );
     });
 
+    it('звонки по решению отдельно: включено проходит, старый бэк и мусор — выключено', () => {
+        expect(
+            normalizePortalViewResponse({ view: { decisionCallsEnabled: true } }).view
+                .decisionCallsEnabled,
+        ).toBe(true);
+        expect(normalizePortalViewResponse({ view: {} }).view.decisionCallsEnabled).toBe(false);
+        expect(
+            normalizePortalViewResponse({ view: { decisionCallsEnabled: 'yes' } }).view
+                .decisionCallsEnabled,
+        ).toBe(false);
+    });
+
     it('мусор в списке скрытых колонок планов отбрасывается', () => {
         const result = normalizePortalViewResponse({
             view: { planColumnsHidden: ['sales_count', 5, null, '', 'calls_done'] },

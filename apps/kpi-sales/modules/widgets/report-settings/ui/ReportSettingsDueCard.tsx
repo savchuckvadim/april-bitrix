@@ -1,10 +1,7 @@
 'use client';
 
-import { SectionCard } from '@workspace/april-ui';
 import { REPORT_SETTINGS_TEXT } from '../consts/report-settings.texts';
-import { ReportSettingsSwitchRow } from './ReportSettingsSwitchRow';
-
-const T = REPORT_SETTINGS_TEXT.due;
+import { ReportSettingsFlagCard } from './ReportSettingsFlagCard';
 
 interface ReportSettingsDueCardProps {
     enabled: boolean;
@@ -19,14 +16,10 @@ interface ReportSettingsDueCardProps {
  * названий их нет.
  */
 export const ReportSettingsDueCard = ({ enabled, onChange }: ReportSettingsDueCardProps) => (
-    <SectionCard title={T.title} density="compact">
-        <ReportSettingsSwitchRow
-            id="report-settings-due-enabled"
-            label={T.switchLabel}
-            checked={enabled}
-            onChange={onChange}
-        />
-        <p className="text-xs text-muted-foreground">{T.note}</p>
-        <p className="text-xs text-muted-foreground">{T.columns}</p>
-    </SectionCard>
+    <ReportSettingsFlagCard
+        id="report-settings-due-enabled"
+        text={REPORT_SETTINGS_TEXT.due}
+        enabled={enabled}
+        onChange={onChange}
+    />
 );

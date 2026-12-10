@@ -25,6 +25,7 @@ import {
 } from '../lib/report-settings-form';
 import {
     resetLabel,
+    setDecisionCallsEnabled,
     setDueEnabled,
     setLabel,
     setPlanColumnShown,
@@ -82,6 +83,8 @@ export const useReportSettingsForm = () => {
         setLabel: (key: string, value: string) => change(setLabel(form, key, value)),
         resetLabel: (key: string) => change(resetLabel(form, key)),
         setDueEnabled: (enabled: boolean) => change(setDueEnabled(form, enabled)),
+        setDecisionCallsEnabled: (enabled: boolean) =>
+            change(setDecisionCallsEnabled(form, enabled)),
         setPlanColumnsSwitch: (flag: PlanColumnsSwitch, on: boolean) =>
             change(setPlanColumnsSwitch(form, flag, on)),
         setPlanColumnShown: (code: string, shown: boolean) =>

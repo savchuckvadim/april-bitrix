@@ -193,12 +193,14 @@ describe('колонки планов в форме', () => {
 });
 
 describe('labelsToSave — свои названия к сохранению', () => {
+    const ALL_ON = { dueEnabled: true, decisionCallsEnabled: true };
+
     it('пробелы по краям убраны, пустые и пробельные — не названия', () => {
         expect(
             labelsToSave(
                 { 'call:30': '  Дозвоны ', 'call:all': '', 'ev:presentation_done': '   ' },
                 INDICATORS,
-                true,
+                ALL_ON,
             ),
         ).toEqual({ 'call:30': 'Дозвоны' });
     });
@@ -208,22 +210,25 @@ describe('labelsToSave — свои названия к сохранению', (
             labelsToSave(
                 { 'ev:gone': 'Старое', 'plan:calls_over_30s': 'План' },
                 INDICATORS,
-                true,
+                ALL_ON,
             ),
         ).toEqual({ 'plan:calls_over_30s': 'План' });
     });
 
     it('без каталога сохранять нечего', () => {
-        expect(labelsToSave({ 'call:30': 'Дозвоны' }, [], true)).toEqual({});
+        expect(labelsToSave({ 'call:30': 'Дозвоны' }, [], ALL_ON)).toEqual({});
     });
 
     it('«К исполнению» включено — названия всех его колонок уходят', () => {
-        expect(labelsToSave(DUE_LABELS, INDICATORS_WITH_DUE, true)).toEqual(DUE_LABELS);
+        expect(labelsToSave(DUE_LABELS, INDICATORS_WITH_DUE, ALL_ON)).toEqual(DUE_LABELS);
     });
 
     it('«К исполнению» выключено — его ключи не уходят, даже если они в каталоге', () => {
         expect(
-            labelsToSave({ ...DUE_LABELS, 'call:30': 'Дозвоны' }, INDICATORS_WITH_DUE, false),
+            labelsToSave({ ...DUE_LABELS, 'call:30': 'Дозвоны' }, INDICATORS_WITH_DUE, {
+                dueEnabled: false,
+                decisionCallsEnabled: true,
+            }),
         ).toEqual({ 'call:30': 'Дозвоны' });
     });
 });

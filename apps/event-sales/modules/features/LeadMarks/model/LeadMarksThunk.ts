@@ -41,6 +41,7 @@ export const fetchLeadMarks =
             dispatch(
                 leadMarksActions.fetchSucceeded({
                     marks: rows.map(row => mapLeadMark(row, fields)),
+                    requestedIds: ids,
                 }),
             );
         } catch (error) {

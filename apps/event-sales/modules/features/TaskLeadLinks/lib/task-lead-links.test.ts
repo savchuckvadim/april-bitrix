@@ -79,6 +79,26 @@ describe('buildTaskLeadLinksView', () => {
         expect(view).toEqual({ visible: false, candidates: [] });
     });
 
+    it('«только заявки» — обычные лиды не предлагаются', () => {
+        const view = buildTaskLeadLinksView({
+            currentTask: null,
+            planActive: true,
+            leads: [lead(1), { ...lead(2), regNumber: 'P-2' } as RelatedLead],
+            requestsOnly: true,
+        });
+        expect(view.candidates.map(item => item.id)).toEqual([2]);
+    });
+
+    it('«только заявки», а заявок нет — блока нет', () => {
+        const view = buildTaskLeadLinksView({
+            currentTask: null,
+            planActive: true,
+            leads: [lead(1), lead(2)],
+            requestsOnly: true,
+        });
+        expect(view.visible).toBe(false);
+    });
+
     it('открытых лидов нет — блока нет', () => {
         const view = buildTaskLeadLinksView({
             currentTask: null,
@@ -110,7 +130,10 @@ describe('pickDefaultLeadIds', () => {
 
     it('заявок нет — берём самый свежий лид', () => {
         expect(
-            pickDefaultLeadIds([dated(1, '2026-01-01'), dated(2, '2026-08-01')]),
+            pickDefaultLeadIds([
+                dated(1, '2026-01-01'),
+                dated(2, '2026-08-01'),
+            ]),
         ).toEqual([2]);
     });
 

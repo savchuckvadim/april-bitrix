@@ -5,6 +5,7 @@ import { Checkbox } from '@workspace/ui/components/checkbox';
 import { useAppDispatch } from '@/modules/app/lib/hooks/redux';
 import { taskLeadLinksActions } from '../model/TaskLeadLinksSlice';
 import { useTaskLeadLinks } from '../lib/hooks/use-task-lead-links';
+import { isRequestLead } from '../lib/task-lead-links';
 import { TASK_LEAD_LINKS_TEXT } from '../consts/task-lead-links.const';
 
 /**
@@ -43,7 +44,7 @@ export const TaskLeadLinksCard: FC = () => {
                                 }
                             />
                             <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground">
-                                {lead.questUrl || lead.regNumber
+                                {isRequestLead(lead)
                                     ? TASK_LEAD_LINKS_TEXT.requestBadge
                                     : TASK_LEAD_LINKS_TEXT.leadBadge}
                             </span>

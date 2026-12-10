@@ -22,12 +22,14 @@ interface FakeState {
     eventTask: { current: { ufCrmTask: string[] } | null };
     eventPlan: { isActive: boolean };
     taskLeadLinks: { isTouched: boolean; selectedIds: number[] };
+    app: { config: { leadLinksRequestsOnly: boolean } };
 }
 
 const makeState = (patch: Partial<FakeState> = {}): FakeState => ({
     eventTask: { current: null },
     eventPlan: { isActive: true },
     taskLeadLinks: { isTouched: false, selectedIds: [] },
+    app: { config: { leadLinksRequestsOnly: false } },
     ...patch,
 });
 
@@ -93,7 +95,9 @@ describe('ensureTaskLeadLinks', () => {
             makeState({ taskLeadLinks: { isTouched: true, selectedIds: [] } }),
         );
         await run(
-            makeState({ taskLeadLinks: { isTouched: false, selectedIds: [5] } }),
+            makeState({
+                taskLeadLinks: { isTouched: false, selectedIds: [5] },
+            }),
         );
 
         expect(h.ensureRelatedDetails).not.toHaveBeenCalled();

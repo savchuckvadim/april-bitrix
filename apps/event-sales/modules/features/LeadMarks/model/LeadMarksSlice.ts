@@ -14,6 +14,11 @@ import type { LeadMark } from '../lib/lead-marks-view';
  */
 export interface LeadMarksState {
     byId: Record<number, LeadMark>;
+    /**
+     * id, которые уже запрашивали. Запрошен, но в byId нет — Битрикс лид не
+     * вернул (удалён, нет прав): отметить его нельзя, и ждать его незачем.
+     */
+    checkedIds: number[];
     /** id лидов, по которым идёт запись — блокируют свои контролы. */
     savingIds: number[];
     status: 'idle' | 'loading' | 'ready' | 'error';
@@ -21,6 +26,7 @@ export interface LeadMarksState {
 
 const initialState: LeadMarksState = {
     byId: {},
+    checkedIds: [],
     savingIds: [],
     status: 'idle',
 };
@@ -36,10 +42,22 @@ const leadMarksSlice = createSlice({
         fetchStarted(state) {
             state.status = 'loading';
         },
-        fetchSucceeded(state, action: PayloadAction<{ marks: LeadMark[] }>) {
+        fetchSucceeded(
+            state,
+            action: PayloadAction<{
+                marks: LeadMark[];
+                requestedIds: number[];
+            }>,
+        ) {
             for (const mark of action.payload.marks) {
                 state.byId[mark.id] = mark;
             }
+            state.checkedIds = [
+                ...new Set([
+                    ...state.checkedIds,
+                    ...action.payload.requestedIds,
+                ]),
+            ];
             state.status = 'ready';
         },
         fetchFailed(state) {
@@ -73,7 +91,7 @@ export const leadMarksActions: {
     reset: ActionCreatorWithoutPayload<'leadMarks/reset'>;
     fetchStarted: ActionCreatorWithoutPayload<'leadMarks/fetchStarted'>;
     fetchSucceeded: ActionCreatorWithPayload<
-        { marks: LeadMark[] },
+        { marks: LeadMark[]; requestedIds: number[] },
         'leadMarks/fetchSucceeded'
     >;
     fetchFailed: ActionCreatorWithoutPayload<'leadMarks/fetchFailed'>;

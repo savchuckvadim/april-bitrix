@@ -21,12 +21,14 @@ import {
     COMMENT_MAX_LENGTH,
     PLAN_NAME_MAX_LENGTH,
 } from '@/modules/processes/event/lib/text-limits';
-import type { PreflightItemKind } from '@/modules/processes/event/lib/send-preflight';
+import {
+    selectRequiredLeadMarkIds,
+    type PreflightItemKind,
+} from '@/modules/processes/event/lib/send-preflight';
 import { LeadMarksList } from '@/modules/features/LeadMarks';
 import { LeadRequestNotCaSelect } from '@/modules/features/LeadRequestCard/ui/LeadRequestNotCaSelect';
 import { ChecklistInlineCard } from '@/modules/features/CallChecklist/ui/ChecklistInlineCard';
 import { PreflightPresentationReport } from '@/modules/features/AfterPresentation';
-import { useRequestLeadIds } from '@/modules/features/LeadRequestCard/lib/hooks/use-request-lead-ids';
 import { PlanTypeRadio } from './PlanTypeRadio';
 
 /**
@@ -45,7 +47,12 @@ export const PreflightItemControl: FC<{ kind: PreflightItemKind }> = ({
     const planDeadline = useAppSelector(s => s.eventPlan[EV_PLAN_PROP.DATE]);
     const daySchedule = useAppSelector(s => s.planSchedule.items);
     const postFailDate = useAppSelector(s => s.eventPostFail.postFailDate);
-    const leadIds = useRequestLeadIds();
+    // Ровно те лиды, что держат отправку (по настройкам портала). Строкой:
+    // селектор собирает новый массив, и ссылка менялась бы каждый рендер.
+    const leadIdsKey = useAppSelector(s =>
+        selectRequiredLeadMarkIds(s).join(','),
+    );
+    const leadIds = leadIdsKey ? leadIdsKey.split(',').map(Number) : [];
     // Продажа: атрибуция «участвовал в продаже» вешается на сделку дела.
     const saleDealId = useAppSelector(s =>
         s.eventReport.report[EV_REPORT_PROP.WORK_STATUS].current.code ===

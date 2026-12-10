@@ -60,6 +60,18 @@ export interface DomainFeatureConfig {
      * работу». Выключается там, где лиды не преобразуют (gsirk, 09.12.2026).
      */
     withLeadRequestPanel: boolean;
+    /**
+     * Продажа/отказ/«не ЦА» ждут статус у связанных ЗАЯВОК — лидов с
+     * «Кодом партнёра» (UF_CRM_REG_NUMBER).
+     */
+    requireLeadMarksRequests: boolean;
+    /**
+     * То же для обычных лидов (без «Кода партнёра»): холодные, звонки.
+     * Выключается там, где таких лидов много и их не разбирают (gsirk).
+     */
+    requireLeadMarksLeads: boolean;
+    /** «Связать с заявками» предлагает только заявки, без обычных лидов. */
+    leadLinksRequestsOnly: boolean;
     withTM: boolean;
     withRecords: boolean;
     withTranscribation: boolean;
@@ -148,6 +160,9 @@ const DEFAULT_CONFIG: DomainFeatureConfig = {
     withPostFail: false,
     withNoCall: false,
     withLeadRequestPanel: true,
+    requireLeadMarksRequests: true,
+    requireLeadMarksLeads: true,
+    leadLinksRequestsOnly: true,
     withTM: false,
     withRecords: true,
     withTranscribation: false,
@@ -198,6 +213,9 @@ const DOMAIN_OVERRIDES: Record<string, Partial<DomainFeatureConfig>> = {
         withAI: true,
         // Лиды на gsirk не преобразуют — блок «Лид» не нужен (09.12.2026).
         withLeadRequestPanel: false,
+        // Обычных (холодных, мусорных) лидов много, их не разбирают —
+        // отказ не ждёт их статуса; заявки по-прежнему обязательны (10.12.2026).
+        requireLeadMarksLeads: false,
         taskGroupId: 107,
         bossId: 2153, // vadim
     },

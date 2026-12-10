@@ -79,6 +79,7 @@ export const ensureTaskLeadLinks =
             currentTask,
             planActive,
             leads: related.leads,
+            requestsOnly: state.app.config.leadLinksRequestsOnly,
         });
         const defaults = pickDefaultLeadIds(candidates);
         if (defaults.length) {

@@ -5,6 +5,7 @@ import {
     type PBXField,
 } from '@workspace/pbx';
 import { PBX_SALES_EVENT_FIELD_CODES } from '@workspace/pbx-data/entities/field/type/sales/event/pbx-sales-event-field.type';
+import { LEAD_REG_NUMBER_FIELD } from '@/modules/entities/RelatedCrm/lib/lead-request';
 
 /**
  * Пометки лида/заявки: статус заявки, тип «не ЦА», атрибуция продажи.
@@ -37,6 +38,8 @@ export interface LeadMark {
     notCaTypeCode: string | null;
     /** id сделки, с которой прошла продажа (to_sale_deal). */
     saleDealId: number | null;
+    /** «Код партнёра»: заполнен — это заявка, пусто — обычный лид. */
+    regNumber: string | null;
 }
 
 /** Поля лида, нужные фиче: ключи Bitrix + items для шкал. */
@@ -59,6 +62,7 @@ export const leadMarkSelect = (fields: LeadMarkFields): string[] => [
     'ID',
     'TITLE',
     'STATUS_ID',
+    LEAD_REG_NUMBER_FIELD,
     ...[fields.siteStatus, fields.notCaType, fields.saleDeal]
         .filter((field): field is PBXField => Boolean(field))
         .map(ufKey),
@@ -91,6 +95,7 @@ export const mapLeadMark = (
         ? itemCode(fields.notCaType, row[ufKey(fields.notCaType)])
         : null,
     saleDealId: fields.saleDeal ? toId(row[ufKey(fields.saleDeal)]) : null,
+    regNumber: String(row[LEAD_REG_NUMBER_FIELD] ?? '').trim() || null,
 });
 
 /** Заполнены ли обязательные пометки: статус заявки, а у «не ЦА» — ещё и тип. */

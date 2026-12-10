@@ -2,6 +2,7 @@ import { getTaskLinks } from '@/modules/entities/EventTask/lib/task-links';
 import type { EventTask } from '@/modules/entities/EventTask';
 import { isLeadOpen } from '@/modules/entities/RelatedCrm';
 import type { RelatedLead } from '@/modules/entities/RelatedCrm';
+import { hasPartnerCode } from '@/modules/entities/RelatedCrm/lib/lead-request';
 
 /**
  * Кого предлагать связать с новой задачей.
@@ -24,6 +25,11 @@ export interface TaskLeadLinksInput {
     planActive: boolean;
     /** Связанные лиды клиента (граф связей). */
     leads?: RelatedLead[];
+    /**
+     * Предлагать только заявки (лиды с «Кодом партнёра») — настройка
+     * портала leadLinksRequestsOnly. Нет — все открытые лиды клиента.
+     */
+    requestsOnly?: boolean;
 }
 
 export interface TaskLeadLinksView {
@@ -43,12 +49,17 @@ export const buildTaskLeadLinksView = ({
     currentTask,
     planActive,
     leads = [],
+    requestsOnly = false,
 }: TaskLeadLinksInput): TaskLeadLinksView => {
     if (!planActive || inheritsLeadLink(currentTask)) {
         return { visible: false, candidates: [] };
     }
 
-    const candidates = leads.filter(lead => isLeadOpen(lead.statusSemanticId));
+    const candidates = leads.filter(
+        lead =>
+            isLeadOpen(lead.statusSemanticId) &&
+            (!requestsOnly || isRequestLead(lead)),
+    );
     return { visible: candidates.length > 0, candidates };
 };
 
@@ -78,9 +89,9 @@ export const needsLeadLinkDefault = ({
     !isTouched &&
     selectedIds.length === 0;
 
-/** Заявка с сайта отличима от обычного лида полями лидогена. */
-const isRequest = (lead: RelatedLead): boolean =>
-    Boolean(lead.questUrl || lead.regNumber);
+/** Заявка — лид с «Кодом партнёра» (см. entities/RelatedCrm/lib/lead-request). */
+export const isRequestLead = (lead: RelatedLead): boolean =>
+    hasPartnerCode(lead.regNumber);
 
 /**
  * Что отметить по умолчанию: самая свежая ЗАЯВКА, а если заявок нет — самый
@@ -96,6 +107,6 @@ export const pickDefaultLeadIds = (candidates: RelatedLead[]): number[] => {
     const byFreshness = [...candidates].sort((a, b) =>
         (b.dateCreate ?? '').localeCompare(a.dateCreate ?? ''),
     );
-    const best = byFreshness.find(isRequest) ?? byFreshness[0];
+    const best = byFreshness.find(isRequestLead) ?? byFreshness[0];
     return best ? [best.id] : [];
 };

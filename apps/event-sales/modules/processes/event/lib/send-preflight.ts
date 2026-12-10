@@ -1,7 +1,11 @@
 import type { RootState } from '@/modules/app/model/store';
 import { getCrmLinksFromRaw } from '@/modules/entities/EventTask/lib/task-links';
 import { EV_REPORT_PROP } from '@/modules/entities/EventReport/type/event-report-type';
-import { isLeadMarkComplete } from '@/modules/features/LeadMarks/lib/lead-marks-view';
+import { resolveLeadMarkFields } from '@/modules/features/LeadMarks/lib/lead-marks-view';
+import {
+    hasIncompleteRequired,
+    pickRequiredLeadIds,
+} from '@/modules/features/LeadMarks/lib/lead-marks-requirement';
 // Прямой путь: барель отчёта о презентации тянет UI формы.
 import { PRESENTATION_REPORT_TEXT } from '@/modules/features/AfterPresentation/data/presentation-report.texts';
 import { EV_ERROR_CODE } from '../types/event-types';
@@ -139,35 +143,49 @@ const getReportLeadIds = (state: RootState): number[] => {
     return [...new Set([contextLeadId, ...taskLeadIds].filter(id => id > 0))];
 };
 
+const FINAL_WORK_STATUSES: readonly string[] = ['success', 'fail', 'notCa'];
+
+/**
+ * Лиды дела, чьи пометки обязательны прямо сейчас; пусто — проверка не
+ * нужна. Тот же список показывает окно предпроверки — чтобы в окне было
+ * ровно то, что держит отправку.
+ *
+ * Не требуем, когда отмечать нечем или негде: статус не финальный, на
+ * портале нет поля «Статус Заявки», загрузка пометок упала (наказывать
+ * менеджера за упавший запрос нельзя). Чьи пометки обязательны — заявок
+ * и/или обычных лидов — решают настройки портала.
+ */
+export const selectRequiredLeadMarkIds = (state: RootState): number[] => {
+    const workStatus =
+        state.eventReport.report[EV_REPORT_PROP.WORK_STATUS].current.code;
+    if (!FINAL_WORK_STATUSES.includes(workStatus)) return [];
+    if (state.leadMarks.status === 'error') return [];
+
+    const fields = resolveLeadMarkFields(
+        state.portal.portal?.lead?.bitrixfields,
+    );
+    if (!fields.siteStatus) return [];
+
+    const { config } = state.app;
+    return pickRequiredLeadIds(getReportLeadIds(state), state.leadMarks, {
+        requests: config.requireLeadMarksRequests,
+        leads: config.requireLeadMarksLeads,
+    });
+};
+
 /**
  * Продажа, отказ и «не ЦА» обязаны закрывать судьбу связанных заявок: статус
  * («взята», «не ЦА»…), а у «не ЦА» — ещё и тип. Иначе заявка навсегда
  * остаётся «в воздухе», и отчётность по заявкам не сходится с продажами.
  *
  * Пометки грузятся лениво — пока не загружены, считаем незакрытыми:
- * окно предпроверки само их подтянет (LeadMarksList). Ошибка загрузки
- * НЕ блокирует отправку: наказывать менеджера за упавший запрос нельзя.
+ * окно предпроверки само их подтянет (LeadMarksList).
  */
-export const hasIncompleteLeadMarks = (state: RootState): boolean => {
-    const workStatus =
-        state.eventReport.report[EV_REPORT_PROP.WORK_STATUS].current.code;
-    if (
-        workStatus !== 'success' &&
-        workStatus !== 'fail' &&
-        workStatus !== 'notCa'
-    ) {
-        return false;
-    }
-
-    const leadIds = getReportLeadIds(state);
-    if (!leadIds.length) return false;
-    if (state.leadMarks.status === 'error') return false;
-
-    return leadIds.some(id => {
-        const mark = state.leadMarks.byId[id];
-        return !mark || !isLeadMarkComplete(mark);
-    });
-};
+export const hasIncompleteLeadMarks = (state: RootState): boolean =>
+    hasIncompleteRequired(
+        selectRequiredLeadMarkIds(state),
+        state.leadMarks.byId,
+    );
 
 export const getSendPreflight = (state: RootState): PreflightResult => {
     const { result, isColorRequiredError } = validateSend(state);

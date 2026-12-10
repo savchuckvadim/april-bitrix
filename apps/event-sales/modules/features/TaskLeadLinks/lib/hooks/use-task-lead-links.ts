@@ -33,6 +33,9 @@ export const useTaskLeadLinks = (): TaskLeadLinksData => {
     const selectedIds = useAppSelector(s => s.taskLeadLinks.selectedIds);
     const isTouched = useAppSelector(s => s.taskLeadLinks.isTouched);
     const leads = useAppSelector(s => s.relatedCrm.details?.leads);
+    const requestsOnly = useAppSelector(
+        s => s.app.config.leadLinksRequestsOnly,
+    );
 
     // Связи клиента грузятся по требованию. Блоку они нужны только когда
     // новой задаче не от кого унаследовать заявку — у задачи с привязкой
@@ -43,6 +46,7 @@ export const useTaskLeadLinks = (): TaskLeadLinksData => {
         currentTask,
         planActive,
         leads,
+        requestsOnly,
     });
 
     // Ключ по id: пересчитываем предвыбор, только когда набор кандидатов

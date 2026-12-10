@@ -42,6 +42,13 @@
     width: min(var(--art-max-w), 86vw, calc(var(--art-max-h) * var(--art-ratio)));
     aspect-ratio: var(--art-ratio);
     transform: translate(-50%, -50%);
+    /* Маска (картинка) задаётся инлайном на этой рамке — её раскладка тоже здесь. */
+    -webkit-mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    -webkit-mask-size: contain;
+    mask-repeat: no-repeat;
+    mask-position: center;
+    mask-size: contain;
 }
 
 .es-theme-backdrop__art {
@@ -68,7 +75,7 @@
 
 [data-art='black-lettering'] {
     --art-color: var(--foreground);
-    --art-opacity: 0.05;
+    --art-opacity: 0.1;
 }
 
 /* Зерно gran-kush: шум SVG одной плиткой, рисуется один раз, без анимации. */
@@ -102,7 +109,7 @@
 
 [data-art='sociopath-mark'] {
     --art-color: var(--foreground);
-    --art-opacity: 0.05;
+    --art-opacity: 0.1;
 }
 
 .es-theme-backdrop__signature {
@@ -163,19 +170,19 @@
 
 /* ── Вкладка карточки CRM (~630×600): мельче, чтобы не лезть под таблицу ─ */
 [data-compact][data-art='black-lettering'] .es-theme-backdrop__figure {
-    --art-max-w: 420px;
+    --art-max-w: 900px;
 }
 
 [data-compact][data-art='sociopath-mark'] .es-theme-backdrop__figure {
-    --art-max-w: 200px;
-}
-
-[data-compact][data-art='mediterranean-waves'] .es-theme-backdrop__figure {
     --art-max-w: 360px;
 }
 
+[data-compact][data-art='mediterranean-waves'] .es-theme-backdrop__figure {
+    --art-max-w: 640px;
+}
+
 [data-compact][data-art='cristal-facets'] .es-theme-backdrop__figure {
-    --art-max-w: 200px;
+    --art-max-w: 360px;
 }
 
 /*

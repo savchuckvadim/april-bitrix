@@ -658,3 +658,35 @@ describe('payload: быстрый итог («Продажа» / «Отказ»)
         expect(actingOf(state)).toBeUndefined();
     });
 });
+
+/*
+ * Признаки события (блок «Признаки», 10.12.2026): отмеченные коды уезжают
+ * в report.tags; каталога нет или ничего не отмечено — поля нет вовсе.
+ */
+describe('payload: признаки события', () => {
+    const tagsOf = (state: RootState) =>
+        (buildFlowPayload(state).report as unknown as { tags?: string[] }).tags;
+    const withCatalog = (overrides: Record<string, boolean>): RootState => {
+        const state = makeState();
+        return {
+            ...state,
+            app: {
+                ...state.app,
+                config: {
+                    ...state.app.config,
+                    eventTags: JSON.stringify([{ code: 'vip', title: 'VIP' }]),
+                },
+            },
+            eventTags: { eventKey: 'new::10:', overrides },
+        } as unknown as RootState;
+    };
+
+    it('отмеченный признак — в report.tags', () => {
+        expect(tagsOf(withCatalog({ vip: true }))).toEqual(['vip']);
+    });
+
+    it('ничего не отмечено или каталога нет — поля нет', () => {
+        expect(tagsOf(withCatalog({}))).toBeUndefined();
+        expect(tagsOf(makeState())).toBeUndefined();
+    });
+});

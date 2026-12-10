@@ -28,6 +28,7 @@ import {
 import { openClientTakeover } from '@/modules/features/ClientTakeover/model/ClientTakeoverThunk';
 import { clientTakeoverActions } from '@/modules/features/ClientTakeover/model/ClientTakeoverSlice';
 import { taskLeadLinksActions } from '@/modules/features/TaskLeadLinks/model/TaskLeadLinksSlice';
+import { eventTagsActions } from '@/modules/features/EventTags/model/EventTagsSlice';
 import { ensureTaskLeadLinks } from '@/modules/features/TaskLeadLinks/model/TaskLeadLinksThunk';
 // Прямой путь в слайс: барель быстрого итога тянет UI.
 import { quickOutcomeActions } from '@/modules/widgets/QuickOutcome/model/QuickOutcomeSlice';
@@ -520,6 +521,7 @@ export const cleanEvent =
         dispatch(presentationLeadLinkActions.resetForNewEvent());
         dispatch(clientTakeoverActions.resetForNewEvent());
         dispatch(taskLeadLinksActions.reset());
+        dispatch(eventTagsActions.reset());
         // Черновик ответов стираем ДО сброса и дожидаемся: сброс поднимает
         // восстановление (листенер reload), и недоделанная очистка вернула
         // бы ответы отправленного отчёта в чистую форму.

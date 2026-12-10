@@ -20,6 +20,7 @@ import { withActingManagerNote } from '../acting-manager/acting-manager.mark';
 import { EEventReportEntityType } from '../init/event-report-init.types';
 import { DealFlowResult } from '../deal/event-report-deal-flow.service';
 import { toBatchText } from '../../shared/batch/batch-text';
+import { kpiRecordTags } from './event-report-kpi-signs';
 
 import { EnumWorkStatusCode } from '../../types/report-types';
 
@@ -801,6 +802,10 @@ export class EventReportKpiPayloadBuilder {
                 crm_contact: ctx.dto.report?.contact?.ID
                     ? { n0: `C_${ctx.dto.report.contact.ID}` }
                     : undefined,
+                // Признаки события и тип клиента — снимок на момент отчёта
+                // (см. event-report-kpi-signs): KPI и «ОП История» одинаково.
+                tags: kpiRecordTags(ctx, input.scenario, input.action),
+                client_type: ctx.kpiSigns.clientType ?? undefined,
                 // Комментарий уходит в lists.element.* через batch-строку:
                 // сырые \n там теряются, экранируем в %0A.
                 manager_comment: toBatchText(

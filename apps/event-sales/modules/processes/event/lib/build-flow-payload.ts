@@ -33,6 +33,9 @@ import { selectActingManager } from '@/modules/features/HeadMode/model/selectors
 import { selectImpersonator } from '@/modules/features/Impersonation/model/selectors';
 // Прямой путь: барель быстрого итога тянет UI.
 import { selectQuickOutcomeSender } from '@/modules/widgets/QuickOutcome/model/selectors';
+// Прямые пути: барель признаков тянет UI блока.
+import { selectReportTags } from '@/modules/features/EventTags/lib/event-tags-selectors';
+import { toReportTagsDto } from '@/modules/features/EventTags/lib/report-tags-dto';
 import { EvFlowDto } from '../model';
 
 /**
@@ -153,6 +156,9 @@ export const buildFlowPayload = (
         failReason: reportState.report[EV_REPORT_PROP.FAIL_REASON],
         contact: contactState.current.report || undefined,
         isNoCall,
+        // Признаки события (блок «Признаки»): поле DTO — локальным типом,
+        // orval-клиент не перегенерирован. Не отмечено — поля нет.
+        ...toReportTagsDto(selectReportTags(state)),
     };
 
     const responsibility =

@@ -81,6 +81,12 @@ export * from './services/deal/tmc-deal.service';
 
 // --- Чистое ядро: KPI, история, лид, задача ---
 export * from './services/kpi-list/event-report-kpi-payload.builder';
+// Признаки записей KPI (теги и тип клиента, «Отчёт alfacentr» 10.12.2026).
+export * from './services/kpi-list/event-report-kpi-signs';
+export type {
+    EventTagDefinition,
+    EventTagPrefill,
+} from './shared/event-tags/event-tags.const';
 export * from './services/history/event-history-comment.builder';
 export * from './services/lead/lead-target-status.resolver';
 export * from './services/task/event-task-description.builder';

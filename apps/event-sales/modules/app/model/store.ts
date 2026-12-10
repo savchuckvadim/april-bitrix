@@ -66,6 +66,8 @@ import { leadRequestReducer } from '@/modules/features/LeadRequestCard/model/Lea
 import { presentationLeadLinkReducer } from '@/modules/features/PresentationLeadLink/model/PresentationLeadLinkSlice';
 import { clientTakeoverReducer } from '@/modules/features/ClientTakeover/model/ClientTakeoverSlice';
 import { taskLeadLinksReducer } from '@/modules/features/TaskLeadLinks/model/TaskLeadLinksSlice';
+// Прямой путь: барель фичи тянет UI блока «Признаки».
+import { eventTagsReducer } from '@/modules/features/EventTags/model/EventTagsSlice';
 import { eventItemReducer } from '@/modules/widgets/EventItem/model/EventItemSlice';
 import { quickOutcomeReducer } from '@/modules/widgets/QuickOutcome/model/QuickOutcomeSlice';
 import { preloaderReducer } from '@/modules/shared/Preloader';
@@ -184,6 +186,7 @@ const rootReducer = combineReducers({
     presentationLeadLink: presentationLeadLinkReducer,
     clientTakeover: clientTakeoverReducer,
     taskLeadLinks: taskLeadLinksReducer,
+    eventTags: eventTagsReducer,
     purchaseSignals: purchaseSignalsReducer,
     xvostFields: xvostFieldsReducer,
     callChecklist: callChecklistReducer,

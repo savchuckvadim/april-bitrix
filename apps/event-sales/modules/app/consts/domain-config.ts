@@ -79,6 +79,16 @@ export interface DomainFeatureConfig {
     withPresentationAnimate: boolean;
     withColorRequired: boolean;
     withCheckPresentation: boolean;
+    /**
+     * Каталог признаков событий портала (`event_tags`) — JSON-строкой, как
+     * в админке; разбирает features/EventTags. Пусто — блока «Признаки» нет.
+     */
+    eventTags: string;
+    /**
+     * Тип клиента обязателен при отчёте по клиенту с компанией (кроме
+     * недозвона) — как обязательный прогноз (`require_client_type`).
+     */
+    requireClientType: boolean;
     /** Показывать переключатель режима отдела ОП/ТМЦ (legacy: gsr, april-dev). */
     withDepartmentModeToggle: boolean;
     /**
@@ -173,6 +183,10 @@ const DEFAULT_CONFIG: DomainFeatureConfig = {
     withPresentationAnimate: true,
     withColorRequired: false,
     withCheckPresentation: false,
+    // Признаки событий и обязательный тип клиента (10.12.2026): включает
+    // владелец из админки, доменных значений нет.
+    eventTags: '',
+    requireClientType: false,
     withDepartmentModeToggle: false,
     withChecklistRefine: false,
     withChecklistPay: false,

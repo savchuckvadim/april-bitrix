@@ -34,6 +34,7 @@ import {
     parseAddedTaskId,
 } from '../services/task/event-report-task-flow.service';
 import { EventReportKpiFlowService } from '../services/kpi-list/event-report-kpi-flow.service';
+import { resolveEventReportKpiSigns } from '../services/kpi-list/event-report-kpi-signs';
 import { EventReportPostFailService } from '../services/post-fail/event-report-post-fail.service';
 import { EventReportLeadRelationService } from '../services/lead/event-report-lead-relation.service';
 import { EventReportLeadRequestSyncService } from '../services/lead/event-report-lead-request-sync.service';
@@ -361,6 +362,9 @@ export async function executeEventReportFlow(
     ctx.setStageRuleSettings(
         settings.stageRuleSettings ?? DEFAULT_STAGE_RULE_SETTINGS,
     );
+    // Признаки записей KPI/«ОП История»: каталог портала и тип клиента
+    // из уже загруженных компании/сделки/лида.
+    ctx.setKpiSigns(resolveEventReportKpiSigns(ctx, settings.eventTags ?? []));
     // Режим руководителя: пометка «кто отчитался» — до flow-сервисов, её
     // читают история карточки, описание задачи и KPI.
     ctx.setActingManager(actingManagerFromDto(dto));

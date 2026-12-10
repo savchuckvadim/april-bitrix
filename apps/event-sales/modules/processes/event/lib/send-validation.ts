@@ -13,6 +13,8 @@ import {
     selectPresentationReportMissingIds,
 } from '@/modules/features/AfterPresentation/lib/check-presentation.selectors';
 import { PRESENTATION_REPORT_TEXT } from '@/modules/features/AfterPresentation/data/presentation-report.texts';
+// Прямой путь: барель типа клиента тянет UI чипа.
+import { selectClientTypeView } from '@/modules/features/ClientType/lib/client-type-selectors';
 import { COMMENT_MAX_LENGTH, PLAN_NAME_MAX_LENGTH } from './text-limits';
 import { emptyErrors } from '../model/EventSlice';
 import { EV_ERROR_CODE, SetErrorsPayload } from '../types/event-types';
@@ -147,6 +149,10 @@ export const validateSend = (state: RootState): SendValidationResult => {
             PRESENTATION_REPORT_TEXT.missing;
     }
 
+    if (isClientTypeMissing(state, isNoResult)) {
+        result.errors[EV_ERROR_CODE.CLIENT_TYPE] = 'Выберите тип клиента';
+    }
+
     result.isError = Object.values(result.errors).some(Boolean);
 
     let isColorRequiredError = false;
@@ -169,6 +175,19 @@ export const validateSend = (state: RootState): SendValidationResult => {
     }
 
     return { result, isColorRequiredError };
+};
+
+/**
+ * Тип клиента обязателен (настройка портала requireClientType, 10.12.2026)
+ * по тем же правилам, что прогноз: только при живой компании и не при
+ * недозвоне. Поля «Тип Клиента» на портале нет — требовать нечего: выбрать
+ * было бы негде, отправка встала бы намертво.
+ */
+const isClientTypeMissing = (state: RootState, isNoResult: boolean): boolean => {
+    if (!state.app.config.requireClientType || isNoResult) return false;
+    if (!state.app.bitrix.company) return false;
+    const view = selectClientTypeView(state);
+    return view.available && view.options.length > 0 && !view.current;
 };
 
 /** Текст финиша по типу запланированного события. */

@@ -36,6 +36,7 @@ export const PREFLIGHT_ORDER: readonly PreflightItemKind[] = [
     'comment',
     'leadMarks',
     'companyColor',
+    'clientType',
     'blocked',
 ];
 

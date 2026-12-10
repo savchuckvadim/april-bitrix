@@ -32,6 +32,7 @@ export type PreflightItemKind =
     | 'planChecklist'
     | 'presentationReport'
     | 'companyColor'
+    | 'clientType'
     | 'leadMarks'
     /** Исправить в окне нельзя — только объяснить (продажа без компании). */
     | 'blocked';
@@ -107,6 +108,12 @@ export const PREFLIGHT_ITEMS: Record<PreflightItemKind, PreflightItem> = {
         section: 'beforeSend',
         hint: 'Продажа и отказ закрывают судьбу заявок: отметьте статус каждой (у «не ЦА» — ещё и тип).',
     },
+    clientType: {
+        kind: 'clientType',
+        label: 'Тип клиента',
+        section: 'beforeSend',
+        hint: 'Портал требует тип клиента в отчёте по компании: он запишется в компанию и сделку и попадёт в отчётность.',
+    },
     companyColor: {
         kind: 'companyColor',
         label: 'Прогноз по компании',
@@ -126,6 +133,7 @@ const ERROR_TO_ITEM: Partial<Record<EV_ERROR_CODE, PreflightItem>> = {
     [EV_ERROR_CODE.PLAN_CHECKLIST]: PREFLIGHT_ITEMS.planChecklist,
     [EV_ERROR_CODE.PRESENTATION_REPORT]: PREFLIGHT_ITEMS.presentationReport,
     [EV_ERROR_CODE.COMMENT]: PREFLIGHT_ITEMS.comment,
+    [EV_ERROR_CODE.CLIENT_TYPE]: PREFLIGHT_ITEMS.clientType,
 };
 
 export interface PreflightResult {

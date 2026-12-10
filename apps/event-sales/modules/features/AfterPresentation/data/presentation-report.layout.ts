@@ -17,6 +17,15 @@ export const REPORT_FIELD_ROWS = {
     max: 12,
 } as const;
 
+/**
+ * Место под рамку и подсветку незаполненного поля по краю формы: кольцо
+ * `aria-invalid` у поля (3px) рисуется СНАРУЖИ, и родитель с прокруткой
+ * (середина окна «Осталось заполнить» — `overflow-x-hidden overflow-y-auto`)
+ * срезал его у правого и нижнего края (10.12.2026). Отступ ровно на кольцо —
+ * одинаковый в форме и в окне.
+ */
+export const REPORT_RING_ROOM_CLASS = 'p-[3px]';
+
 /** Пункты со своей стартовой высотой (в строках). */
 export const REPORT_FIELD_START_ROWS: Readonly<Record<string, number>> = {
     [CODES.op_xvost_decision_way]: 2,

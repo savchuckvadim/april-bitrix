@@ -1,6 +1,8 @@
 'use client';
 
 import { FC } from 'react';
+import { cn } from '@workspace/ui/lib/utils';
+import { REPORT_RING_ROOM_CLASS } from '../data/presentation-report.layout';
 import { usePresentationReport } from '../lib/hooks/use-presentation-report';
 import {
     PresentationReportLayout,
@@ -51,7 +53,12 @@ export const PresentationReport: FC<PresentationReportProps> = ({
         return (
             // Окно «Осталось заполнить»: вопросы в две колонки, когда
             // раздел достаточно широкий (раздел — `@container`).
-            <div className="grid gap-3 @lg:grid-cols-2">
+            <div
+                className={cn(
+                    'grid gap-3 @lg:grid-cols-2',
+                    REPORT_RING_ROOM_CLASS,
+                )}
+            >
                 {view.items.map(item => (
                     <PresentationReportItem
                         key={item.id}
@@ -64,7 +71,7 @@ export const PresentationReport: FC<PresentationReportProps> = ({
     }
 
     return (
-        <div className="space-y-3">
+        <div className={cn('space-y-3', REPORT_RING_ROOM_CLASS)}>
             <PresentationReportLayout view={view} more={more} />
             <PresentationReportStatus
                 hasMissing={view.missingIds.length > 0}

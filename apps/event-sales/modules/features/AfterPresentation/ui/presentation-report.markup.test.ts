@@ -193,6 +193,14 @@ describe('форма в окне предпроверки', () => {
         }
     });
 
+    it('у края окна есть место под красную рамку поля — прокрутка её не срезает', () => {
+        const html = renderPreflight(['op_xvost_decision_way']);
+
+        expect(html).toMatch(
+            /^<div class="grid gap-3 @lg:grid-cols-2 p-\[3px\]"/,
+        );
+    });
+
     it('в окне нет строки «Конкуренты»', () => {
         const html = renderPreflight(['op_5k_competitor']);
 

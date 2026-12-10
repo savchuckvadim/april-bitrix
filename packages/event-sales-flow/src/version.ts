@@ -233,4 +233,64 @@ export const FLOW_PARTIAL_SYNCS: readonly FlowPartialSync[] = [
             },
         ],
     },
+    {
+        commit: 'e9b5c0cfbf97c044457fbdc308590f35fe7f33a9',
+        scope:
+            'Запись таймлайна отчёта (решение владельца 10.12.2026): комментарий ' +
+            'сверху, следующий шаг, остальное, связи внизу, без даты отправки. ' +
+            'Сервис таймлайна перенесён в пакет вместо устаревшей gsirk-only ' +
+            'EventReportEntityHistoryService (у бэка её уже нет)',
+        files: [
+            { path: 'src/services/timeline/event-report-timeline.formatter.ts', part: null },
+            { path: 'src/services/timeline/event-report-timeline.links.ts', part: null },
+            {
+                path: 'src/services/timeline/event-report-timeline.service.ts',
+                part:
+                    'целиком, кроме строки «Назначено сотруднику» (в пакетной ' +
+                    'пометке режима руководителя нет employee) и пометки ТМЦ ' +
+                    'departmentMarker (ТМЦ-поток в пакет не перенесён)',
+            },
+            { path: 'src/shared/batch/timeline-text.ts', part: null },
+            { path: 'src/shared/bitrix/crm-entity-name.util.ts', part: null },
+            { path: 'src/__tests__/event-report-timeline.formatter.spec.ts', part: null },
+            {
+                path: 'src/__tests__/event-report-timeline.service.spec.ts',
+                part:
+                    'целиком; jest.fn → vi.fn; без проверки «#» → %23: пакетный ' +
+                    'toBatchSafeText «#» не экранирует (дрейф batch-text, отдельный синк)',
+            },
+            {
+                path: 'src/types/event-report.event-codes.ts',
+                part: 'фразы EVENT_REPORT_EVENT_FAIL_PHRASE / MOVED_PHRASE и eventFailPhrase / eventMovedPhrase',
+            },
+            {
+                path: 'src/shared/lib/date/bitrix-datetime.ts',
+                part: 'только метод toRuHumanFullDateTime',
+            },
+            {
+                path: 'src/services/acting-manager/acting-manager.mark.ts',
+                part: 'только LABEL_EMPLOYEE и actingManagerEmployeeLabel',
+            },
+            {
+                path: 'src/use-cases/execute-event-report.use-case.ts',
+                part: 'только EventReportTimelineService.queue(ctx, deals) вместо истории gsirk',
+            },
+            {
+                path: 'src/__tests__/event-report-use-case-batch-seam.spec.ts',
+                part: 'только мок EventReportTimelineService вместо истории',
+            },
+        ],
+    },
+    {
+        commit: '0fc74250bd94de6e3568fd3e8ef88bf03f32d96e',
+        scope: 'Таймлайн: автоназвание «от <дата>» отсеивается по шаблону, без happenedAt',
+        files: [
+            { path: 'src/services/timeline/event-report-timeline.formatter.ts', part: null },
+            {
+                path: 'src/services/timeline/event-report-timeline.service.ts',
+                part: 'только снятое поле happenedAt (прочие адаптации — прошлый синк)',
+            },
+            { path: 'src/__tests__/event-report-timeline.formatter.spec.ts', part: null },
+        ],
+    },
 ];

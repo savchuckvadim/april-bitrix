@@ -100,7 +100,7 @@ export * from './services/lead/event-report-lead-relation.service';
 export * from './services/lead/event-report-lead-request-sync.service';
 export * from './services/post-fail/event-report-post-fail.service';
 export * from './services/return-to-tmc/event-report-return-to-tmc.service';
-export * from './services/history/event-report-entity-history.service';
+export * from './services/timeline/event-report-timeline.service';
 
 // --- Чистое ядро: side-flow джобы (ЗПР / Презентации) ---
 // Явный список: модульный экземпляр `logger` (внутренняя проводка зеркала)

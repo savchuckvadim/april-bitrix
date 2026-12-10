@@ -39,7 +39,8 @@ import { EventReportPostFailService } from '../services/post-fail/event-report-p
 import { EventReportLeadRelationService } from '../services/lead/event-report-lead-relation.service';
 import { EventReportLeadRequestSyncService } from '../services/lead/event-report-lead-request-sync.service';
 import { EventReportReturnToTmcService } from '../services/return-to-tmc/event-report-return-to-tmc.service';
-import { EventReportEntityHistoryService } from '../services/history/event-report-entity-history.service';
+import { EventReportTimelineService } from '../services/timeline/event-report-timeline.service';
+import { pickNonCriticalFailures } from './non-critical-commands';
 import {
     ColdHookBatchGroupBuffer,
     IBatchCommandFailure,
@@ -154,6 +155,12 @@ export interface EventReportFlowResult {
      * обязательной части только `errors` МИНУС `deferredErrors`.
      */
     deferredErrors: IBatchCommandFailure[];
+    /**
+     * Подмножество `errors` — сбои НЕКРИТИЧНЫХ команд (запись в таймлайн,
+     * см. `non-critical-commands.ts`): отчёт записан, досылать нечего.
+     * Вызывающий провалом их не считает — только предупреждение в журнал.
+     */
+    nonCriticalErrors: IBatchCommandFailure[];
     /** Шаги, не исполненные напрямую, — на досылку серверу. */
     deferred: DeferredFlowStep[];
     /**
@@ -382,7 +389,7 @@ export async function executeEventReportFlow(
     const postFail = new EventReportPostFailService(bitrix, portal);
     const leadRelation = new EventReportLeadRelationService(bitrix, portal);
     const returnToTmc = new EventReportReturnToTmcService(bitrix, portal);
-    const history = new EventReportEntityHistoryService(bitrix);
+    const timeline = new EventReportTimelineService(bitrix);
 
     // KPI использует тот же ColdHookBatchGroupBuffer (контракт KpiListFlowService).
     // По факту мы тут одна группа = весь endpoint; вся работа упадёт в один HTTP.
@@ -442,7 +449,7 @@ export async function executeEventReportFlow(
     if (ctx.strategy !== EEventReportFlowStrategy.LEAD_ONLY) {
         returnToTmc.queue(ctx);
     }
-    history.queue(ctx);
+    timeline.queue(ctx, deals);
 
     // Коммитим KPI группу + flush'им буфер.
     //
@@ -514,6 +521,14 @@ export async function executeEventReportFlow(
     // команд конверсии не получают — их судит вызывающий по `errors` минус
     // `deferredErrors`. Шаг не дублируется, если его kind уже лежит в
     // досылке (право не выдано — шаг добавлен гейтом).
+    // Некритичные команды (лента карточки) — мимо раскроя: досылать их
+    // нечем, а провалом отчёта их сбой не считается.
+    const nonCriticalErrors = pickNonCriticalFailures(errors);
+    if (nonCriticalErrors.length > 0) {
+        logger.warn(
+            `event-report: некритичные команды не применились (отчёт записан): ${nonCriticalErrors.map(f => f.cmd).join(', ')}`,
+        );
+    }
     const deferredErrors: IBatchCommandFailure[] = [];
     for (const failure of errors) {
         if (!isConvertibleFailure(failure)) {
@@ -574,6 +589,7 @@ export async function executeEventReportFlow(
         batchResults,
         errors,
         deferredErrors,
+        nonCriticalErrors,
         deferred,
         addedTaskId,
     };

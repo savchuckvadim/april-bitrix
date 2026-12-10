@@ -22,6 +22,7 @@ export interface ActingManagerMark {
 
 const LABEL_CONFIRMED = 'Отчитался руководитель';
 const LABEL_UNCONFIRMED = 'Отчёт отправил';
+const LABEL_EMPLOYEE = 'Назначено сотруднику';
 
 /** Подпись строки пометки — зависит от того, подтверждена ли роль. */
 export const actingManagerLabel = (mark: ActingManagerMark): string =>
@@ -34,6 +35,9 @@ export const actingManagerName = (mark: ActingManagerMark): string =>
 /** «Отчитался руководитель: Иванов Иван» — одной строкой, без разметки. */
 export const actingManagerNote = (mark: ActingManagerMark): string =>
     `${actingManagerLabel(mark)}: ${actingManagerName(mark)}`;
+
+/** Подпись строки о сотруднике — одна на историю, таймлайн и задачу. */
+export const actingManagerEmployeeLabel = (): string => LABEL_EMPLOYEE;
 
 /** Ссылка на профиль сотрудника на портале. */
 export const userProfileUrl = (domain: string, userId: number): string =>

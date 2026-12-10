@@ -634,6 +634,36 @@ describe('executeEventReportFlow — тонкий раскрой ACCESS_DENIED (
         expect(result.errors.map(f => f.cmd)).toEqual(['set_pres_deal']);
     });
 
+    it('сбой записи в таймлайн — некритичный: в nonCriticalErrors, без досылки', async () => {
+        const { result } = await run(FULL_DIRECT_SETTINGS, [
+            [initChunk()],
+            [
+                chunk(
+                    { [ADD_TASK_CMD]: { task: { id: PLAN_TASK_ID } } },
+                    {
+                        add_timeline_0_company_431: {
+                            error: 'NO_RESPONSE',
+                            error_description: 'команда без ответа батча',
+                        },
+                        update_entity_company_431: {
+                            error: 'ACCESS_DENIED',
+                            error_description: 'нет прав на компанию',
+                        },
+                    },
+                ),
+            ],
+        ]);
+
+        expect(result.nonCriticalErrors.map(f => f.cmd)).toEqual([
+            'add_timeline_0_company_431',
+        ]);
+        expect(result.deferredErrors).toEqual([]);
+        // Обязательная команда некритичной не становится.
+        expect(result.nonCriticalErrors.map(f => f.cmd)).not.toContain(
+            'update_entity_company_431',
+        );
+    });
+
     it('карта соответствия: обязательные команды не имеют deferred-представления', () => {
         // Опциональные группы.
         expect(

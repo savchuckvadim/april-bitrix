@@ -22,7 +22,7 @@ const EventListTabs = dynamic(
  */
 const EventListPage: FC = () => {
     return (
-        <div className="h-full bg-background">
+        <div className="es-page-surface h-full bg-background">
             <EventListTabs />
         </div>
     );

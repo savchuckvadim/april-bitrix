@@ -203,3 +203,12 @@
         display: none;
     }
 }
+
+/*
+ * Страницы «Звонков» (EventListPage, EventItemPage) красят себя в фон темы
+ * сплошняком — при показанном фоне-призраке они прозрачны: фон каркаса тот же
+ * (bg-background у HostFrame), а картинка лежит между ними.
+ */
+.es-theme-backdrop ~ * .es-page-surface {
+    background-color: transparent;
+}

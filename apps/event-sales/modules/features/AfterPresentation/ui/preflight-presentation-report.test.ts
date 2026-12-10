@@ -44,12 +44,12 @@ describe('отчёт о презентации в окне «Осталось з
         missing.current = ['op_xvost_desire'];
         const html = render();
 
-        expect(html).toContain('ЖЕЛАНИЕ РАБОТАТЬ С ГАРАНТОМ');
+        expect(html).toContain('Желание работать с Гарантом *');
         for (const filled of [
-            'КОМПЛЕКТ И ЦЕНА',
-            'РЕАКЦИЯ НА ЦЕНУ',
-            'КТО И КАК ПРИНИМАЕТ РЕШЕНИЕ',
-            'О ЧЁМ ДОГОВОРИЛИСЬ',
+            'Комплект и цена *',
+            'Реакция на цену *',
+            'Кто и как принимает решение *',
+            'О чём договорились *',
         ]) {
             expect(html).not.toContain(filled);
         }
@@ -59,10 +59,10 @@ describe('отчёт о презентации в окне «Осталось з
         missing.current = ['op_xvost_decision_way', 'op_xvost_offered'];
         const html = render();
 
-        const offered = html.indexOf('КОМПЛЕКТ И ЦЕНА');
-        const way = html.indexOf('О ЧЁМ ДОГОВОРИЛИСЬ');
+        const offered = html.indexOf('Комплект и цена *');
+        const way = html.indexOf('О чём договорились *');
         expect(offered).toBeGreaterThanOrEqual(0);
         expect(way).toBeGreaterThan(offered);
-        expect(html).not.toContain('ЖЕЛАНИЕ РАБОТАТЬ С ГАРАНТОМ');
+        expect(html).not.toContain('Желание работать с Гарантом *');
     });
 });

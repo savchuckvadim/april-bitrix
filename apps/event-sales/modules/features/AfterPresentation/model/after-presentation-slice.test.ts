@@ -152,7 +152,10 @@ describe('afterPresentation: «Желание»', () => {
     it('выбор и причина собираются в одно значение поля', () => {
         let state = run(
             undefined,
-            afterPresentationActions.setDesireChoice({ id: ID, choice: 'want' }),
+            afterPresentationActions.setDesireChoice({
+                id: ID,
+                choice: 'want',
+            }),
         );
         expect(state.checkPresentation.answers[ID]).toBe('Хочу');
 
@@ -175,7 +178,10 @@ describe('afterPresentation: «Желание»', () => {
     it('смена выбора сохраняет набранную причину', () => {
         let state = run(
             undefined,
-            afterPresentationActions.setDesireReason({ id: ID, reason: 'цены' }),
+            afterPresentationActions.setDesireReason({
+                id: ID,
+                reason: 'цены',
+            }),
         );
         state = run(
             state,
@@ -202,7 +208,10 @@ describe('afterPresentation: «Желание»', () => {
         );
         state = run(
             state,
-            afterPresentationActions.setDesireChoice({ id: ID, choice: 'want' }),
+            afterPresentationActions.setDesireChoice({
+                id: ID,
+                choice: 'want',
+            }),
         );
 
         expect(state.checkPresentation.answers[ID]).toBe(
@@ -239,7 +248,10 @@ describe('afterPresentation: «Желание»', () => {
         );
         state = run(
             state,
-            afterPresentationActions.setDesireChoice({ id: ID, choice: 'want' }),
+            afterPresentationActions.setDesireChoice({
+                id: ID,
+                choice: 'want',
+            }),
         );
 
         expect(state.isConfirmed).toBe(false);
@@ -263,7 +275,10 @@ describe('afterPresentation: сброс перед новым событием',
             state,
             afterPresentationActions.setShowMissing({ status: true }),
         );
-        state = run(state, afterPresentationActions.setSaving({ status: true }));
+        state = run(
+            state,
+            afterPresentationActions.setSaving({ status: true }),
+        );
 
         state = run(state, afterPresentationActions.resetForNewEvent());
 
@@ -294,7 +309,10 @@ describe('afterPresentation: ответы привязаны к событию',
             }),
         );
         state = run(state, afterPresentationActions.commitAnswers());
-        state = run(state, afterPresentationActions.setConfirmed({ status: true }));
+        state = run(
+            state,
+            afterPresentationActions.setConfirmed({ status: true }),
+        );
         return run(
             state,
             afterPresentationActions.setWriteRefused({ status: true }),
@@ -330,7 +348,10 @@ describe('afterPresentation: ответы привязаны к событию',
 describe('afterPresentation: два «новых» события подряд у одного клиента', () => {
     it('после отправки первого форма второго — чистая, хоть ключ и тот же', () => {
         const KEY = 'new:5::';
-        let state = run(undefined, afterPresentationActions.bindToEvent({ key: KEY }));
+        let state = run(
+            undefined,
+            afterPresentationActions.bindToEvent({ key: KEY }),
+        );
         state = run(
             state,
             afterPresentationActions.setAnswer({
@@ -351,5 +372,32 @@ describe('afterPresentation: два «новых» события подряд �
         state = run(state, afterPresentationActions.bindToEvent({ key: KEY }));
 
         expect(state.checkPresentation.answers).toEqual({});
+    });
+});
+
+describe('afterPresentation.commitAnswers с дописками отправки', () => {
+    it('дописки — только в снимок, в форме остаётся набранное', () => {
+        let state = run(
+            undefined,
+            afterPresentationActions.setAnswer({
+                id: 'op_5k_competitor',
+                value: '15 000',
+            }),
+        );
+        state = run(
+            state,
+            afterPresentationActions.commitAnswers({
+                overrides: {
+                    op_5k_competitor: 'Кодекс · платят: 15 000',
+                    op_pres_interlocutor_post: 'Главбух',
+                },
+            }),
+        );
+
+        expect(state.checkPresentation.answers.op_5k_competitor).toBe('15 000');
+        expect(state.checkPresentation.committed).toEqual({
+            op_5k_competitor: 'Кодекс · платят: 15 000',
+            op_pres_interlocutor_post: 'Главбух',
+        });
     });
 });

@@ -1,31 +1,73 @@
 'use client';
 
 import { FC } from 'react';
+import type { ChecklistChoiceView } from '@workspace/theme';
+import { Spinner } from '@workspace/april-ui';
 import {
-    ConcurentsBlock,
+    PurchaseDateInput,
     type PurchaseSignalsView,
 } from '@/modules/features/PurchaseSignals';
+import { ChoiceChips } from '@/modules/shared/ui/ChoiceChips';
+import { ChoiceSelect } from '@/modules/shared/ui/ChoiceSelect';
 import { PRESENTATION_REPORT_TEXT } from '../../data/presentation-report.texts';
+import { ReportFieldRow } from './ReportFieldRow';
 
 /**
- * «Конкуренты» под полем пункта «С какой системой работает»: выбор
- * конкурентов и их сроки (оплачено до, договор до) — то же содержимое, что
- * в карточке «Конкуренты» полей клиента, с тем же состоянием.
+ * «Конкуренты» в правом верхнем блоке отчёта — кто держит клиента. Тот же
+ * выбор и то же состояние, что в карточке «Конкуренты» полей клиента
+ * (`usePurchaseSignals`), пишется в CRM сразу. Вид — по черте темы: в
+ * классических схемах чипы, в новых — выпадающий множественный выбор.
  *
- * Необязательно: на заполненность пункта и на отправку не влияет (пункт
- * заполнен текстом в поле). Ни вариантов, ни полей сроков на портале нет —
- * блока нет, пункт выглядит как обычный.
+ * Необязательно; вариантов на портале нет — строки нет.
  */
-export const ReportConcurentsView: FC<{ signals: PurchaseSignalsView }> = ({
+export const ReportConcurentsChoiceView: FC<{
+    signals: PurchaseSignalsView;
+    view: ChecklistChoiceView;
+}> = ({ signals, view }) => {
+    const { options, selected, isSaving, toggle } = signals.concurents;
+    if (!options.length) return null;
+    const control = {
+        ariaLabel: PRESENTATION_REPORT_TEXT.concurentsLabel,
+        options,
+        selected,
+        disabled: isSaving,
+        onToggle: toggle,
+    };
+
+    return (
+        <ReportFieldRow label={PRESENTATION_REPORT_TEXT.concurentsLabel}>
+            <div className="flex min-h-9 min-w-0 flex-wrap items-center gap-2">
+                {view === 'select' ? (
+                    <ChoiceSelect
+                        {...control}
+                        placeholder={
+                            PRESENTATION_REPORT_TEXT.concurentsPlaceholder
+                        }
+                    />
+                ) : (
+                    <ChoiceChips {...control} />
+                )}
+                {/* Выбор пишется в карточки клиента — без отклика менеджер
+                    жал бы снова и снова. */}
+                {isSaving && <Spinner size="sm" label="Сохраняем" />}
+            </div>
+        </ReportFieldRow>
+    );
+};
+
+/**
+ * Сроки конкурента — «Оплачено до» и «Договор до» в одну строку, напротив
+ * плановой даты покупки. Полей сроков на портале нет — строки нет.
+ */
+export const ReportConcurentDatesView: FC<{ signals: PurchaseSignalsView }> = ({
     signals,
 }) => {
-    if (!signals.hasConcurents) return null;
+    if (!signals.concurentDates.length) return null;
     return (
-        <div className="space-y-1 pt-0.5">
-            <p className="text-xs font-medium text-muted-foreground">
-                {PRESENTATION_REPORT_TEXT.concurentsCaption}
-            </p>
-            <ConcurentsBlock signals={signals} />
+        <div className="flex min-h-9 min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            {signals.concurentDates.map(date => (
+                <PurchaseDateInput key={date.code} date={date} inline />
+            ))}
         </div>
     );
 };

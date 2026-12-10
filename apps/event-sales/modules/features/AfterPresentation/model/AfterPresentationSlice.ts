@@ -86,10 +86,23 @@ const afterPresentationSlice = createSlice({
                 action.payload.value;
             delete state.checkPresentation.desire[action.payload.id];
         },
-        /** зафиксировать текущие ответы — их запишут в карточку и в payload */
-        commitAnswers: (state: AfterPresentationState) => {
+        /**
+         * Зафиксировать текущие ответы — их запишут в карточку и в payload.
+         *
+         * `overrides` — значения, которые уходят только в снимок, а в форме
+         * остаются как набраны (собранная строка «С какой системой
+         * работает», должность контакта — `selectReportSubmitOverrides`).
+         */
+        commitAnswers: (
+            state: AfterPresentationState,
+            action: PayloadAction<
+                | { overrides?: Record<string, CheckPresentationValue> }
+                | undefined
+            >,
+        ) => {
             state.checkPresentation.committed = {
                 ...state.checkPresentation.answers,
+                ...action.payload?.overrides,
             };
         },
         setConfirmed: (

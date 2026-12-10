@@ -6,20 +6,17 @@ import {
 } from './check-presentation.field-size';
 
 /**
- * Поля отчёта стартуют низкими («чтоб не отпугивало»): две строки, у пункта
- * с несколькими вопросами — по числу вопросов в плейсхолдере, не выше трёх.
+ * Компактная форма (10.12.2026): поле начинается с одной строки и растёт по
+ * содержимому, «О чём договорились» — минимум две строки.
  */
 describe('стартовая высота поля пункта', () => {
     it.each([
-        [0, 2],
-        [1, 2],
-        [2, 2],
-        [3, 3],
-        [5, 3],
-    ])('вопросов %i → строк %i', (count, rows) => {
-        const questions = Array.from({ length: count }, (_, i) => `в${i}`);
-
-        expect(reportFieldStartRows(questions)).toBe(rows);
+        ['op_xvost_offered', 1],
+        ['op_5k_competitor', 1],
+        ['op_pres_company_plan', 1],
+        ['op_xvost_decision_way', 2],
+    ])('%s → строк %i', (code, rows) => {
+        expect(reportFieldStartRows(code)).toBe(rows);
     });
 
     it('пределы — в строках поля: низ по старту, потолок общий', () => {

@@ -5,11 +5,29 @@ import {
     CheckPresentationValue,
 } from '../type/check-presentation-type';
 import { PRESENTATION_REPORT_TEXT } from '../data/presentation-report.texts';
+import { REPORT_FIELD_COPY } from '../data/presentation-report.labels';
 import { isAnswerFilled } from './check-presentation.validation';
 
-/** Подпись пункта в форме: обязательный помечен звёздочкой. */
-export const itemLabel = (item: CheckPresentationItem): string =>
-    item.required ? `${item.title} *` : item.title;
+/**
+ * Подпись пункта в форме: короткая (`REPORT_FIELD_COPY`), без неё —
+ * заголовок набора бэка; обязательный помечен звёздочкой.
+ */
+export const itemLabel = (item: CheckPresentationItem): string => {
+    const label = REPORT_FIELD_COPY[item.code]?.label ?? item.title;
+    return item.required ? `${label} *` : label;
+};
+
+/** Плейсхолдер поля в одну строку; полное описание — в подсказке. */
+export const itemPlaceholder = (item: CheckPresentationItem): string =>
+    REPORT_FIELD_COPY[item.code]?.placeholder ??
+    item.questions?.[0] ??
+    item.placeholder;
+
+/** Строки подсказки «?» у подписи: вопросы пункта и пояснение формы. */
+export const itemHintLines = (item: CheckPresentationItem): string[] => [
+    ...(item.questions ?? []),
+    ...(REPORT_FIELD_COPY[item.code]?.extraHint ?? []),
+];
 
 /**
  * Человекочитаемое значение ответа. Дата — через общий нормализатор:

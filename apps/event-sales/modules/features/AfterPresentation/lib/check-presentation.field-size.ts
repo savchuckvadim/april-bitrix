@@ -1,15 +1,14 @@
-import { REPORT_FIELD_ROWS } from '../data/presentation-report.layout';
+import {
+    REPORT_FIELD_ROWS,
+    REPORT_FIELD_START_ROWS,
+} from '../data/presentation-report.layout';
 
 /**
- * Стартовая высота поля пункта в строках: две, а у пункта с несколькими
- * вопросами — по числу вопросов в плейсхолдере, но не выше потолка
- * плейсхолдера (`REPORT_FIELD_ROWS`).
+ * Стартовая высота поля пункта в строках: одна, у пунктов из
+ * `REPORT_FIELD_START_ROWS` — своя («О чём договорились» — две).
  */
-export const reportFieldStartRows = (questions: readonly string[]): number =>
-    Math.min(
-        Math.max(questions.length, REPORT_FIELD_ROWS.min),
-        REPORT_FIELD_ROWS.placeholderMax,
-    );
+export const reportFieldStartRows = (code: string): number =>
+    REPORT_FIELD_START_ROWS[code] ?? REPORT_FIELD_ROWS.min;
 
 /**
  * Рамка поля по вертикали: внутренние отступы Textarea (`py-2` — 0.5rem

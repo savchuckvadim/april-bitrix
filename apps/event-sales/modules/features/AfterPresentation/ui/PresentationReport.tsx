@@ -2,9 +2,14 @@
 
 import { FC } from 'react';
 import { usePresentationReport } from '../lib/hooks/use-presentation-report';
-import { PresentationReportColumns } from './components/PresentationReportColumns';
+import {
+    PresentationReportLayout,
+    type ReportMoreSlot,
+} from './components/PresentationReportLayout';
 import { PresentationReportItem } from './components/PresentationReportItem';
 import { PresentationReportStatus } from './components/PresentationReportStatus';
+
+export type { ReportMoreSlot };
 
 interface PresentationReportProps {
     /**
@@ -13,27 +18,32 @@ interface PresentationReportProps {
      * контролами (снимок — `PreflightPresentationReport`).
      */
     onlyIds?: readonly string[];
+    /**
+     * Поля вне отчёта, которые встают под «Ещё» рядом с его необязательными
+     * пунктами (комментарий события — `CommentSection`).
+     */
+    more?: ReportMoreSlot;
 }
 
 /**
  * Отчёт о презентации (02.12.2026) — НЕ модальное окно: стоит на месте
  * комментария отчёта о событии, когда отмечено «презентация проведена»;
- * комментарий остаётся под ним и становится необязательным.
+ * комментарий остаётся под ним необязательным, под «Ещё».
  *
- * Восемь пунктов клиента в порядке набора бэка и плановая дата покупки,
- * у каждого текстового пункта — одно поле. На странице пункты встают в две
- * независимые колонки на широкой колонке отчёта и в одну на узкой
- * (`PresentationReportColumns`), под пунктом «С какой системой работает» —
- * необязательный блок «Конкуренты».
+ * На странице — компактная раскладка (10.12.2026,
+ * `PresentationReportLayout`): два зеркальных блока сверху, обязательные
+ * пункты ниже, необязательные под «Ещё». Подписи слева от полей, поля в
+ * одну строку и растут по тексту.
  *
- * В окне предпроверки — одной колонкой, без «Конкурентов» и без строки
- * состояния записи: колонка окна узкая, и там только пустые пункты.
+ * В окне предпроверки — только переданные пункты, в две колонки на
+ * широком разделе, без «Конкурентов» и строки состояния записи.
  *
  * Сохранять отдельно не нужно: ответы фиксирует и пишет в карточку клиента
  * сама отправка отчёта (submitCheckPresentation).
  */
 export const PresentationReport: FC<PresentationReportProps> = ({
     onlyIds,
+    more,
 }) => {
     const view = usePresentationReport(onlyIds);
 
@@ -55,7 +65,7 @@ export const PresentationReport: FC<PresentationReportProps> = ({
 
     return (
         <div className="space-y-3">
-            <PresentationReportColumns view={view} />
+            <PresentationReportLayout view={view} more={more} />
             <PresentationReportStatus
                 hasMissing={view.missingIds.length > 0}
                 isSaving={view.isSaving}

@@ -2,11 +2,13 @@ import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
 import { checkPresentationData } from '../data/check-presentation';
 import { PRESENTATION_REPORT_PERSIST_TEXT } from '../data/presentation-report.texts';
 import { presentationReportEventKey } from '../lib/check-presentation.event-key';
+import { selectReportSubmitOverrides } from '../lib/check-presentation.submit';
 import { afterPresentationActions } from './AfterPresentationSlice';
 import {
     persistCheckPresentation,
     type CheckPresentationPersistResult,
 } from './CheckPresentationPersistThunk';
+import { writeInterlocutorPostToContact } from './InterlocutorPostThunk';
 
 /**
  * Загрузка формы отчёта о презентации: встроенный состав (восемь пунктов
@@ -93,8 +95,14 @@ export const submitCheckPresentation =
             getState().afterPresentation.eventKey === sessionKey;
 
         dispatch(afterPresentationActions.setSaving({ status: true }));
-        // Коммит до записи: персист пишет именно committed-снимок.
-        dispatch(afterPresentationActions.commitAnswers());
+        // Коммит до записи: персист пишет именно committed-снимок. Собранная
+        // строка «С какой системой работает» и должность контакта — только
+        // в снимке, форма остаётся как набрана.
+        dispatch(
+            afterPresentationActions.commitAnswers({
+                overrides: selectReportSubmitOverrides(getState()),
+            }),
+        );
 
         try {
             const result = await dispatch(persistCheckPresentation());
@@ -128,6 +136,8 @@ export const submitCheckPresentation =
                 );
             }
             dispatch(afterPresentationActions.setConfirmed({ status: true }));
+            // Должность — в контакт с пустой должностью; отправку не ждёт.
+            void dispatch(writeInterlocutorPostToContact());
             return true;
         } finally {
             // Чужая сессия начиналась с чистыми флагами и могла уже сама

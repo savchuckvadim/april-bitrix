@@ -2,12 +2,15 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { PurchaseSignalsView } from '@/modules/features/PurchaseSignals';
-import { ReportConcurentsView } from './components/ReportConcurentsView';
+import {
+    ReportConcurentDatesView,
+    ReportConcurentsChoiceView,
+} from './components/ReportConcurentsView';
 
 /**
- * «Конкуренты» под пунктом «С какой системой работает»: то же содержимое,
- * что в карточке полей клиента, — когда на портале есть варианты или поля
- * сроков; нет ни того, ни другого — блока нет.
+ * «Конкуренты» в правом верхнем блоке отчёта: выбор (чипы или выпадающий
+ * список по черте темы) и сроки конкурента одной строкой; нет полей на
+ * портале — нет и строки.
  */
 const signals = (over: {
     options?: { code: string; name: string }[];
@@ -47,31 +50,55 @@ const signals = (over: {
     };
 };
 
-const render = (view: PurchaseSignalsView): string =>
+const renderChoice = (
+    view: PurchaseSignalsView,
+    mode: 'chips' | 'select' = 'chips',
+): string =>
     renderToStaticMarkup(
-        createElement(ReportConcurentsView, { signals: view }),
+        createElement(ReportConcurentsChoiceView, {
+            signals: view,
+            view: mode,
+        }),
     );
 
-describe('«Конкуренты» в отчёте о презентации', () => {
-    it('есть варианты — чипы с отмеченным выбором и подписью «необязательно»', () => {
-        const html = render(
-            signals({
-                options: [
-                    { code: 'c1', name: 'Консультант' },
-                    { code: 'c2', name: 'Кодекс' },
-                ],
-            }),
-        );
+const renderDates = (view: PurchaseSignalsView): string =>
+    renderToStaticMarkup(
+        createElement(ReportConcurentDatesView, { signals: view }),
+    );
 
-        expect(html).toContain('Конкуренты — необязательно');
+const WITH_OPTIONS = signals({
+    options: [
+        { code: 'c1', name: 'Консультант' },
+        { code: 'c2', name: 'Кодекс' },
+    ],
+});
+
+describe('«Конкуренты» в отчёте о презентации', () => {
+    it('классическая схема — чипы с отмеченным выбором и подписью слева', () => {
+        const html = renderChoice(WITH_OPTIONS);
+
+        expect(html).toContain('>Конкуренты<');
         expect(html).toContain('aria-label="Конкуренты"');
         expect(html).toContain('Консультант');
         expect(html).toContain('Кодекс');
         expect(html).toContain('aria-pressed="true"');
+        expect(html).not.toContain('необязательно');
     });
 
-    it('есть только поля сроков — даты без чипов', () => {
-        const html = render(signals({ dates: true }));
+    it('новая схема — выпадающий множественный выбор с выбранными в кнопке', () => {
+        const html = renderChoice(WITH_OPTIONS, 'select');
+
+        expect(html).toContain('role="combobox"');
+        expect(html).toContain('Консультант');
+        expect(html).not.toContain('aria-pressed');
+    });
+
+    it('вариантов нет — строки конкурентов нет', () => {
+        expect(renderChoice(signals({ dates: true }))).toBe('');
+    });
+
+    it('сроки — «Оплачено до» и «Договор до» в одну строку', () => {
+        const html = renderDates(signals({ dates: true }));
 
         expect(html).toContain('Оплачено до');
         expect(html).toContain('Договор до');
@@ -79,7 +106,7 @@ describe('«Конкуренты» в отчёте о презентации', (
         expect(html).not.toContain('aria-label="Конкуренты"');
     });
 
-    it('ни вариантов, ни сроков — блока нет', () => {
-        expect(render(signals({}))).toBe('');
+    it('полей сроков нет — строки сроков нет', () => {
+        expect(renderDates(WITH_OPTIONS)).toBe('');
     });
 });

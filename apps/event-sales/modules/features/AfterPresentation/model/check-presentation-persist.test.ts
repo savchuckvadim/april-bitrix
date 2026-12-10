@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const dealUpdate = vi.fn().mockResolvedValue(true);
 const companyUpdate = vi.fn().mockResolvedValue(true);
 const leadUpdate = vi.fn().mockResolvedValue(true);
+const contactUpdate = vi.fn().mockResolvedValue({ result: true });
 
 vi.mock('@workspace/bitrix', () => ({
     Bitrix: {
@@ -10,6 +11,7 @@ vi.mock('@workspace/bitrix', () => ({
             deal: { update: dealUpdate },
             company: { update: companyUpdate },
             lead: { update: leadUpdate },
+            contact: { update: contactUpdate },
         }),
     },
 }));
@@ -64,6 +66,8 @@ const makeState = (over?: {
     companyOnly?: Record<string, unknown>;
     /** Строка сделки встройки (по умолчанию — без ответов анкеты). */
     deal?: Record<string, unknown>;
+    /** Контакт «С кем говорили». */
+    contact?: Record<string, unknown>;
 }): RootState =>
     ({
         app: {
@@ -121,6 +125,12 @@ const makeState = (over?: {
                 committed: over?.committed ?? ANSWERS,
             },
         },
+        // Конкуренты и сроки — только из карточки (правок в форме нет).
+        purchaseSignals: { valueByCode: {}, concurentCodes: null },
+        contact: {
+            current: { report: over?.contact ?? null },
+            contacts: over?.contact ? [over.contact] : [],
+        },
         // Лида задачи нет: лид — только встройки.
         eventLead: { lead: null },
         relatedCrm: { details: null },
@@ -155,6 +165,7 @@ beforeEach(() => {
     dealUpdate.mockClear().mockResolvedValue(true);
     companyUpdate.mockClear().mockResolvedValue(true);
     leadUpdate.mockClear().mockResolvedValue(true);
+    contactUpdate.mockClear().mockResolvedValue({ result: true });
 });
 
 describe('фрейм-запись отчёта о презентации', () => {
@@ -262,9 +273,7 @@ describe('фрейм-запись из карточки компании', () =>
     });
 
     it('сводок на компании нет — фрейм их не пишет: соберёт сервер', async () => {
-        const { dispatch } = makeStore(
-            makeState({ companyOnly: { ID: '5' } }),
-        );
+        const { dispatch } = makeStore(makeState({ companyOnly: { ID: '5' } }));
 
         const result = await dispatch(persistCheckPresentation());
 
@@ -333,6 +342,47 @@ describe('submitCheckPresentation — шаг отправки отчёта', () 
             'afterPresentation/setSaving',
         ]);
         expect(actions[2]?.payload).toEqual({ message: null });
+        // В снимок — собранная строка «С какой системой работает» (полей
+        // конкурентов в слепке нет — только ввод «Сколько платят»).
+        expect(actions[1]?.payload).toEqual({
+            overrides: { op_5k_competitor: 'платят: Консультант' },
+        });
+    });
+
+    it('должность из отчёта — в контакт с пустой должностью, отправку не держит', async () => {
+        const { dispatch } = makeStore(
+            makeState({ contact: { ID: '5', NAME: 'Иван', POST: '' } }),
+        );
+
+        const saved = await dispatch(submitCheckPresentation());
+        await vi.waitFor(() => expect(contactUpdate).toHaveBeenCalled());
+
+        expect(saved).toBe(true);
+        expect(contactUpdate).toHaveBeenCalledWith(5, {
+            POST: 'Главный бухгалтер',
+        });
+    });
+
+    it('у контакта должность есть — не перетираем', async () => {
+        const { dispatch } = makeStore(
+            makeState({ contact: { ID: '5', NAME: 'Иван', POST: 'Директор' } }),
+        );
+
+        await dispatch(submitCheckPresentation());
+
+        expect(contactUpdate).not.toHaveBeenCalled();
+    });
+
+    it('сбой записи в контакт отправку не ломает', async () => {
+        contactUpdate.mockRejectedValue(new Error('403'));
+        const { dispatch } = makeStore(
+            makeState({ contact: { ID: '5', NAME: 'Иван', POST: '' } }),
+        );
+
+        const saved = await dispatch(submitCheckPresentation());
+        await vi.waitFor(() => expect(contactUpdate).toHaveBeenCalled());
+
+        expect(saved).toBe(true);
     });
 
     it('портал отказал всем целям — в первый раз отчёт ждёт, под формой — что делать', async () => {

@@ -1,20 +1,17 @@
 'use client';
 
 import { FC } from 'react';
-import { MicroField, MicroSegmented } from '@workspace/april-ui';
-import { Label } from '@workspace/ui/components/label';
-import { Textarea } from '@workspace/ui/components/textarea';
+import { MicroSegmented } from '@workspace/april-ui';
 import { cn } from '@workspace/ui/lib/utils';
-import { PRESENTATION_REPORT_TEXT } from '../../data/presentation-report.texts';
-import { REPORT_FIELD_ROWS } from '../../data/presentation-report.layout';
 import {
     DESIRE_OPTIONS,
     desireReasonLabel,
     type DesireDraft,
 } from '../../lib/check-presentation.desire';
-import { reportFieldHeightStyle } from '../../lib/check-presentation.field-size';
-import { itemLabel } from '../../lib/check-presentation.format';
+import { itemHintLines, itemLabel } from '../../lib/check-presentation.format';
 import type { CheckPresentationItem } from '../../type/check-presentation-type';
+import { ReportFieldRow } from './ReportFieldRow';
+import { ReportTextArea } from './ReportTextArea';
 
 interface DesireFieldProps {
     item: CheckPresentationItem;
@@ -29,15 +26,14 @@ interface DesireFieldProps {
 
 /**
  * Пункт «Желание работать с Гарантом»: переключатель «Хочу / Не хочу /
- * Не выяснил» и причина — «что понравилось», «чего не хватило» или «почему
- * не выяснили», по выбору. «Не выяснил» — ответ: пункт им заполнен.
- *
- * Подпись у каждого поля одна: заголовок пункта — подпись группы (не
- * `<label>`), у переключателя — своя aria-подпись, у поля причины — своя
- * подпись по выбору.
+ * Не выяснил» и причина — однострочным полем в той же строке («что
+ * понравилось», «чего не хватило» или «почему не выяснили» — плейсхолдером
+ * и подписью поля). «Не выяснил» — ответ: пункт им заполнен.
  *
  * Пока выбор не сделан, ни один сегмент не подсвечен: пункт обязателен, и
  * выбор «по умолчанию» выглядел бы ответом, которого менеджер не давал.
+ * Незаполненный пункт подсвечен красной подписью и рамкой переключателя —
+ * отдельной строки-подсказки «Выберите…» нет (10.12.2026).
  * Старый текст без выбора стоит в поле причины как есть.
  */
 export const DesireField: FC<DesireFieldProps> = ({
@@ -47,47 +43,39 @@ export const DesireField: FC<DesireFieldProps> = ({
     isMissing,
     onChoice,
     onReason,
-}) => (
-    <div role="group" aria-label={item.title} className="space-y-1.5">
-        <p
-            className={cn(
-                'text-sm font-medium',
-                isMissing ? 'text-destructive' : 'text-foreground',
-            )}
+}) => {
+    const reasonLabel = desireReasonLabel(draft.choice);
+    return (
+        <ReportFieldRow
+            label={itemLabel(item)}
+            hint={itemHintLines(item)}
+            isMissing={isMissing}
         >
-            {itemLabel(item)}
-        </p>
-        <MicroField
-            label={
-                draft.choice ? undefined : PRESENTATION_REPORT_TEXT.desireChoiceHint
-            }
-            required
-            invalid={isMissing}
-        >
-            <MicroSegmented
-                ariaLabel={item.title}
-                value={draft.choice ?? undefined}
-                options={DESIRE_OPTIONS}
-                onChange={onChoice}
-            />
-        </MicroField>
-        <div>
-            <Label
-                htmlFor={fieldId}
-                className="mb-1 block text-sm font-medium text-foreground"
+            <div
+                role="group"
+                aria-label={item.title}
+                className="flex flex-wrap items-center gap-2"
             >
-                {desireReasonLabel(draft.choice)}
-            </Label>
-            {/* Высота — как у остальных полей отчёта: стартует низким и
-                растёт по мере ввода (REPORT_FIELD_ROWS). */}
-            <Textarea
-                id={fieldId}
-                rows={REPORT_FIELD_ROWS.min}
-                style={reportFieldHeightStyle(REPORT_FIELD_ROWS.min)}
-                className="resize-y"
-                value={draft.reason}
-                onChange={e => onReason(e.target.value)}
-            />
-        </div>
-    </div>
-);
+                <MicroSegmented
+                    ariaLabel={item.title}
+                    size="sm"
+                    value={draft.choice ?? undefined}
+                    options={DESIRE_OPTIONS}
+                    onChange={onChoice}
+                    className={cn(
+                        'shrink-0',
+                        isMissing && 'ring-1 ring-destructive',
+                    )}
+                />
+                <ReportTextArea
+                    id={fieldId}
+                    aria-label={reasonLabel}
+                    placeholder={reasonLabel}
+                    className="min-w-40 flex-1"
+                    value={draft.reason}
+                    onChange={e => onReason(e.target.value)}
+                />
+            </div>
+        </ReportFieldRow>
+    );
+};

@@ -2,7 +2,14 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// «Собеседник» берёт контакт из стора — здесь важно только, что поле одно.
+vi.mock('./components/InterlocutorField', async () => {
+    const react = await import('react');
+    return { InterlocutorField: () => react.createElement('textarea') };
+});
+
 import { checkPresentationData } from '../data/check-presentation';
 import { EMPTY_DESIRE } from '../lib/check-presentation.desire';
 import type { PresentationReportView } from '../lib/hooks/use-presentation-report';
@@ -19,8 +26,9 @@ import { PresentationReport } from './PresentationReport';
 
 /**
  * Разметка формы отчёта о презентации (рендер в строку, без DOM): у каждого
- * пункта одно поле, без разбивки на подвопросы; поля стартуют низкими;
- * окно предпроверки рисует только переданные пункты.
+ * пункта одно поле, короткие подпись и плейсхолдер, вопросы — подсказкой
+ * «?»; поля начинаются с одной строки; окно предпроверки рисует только
+ * переданные пункты.
  */
 const view = (
     answers: Record<string, string> = {},
@@ -71,12 +79,13 @@ describe('пункт отчёта — одно поле', () => {
         },
     );
 
-    it('вопросы пункта — плейсхолдером поля', () => {
+    it('короткие подпись и плейсхолдер, вопросы — подсказкой «?»', () => {
         const html = renderItem(byCode('op_xvost_offered'));
 
-        expect(html).toContain(
-            'placeholder="Какой комплект предложили\nПо какой цене"',
-        );
+        expect(html).toContain('>Комплект и цена *</label>');
+        expect(html).toContain('placeholder="Какой комплект и по какой цене"');
+        expect(html).toContain('aria-label="Что написать: Комплект и цена *"');
+        expect(html).not.toContain('КОМПЛЕКТ И ЦЕНА');
     });
 
     it('ответ прежней формы с подвопросами стоит в этом одном поле', () => {
@@ -88,36 +97,50 @@ describe('пункт отчёта — одно поле', () => {
         expect(html).toContain('2. По какой цене — 15 000');
     });
 
-    it('«Желание» — три варианта переключателя', () => {
+    it('«Желание» — три варианта и причина в той же строке, без служебной подсказки', () => {
         const html = renderItem(byCode('op_xvost_desire'));
 
         expect(count(html, /role="radio"/g)).toBe(3);
         for (const label of ['Хочу', 'Не хочу', 'Не выяснил']) {
             expect(html).toContain(`>${label}</button>`);
         }
+        expect(html).toContain('placeholder="Причина"');
+        expect(html).not.toContain('Выберите');
+    });
+
+    it('«Сколько платят» — в поле только ввод менеджера, без собранных конкурентов и сроков', () => {
+        const html = renderItem(byCode('op_5k_competitor'), {
+            op_5k_competitor:
+                'Консультант · оплачено до 31.12.2026 · платят: 15 000 в месяц',
+        });
+
+        expect(html).toContain('>Сколько платят</label>');
+        expect(html).toContain('>15 000 в месяц</textarea>');
+        expect(html).not.toContain('оплачено до');
     });
 });
 
 describe('стартовая высота полей', () => {
-    it('пункт с одним вопросом — две строки', () => {
+    it('поле начинается с одной строки', () => {
         const html = renderItem(byCode('op_xvost_price_reaction'));
+
+        expect(html).toContain('rows="1"');
+        expect(html).toContain('min-height:calc(1lh + 1rem + 2px)');
+    });
+
+    it('«О чём договорились» — минимум две строки', () => {
+        const html = renderItem(byCode('op_xvost_decision_way'));
 
         expect(html).toContain('rows="2"');
         expect(html).toContain('min-height:calc(2lh + 1rem + 2px)');
     });
 
-    it('пункт с тремя вопросами — три строки, плейсхолдер целиком', () => {
-        const html = renderItem(byCode('op_5k_competitor'));
-
-        expect(html).toContain('rows="3"');
-        expect(html).toContain('min-height:calc(3lh + 1rem + 2px)');
-    });
-
-    it('поле растёт до потолка и тянется вручную', () => {
+    it('поле растёт по тексту до потолка, мышью не тянется', () => {
         const html = renderItem(byCode('op_xvost_decision_way'));
 
         expect(html).toContain('max-height:calc(12lh + 1rem + 2px)');
-        expect(html).toContain('resize-y');
+        expect(html).toContain('resize-none');
+        expect(html).not.toContain('resize-y');
     });
 });
 
@@ -154,25 +177,26 @@ describe('форма в окне предпроверки', () => {
     it('только пункты снимка, заполненный в окне — на месте', () => {
         const html = renderPreflight(['op_xvost_desire', 'op_xvost_offered']);
 
-        expect(html).toContain('ЖЕЛАНИЕ РАБОТАТЬ С ГАРАНТОМ');
-        expect(html).toContain('КОМПЛЕКТ И ЦЕНА');
+        expect(html).toContain('Желание работать с Гарантом *');
+        expect(html).toContain('Комплект и цена *');
         for (const gone of [
-            'ДОЛЖНОСТЬ СОБЕСЕДНИКА',
-            'С КАКОЙ СИСТЕМОЙ РАБОТАЕТ',
-            'РЕАКЦИЯ НА ЦЕНУ',
-            'КТО И КАК ПРИНИМАЕТ РЕШЕНИЕ',
-            'О ЧЁМ ДОГОВОРИЛИСЬ',
-            'ПЛАНЫ ПО КОМПАНИИ',
+            'Собеседник',
+            'Сколько платят',
+            'Реакция на цену',
+            'Кто и как принимает решение',
+            'О чём договорились',
+            'Планы по компании',
             'Плановая дата покупки',
+            'Ещё ',
         ]) {
             expect(html).not.toContain(gone);
         }
     });
 
-    it('в окне нет блока «Конкуренты»', () => {
+    it('в окне нет строки «Конкуренты»', () => {
         const html = renderPreflight(['op_5k_competitor']);
 
-        expect(html).toContain('С КАКОЙ СИСТЕМОЙ РАБОТАЕТ');
-        expect(html).not.toContain('Конкуренты');
+        expect(html).toContain('Сколько платят');
+        expect(html).not.toContain('>Конкуренты<');
     });
 });

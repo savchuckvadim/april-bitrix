@@ -9,13 +9,14 @@ import {
 import {
     CONCURENT_DATE_FIELDS,
     CONTRACT_DATE_FIELDS,
-    readConcurentCodes,
-    readConcurentOptions,
     resolveDates,
     type ConcurentOption,
     type ResolvedDate,
-    type SignalCarrier,
 } from '../purchase-signals';
+import {
+    resolveConcurentsChoice,
+    signalCarriersOf,
+} from '../purchase-signals.state';
 
 export interface PurchaseDateView extends ResolvedDate {
     setValue: (value: string) => void;
@@ -86,25 +87,7 @@ export const usePurchaseSignals = (): PurchaseSignalsView => {
     );
 
     return useMemo(() => {
-        const carriers: SignalCarrier[] = [];
-        if (bitrix.deal) {
-            carriers.push({
-                row: bitrix.deal as unknown as Record<string, unknown>,
-                fields: portal?.bitrixDeal?.bitrixfields ?? null,
-            });
-        }
-        if (bitrix.company) {
-            carriers.push({
-                row: bitrix.company as unknown as Record<string, unknown>,
-                fields: portal?.company?.bitrixfields ?? null,
-            });
-        }
-        if (!bitrix.company && bitrix.lead) {
-            carriers.push({
-                row: bitrix.lead as unknown as Record<string, unknown>,
-                fields: portal?.lead?.bitrixfields ?? null,
-            });
-        }
+        const carriers = signalCarriersOf(bitrix, portal);
 
         if (!carriers.length) {
             return {
@@ -132,17 +115,10 @@ export const usePurchaseSignals = (): PurchaseSignalsView => {
             overrides,
         ).map(toView);
 
-        // Справочник — у первого носителя, где поле установлено; выбранные
-        // — у первого, где они есть (сделка точнее компании).
-        const options =
-            carriers
-                .map(carrier => readConcurentOptions(carrier.fields))
-                .find(items => items.length > 0) ?? [];
-        const storedCodes =
-            carriers
-                .map(carrier => readConcurentCodes(carrier.fields, carrier.row))
-                .find(codes => codes.length > 0) ?? [];
-        const selected = concurentOverride ?? storedCodes;
+        const { options, selected } = resolveConcurentsChoice(
+            carriers,
+            concurentOverride,
+        );
 
         const concurents: ConcurentsView = options.length
             ? {

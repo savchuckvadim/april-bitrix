@@ -41,7 +41,9 @@ import {
  *
  * Отмечено «презентация проведена» (и отчёт о презентации включён на
  * портале) — на месте комментария встаёт отчёт о презентации, а поле
- * комментария остаётся под ним необязательным (решение владельца 01.12).
+ * комментария остаётся под ним необязательным (решение владельца 01.12) —
+ * с 10.12.2026 свёрнутым под «Ещё» отчёта вместе с его необязательными
+ * пунктами (раскрыт, если в нём уже есть текст).
  */
 interface CommentSectionProps {
     density?: ReportDensity;
@@ -53,6 +55,9 @@ interface CommentSectionProps {
     /** Показывать отметку презентации в углу карточки (visibility.presentation). */
     withPresentation?: boolean;
 }
+
+/** Стартовая высота комментария под «Ещё» отчёта о презентации (строк). */
+const COMMENT_ROWS_UNDER_REPORT = 2;
 
 /** id поля комментария — для подписи над ним под отчётом о презентации. */
 const COMMENT_FIELD_ID = 'event-report-comment';
@@ -81,21 +86,8 @@ export const CommentSection: FC<CommentSectionProps> = ({
     const showCounter =
         comment.length >= COMMENT_MAX_LENGTH * LIMIT_COUNTER_THRESHOLD;
 
-    return (
-        <SectionCard
-            title={
-                withReport ? PRESENTATION_REPORT_TEXT.cardTitle : 'Комментарий'
-            }
-            state={error ? 'error' : 'default'}
-            message={error}
-            density="comfortable"
-            collapsible
-            defaultOpen
-            actions={withPresentation ? <PresentationDoneControl /> : undefined}
-            className={cn(fill && 'flex min-h-0 flex-1 flex-col')}
-            contentClassName={cn(fill && 'flex min-h-0 flex-1 flex-col')}
-        >
-            {withReport && <PresentationReport />}
+    const commentField = (
+        <>
             {withReport && (
                 <ALabel
                     htmlId={COMMENT_FIELD_ID}
@@ -113,16 +105,22 @@ export const CommentSection: FC<CommentSectionProps> = ({
                 aria-invalid={!!error}
                 maxLength={COMMENT_MAX_LENGTH}
                 onChange={e => dispatch(setAndSaveComment(e.target.value))}
-                rows={COMMENT_ROWS[density]}
+                rows={
+                    withReport
+                        ? COMMENT_ROWS_UNDER_REPORT
+                        : COMMENT_ROWS[density]
+                }
                 className={cn(
                     'resize-y',
                     // В fill-режиме высоту задаёт карточка, а рост по
                     // содержимому с этим дрался бы.
-                    fill ? 'min-h-40 flex-1' : 'field-sizing-content',
+                    fill && !withReport
+                        ? 'min-h-40 flex-1'
+                        : 'field-sizing-content',
                 )}
             />
             {/* Готовые ответы под полем: набор по итогу работы, нажатие
-                ставит текст в поле. Начал печатать сам — ряд сворачивается. */}
+                    ставит текст в поле. Начал печатать сам — ряд сворачивается. */}
             <CommentBadges />
             {showCounter && (
                 <p
@@ -135,6 +133,34 @@ export const CommentSection: FC<CommentSectionProps> = ({
                 >
                     осталось {Math.max(remaining, 0)} символов
                 </p>
+            )}
+        </>
+    );
+
+    return (
+        <SectionCard
+            title={
+                withReport ? PRESENTATION_REPORT_TEXT.cardTitle : 'Комментарий'
+            }
+            state={error ? 'error' : 'default'}
+            message={error}
+            density="comfortable"
+            collapsible
+            defaultOpen
+            actions={withPresentation ? <PresentationDoneControl /> : undefined}
+            className={cn(fill && 'flex min-h-0 flex-1 flex-col')}
+            contentClassName={cn(fill && 'flex min-h-0 flex-1 flex-col')}
+        >
+            {withReport ? (
+                <PresentationReport
+                    more={{
+                        content: commentField,
+                        count: 1,
+                        filled: comment.trim() ? 1 : 0,
+                    }}
+                />
+            ) : (
+                commentField
             )}
             {planningComment && (
                 <div className="space-y-0.5 border-l-2 border-border pl-2">

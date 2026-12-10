@@ -16,7 +16,13 @@ export default defineConfig({
         environment: 'node',
         // `app/**` — серверная часть (реестр метрик, route-хелперы): она
         // тоже заслуживает тестов, а жила вне прогона.
-        include: ['modules/**/*.test.ts', 'app/**/*.test.ts'],
+        // + чистые утилиты @workspace/ui, на которых стоят контролы
+        // event-sales: своего vitest у пакета ui нет.
+        include: [
+            'modules/**/*.test.ts',
+            'app/**/*.test.ts',
+            '../../packages/ui/src/lib/**/*.test.ts',
+        ],
         server: {
             deps: {
                 // workspace-пакеты — сырые TS-исходники, vitest должен их

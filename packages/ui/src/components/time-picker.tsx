@@ -7,9 +7,19 @@ import { Button } from '@workspace/ui/components/button';
 import { Input } from '@workspace/ui/components/input';
 import {
     Popover,
+    PopoverAnchor,
     PopoverContent,
     PopoverTrigger,
 } from '@workspace/ui/components/popover';
+import {
+    TimeQuickInput,
+    isDeletionEvent,
+    selectAllOnFocus,
+} from '@workspace/ui/components/time-quick-input';
+import {
+    nextTimeDraft,
+    parseTimeInput,
+} from '@workspace/ui/lib/time-input.util';
 
 export interface TimePickerProps {
     value?: string;
@@ -33,6 +43,13 @@ export interface TimePickerProps {
     align?: 'start' | 'center' | 'end';
     /** Сдвиг вдоль оси выравнивания: отрицательный поднимает окно выше поля. */
     alignOffset?: number;
+    /**
+     * Быстрый ввод: поле — сразу текстовое с маской ЧЧ:ММ (щелчок — и
+     * печатаешь, двоеточие ставится само), окно выбора открывает отдельная
+     * кнопка-часы или ↓ в поле. Окно держится у поля и не выходит за экран.
+     * Только 24 часа без секунд. По умолчанию выключено.
+     */
+    quickInput?: boolean;
 }
 
 const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
@@ -53,6 +70,7 @@ const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
             allowManualInput = true,
             showTimeline = false,
             existingEvents = [],
+            quickInput = false,
             ...props
         },
         ref,
@@ -81,6 +99,7 @@ const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
             md: 'h-10 px-4 text-sm',
             lg: 'h-12 px-6 text-base',
         };
+        const quickHeightClasses = { sm: 'h-8', md: 'h-10', lg: 'h-12' };
 
         const formatTime = (
             hours: number,
@@ -133,6 +152,43 @@ const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
                 setTime(newTime);
                 onChange?.(inputValue);
             }
+        };
+
+        /*
+         * Строка «Ручной ввод» в окне: та же маска, что у быстрого поля —
+         * цифры подряд, двоеточие ставится само (`1103`, `11.03` → `11:03`,
+         * `9` → `09:`). Режим с секундами маска не покрывает — там как было.
+         */
+        const handlePopoverInputChange = (
+            event: React.ChangeEvent<HTMLInputElement>,
+        ) => {
+            if (showSeconds) {
+                setManualInputValue(event.target.value);
+                return;
+            }
+            setManualInputValue(
+                nextTimeDraft(
+                    manualInputValue,
+                    event.target.value,
+                    isDeletionEvent(event),
+                ),
+            );
+        };
+
+        /** Enter / OK: корректное — применить и закрыть, иначе откат. */
+        const commitPopoverInput = () => {
+            if (showSeconds) {
+                handleManualInput(manualInputValue);
+                setIsOpen(false);
+                return;
+            }
+            const parsed = parseTimeInput(manualInputValue);
+            if (!parsed) {
+                setManualInputValue(value);
+                return;
+            }
+            handleManualInput(parsed);
+            setIsOpen(false);
         };
 
         const handleManualInputBlur = () => {
@@ -210,53 +266,89 @@ const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
 
         return (
             <Popover open={isOpen} onOpenChange={setIsOpen}>
-                <PopoverTrigger asChild>
-                    <Button
-                        ref={ref}
-                        variant="outline"
-                        className={cn(
-                            'justify-start text-left font-normal',
-                            sizeClasses[size],
-                            !value && 'text-muted-foreground',
-                            className,
-                        )}
-                        disabled={disabled}
-                        {...props}
-                    >
-                        <Clock className="mr-2 h-4 w-4 shrink-0" />
-                        {isManualInput ? (
-                            <input
-                                type="text"
-                                value={manualInputValue}
-                                onChange={e =>
-                                    handleManualInput(e.target.value)
-                                }
-                                onBlur={handleManualInputBlur}
-                                onKeyDown={e => {
-                                    if (e.key === 'Enter') {
-                                        handleManualInputBlur();
-                                    }
-                                    if (e.key === 'Escape') {
-                                        setIsManualInput(false);
-                                        setManualInputValue(value);
-                                    }
-                                }}
-                                className="bg-transparent border-none outline-none flex-1 min-w-0"
-                                placeholder={placeholder}
-                                autoFocus
+                {quickInput ? (
+                    // Окно встаёт у всего поля (якорь), а открывает его
+                    // только кнопка-часы: щелчок по тексту — это ввод.
+                    <PopoverAnchor asChild>
+                        <div
+                            className={cn(
+                                'flex items-center gap-1 rounded-md border border-input bg-background pl-3 pr-1 text-sm shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50',
+                                quickHeightClasses[size],
+                                disabled && 'opacity-50',
+                                className,
+                            )}
+                        >
+                            <TimeQuickInput
+                                value={value}
+                                onCommit={handleManualInput}
+                                onRequestPicker={() => setIsOpen(true)}
+                                disabled={disabled}
                             />
-                        ) : (
-                            <span
-                                className="flex-1 cursor-text"
-                                onDoubleClick={() => setIsManualInput(true)}
-                                title="Двойной клик для ручного ввода"
-                            >
-                                {displayValue}
-                            </span>
-                        )}
-                        <ChevronDown className="ml-auto h-4 w-4 shrink-0 opacity-50" />
-                    </Button>
-                </PopoverTrigger>
+                            <PopoverTrigger asChild>
+                                <Button
+                                    ref={ref}
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="size-7 shrink-0"
+                                    disabled={disabled}
+                                    aria-label="Выбрать время из списка"
+                                    title="Выбрать время из списка"
+                                >
+                                    <Clock className="h-4 w-4" />
+                                </Button>
+                            </PopoverTrigger>
+                        </div>
+                    </PopoverAnchor>
+                ) : (
+                    <PopoverTrigger asChild>
+                        <Button
+                            ref={ref}
+                            variant="outline"
+                            className={cn(
+                                'justify-start text-left font-normal',
+                                sizeClasses[size],
+                                !value && 'text-muted-foreground',
+                                className,
+                            )}
+                            disabled={disabled}
+                            {...props}
+                        >
+                            <Clock className="mr-2 h-4 w-4 shrink-0" />
+                            {isManualInput ? (
+                                <input
+                                    type="text"
+                                    value={manualInputValue}
+                                    onChange={e =>
+                                        handleManualInput(e.target.value)
+                                    }
+                                    onBlur={handleManualInputBlur}
+                                    onKeyDown={e => {
+                                        if (e.key === 'Enter') {
+                                            handleManualInputBlur();
+                                        }
+                                        if (e.key === 'Escape') {
+                                            setIsManualInput(false);
+                                            setManualInputValue(value);
+                                        }
+                                    }}
+                                    className="bg-transparent border-none outline-none flex-1 min-w-0"
+                                    placeholder={placeholder}
+                                    autoFocus
+                                />
+                            ) : (
+                                <span
+                                    className="flex-1 cursor-text"
+                                    onDoubleClick={() => setIsManualInput(true)}
+                                    title="Двойной клик для ручного ввода"
+                                >
+                                    {displayValue}
+                                </span>
+                            )}
+                            <ChevronDown className="ml-auto h-4 w-4 shrink-0 opacity-50" />
+                        </Button>
+                    </PopoverTrigger>
+                )}
                 <PopoverContent
                     align={align}
                     alignOffset={alignOffset}
@@ -264,7 +356,15 @@ const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
                     sideOffset={6}
                     collisionPadding={8}
                     avoidCollisions
-                    className="w-auto p-0"
+                    // Быстрый режим: окно не уезжает за край фрейма Битрикса —
+                    // держится в экране и не выше доступного места, лишнее
+                    // прокручивается внутри.
+                    sticky={quickInput ? 'always' : 'partial'}
+                    className={cn(
+                        'w-auto p-0',
+                        quickInput &&
+                            'max-h-[var(--radix-popover-content-available-height)] max-w-[calc(100vw-1rem)] overflow-auto',
+                    )}
                 >
                     <div className="p-4">
                         {/* Ручной ввод */}
@@ -276,31 +376,31 @@ const TimePicker = React.forwardRef<HTMLButtonElement, TimePickerProps>(
                                 <div className="flex gap-2">
                                     <Input
                                         type="text"
+                                        inputMode="numeric"
+                                        autoComplete="off"
+                                        aria-label="Время"
                                         value={manualInputValue}
-                                        onChange={e =>
-                                            setManualInputValue(e.target.value)
+                                        onChange={handlePopoverInputChange}
+                                        onFocus={
+                                            showSeconds
+                                                ? undefined
+                                                : selectAllOnFocus
                                         }
                                         onKeyDown={(
                                             e: React.KeyboardEvent<HTMLInputElement>,
                                         ) => {
                                             if (e.key === 'Enter') {
-                                                handleManualInput(
-                                                    manualInputValue,
-                                                );
-                                                setIsOpen(false);
+                                                commitPopoverInput();
                                             }
                                         }}
                                         placeholder={
-                                            showSeconds ? 'HH:MM:SS' : 'HH:MM'
+                                            showSeconds ? 'чч:мм:сс' : 'чч:мм'
                                         }
                                         className="h-8 text-xs"
                                     />
                                     <Button
                                         size="sm"
-                                        onClick={() => {
-                                            handleManualInput(manualInputValue);
-                                            setIsOpen(false);
-                                        }}
+                                        onClick={commitPopoverInput}
                                         className="h-8 px-3"
                                     >
                                         OK

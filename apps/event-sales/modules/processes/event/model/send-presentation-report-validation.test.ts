@@ -126,6 +126,10 @@ const makeStore = () => {
                 lead: { bitrixfields: [] },
             },
         },
+        // Слайсы настоящего стора, которые читает отправка отчёта: правки
+        // «Конкурентов» и контакт «С кем говорили» (дописки снимка).
+        purchaseSignals: { valueByCode: {}, concurentCodes: null },
+        contact: { current: { report: null }, contacts: [] },
         eventLead: { lead: null },
         relatedCrm: { details: null },
         headMode: {

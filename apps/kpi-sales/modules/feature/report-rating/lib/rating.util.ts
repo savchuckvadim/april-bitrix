@@ -4,7 +4,7 @@ import type {
     ReportData,
 } from '@/modules/entities/report';
 import type { StructureSection } from '@/modules/entities/department';
-import { isMergedKpiCode } from '@/modules/shared';
+import { isKpiBreakdownCode, isMergedKpiCode } from '@/modules/shared';
 
 export interface RatingAction {
     code: string;
@@ -55,11 +55,18 @@ const reportRowName = (row: ReportData): string =>
     row.userName ||
     String(reportRowUserId(row));
 
-/** События (KPI-отчёт). */
+/** Показатель событий идёт в рейтинг: подколонки (детализация базы) — нет. */
+const isRatingKpi = (kpi: ReportData['kpi'][number]): boolean =>
+    !isKpiBreakdownCode(kpi.action.innerCode);
+
+/**
+ * События (KPI-отчёт). Подколонки («в т. ч. <признак>», разрез по типу
+ * клиента) — детализация своей базы, в рейтинг и конверсии не идут.
+ */
 export const buildKpiRatingDataset = (report: ReportData[]): RatingDataset => {
     if (!report.length || !report[0]?.kpi) return { actions: [], rows: [] };
     return {
-        actions: report[0].kpi.map(kpi => ({
+        actions: report[0].kpi.filter(isRatingKpi).map(kpi => ({
             code: kpi.action.innerCode,
             name: kpi.action.name || kpi.action.innerCode,
             filterAction: kpi.action,
@@ -68,7 +75,9 @@ export const buildKpiRatingDataset = (report: ReportData[]): RatingDataset => {
             userId: reportRowUserId(row),
             name: reportRowName(row),
             values: Object.fromEntries(
-                row.kpi.map(kpi => [kpi.action.innerCode, kpi.count || 0]),
+                row.kpi
+                    .filter(isRatingKpi)
+                    .map(kpi => [kpi.action.innerCode, kpi.count || 0]),
             ),
         })),
     };
@@ -99,7 +108,7 @@ export const buildCallingRatingDataset = (
 
 /**
  * Объединённый отчёт: фактические звонки + KPI-события без сводных «План»
- * и «Результативные», «К исполнению» и звонковых действий — отбор по коду
+ * и «Результативные», «К исполнению», звонковых действий и подколонок — отбор по коду
  * показателя (та же компоновка, что в таблице: merged-actions.util).
  *
  * Состав сотрудников — как в объединённой таблице (merge-core.util): все

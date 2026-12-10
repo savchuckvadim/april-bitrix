@@ -16,6 +16,7 @@ import {
     Legend,
 } from 'chart.js';
 import { colorOfAction } from '../../lib/colors';
+import { summaryChartKpis } from '../../lib/chart-series.util';
 import ReportInfo from '../widget/ReportInfo';
 import { EyeClosed, Eye } from 'lucide-react';
 import { cn } from '@workspace/ui/lib/utils';
@@ -62,7 +63,8 @@ const KPIChart: React.FC<KPIChartProps> = ({
 
     const labels = report.map(item => item.userName ?? '');
 
-    const datasets = report?.[0]?.kpi?.map(kpi => {
+    // Подколонки («в т. ч.», разрез по типу клиента) — не отдельными сериями.
+    const datasets = summaryChartKpis(report[0]?.kpi ?? []).map(kpi => {
         const data = report.map(userReport => {
             const searchedKpi = userReport.kpi.find(
                 k => k.action.innerCode === kpi.action.innerCode,

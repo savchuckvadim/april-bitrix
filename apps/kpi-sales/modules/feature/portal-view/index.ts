@@ -14,6 +14,8 @@ export type {
     PortalViewSaveBody,
     PortalViewSettings,
     PortalViewTabOption,
+    PortalViewTagColumn,
+    PortalViewTagOption,
 } from './model/types';
 export type { PortalViewState } from './model/portal-view-slice';
 export { loadPortalView, savePortalView } from './model/portal-view-thunks';

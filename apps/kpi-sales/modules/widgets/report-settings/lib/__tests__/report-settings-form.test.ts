@@ -44,6 +44,9 @@ const view = (patch: Partial<PortalViewSettings> = {}): PortalViewSettings => ({
     planColumnsHidden: [],
     dueEnabled: false,
     decisionCallsEnabled: false,
+    tasksOverdueEnabled: false,
+    tagColumns: [],
+    clientTypeSplit: [],
     updatedBy: null,
     updatedAt: null,
     ...patch,
@@ -77,6 +80,9 @@ describe('formFromView — начальное состояние формы', ()
             planColumnsHidden: ['calls_done'],
             dueEnabled: true,
             decisionCallsEnabled: false,
+            tasksOverdueEnabled: false,
+            tagColumns: [],
+            clientTypeSplit: [],
             // Старый сервер вида разбора не знает — в форме null.
             callView: null,
         });

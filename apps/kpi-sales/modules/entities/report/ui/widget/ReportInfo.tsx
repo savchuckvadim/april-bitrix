@@ -1,6 +1,7 @@
 import React, { FC } from 'react';
 import { KPI } from '../../model/types/report/report-type';
 import { colorOfAction } from '../../lib/colors';
+import { summaryChartKpis } from '../../lib/chart-series.util';
 import { useReport } from '../../model/useReport';
 import {
     defaultIndicatorLabeler,
@@ -16,7 +17,10 @@ interface ReportInfoProps {
 const ReportInfo: FC<ReportInfoProps> = ({
     labelOf = defaultIndicatorLabeler,
 }) => {
-    const { totalKPI, mediumKPI } = useReport();
+    const report = useReport();
+    // Легенда к сводному графику: подколонок в нём нет — и здесь тоже.
+    const totalKPI = summaryChartKpis(report.totalKPI);
+    const mediumKPI = summaryChartKpis(report.mediumKPI);
 
     return (
         <div className="flex flex-row w-full justify-center">

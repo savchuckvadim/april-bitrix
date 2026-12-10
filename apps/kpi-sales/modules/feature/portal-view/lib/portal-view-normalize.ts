@@ -16,6 +16,10 @@ import {
     type UnknownRecord,
 } from './portal-view-guards';
 import {
+    normalizeBreakdownsOptions,
+    normalizeBreakdownsView,
+} from './portal-view-breakdowns-normalize';
+import {
     normalizeIndicatorLabels,
     normalizeIndicators,
 } from './portal-view-labels-normalize';
@@ -72,6 +76,7 @@ const normalizeView = (raw: unknown): PortalViewSettings => {
             raw.decisionCallsEnabled,
             defaults.decisionCallsEnabled,
         ),
+        ...normalizeBreakdownsView(raw),
         updatedBy: nonEmptyString(raw.updatedBy),
         updatedAt: nonEmptyString(raw.updatedAt),
     };
@@ -106,7 +111,13 @@ const normalizeMethodology = (raw: unknown): PortalViewMethodology | null => {
 
 const normalizeOptions = (raw: unknown): PortalViewOptions => {
     if (!isRecord(raw)) {
-        return { tabs: [], badges: [], methodology: null, indicators: [] };
+        return {
+            tabs: [],
+            badges: [],
+            methodology: null,
+            indicators: [],
+            ...normalizeBreakdownsOptions(raw),
+        };
     }
     return {
         tabs: recordList(raw.tabs)
@@ -117,6 +128,7 @@ const normalizeOptions = (raw: unknown): PortalViewOptions => {
             .filter((badge): badge is PortalViewBadgeOption => badge !== null),
         methodology: normalizeMethodology(raw.methodology),
         indicators: normalizeIndicators(raw.indicators),
+        ...normalizeBreakdownsOptions(raw),
     };
 };
 

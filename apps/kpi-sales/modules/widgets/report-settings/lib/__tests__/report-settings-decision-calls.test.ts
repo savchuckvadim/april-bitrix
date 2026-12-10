@@ -7,7 +7,7 @@ import {
     type ReportSettingsCatalog,
 } from '../report-settings-form';
 import { labelsToSave, setDecisionCallsEnabled } from '../report-settings-indicators';
-import { INDICATORS, portalView } from './report-settings-indicators.fixtures';
+import { INDICATORS, NO_BREAKDOWNS, portalView } from './report-settings-indicators.fixtures';
 
 /*
  * «Звонки по решению отдельно» в форме настроек: флаг из настроек портала,
@@ -64,12 +64,14 @@ describe('звонки по решению отдельно в форме', () =
             labelsToSave(labels, CATALOG.indicators, {
                 dueEnabled: false,
                 decisionCallsEnabled: true,
+                ...NO_BREAKDOWNS,
             }),
         ).toEqual(labels);
         expect(
             labelsToSave(labels, CATALOG.indicators, {
                 dueEnabled: true,
                 decisionCallsEnabled: false,
+                ...NO_BREAKDOWNS,
             }),
         ).toEqual({ 'call:30': 'Дозвоны' });
     });

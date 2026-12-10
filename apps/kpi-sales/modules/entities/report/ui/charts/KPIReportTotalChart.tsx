@@ -18,6 +18,7 @@ import {
 import { ReportData } from '../../model/types/report/report-type';
 import { colorOfAction } from '../../lib/colors';
 import { getReportTotalColumns } from '../../lib/report-totals.util';
+import { isSummaryChartCode } from '../../lib/chart-series.util';
 
 ChartJS.register(
     CategoryScale,
@@ -40,7 +41,10 @@ export const KPIReportTotalChart: React.FC<KPIReportTotalChartProps> = ({
 }) => {
     const chartData = useMemo(() => {
         // Суммы по каждому показателю (название — выводимое)
-        const totals = getReportTotalColumns(report ?? [], labelOf);
+        // Подколонки («в т. ч.», разрез по типу клиента) — не отдельными сериями.
+        const totals = getReportTotalColumns(report ?? [], labelOf).filter(item =>
+            isSummaryChartCode(item.code),
+        );
         if (!totals.length) {
             return { labels: [], datasets: [] };
         }

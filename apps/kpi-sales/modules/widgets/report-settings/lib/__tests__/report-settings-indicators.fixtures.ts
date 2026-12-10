@@ -51,7 +51,17 @@ export const portalView = (patch: Partial<PortalViewSettings> = {}): PortalViewS
     planColumnsHidden: [],
     dueEnabled: false,
     decisionCallsEnabled: false,
+    tasksOverdueEnabled: false,
+    tagColumns: [],
+    clientTypeSplit: [],
     updatedBy: null,
     updatedAt: null,
     ...patch,
 });
+
+/** Состав колонок без «Просрочено (задачи)» и подколонок — для labelsToSave. */
+export const NO_BREAKDOWNS = {
+    tasksOverdueEnabled: false,
+    tagColumns: [],
+    clientTypeSplit: [],
+};

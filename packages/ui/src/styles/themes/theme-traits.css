@@ -14,7 +14,9 @@
  *    data-accent-edge="tint"  — кромка + тонировка фона/рамки (EventCard);
  *    data-accent-edge="line"  — одиночная кромка у строки, без карточки;
  *    data-accent-edge="state" — кромка-сигнал (ошибка): не гасится;
- *  · data-host-frame="outer|inner" — каркас фрейма (HostFrame).
+ *  · data-host-frame="outer|inner" — каркас фрейма (HostFrame);
+ *  · data-card-stack        — контейнер соседних карточек (колонка, ряд):
+ *                             при flatCards зазор между ними шире.
  *
  * Файл подключён вне @layer (как tokens/effects.css), поэтому его правила
  * перебивают утилиты Tailwind без !important. Без :has/@container/color-mix —
@@ -60,6 +62,16 @@
 :root[data-flat][data-no-accent-edge] [data-accent-edge='tone'],
 :root[data-flat][data-no-accent-edge] [data-accent-edge='tint'] {
     border-left-color: transparent;
+}
+
+/*
+ * Без рамок карточки отделяет тень-ореол (--flat-card-shadow), а при
+ * обычном зазоре 8px ореолы соседних карточек сливались в одно пятно —
+ * особенно у «Кокетки» (ряд «Отчёт»/«С кем говорили» над «Комментарием»).
+ * Зазор шире — только у схем с flatCards, классические не меняются.
+ */
+:root[data-flat] [data-card-stack] {
+    gap: 1rem;
 }
 
 /* ── hostSeamless: фрейм без рамки, фон приложения = фон карточки ──────── */

@@ -1,36 +1,12 @@
 /*
- * Каталог схем для палитры: русские названия и группы.
+ * Каталог схем для палитры: русские названия и порядок показа.
  *
- * Группы (решение владельца 10.12.2026):
- *  · «Классические» — 14 схем, которые меняют только цвета;
- *  · «Новые» — схемы, которые меняют ещё и поведение интерфейса (черты темы,
- *    см. theme-traits.ts). Внутри две подгруппы: «как часть Битрикса» и
- *    «с пасхалками» (у этих в «Звонках» свой фон-призрак и мелкие пасхалки,
- *    в остальных приложениях — только цвета и черты).
+ * Палитра — одна сетка кружков без заголовков и подгрупп (решение владельца
+ * 10.12.2026, после просмотра вживую): сначала 14 классических схем (только
+ * цвета), за ними новые — «как часть Битрикса» и «с пасхалками» (они меняют
+ * ещё и поведение, см. theme-traits.ts). 21 схема — ровно три ряда по 7.
  */
 import type { ColorScheme } from './color-schemes';
-
-export type ColorSchemeGroupId = 'classic' | 'new';
-
-/** Подгруппа «Новых»: как часть Битрикса / с пасхалками. */
-export type ColorSchemeSubgroupId = 'host' | 'easter';
-
-export interface ColorSchemeSubgroup {
-    id: ColorSchemeSubgroupId;
-    /** Подпись подгруппы в палитре. */
-    label: string;
-    schemes: readonly ColorScheme[];
-}
-
-export interface ColorSchemeGroup {
-    id: ColorSchemeGroupId;
-    /** Подпись группы в палитре. */
-    label: string;
-    /** Все схемы группы в порядке показа (подгруппы подряд). */
-    schemes: readonly ColorScheme[];
-    /** Подгруппы — если группа делится; тогда палитра рисует их отдельно. */
-    subgroups?: readonly ColorSchemeSubgroup[];
-}
 
 export const COLOR_SCHEME_LABEL: Record<ColorScheme, string> = {
     default: 'Графит',
@@ -56,12 +32,7 @@ export const COLOR_SCHEME_LABEL: Record<ColorScheme, string> = {
     cristal: 'Кристалл',
 };
 
-export const COLOR_SCHEME_SUBGROUP_LABEL: Record<ColorSchemeSubgroupId, string> =
-    {
-        host: 'Как часть Битрикса',
-        easter: 'С пасхалками',
-    };
-
+/** Классические схемы: меняют только цвета. */
 const CLASSIC_SCHEMES: readonly ColorScheme[] = [
     'default',
     'blue',
@@ -79,36 +50,19 @@ const CLASSIC_SCHEMES: readonly ColorScheme[] = [
     'aurora',
 ];
 
-const NEW_SUBGROUPS: readonly ColorSchemeSubgroup[] = [
-    {
-        id: 'host',
-        label: COLOR_SCHEME_SUBGROUP_LABEL.host,
-        schemes: ['bitrix', 'white'],
-    },
-    {
-        id: 'easter',
-        label: COLOR_SCHEME_SUBGROUP_LABEL.easter,
-        schemes: ['black', 'sociopath', 'coqueta', 'mediterranean', 'cristal'],
-    },
+/** Новые: «как часть Битрикса», затем «с пасхалками». */
+const NEW_SCHEMES: readonly ColorScheme[] = [
+    'bitrix',
+    'white',
+    'black',
+    'sociopath',
+    'coqueta',
+    'mediterranean',
+    'cristal',
 ];
 
-/** Подгруппа каждой новой схемы. */
-export const NEW_SCHEME_SUBGROUP: Partial<
-    Record<ColorScheme, ColorSchemeSubgroupId>
-> = {};
-NEW_SUBGROUPS.forEach(subgroup => {
-    subgroup.schemes.forEach(scheme => {
-        NEW_SCHEME_SUBGROUP[scheme] = subgroup.id;
-    });
-});
-
-/** Группы палитры в порядке показа. Каждая доступная схема — ровно в одной. */
-export const COLOR_SCHEME_GROUPS: readonly ColorSchemeGroup[] = [
-    { id: 'classic', label: 'Классические', schemes: CLASSIC_SCHEMES },
-    {
-        id: 'new',
-        label: 'Новые',
-        schemes: NEW_SUBGROUPS.flatMap(subgroup => subgroup.schemes),
-        subgroups: NEW_SUBGROUPS,
-    },
+/** Порядок кружков в палитре. Каждая доступная схема — ровно один раз. */
+export const COLOR_SCHEME_ORDER: readonly ColorScheme[] = [
+    ...CLASSIC_SCHEMES,
+    ...NEW_SCHEMES,
 ];

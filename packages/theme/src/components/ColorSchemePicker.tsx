@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useOutsideClick } from '../hook/useOutsideClick';
 import { COLOR_SCHEME_SWATCH } from '../model/color-schemes';
 import type { ColorScheme } from '../model/color-schemes';
-import { COLOR_SCHEME_GROUPS } from '../model/scheme-catalog';
+import { COLOR_SCHEME_ORDER } from '../model/scheme-catalog';
 import { SchemeSwatchGrid } from './SchemeSwatchGrid';
 import {
     PICKER_VIEWPORT_PADDING_PX,
@@ -107,7 +107,7 @@ export const ColorSchemePicker = ({
                         animate={{ opacity: 1, scale: 1 }}
                         exit={{ opacity: 0, scale: 0.95 }}
                         transition={{ duration: 0.15 }}
-                        className={`absolute top-full z-50 mt-1 flex w-max flex-col gap-2 rounded-lg border border-border bg-popover p-2 shadow-lg ${
+                        className={`absolute top-full z-50 mt-1 w-max rounded-lg border border-border bg-popover p-2 shadow-lg ${
                             side === 'end' ? 'right-0' : 'left-0'
                         }`}
                         style={{
@@ -117,43 +117,11 @@ export const ColorSchemePicker = ({
                             maxWidth: `calc(100vw - ${2 * PICKER_VIEWPORT_PADDING_PX}px)`,
                         }}
                     >
-                        {COLOR_SCHEME_GROUPS.filter(
-                            group => group.schemes.length > 0,
-                        ).map(group =>
-                            group.subgroups ? (
-                                // «Новые» делятся на подгруппы: подпись
-                                // группы и под ней — подгруппы со своими
-                                // подписями.
-                                <div
-                                    key={group.id}
-                                    role="group"
-                                    aria-label={group.label}
-                                    className="flex flex-col gap-1.5"
-                                >
-                                    <span className="text-[0.625rem] font-medium leading-none text-muted-foreground">
-                                        {group.label}
-                                    </span>
-                                    {group.subgroups.map(subgroup => (
-                                        <SchemeSwatchGrid
-                                            key={subgroup.id}
-                                            label={subgroup.label}
-                                            schemes={subgroup.schemes}
-                                            current={scheme}
-                                            onSelect={select}
-                                            nested
-                                        />
-                                    ))}
-                                </div>
-                            ) : (
-                                <SchemeSwatchGrid
-                                    key={group.id}
-                                    label={group.label}
-                                    schemes={group.schemes}
-                                    current={scheme}
-                                    onSelect={select}
-                                />
-                            ),
-                        )}
+                        <SchemeSwatchGrid
+                            schemes={COLOR_SCHEME_ORDER}
+                            current={scheme}
+                            onSelect={select}
+                        />
                     </motion.div>
                 )}
             </AnimatePresence>

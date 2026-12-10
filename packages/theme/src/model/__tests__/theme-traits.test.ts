@@ -10,10 +10,11 @@ import {
     type DatasetTarget,
 } from '../theme-traits';
 import {
-    COLOR_SCHEME_GROUPS,
     COLOR_SCHEME_LABEL,
-    NEW_SCHEME_SUBGROUP,
+    COLOR_SCHEME_ORDER,
 } from '../scheme-catalog';
+import { PICKER_PANEL_WIDTH_PX } from '../picker-side';
+import { SCHEME_GRID_COLUMNS } from '../../components/SchemeSwatchGrid';
 import { COLOR_SCHEME_SWATCH } from '../color-schemes';
 
 /** 14 схем, которые жили до черт: их поведение меняться не должно. */
@@ -155,35 +156,30 @@ describe('applyThemeTraitDataset — смена схемы', () => {
     });
 });
 
-describe('каталог схем для палитры', () => {
-    const grouped = COLOR_SCHEME_GROUPS.flatMap(group => group.schemes);
-
-    it('каждая схема — ровно в одной группе', () => {
-        expect([...grouped].sort()).toEqual([...ColorSchemes].sort());
-        expect(new Set(grouped).size).toBe(grouped.length);
+describe('каталог схем для палитры — одна сетка без групп', () => {
+    it('каждая схема — ровно один раз', () => {
+        expect([...COLOR_SCHEME_ORDER].sort()).toEqual([...ColorSchemes].sort());
+        expect(new Set(COLOR_SCHEME_ORDER).size).toBe(COLOR_SCHEME_ORDER.length);
     });
 
-    it('«Классические» — прежние 14 в прежнем порядке', () => {
-        const classic = COLOR_SCHEME_GROUPS.find(g => g.id === 'classic');
-        expect(classic?.label).toBe('Классические');
-        expect(classic?.schemes).toEqual(CLASSIC);
-    });
-
-    it('«Новые» — две подгруппы: «как часть Битрикса» и «с пасхалками»', () => {
-        const fresh = COLOR_SCHEME_GROUPS.find(g => g.id === 'new');
-        expect(fresh?.label).toBe('Новые');
-        expect(fresh?.subgroups?.map(sub => [sub.label, sub.schemes])).toEqual([
-            ['Как часть Битрикса', ['bitrix', 'white']],
-            [
-                'С пасхалками',
-                ['black', 'sociopath', 'coqueta', 'mediterranean', 'cristal'],
-            ],
+    it('сначала прежние 14 в прежнем порядке, затем новые', () => {
+        expect(COLOR_SCHEME_ORDER.slice(0, CLASSIC.length)).toEqual(CLASSIC);
+        expect(COLOR_SCHEME_ORDER.slice(CLASSIC.length)).toEqual([
+            'bitrix',
+            'white',
+            'black',
+            'sociopath',
+            'coqueta',
+            'mediterranean',
+            'cristal',
         ]);
-        expect(fresh?.schemes).toEqual(
-            fresh?.subgroups?.flatMap(sub => sub.schemes),
+    });
+
+    it('ровные ряды и ширина панели под сетку из 7 колонок', () => {
+        expect(COLOR_SCHEME_ORDER.length % SCHEME_GRID_COLUMNS).toBe(0);
+        expect(PICKER_PANEL_WIDTH_PX).toBe(
+            SCHEME_GRID_COLUMNS * 20 + (SCHEME_GRID_COLUMNS - 1) * 6 + 2 * 8 + 2,
         );
-        expect(NEW_SCHEME_SUBGROUP.cristal).toBe('easter');
-        expect(NEW_SCHEME_SUBGROUP.white).toBe('host');
     });
 
     it('у каждой схемы hex-свотч', () => {

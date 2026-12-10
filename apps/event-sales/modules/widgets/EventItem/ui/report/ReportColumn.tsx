@@ -40,10 +40,15 @@ export const ReportColumn: FC<ReportColumnProps> = ({
     records,
     request,
 }) => (
-    <div className="@container flex min-h-0 flex-col gap-2">
+    // data-card-stack: при flatCards зазор между карточками шире — ореолы
+    // соседних карточек не сливаются (theme-traits.css).
+    <div data-card-stack className="@container flex min-h-0 flex-col gap-2">
         {/* items-stretch: контакт и заявка стоят вровень с карточкой отчёта —
             разная высота половин читалась как случайность вёрстки. */}
-        <div className="grid min-w-0 items-stretch gap-2 @2xl:grid-cols-2">
+        <div
+            data-card-stack
+            className="grid min-w-0 items-stretch gap-2 @2xl:grid-cols-2"
+        >
             <ReportPult
                 withNoresult={visibility.noresult}
                 withSale={visibility.sale}

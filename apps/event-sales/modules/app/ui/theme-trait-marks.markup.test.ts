@@ -1,5 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
     HostFrame,
@@ -55,5 +57,26 @@ describe('HostFrame — метки каркаса', () => {
         );
         expect(html).toContain('data-host-frame="outer"');
         expect(html).toContain('data-host-frame="inner"');
+    });
+});
+
+describe('стопки карточек — метка data-card-stack', () => {
+    /*
+     * По метке theme-traits.css раздвигает карточки при flatCards: ореолы
+     * «Отчёт»/«С кем говорили» и «Комментария» не сливаются. Компоненты
+     * тянут стор — проверяем исходник, а не рендер.
+     */
+    const source = (path: string): string =>
+        readFileSync(resolve(__dirname, '../../widgets/EventItem/ui', path), 'utf8');
+
+    it('колонка отчёта и её верхний ряд помечены', () => {
+        const report = source('report/ReportColumn.tsx');
+        expect(report.match(/data-card-stack/g)?.length).toBeGreaterThanOrEqual(2);
+    });
+
+    it('раскладка дела и правая колонка помечены и стоят на gap', () => {
+        const item = source('EventItem.tsx');
+        expect(item.match(/data-card-stack/g)?.length).toBeGreaterThanOrEqual(3);
+        expect(item).not.toContain('space-y-3 lg:sticky');
     });
 });

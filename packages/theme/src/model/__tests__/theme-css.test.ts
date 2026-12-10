@@ -121,3 +121,11 @@ describe('подгруппа «с пасхалками» — решения вл
         expect(css).toContain('--action:');
     });
 });
+
+describe('flatCards — зазор между карточками с ореолом', () => {
+    it('шире только по data-flat, классические схемы не задеты', () => {
+        const css = code('theme-traits.css');
+        expect(css).toMatch(/:root\[data-flat\] \[data-card-stack\] \{\s*gap: 1rem;/);
+        expect(css).not.toMatch(/(^|\n)\[data-card-stack\]/);
+    });
+});

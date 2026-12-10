@@ -5,38 +5,29 @@ import { COLOR_SCHEME_SWATCH } from '../model/color-schemes';
 import { COLOR_SCHEME_LABEL } from '../model/scheme-catalog';
 
 /**
- * Колонок 7: «Классические» (14) — ровно два ряда, «Новые» растут рядами
- * под ними. Ширина панели от числа схем не зависит (см. picker-side.ts).
+ * Колонок 7: 21 схема — ровно три ряда, ширина панели от числа схем не
+ * зависит (см. picker-side.ts).
  */
 export const SCHEME_GRID_COLUMNS = 7;
 
 export interface SchemeSwatchGridProps {
-    /** Подпись над сеткой (группа или подгруппа). */
-    label: string;
     schemes: readonly ColorScheme[];
     current: ColorScheme;
     onSelect: (scheme: ColorScheme) => void;
-    /** Подгруппа — подпись тише группы. */
-    nested?: boolean;
 }
 
-/** Подпись и ровная матрица свотчей одной группы палитры. */
+/**
+ * Ровная матрица свотчей — одна на всю палитру, без заголовков и
+ * подгрупп (решение владельца 10.12.2026): название схемы — в подсказке.
+ */
 export const SchemeSwatchGrid = ({
-    label,
     schemes,
     current,
     onSelect,
-    nested = false,
 }: SchemeSwatchGridProps) => (
-    <div role="group" aria-label={label} className="flex flex-col gap-1">
-        <span
-            className={`text-[0.625rem] leading-none text-muted-foreground ${
-                nested ? 'opacity-80' : 'font-medium'
-            }`}
-        >
-            {label}
-        </span>
         <div
+            role="group"
+            aria-label="Цветовые схемы"
             className="grid gap-1.5"
             style={{
                 gridTemplateColumns: `repeat(${SCHEME_GRID_COLUMNS}, 1.25rem)`,
@@ -63,5 +54,4 @@ export const SchemeSwatchGrid = ({
                 />
             ))}
         </div>
-    </div>
 );

@@ -181,14 +181,20 @@ export const EventItem: FC = () => {
                      * колонке они не вставали в две колонки даже при обычном
                      * --app-scale (контейнерный запрос @[17rem] в PlanColumn).
                      */}
-                    <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_30rem] lg:items-stretch">
+                    <div
+                        data-card-stack
+                        className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_30rem] lg:items-stretch"
+                    >
                         <ReportColumn
                             visibility={visibility}
                             records={
                                 config.withRecords ? <RecordsList /> : undefined
                             }
                         />
-                        <div className="space-y-3 lg:sticky lg:top-0">
+                        <div
+                            data-card-stack
+                            className="flex flex-col gap-3 lg:sticky lg:top-0"
+                        >
                             <PlanColumn
                                 withPlan={visibility.plan}
                                 planTypeAttr={planTypeAttr}
@@ -218,7 +224,10 @@ export const EventItem: FC = () => {
                                 клиентов без ссылок, «Все контакты» грузят
                                 связи по раскрытию — им обёртка не нужна. */}
                             {isWideDisplay && (
-                                <div className="space-y-3">
+                                <div
+                                    data-card-stack
+                                    className="flex flex-col gap-3"
+                                >
                                     <LazySection
                                         id="item:duplicates"
                                         title="Возможные пересечения"

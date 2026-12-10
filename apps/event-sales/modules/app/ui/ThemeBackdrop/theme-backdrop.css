@@ -1,0 +1,186 @@
+/*
+ * Фон-призрак схем «с пасхалками» в «Звонках» (ThemeBackdrop.tsx).
+ *
+ * Разные экраны (решение владельца 10.12.2026): картинка по центру окна,
+ * вписана в рамку своей пропорции (--art-ratio из theme-backdrop-art.ts) и
+ * ограничена и по ширине, и по высоте; бледная; не ловит мышь; во вкладке
+ * карточки (data-compact) — заметно меньше и без сплошных слоёв и подписи.
+ *
+ * Chrome 99–109: маска только с -webkit- (голый mask — с Chrome 120),
+ * aspect-ratio/min()/clamp() есть с 88/79; без color-mix, :has, @container.
+ * Анимаций и blur нет совсем: во фрейме «Звонков» стекло выключено, а фон
+ * не должен грузить слабые офисные ПК.
+ */
+
+.es-theme-backdrop {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    user-select: none;
+}
+
+.es-theme-backdrop__wash {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+}
+
+/* Рамка картинки: форма SVG, вписана в окно по ширине и по высоте. */
+.es-theme-backdrop__figure {
+    --art-max-w: 720px;
+    --art-max-h: 60vh;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: min(var(--art-max-w), 86vw, calc(var(--art-max-h) * var(--art-ratio)));
+    aspect-ratio: var(--art-ratio);
+    transform: translate(-50%, -50%);
+}
+
+.es-theme-backdrop__art {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background-color: var(--art-color, var(--foreground));
+    opacity: var(--art-opacity, 0.05);
+    -webkit-mask-repeat: no-repeat;
+    -webkit-mask-position: center;
+    -webkit-mask-size: contain;
+    mask-repeat: no-repeat;
+    mask-position: center;
+    mask-size: contain;
+}
+
+/* ── «Чёрная»: леттеринг, зерно, капля крови ───────────────────────────── */
+[data-art='black-lettering'] .es-theme-backdrop__figure {
+    --art-max-w: 1080px;
+    --art-max-h: 64vh;
+}
+
+[data-art='black-lettering'] {
+    --art-color: var(--foreground);
+    --art-opacity: 0.05;
+}
+
+/* Зерно gran-kush: шум SVG одной плиткой, рисуется один раз, без анимации. */
+.es-theme-backdrop__wash[data-wash='grain'] {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/*
+ * Пасхалка: капля крови висит на самом нижнем шипе леттеринга — точка
+ * (637; 1039) в viewBox 42 186 1519 855 → 39,2 % по ширине, низ рамки.
+ * Статично: квадрат с одним острым углом, повёрнутый остриём вверх.
+ */
+.es-theme-backdrop__drop {
+    position: absolute;
+    left: 39.2%;
+    top: calc(100% + 2px);
+    width: 1.1%;
+    min-width: 5px;
+    aspect-ratio: 1;
+    border-radius: 0 50% 50% 50%;
+    background-color: #c0162a;
+    opacity: 0.5;
+    transform: translateX(-50%) rotate(45deg);
+}
+
+/* ── «Социопат»: смайлик и подпись в углу ─────────────────────────────── */
+[data-art='sociopath-mark'] .es-theme-backdrop__figure {
+    --art-max-w: 440px;
+    --art-max-h: 72vh;
+}
+
+[data-art='sociopath-mark'] {
+    --art-color: var(--foreground);
+    --art-opacity: 0.05;
+}
+
+.es-theme-backdrop__signature {
+    position: absolute;
+    right: clamp(12px, 3vw, 40px);
+    bottom: clamp(4px, 1vw, 12px);
+    font-weight: 800;
+    font-size: clamp(2.5rem, 8vw, 7rem);
+    line-height: 1;
+    letter-spacing: -0.06em;
+    color: var(--primary);
+    opacity: 0.1;
+    white-space: nowrap;
+}
+
+/* ── «Средиземноморье»: волны и солнце ────────────────────────────────── */
+[data-art='mediterranean-waves'] .es-theme-backdrop__figure {
+    --art-max-w: 900px;
+    --art-max-h: 56vh;
+}
+
+[data-art='mediterranean-waves'] {
+    --art-color: var(--primary);
+    --art-opacity: 0.08;
+}
+
+/* ── «Кристалл»: грани и «фото» из мягких пятен ───────────────────────── */
+[data-art='cristal-facets'] .es-theme-backdrop__figure {
+    --art-max-w: 460px;
+    --art-max-h: 62vh;
+}
+
+[data-art='cristal-facets'] {
+    --art-color: var(--primary);
+    --art-opacity: 0.1;
+}
+
+.es-theme-backdrop__wash[data-wash='photo'] {
+    background-image: radial-gradient(60% 50% at 15% 20%, #ffd6e8 0%, rgba(255, 214, 232, 0) 60%),
+        radial-gradient(50% 60% at 85% 15%, #c7e3ff 0%, rgba(199, 227, 255, 0) 60%),
+        radial-gradient(60% 60% at 70% 85%, #d9ccff 0%, rgba(217, 204, 255, 0) 60%),
+        radial-gradient(40% 40% at 25% 80%, #c9f5e4 0%, rgba(201, 245, 228, 0) 60%),
+        linear-gradient(160deg, #f1f4f9, #e3e8f1);
+}
+
+:root[class*='-dark'] .es-theme-backdrop__wash[data-wash='photo'] {
+    background-image: radial-gradient(60% 50% at 15% 20%, #3b1d5e 0%, rgba(59, 29, 94, 0) 60%),
+        radial-gradient(50% 60% at 85% 15%, #0f3a66 0%, rgba(15, 58, 102, 0) 60%),
+        radial-gradient(60% 60% at 70% 85%, #33215f 0%, rgba(51, 33, 95, 0) 60%),
+        radial-gradient(40% 40% at 25% 80%, #0d4a43 0%, rgba(13, 74, 67, 0) 60%),
+        linear-gradient(160deg, #0b1020, #070a14);
+}
+
+/* ── Тёмный режим: на тёмном та же доля читается ярче — чуть тише ─────── */
+:root[class*='-dark'] [data-art='mediterranean-waves'] {
+    --art-opacity: 0.07;
+}
+
+/* ── Вкладка карточки CRM (~630×600): мельче, чтобы не лезть под таблицу ─ */
+[data-compact][data-art='black-lettering'] .es-theme-backdrop__figure {
+    --art-max-w: 420px;
+}
+
+[data-compact][data-art='sociopath-mark'] .es-theme-backdrop__figure {
+    --art-max-w: 200px;
+}
+
+[data-compact][data-art='mediterranean-waves'] .es-theme-backdrop__figure {
+    --art-max-w: 360px;
+}
+
+[data-compact][data-art='cristal-facets'] .es-theme-backdrop__figure {
+    --art-max-w: 200px;
+}
+
+/* Совсем низкое окно (карточка звонка, свёрнутый слайдер) — фон не нужен. */
+@media (max-height: 360px) {
+    .es-theme-backdrop {
+        display: none;
+    }
+}

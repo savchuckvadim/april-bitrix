@@ -14,12 +14,17 @@ export interface AppFrameProps {
 /**
  * Каркас приложения: в самоподгоняемой встройке — просто поток контента, в
  * остальных — на всю высоту фрейма, шапка над внутренним скроллом.
+ *
+ * `isolate` (isolation: isolate) — свой контекст наложения: фон-призрак схемы
+ * (ThemeBackdrop, z-index: -1) рисуется над фоном каркаса, но под контентом.
+ * Содержащим блоком для fixed изоляция НЕ делает — фон остаётся по окну.
+ * Ни transform, ни filter, ни backdrop-filter на каркасе быть не должно.
  */
 export const AppFrame = ({ selfSized, framed, children }: AppFrameProps) =>
     selfSized ? (
-        <div>{children}</div>
+        <div className="isolate">{children}</div>
     ) : (
-        <HostFrame framed={framed} className="flex flex-col">
+        <HostFrame framed={framed} className="isolate flex flex-col">
             {children}
         </HostFrame>
     );

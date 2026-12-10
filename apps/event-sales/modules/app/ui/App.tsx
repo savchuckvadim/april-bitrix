@@ -12,6 +12,7 @@ import { useUiDensity } from '../lib/hooks/use-ui-density';
 import { APP_SCROLL_CONTAINER_ID } from '../consts/app-scroll';
 import { AppFrame } from './AppFrame';
 import { AppGuardScreen } from './AppGuardScreen';
+import { ThemeBackdrop } from './ThemeBackdrop';
 import { store } from '../model/store';
 
 export const App = ({ children }: { children: React.ReactNode }) => {
@@ -52,6 +53,8 @@ export const App = ({ children }: { children: React.ReactNode }) => {
      */
     return (
         <AppFrame selfSized={isSelfSized} framed={isTight}>
+            {/* Фон-призрак схем «с пасхалками» (только в «Звонках»). */}
+            <ThemeBackdrop compact={isTight} />
             <BootPreloaderGate ready={isReady} />
             {/* Реинициализация ПОСЛЕ первого старта (кнопка ⟳ и любые
                 будущие reloadApp): boot-прелоадер уже удалён из DOM, гасить

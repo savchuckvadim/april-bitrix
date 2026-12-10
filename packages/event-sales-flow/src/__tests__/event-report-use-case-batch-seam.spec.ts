@@ -168,8 +168,8 @@ vi.mock(
         },
     }),
 );
-vi.mock('../services/history/event-report-entity-history.service', () => ({
-    EventReportEntityHistoryService: class {
+vi.mock('../services/timeline/event-report-timeline.service', () => ({
+    EventReportTimelineService: class {
         queue(): void {}
     },
 }));

@@ -90,6 +90,7 @@ const FILE_OVERRIDES = new Map([
     ['src/shared/lib/date/bitrix-datetime.ts', 'libs/shared/src/lib/date/bitrix-datetime.ts'],
     ['src/shared/lib/date/pbx-datetime.ts', 'libs/portal-lib/pbx/domain/src/date/pbx-datetime.ts'],
     ['src/shared/batch/batch-text.ts', 'libs/bitrix/src/consts/batch.consts.ts'],
+    ['src/shared/batch/timeline-text.ts', 'libs/bitrix/src/consts/timeline.consts.ts'],
     ['src/shared/batch/__tests__/batch-text.spec.ts',
         'libs/bitrix/src/consts/__tests__/batch.consts.spec.ts'],
     ['src/types/pbx-deal-sales-base-stages.const.ts',

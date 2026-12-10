@@ -38,7 +38,7 @@ import { EventReportPostFailService } from '../services/post-fail/event-report-p
 import { EventReportLeadRelationService } from '../services/lead/event-report-lead-relation.service';
 import { EventReportLeadRequestSyncService } from '../services/lead/event-report-lead-request-sync.service';
 import { EventReportReturnToTmcService } from '../services/return-to-tmc/event-report-return-to-tmc.service';
-import { EventReportEntityHistoryService } from '../services/history/event-report-entity-history.service';
+import { EventReportTimelineService } from '../services/timeline/event-report-timeline.service';
 import {
     ColdHookBatchGroupBuffer,
     IBatchCommandFailure,
@@ -378,7 +378,7 @@ export async function executeEventReportFlow(
     const postFail = new EventReportPostFailService(bitrix, portal);
     const leadRelation = new EventReportLeadRelationService(bitrix, portal);
     const returnToTmc = new EventReportReturnToTmcService(bitrix, portal);
-    const history = new EventReportEntityHistoryService(bitrix);
+    const timeline = new EventReportTimelineService(bitrix);
 
     // KPI использует тот же ColdHookBatchGroupBuffer (контракт KpiListFlowService).
     // По факту мы тут одна группа = весь endpoint; вся работа упадёт в один HTTP.
@@ -438,7 +438,7 @@ export async function executeEventReportFlow(
     if (ctx.strategy !== EEventReportFlowStrategy.LEAD_ONLY) {
         returnToTmc.queue(ctx);
     }
-    history.queue(ctx);
+    timeline.queue(ctx, deals);
 
     // Коммитим KPI группу + flush'им буфер.
     //

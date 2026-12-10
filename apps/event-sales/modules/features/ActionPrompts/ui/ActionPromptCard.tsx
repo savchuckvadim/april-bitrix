@@ -13,6 +13,16 @@ const TONE_BORDER = {
 } as const;
 
 /**
+ * Кромка для черт темы (theme-traits.css): украшение (цвет события, успех)
+ * у новых схем гаснет, предупреждение остаётся сигналом.
+ */
+const EDGE_KIND = {
+    info: 'tone',
+    warning: 'state',
+    success: 'tone',
+} as const;
+
+/**
  * Всплывающая подсказка в углу экрана: вопрос и одна кнопка.
  *
  * Не модалка: подсказка не должна останавливать работу — она предлагает, а не
@@ -30,6 +40,8 @@ export const ActionPromptCard: FC = () => {
 
     return (
         <div
+            data-april-card=""
+            data-accent-edge={EDGE_KIND[prompt.tone]}
             className={cn(
                 'fixed bottom-3 right-3 z-40 w-72 rounded-lg border border-l-[3px] border-border bg-card p-2.5 shadow-lg',
                 'duration-300 animate-in fade-in slide-in-from-bottom-2 motion-reduce:animate-none',

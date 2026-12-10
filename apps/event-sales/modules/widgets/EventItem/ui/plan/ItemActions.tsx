@@ -3,6 +3,7 @@
 import { FC } from 'react';
 import { Button } from '@workspace/ui/components/button';
 import { cn } from '@workspace/ui/lib/utils';
+import { useThemeTraits } from '@workspace/theme';
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { send, useEventNavigation } from '@/modules/processes/event';
 import { useLeadRequestSendBlock } from '@/modules/features/LeadRequestCard/lib/hooks/use-lead-request-send-block';
@@ -23,6 +24,10 @@ interface ItemActionsProps {
  * «кнопка не должна уезжать из вида при длинном комментарии» сохраняется —
  * правая колонка sticky. Когда колонки схлопываются (ниже lg), тот же
  * компонент рисуется нижней панелью.
+ *
+ * Черта темы singleSubmit («как часть Битрикса»): «Отмены» нет — её роль
+ * играет стрелка «К списку дел» в шапке (то же поведение: уход без отправки,
+ * черновик сохраняется). «Отправить» — на всю ширину и чуть жирнее.
  */
 export const ItemActions: FC<ItemActionsProps> = ({ variant }) => {
     const dispatch = useAppDispatch();
@@ -34,6 +39,7 @@ export const ItemActions: FC<ItemActionsProps> = ({ variant }) => {
     );
     // Непринятая заявка блокирует отправку: сначала «Принять в работу».
     const acceptBlock = useLeadRequestSendBlock();
+    const { singleSubmit } = useThemeTraits();
 
     // Только уход: форму сбросит EventProcessInit, когда список уже открыт
     // (сброс до навигации показывал «Новое событие» прямо в уходящей форме).
@@ -47,18 +53,23 @@ export const ItemActions: FC<ItemActionsProps> = ({ variant }) => {
                     'sticky bottom-0 z-10 border-t border-border bg-background px-3 py-2',
             )}
         >
+            {!singleSubmit && (
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={cancel}
+                    disabled={inProgress}
+                    className="flex-1"
+                >
+                    Отмена
+                </Button>
+            )}
             <Button
-                variant="outline"
                 size="sm"
-                onClick={cancel}
-                disabled={inProgress}
-                className="flex-1"
-            >
-                Отмена
-            </Button>
-            <Button
-                size="sm"
-                className="flex-[2] bg-action text-action-foreground hover:bg-action/90"
+                className={cn(
+                    'bg-action text-action-foreground hover:bg-action/90',
+                    singleSubmit ? 'h-9 w-full font-semibold' : 'flex-[2]',
+                )}
                 onClick={() => dispatch(send())}
                 disabled={inProgress || acceptBlock.blocked}
                 title={acceptBlock.reason ?? undefined}

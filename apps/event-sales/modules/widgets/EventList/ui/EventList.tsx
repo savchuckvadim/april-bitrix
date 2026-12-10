@@ -21,6 +21,8 @@ import {
     getResultMenu,
 } from '@/modules/widgets/EventItem';
 import { useEventNavigation } from '@/modules/processes/event';
+import { useThemeTraits } from '@workspace/theme';
+import { useUiDensity } from '@/modules/app/lib/hooks/use-ui-density';
 // Прямой путь: барель outbox тянет дренаж, списку нужна только полоска.
 import { OutboxNoticeBanner } from '@/modules/processes/event-outbox/ui/OutboxNoticeBanner';
 import { reloadApp } from '@/modules/app/model/thunk/AppThunk';
@@ -51,7 +53,14 @@ export const EventList: FC = () => {
     // Привязанные к задачам сделки (наполняет листенер setFetchedTasks).
     const boundDealsById = useAppSelector(state => state.taskDeals.byId);
 
-    const view = getEventListView(tasks?.length ?? 0);
+    // Во вкладке карточки (small display) схема может требовать таблицу
+    // при любом числе дел — как в «олдскульной» версии.
+    const { isTight } = useUiDensity();
+    const { listAlwaysTable } = useThemeTraits();
+    const view = getEventListView(
+        tasks?.length ?? 0,
+        isTight && listAlwaysTable,
+    );
 
     // Полоски стадий связанных сделок в карточках дел — по настройке портала
     // (по умолчанию выключены, решение владельца 05.10.2026: фрейм должен

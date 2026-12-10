@@ -78,6 +78,9 @@ export const EventCard: FC<EventCardProps> = ({
     return (
         <Card
             data-event-type={getEventTypeAttr(task.eventType)}
+            // Черта темы noAccentEdge снимает тонировку рамки и фона
+            // (theme-traits.css) — карточка становится обычной.
+            data-accent-edge="tint"
             // Хинт `color:` обязателен: без него tailwind-merge относит
             // border-[...] к группе border-width и выкидывает базовый `border`
             // карточки — рамка исчезала целиком (см. tones.ts).

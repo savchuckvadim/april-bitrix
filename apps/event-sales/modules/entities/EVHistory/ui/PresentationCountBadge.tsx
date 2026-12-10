@@ -2,6 +2,9 @@
 
 import { FC } from 'react';
 import { HintTooltip } from '@workspace/april-ui';
+import { TONE_SOFT } from '@workspace/april-ui/tones';
+import { cn } from '@workspace/ui/lib/utils';
+import { useThemeTraits } from '@workspace/theme';
 import { usePresentationCount } from '../lib/hooks/use-presentation-count';
 
 /**
@@ -20,6 +23,9 @@ import { usePresentationCount } from '../lib/hooks/use-presentation-count';
  */
 export const PresentationCountBadge: FC = () => {
     const count = usePresentationCount();
+    // Тихая шапка (черта темы quietHeader): нейтральная подложка вместо
+    // цвета типа — факт виден, пятна нет.
+    const { quietHeader } = useThemeTraits();
 
     if (!count) return null;
 
@@ -28,7 +34,14 @@ export const PresentationCountBadge: FC = () => {
             title={`Презентаций проведено: ${count}`}
             lines={['Считаем по истории общения — по всем связям клиента.']}
         >
-            <span className="shrink-0 cursor-default rounded-full bg-event-pres/20 px-1.5 py-px text-[0.625rem] font-medium text-[color:color-mix(in_oklab,var(--event-pres),var(--foreground)_var(--tone-soft-mix-strong))]">
+            <span
+                className={cn(
+                    'shrink-0 cursor-default rounded-full px-1.5 py-px text-[0.625rem] font-medium',
+                    quietHeader
+                        ? TONE_SOFT.muted
+                        : 'bg-event-pres/20 text-[color:color-mix(in_oklab,var(--event-pres),var(--foreground)_var(--tone-soft-mix-strong))]',
+                )}
+            >
                 през. {count}
             </span>
         </HintTooltip>

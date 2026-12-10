@@ -25,7 +25,7 @@ import { PlanContactRow } from './PlanContactRow';
 import { TaskLeadLinksCard } from '@/modules/features/TaskLeadLinks/ui/TaskLeadLinksCard';
 import { ChecklistInlineCard } from '@/modules/features/CallChecklist/ui/ChecklistInlineCard';
 import { PLAN_NAME_MAX_LENGTH } from '@/modules/processes/event/lib/text-limits';
-import { PlanTypeRadio } from './PlanTypeRadio';
+import { PlanTypeField } from './PlanTypeField';
 import { PlanAssigneeField } from '@/modules/features/HeadMode';
 import { TitleBadgesButton } from '@/modules/features/TitleBadges';
 
@@ -223,7 +223,7 @@ export const PlanColumn: FC<PlanColumnProps> = ({ withPlan, planTypeAttr }) => {
                             </p>
                         ) : (
                             <>
-                                <PlanTypeRadio
+                                <PlanTypeField
                                     items={type.items}
                                     value={
                                         type.current

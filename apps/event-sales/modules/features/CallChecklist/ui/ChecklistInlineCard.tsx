@@ -56,6 +56,10 @@ export const ChecklistInlineCard: FC<ChecklistInlineCardProps> = ({
                 return (
                     <div
                         key={def.code}
+                        // Метки черт темы (theme-traits.css): кромка в цвет
+                        // события гаснет, красная «не заполнено» остаётся.
+                        data-april-card=""
+                        data-accent-edge={hasMissing ? 'state' : 'tone'}
                         className={cn(
                             'space-y-1.5 rounded-lg border border-l-[3px] bg-card/60 p-2',
                             hasMissing

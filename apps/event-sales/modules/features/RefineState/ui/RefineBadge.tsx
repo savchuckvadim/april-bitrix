@@ -2,6 +2,9 @@
 
 import { FC } from 'react';
 import { HintTooltip } from '@workspace/april-ui';
+import { TONE_SOFT } from '@workspace/april-ui/tones';
+import { cn } from '@workspace/ui/lib/utils';
+import { useThemeTraits } from '@workspace/theme';
 import { useRefineState } from '../lib/hooks/use-refine-state';
 
 /**
@@ -16,6 +19,9 @@ import { useRefineState } from '../lib/hooks/use-refine-state';
  */
 export const RefineBadge: FC = () => {
     const state = useRefineState();
+    // Тихая шапка (черта темы quietHeader): нейтральная подложка вместо
+    // цвета типа — факт виден, пятна нет.
+    const { quietHeader } = useThemeTraits();
 
     if (!state?.isActive) return null;
 
@@ -28,7 +34,14 @@ export const RefineBadge: FC = () => {
 
     return (
         <HintTooltip title={title} lines={lines}>
-            <span className="shrink-0 cursor-default rounded-full bg-event-refine/20 px-1.5 py-px text-[0.625rem] font-medium text-[color:color-mix(in_oklab,var(--event-refine),var(--foreground)_var(--tone-soft-mix-strong))]">
+            <span
+                className={cn(
+                    'shrink-0 cursor-default rounded-full px-1.5 py-px text-[0.625rem] font-medium',
+                    quietHeader
+                        ? TONE_SOFT.muted
+                        : 'bg-event-refine/20 text-[color:color-mix(in_oklab,var(--event-refine),var(--foreground)_var(--tone-soft-mix-strong))]',
+                )}
+            >
                 доработка
             </span>
         </HintTooltip>

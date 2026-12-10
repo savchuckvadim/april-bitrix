@@ -4,6 +4,7 @@ import { FC } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { cn } from '@workspace/ui/lib/utils';
 import { EventTypeBadge, IconAction } from '@workspace/april-ui';
+import { useThemeTraits } from '@workspace/theme';
 import { TaskContactChip } from '@/modules/entities/EventContact';
 import { RelatedLinksBadge } from '@/modules/widgets/EventItem/ui/header/RelatedLinksBadge';
 import { useEntityEventRow } from '../lib/hooks/use-entity-event-row';
@@ -32,10 +33,13 @@ export const EntityEventRow: FC<EntityEventRowProps> = ({
     const { title, typeLabel, eventTypeAttr, contactIds, backToList } =
         useEntityEventRow();
     const isInline = variant === 'inline';
+    const { quietHeader } = useThemeTraits();
 
     return (
         <div
             data-event-type={eventTypeAttr}
+            // Черта темы noAccentEdge гасит кромку целиком (theme-traits.css).
+            data-accent-edge="line"
             className={cn(
                 'flex min-w-0 items-center gap-x-3 gap-y-1 border-l-4 border-[var(--event-current)] pl-2',
                 isInline ? 'flex-nowrap' : 'flex-wrap',
@@ -66,7 +70,16 @@ export const EntityEventRow: FC<EntityEventRowProps> = ({
 
             {!isInline && (
                 <>
-                    {typeLabel && <EventTypeBadge type={typeLabel} />}
+                    {/* Тихая шапка (черта quietHeader): тип — словом, без
+                        цветной подложки. */}
+                    {typeLabel &&
+                        (quietHeader ? (
+                            <span className="shrink-0 text-xs text-muted-foreground">
+                                {typeLabel}
+                            </span>
+                        ) : (
+                            <EventTypeBadge type={typeLabel} />
+                        ))}
                     <RelatedLinksBadge />
                     <TaskContactChip contactIds={contactIds} />
                 </>

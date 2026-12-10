@@ -3,12 +3,15 @@
 import { FC } from 'react';
 import { AlertTriangle, Info } from 'lucide-react';
 import { cn } from '@workspace/ui/lib/utils';
-import { TONE_SOFT } from '@workspace/april-ui';
+import { useThemeTraits } from '@workspace/theme';
 import type {
     EntityWarning,
     EntityWarningActionId,
 } from '../lib/hooks/use-entity-warnings';
-import { entityWarningTone } from '../lib/entity-warning-view';
+import {
+    entityWarningPillLook,
+    entityWarningTone,
+} from '../lib/entity-warning-view';
 
 export type EntityWarningHandlers = Partial<
     Record<EntityWarningActionId, () => void>
@@ -23,6 +26,8 @@ export type EntityWarningHandlers = Partial<
  * Тон — из entityWarningTone (blocking → destructive, иначе warning; хинты
  * о выборе сделки несут явный info/warning). Длинный кусок (accent: название
  * сделки, имя менеджера) — вложенный span с потолком ширины и truncate.
+ *
+ * Тихая шапка (черта темы quietHeader): подложка нейтральная, тон — у иконки.
  */
 export const EntityWarningPill: FC<{
     warning: EntityWarning;
@@ -30,18 +35,26 @@ export const EntityWarningPill: FC<{
 }> = ({ warning, handlers }) => {
     const handler = warning.action && handlers?.[warning.action.id];
     const tone = entityWarningTone(warning);
+    const { quietHeader } = useThemeTraits();
+    const look = entityWarningPillLook(tone, quietHeader);
 
     return (
         <span
             className={cn(
                 'inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs',
-                TONE_SOFT[tone],
+                look.plate,
             )}
         >
             {tone === 'destructive' ? (
-                <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
+                <AlertTriangle
+                    aria-hidden
+                    className={cn('size-3.5 shrink-0', look.icon)}
+                />
             ) : (
-                <Info aria-hidden className="size-3.5 shrink-0" />
+                <Info
+                    aria-hidden
+                    className={cn('size-3.5 shrink-0', look.icon)}
+                />
             )}
             <span className="min-w-0">
                 {warning.text}

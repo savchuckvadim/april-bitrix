@@ -86,6 +86,10 @@ export const ReportPult: FC<ReportPultProps> = ({
 
     return (
         <div
+            // Метки черт темы (theme-traits.css): у новых схем рамка и
+            // цветная кромка гаснут, красная кромка ошибки остаётся.
+            data-april-card=""
+            data-accent-edge={pult.isFail || pult.isNotCa ? 'state' : 'tone'}
             className={cn(
                 'relative rounded-lg border border-l-[3px] border-border bg-card p-2.5',
                 pult.isFail || pult.isNotCa

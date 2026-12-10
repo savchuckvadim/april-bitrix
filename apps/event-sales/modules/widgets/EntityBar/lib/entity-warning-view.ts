@@ -1,3 +1,4 @@
+import { TONE_SOFT, TONE_TEXT } from '@workspace/april-ui/tones';
 import type { RelationsBarNotice } from '@/modules/entities/RelatedCrm';
 import type {
     EntityWarning,
@@ -29,6 +30,25 @@ export const entityWarningsMarkerTone = (
     if (tones.includes('warning')) return 'warning';
     return 'info';
 };
+
+/** Классы пилюли предупреждения: подложка с текстом и иконка. */
+export interface EntityWarningPillLook {
+    plate: string;
+    icon: string;
+}
+
+/**
+ * Вид пилюли. Обычно подложка в тон предупреждения. В тихой шапке (черта
+ * темы quietHeader) подложка нейтральная, а тон остаётся у иконки — смысл
+ * «блокирует / внимание / к сведению» не теряется, цветного пятна нет.
+ */
+export const entityWarningPillLook = (
+    tone: EntityWarningTone,
+    quiet: boolean,
+): EntityWarningPillLook =>
+    quiet
+        ? { plate: TONE_SOFT.neutral, icon: TONE_TEXT[tone] }
+        : { plate: TONE_SOFT[tone], icon: '' };
 
 export const RELATION_NOTICE_TEXT = {
     /** Кейс «своя открытая»: автопереключение состоялось — инфо-хинт. */

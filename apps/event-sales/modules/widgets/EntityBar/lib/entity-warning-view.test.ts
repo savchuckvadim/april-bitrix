@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { TONE_SOFT, TONE_TEXT } from '@workspace/april-ui/tones';
 import type { RelatedDeal } from '@/modules/entities/RelatedCrm';
 import {
     entityWarningFullText,
+    entityWarningPillLook,
     entityWarningsMarkerTone,
     entityWarningTone,
     relationNoticeToWarning,
@@ -128,6 +130,25 @@ describe('тона предупреждений', () => {
         expect(entityWarningsMarkerTone([info, warn])).toBe('warning');
         expect(entityWarningsMarkerTone([info, warn, block])).toBe(
             'destructive',
+        );
+    });
+});
+
+describe('entityWarningPillLook — тихая шапка', () => {
+    it('обычная шапка: подложка в тон, иконка без своего цвета', () => {
+        expect(entityWarningPillLook('destructive', false)).toEqual({
+            plate: TONE_SOFT.destructive,
+            icon: '',
+        });
+    });
+
+    it('тихая шапка: подложка нейтральная, тон сохраняется у иконки', () => {
+        expect(entityWarningPillLook('destructive', true)).toEqual({
+            plate: TONE_SOFT.neutral,
+            icon: TONE_TEXT.destructive,
+        });
+        expect(entityWarningPillLook('warning', true).icon).toBe(
+            TONE_TEXT.warning,
         );
     });
 });

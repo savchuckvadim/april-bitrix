@@ -30,7 +30,7 @@ import { LeadRequestNotCaSelect } from '@/modules/features/LeadRequestCard/ui/Le
 import { ChecklistInlineCard } from '@/modules/features/CallChecklist/ui/ChecklistInlineCard';
 import { PreflightPresentationReport } from '@/modules/features/AfterPresentation';
 import { ClientTypeChip } from '@/modules/features/ClientType';
-import { PlanTypeRadio } from './PlanTypeRadio';
+import { PlanTypeField } from './PlanTypeField';
 
 /**
  * Родной контрол пункта окна «Осталось заполнить» — тот же, что в форме,
@@ -65,7 +65,7 @@ export const PreflightItemControl: FC<{ kind: PreflightItemKind }> = ({
     switch (kind) {
         case 'planType':
             return (
-                <PlanTypeRadio
+                <PlanTypeField
                     compact
                     items={planType.items}
                     value={

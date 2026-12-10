@@ -6,7 +6,10 @@ import {
     isCompleteTime,
     nextTimeDraft,
     parseTimeInput,
+    typeTimeDigit,
 } from '@workspace/ui/lib/time-input.util';
+
+const DIGIT_KEY = /^\d$/;
 
 export interface TimeQuickInputProps {
     /** Текущее время `ЧЧ:ММ` (или пусто). */
@@ -45,9 +48,10 @@ export const selectAllOnFocus = (
 
 /**
  * Поле времени, в которое сразу печатают: щелчок/фокус — ввод с
- * клавиатуры, двоеточие ставится само (см. time-input.util). Полное время
- * применяется сразу; Enter и уход из поля дописывают неполное (`11:3` →
- * `11:03`) или откатывают к прежнему значению; Escape — откат.
+ * клавиатуры, двоеточие ставится само (см. time-input.util). Каретка внутри
+ * текста — перезапись цифры справа, каретка остаётся на месте. Полное
+ * время применяется сразу; Enter и уход из поля дописывают неполное
+ * (`11:3` → `11:03`) или откатывают к прежнему значению; Escape — откат.
  */
 export const TimeQuickInput = ({
     value,
@@ -57,6 +61,10 @@ export const TimeQuickInput = ({
     className,
 }: TimeQuickInputProps) => {
     const [draft, setDraft] = React.useState(value);
+    const [focused, setFocused] = React.useState(false);
+    const inputRef = React.useRef<HTMLInputElement>(null);
+    /** Каретка после набора — ставится, когда React уже записал текст. */
+    const pendingCaret = React.useRef<number | null>(null);
 
     // Значение принадлежит родителю: выбор в окне, сброс формы — поле
     // показывает то, что пришло снаружи.
@@ -64,9 +72,40 @@ export const TimeQuickInput = ({
         setDraft(value);
     }, [value]);
 
+    React.useLayoutEffect(() => {
+        const caret = pendingCaret.current;
+        if (caret === null || !inputRef.current) return;
+        pendingCaret.current = null;
+        inputRef.current.setSelectionRange(caret, caret);
+    });
+
+    /*
+     * Escape с недонабранным временем — только откат черновика. Слушатель
+     * на window в фазе захвата срабатывает раньше Radix (окно «Осталось
+     * заполнить» слушает document) и не даёт закрыть диалог. Черновик не
+     * менялся — слушателя нет, Escape закрывает диалог как обычно.
+     */
+    React.useEffect(() => {
+        if (!focused || draft === value) return;
+        const revertOnEscape = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape') return;
+            event.preventDefault();
+            event.stopPropagation();
+            setDraft(value);
+        };
+        window.addEventListener('keydown', revertOnEscape, true);
+        return () =>
+            window.removeEventListener('keydown', revertOnEscape, true);
+    }, [focused, draft, value]);
+
     const apply = (time: string) => {
         setDraft(time);
         if (time !== value) onCommit(time);
+    };
+
+    const update = (next: string) => {
+        if (isCompleteTime(next)) apply(next);
+        else setDraft(next);
     };
 
     const commitOrRevert = () => {
@@ -75,24 +114,46 @@ export const TimeQuickInput = ({
         else setDraft(value);
     };
 
+    // Вставка, стирание, разделители, ввод с экранной клавиатуры без кода
+    // клавиши. Цифры с клавиатуры идут через handleDigit.
     const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-        const next = nextTimeDraft(
-            draft,
-            event.target.value,
-            isDeletionEvent(event),
+        update(
+            nextTimeDraft(draft, event.target.value, isDeletionEvent(event)),
         );
-        if (isCompleteTime(next)) apply(next);
-        else setDraft(next);
+    };
+
+    const handleDigit = (event: React.KeyboardEvent<HTMLInputElement>) => {
+        event.preventDefault();
+        const input = event.currentTarget;
+        const edit = typeTimeDigit(
+            draft,
+            input.selectionStart ?? draft.length,
+            input.selectionEnd ?? draft.length,
+            event.key,
+        );
+        if (!edit) return;
+        if (edit.value === draft) {
+            // Текст тот же (цифру заменили на такую же) — рендера не будет.
+            input.setSelectionRange(edit.caret, edit.caret);
+            return;
+        }
+        pendingCaret.current = edit.caret;
+        update(edit.value);
     };
 
     const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+        if (
+            DIGIT_KEY.test(event.key) &&
+            !event.ctrlKey &&
+            !event.metaKey &&
+            !event.altKey
+        ) {
+            handleDigit(event);
+            return;
+        }
         if (event.key === 'Enter') {
             event.preventDefault();
             commitOrRevert();
-            return;
-        }
-        if (event.key === 'Escape') {
-            setDraft(value);
             return;
         }
         if (event.key === 'ArrowDown' && onRequestPicker) {
@@ -103,6 +164,7 @@ export const TimeQuickInput = ({
 
     return (
         <input
+            ref={inputRef}
             type="text"
             inputMode="numeric"
             autoComplete="off"
@@ -112,8 +174,14 @@ export const TimeQuickInput = ({
             disabled={disabled}
             onChange={handleChange}
             onKeyDown={handleKeyDown}
-            onBlur={commitOrRevert}
-            onFocus={selectAllOnFocus}
+            onBlur={() => {
+                setFocused(false);
+                commitOrRevert();
+            }}
+            onFocus={event => {
+                setFocused(true);
+                selectAllOnFocus(event);
+            }}
             className={cn(
                 'min-w-0 flex-1 bg-transparent tabular-nums outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed',
                 className,

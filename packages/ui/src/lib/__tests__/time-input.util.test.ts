@@ -4,7 +4,70 @@ import {
     maskTimeInput,
     nextTimeDraft,
     parseTimeInput,
+    typeTimeDigit,
 } from '../time-input.util';
+
+describe('typeTimeDigit — набор с учётом каретки', () => {
+    it.each([
+        // [черновик, начало, конец, цифра, новый текст, каретка]
+        ['11:03', 3, 3, '4', '11:43', 4],
+        ['11:03', 2, 2, '4', '11:43', 4],
+        ['11:03', 1, 1, '2', '12:03', 3],
+        ['11:03', 0, 0, '0', '01:03', 1],
+        ['11:03', 4, 4, '9', '11:09', 5],
+        ['1', 0, 0, '2', '2', 1],
+    ] as const)(
+        'перезапись «%s» [%i] + %s → «%s», каретка %i',
+        (draft, start, end, digit, value, caret) => {
+            expect(typeTimeDigit(draft, start, end, digit)).toEqual({
+                value,
+                caret,
+            });
+        },
+    );
+
+    it.each([
+        ['19:00', 0, '2'],
+        ['11:03', 3, '7'],
+        ['11:03', 0, '9'],
+    ] as const)(
+        'перезапись в неверное время «%s» [%i] + %s — нажатие ничего не меняет',
+        (draft, position, digit) => {
+            expect(typeTimeDigit(draft, position, position, digit)).toBeNull();
+        },
+    );
+
+    it.each([
+        ['11:03', 3, 5, '4', '11:4', 4],
+        ['11:03', 0, 2, '9', '09:03', 3],
+        ['11:03', 1, 2, '5', '15:03', 3],
+        ['11:03', 0, 5, '1', '1', 1],
+        ['11:03', 0, 5, '9', '09:', 3],
+    ] as const)(
+        'выделение «%s» [%i–%i] + %s → «%s», каретка %i',
+        (draft, start, end, digit, value, caret) => {
+            expect(typeTimeDigit(draft, start, end, digit)).toEqual({
+                value,
+                caret,
+            });
+        },
+    );
+
+    it.each([
+        ['', '1', '1', 1],
+        ['1', '1', '11:', 3],
+        ['11:', '0', '11:0', 4],
+        ['11:0', '3', '11:03', 5],
+        ['2', '4', '2', 1],
+    ] as const)(
+        'каретка в конце «%s» + %s → «%s», каретка %i',
+        (draft, digit, value, caret) => {
+            expect(
+                typeTimeDigit(draft, draft.length, draft.length, digit),
+            ).toEqual({ value, caret });
+        },
+    );
+});
 
 describe('maskTimeInput — маска при наборе', () => {
     it.each([
@@ -33,9 +96,11 @@ describe('maskTimeInput — маска при наборе', () => {
     });
 
     it.each([
-        ['24', '02:4'],
-        ['2545', '02:54'],
-    ])('две цифры больше 23 — час из первой: «%s» → «%s»', (raw, expected) => {
+        ['24', '2'],
+        ['29', '2'],
+        ['2545', '2'],
+        ['24:00', '2'],
+    ])('24–29 не час — лишнее отбрасывается: «%s» → «%s»', (raw, expected) => {
         expect(maskTimeInput(raw)).toBe(expected);
     });
 
@@ -133,7 +198,10 @@ describe('parseTimeInput — окончательный разбор', () => {
         expect(parseTimeInput(raw)).toBe(expected);
     });
 
-    it.each(['', '1', '11', '11:', 'abc', ':'])('неполное «%s» → null', raw => {
-        expect(parseTimeInput(raw)).toBeNull();
-    });
+    it.each(['', '1', '11', '11:', 'abc', ':', '24:00', '2545'])(
+        'неполное «%s» → null',
+        raw => {
+            expect(parseTimeInput(raw)).toBeNull();
+        },
+    );
 });

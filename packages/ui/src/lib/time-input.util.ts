@@ -50,8 +50,9 @@ const splitHour = (digits: string, separatorTyped: boolean): HourSplit => {
     if (Number(twoDigits) <= MAX_HOUR) {
         return { hour: twoDigits, done: true, rest: digits.slice(2) };
     }
-    // `25` — не час: значит `02`, а `5` — начало минут.
-    return { hour: `0${first}`, done: true, rest: digits.slice(1) };
+    // `24`–`29` — не час. Молча превращать в `02:4…` нельзя: лишняя цифра
+    // и всё после неё отбрасываются, в поле остаётся `2` (ждём 0–3).
+    return { hour: first, done: false, rest: '' };
 };
 
 /** Минуты: не больше двух цифр; первая 6–9 — уже `06`–`09`. */
@@ -97,6 +98,50 @@ export const nextTimeDraft = (
         return raw.slice(0, -1);
     }
     return raw.replace(/[^\d:]/g, '');
+};
+
+export interface TimeDraftEdit {
+    value: string;
+    /** Куда поставить каретку после правки. */
+    caret: number;
+}
+
+/**
+ * Набор цифры с учётом каретки/выделения (`start`–`end` — selectionStart/
+ * selectionEnd поля).
+ *
+ * - Каретка внутри текста без выделения — режим перезаписи: цифра заменяет
+ *   следующую цифру справа (двоеточие каретка перескакивает), каретка
+ *   встаёт после неё. `11:|03` + `4` → `11:4|3`. Если получилось бы
+ *   неверное время (`|19:00` + `2` → `29:00`) — `null`: нажатие не меняет
+ *   ничего.
+ * - Выделение — заменяется выделенное, остальное проходит через маску:
+ *   `11:[03]` + `4` → `11:4|`, `[11]:03` + `9` → `09:|03`.
+ * - Каретка в конце — обычный набор через маску.
+ */
+export const typeTimeDigit = (
+    draft: string,
+    start: number,
+    end: number,
+    digit: string,
+): TimeDraftEdit | null => {
+    if (start === end && start < draft.length) {
+        const position = draft.charAt(start) === ':' ? start + 1 : start;
+        if (position < draft.length) {
+            const value =
+                draft.slice(0, position) + digit + draft.slice(position + 1);
+            // Маска на корректной заготовке ничего не меняет — иначе
+            // перезапись дала бы неверное время.
+            if (maskTimeInput(value) !== value) return null;
+            const after = position + 1;
+            const caret = value.charAt(after) === ':' ? after + 1 : after;
+            return { value, caret };
+        }
+    }
+    const before = draft.slice(0, start) + digit;
+    const value = maskTimeInput(before + draft.slice(end));
+    const caret = Math.min(maskTimeInput(before).length, value.length);
+    return { value, caret };
 };
 
 /** Набрано полное время `ЧЧ:ММ` — его можно применять, не дожидаясь Enter. */

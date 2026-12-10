@@ -80,6 +80,25 @@ describe('скрипт инициализации темы', () => {
         expect(root.style.colorScheme).toBe('dark');
     });
 
+    it('«Чёрная» в светлом режиме — тёмная до гидратации, вместе с .dark', () => {
+        const root = run({ theme: 'light', 'color-scheme': 'black' });
+        expect(root.classes).toEqual(['dark', 'black-dark']);
+        expect(root.style.colorScheme).toBe('dark');
+        expect(root.dataset.planTypeView).toBe('select');
+        expect(root.dataset.hostSeamless).toBeUndefined();
+    });
+
+    it('«Чёрная» из составной темы — суффикс темы тоже тёмный', () => {
+        const root = run({}, 'black-light');
+        expect(root.classes).toEqual(['black-dark', 'black-dark']);
+    });
+
+    it('«Социопат» в светлом режиме остаётся светлым', () => {
+        const root = run({ theme: 'light', 'color-scheme': 'sociopath' });
+        expect(root.classes).toEqual(['light', 'sociopath-light']);
+        expect(root.dataset.planTypeView).toBe('buttons');
+    });
+
     it('стекло выключено жёстко — data-glass="off"', () => {
         const root = run({ 'ui-glass': 'on' }, 'light', 'off');
         expect(root.dataset.glass).toBe('off');

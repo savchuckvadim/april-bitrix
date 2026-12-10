@@ -1,0 +1,68 @@
+/*
+ * «Социопат», светлый режим — группа «Новые», подгруппа «с пасхалками»
+ * (этап B, 10.12.2026). Источник — тема Sociopath из gran-kush
+ * (packages/ui/src/styles/skins.css).
+ *
+ * Графит, белый и один красный. Без рамок — только скругления: карточка
+ * белая на сером, вокруг неё мягкий ореол, поля различаются заливкой
+ * (easter-group.css). В «Звонках» за контентом — призрак-смайлик
+ * (ThemeBackdrop). При выборе в палитре схема открывается тёмной
+ * (scheme-modes.ts), светлый режим — по переключателю.
+ *
+ * Только hex/rgb. Стекло не задаётся (см. bitrix-light.css).
+ */
+:root.sociopath-light {
+    --radius: 1rem;
+
+    --background: #ebebeb;
+    --foreground: #212121;
+
+    --card: #ffffff;
+    --card-foreground: #212121;
+
+    --popover: #ffffff;
+    --popover-foreground: #212121;
+
+    /* красный gran-kush #f44848 чуть плотнее — белый текст кнопки читается */
+    --primary: #e23c3c;
+    --primary-foreground: #ffffff;
+
+    --secondary: #e8e8e8;
+    --secondary-foreground: #212121;
+
+    --muted: #e6e6e6;
+    --muted-foreground: #595959;
+
+    --accent: #fde4e4;
+    --accent-foreground: #212121;
+
+    --destructive: #d62f2f;
+    --destructive-foreground: #ffffff;
+
+    --border: #dddddd;
+    --input: #d2d2d2;
+    --ring: #f44848;
+
+    --chart-1: #f44848;
+    --chart-2: #323232;
+    --chart-3: #9a9a9a;
+    --chart-4: #ff9d9d;
+    --chart-5: #595959;
+
+    --success: #2f8a57;
+    --warning: #b8740f;
+
+    --sidebar: #f4f4f4;
+    --sidebar-foreground: #212121;
+    --sidebar-primary: #e23c3c;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #fde4e4;
+    --sidebar-accent-foreground: #212121;
+    --sidebar-border: #dddddd;
+    --sidebar-ring: #f44848;
+
+    --action: #e23c3c;
+    --action-foreground: #ffffff;
+
+    --flat-card-shadow: 0 10px 28px -14px rgba(0, 0, 0, 0.28);
+}

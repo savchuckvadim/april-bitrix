@@ -12,8 +12,9 @@ import {
 import {
     COLOR_SCHEME_GROUPS,
     COLOR_SCHEME_LABEL,
-    PLANNED_COLOR_SCHEMES,
+    NEW_SCHEME_SUBGROUP,
 } from '../scheme-catalog';
+import { COLOR_SCHEME_SWATCH } from '../color-schemes';
 
 /** 14 схем, которые жили до черт: их поведение меняться не должно. */
 const CLASSIC: readonly ColorScheme[] = [
@@ -89,6 +90,44 @@ describe('черты темы: подгруппа «как часть Битри
     });
 });
 
+describe('черты темы: подгруппа «с пасхалками»', () => {
+    const EASTER = [
+        'black',
+        'sociopath',
+        'coqueta',
+        'mediterranean',
+        'cristal',
+    ] as const;
+
+    it.each(EASTER)(
+        '%s — спокойное поведение, но свой фон (hostSeamless выключен)',
+        scheme => {
+            expect(THEME_TRAITS[scheme]).toMatchObject({
+                flatCards: true,
+                noAccentEdge: true,
+                quietHeader: true,
+                listAlwaysTable: true,
+                singleSubmit: true,
+                fontBoost: true,
+                hostSeamless: false,
+            });
+        },
+    );
+
+    it('выбор типа звонка разный — видны все три вида', () => {
+        expect(EASTER.map(scheme => THEME_TRAITS[scheme].planTypeView)).toEqual(
+            ['select', 'buttons', 'buttons', 'radio', 'select'],
+        );
+    });
+
+    it('у «Средиземноморья» радио — атрибута вида выбора на <html> нет', () => {
+        const dataset = themeTraitDataset(THEME_TRAITS.mediterranean);
+        expect(dataset.planTypeView).toBeUndefined();
+        expect(dataset.hostSeamless).toBeUndefined();
+        expect(dataset.flat).toBe('');
+    });
+});
+
 describe('applyThemeTraitDataset — смена схемы', () => {
     it('снимает атрибуты прежней схемы при переходе на классическую', () => {
         const el = target();
@@ -130,13 +169,26 @@ describe('каталог схем для палитры', () => {
         expect(classic?.schemes).toEqual(CLASSIC);
     });
 
-    it('«Новые» — «Битрикс» и «Белая»; будущие схемы не показываются', () => {
+    it('«Новые» — две подгруппы: «как часть Битрикса» и «с пасхалками»', () => {
         const fresh = COLOR_SCHEME_GROUPS.find(g => g.id === 'new');
         expect(fresh?.label).toBe('Новые');
-        expect(fresh?.schemes).toEqual(['bitrix', 'white']);
-        Object.keys(PLANNED_COLOR_SCHEMES).forEach(planned => {
-            expect(grouped).not.toContain(planned);
-            expect(ColorSchemes as readonly string[]).not.toContain(planned);
+        expect(fresh?.subgroups?.map(sub => [sub.label, sub.schemes])).toEqual([
+            ['Как часть Битрикса', ['bitrix', 'white']],
+            [
+                'С пасхалками',
+                ['black', 'sociopath', 'coqueta', 'mediterranean', 'cristal'],
+            ],
+        ]);
+        expect(fresh?.schemes).toEqual(
+            fresh?.subgroups?.flatMap(sub => sub.schemes),
+        );
+        expect(NEW_SCHEME_SUBGROUP.cristal).toBe('easter');
+        expect(NEW_SCHEME_SUBGROUP.white).toBe('host');
+    });
+
+    it('у каждой схемы hex-свотч', () => {
+        ColorSchemes.forEach(scheme => {
+            expect(COLOR_SCHEME_SWATCH[scheme]).toMatch(/^#[0-9a-fA-F]{6}$/);
         });
     });
 

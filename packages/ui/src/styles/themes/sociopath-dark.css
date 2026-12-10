@@ -1,0 +1,60 @@
+/*
+ * «Социопат», тёмный режим (режим схемы по умолчанию) — графит и один
+ * красный, поднятые блоки без рамок. Источник — gran-kush, Sociopath.dark.
+ *
+ * Только hex/rgb. Стекло не задаётся (см. bitrix-light.css).
+ */
+:root.sociopath-dark {
+    --radius: 1rem;
+
+    --background: #141414;
+    --foreground: #f4f4f4;
+
+    --card: #2a2a2a;
+    --card-foreground: #f4f4f4;
+
+    --popover: #2a2a2a;
+    --popover-foreground: #f4f4f4;
+
+    --primary: #f44848;
+    --primary-foreground: #ffffff;
+
+    --secondary: #383838;
+    --secondary-foreground: #f4f4f4;
+
+    --muted: #333333;
+    --muted-foreground: #9a9a9a;
+
+    --accent: #3a2222;
+    --accent-foreground: #f4f4f4;
+
+    --destructive: #ff6b6b;
+    --destructive-foreground: #141414;
+
+    --border: #343434;
+    --input: #404040;
+    --ring: #f44848;
+
+    --chart-1: #f44848;
+    --chart-2: #ebebeb;
+    --chart-3: #595959;
+    --chart-4: #ff9d9d;
+    --chart-5: #323232;
+
+    --success: #6cc08b;
+    --warning: #e2a54a;
+
+    --sidebar: #1c1c1c;
+    --sidebar-foreground: #f4f4f4;
+    --sidebar-primary: #f44848;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #3a2222;
+    --sidebar-accent-foreground: #f4f4f4;
+    --sidebar-border: #343434;
+    --sidebar-ring: #f44848;
+
+    --action: #f44848;
+    --action-foreground: #ffffff;
+
+    --flat-card-shadow: 0 14px 36px -16px rgba(0, 0, 0, 0.85);
+}

@@ -5,21 +5,14 @@ import { useColorScheme } from '../hook/useColorScheme';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useOutsideClick } from '../hook/useOutsideClick';
 import { COLOR_SCHEME_SWATCH } from '../model/color-schemes';
-import {
-    COLOR_SCHEME_GROUPS,
-    COLOR_SCHEME_LABEL,
-} from '../model/scheme-catalog';
+import type { ColorScheme } from '../model/color-schemes';
+import { COLOR_SCHEME_GROUPS } from '../model/scheme-catalog';
+import { SchemeSwatchGrid } from './SchemeSwatchGrid';
 import {
     PICKER_VIEWPORT_PADDING_PX,
     PickerSide,
     resolvePickerSide,
 } from '../model/picker-side';
-
-/**
- * Колонок 7: «Классические» (14) — ровно два ряда, «Новые» растут рядами
- * под ними. Ширина панели от числа схем не зависит (см. picker-side.ts).
- */
-const GRID_COLUMNS = 7;
 
 export interface ColorSchemePickerProps {
     /**
@@ -54,6 +47,11 @@ export const ColorSchemePicker = ({
     const [side, setSide] = useState<PickerSide>(align);
 
     useOutsideClick(ref, () => setOpen(false));
+
+    const select = (value: ColorScheme) => {
+        setScheme(value);
+        setOpen(false);
+    };
 
     /*
      * Сторону выбираем в момент раскрытия, до отрисовки: на узкой шапке или
@@ -121,49 +119,41 @@ export const ColorSchemePicker = ({
                     >
                         {COLOR_SCHEME_GROUPS.filter(
                             group => group.schemes.length > 0,
-                        ).map(group => (
-                            <div
-                                key={group.id}
-                                role="group"
-                                aria-label={group.label}
-                                className="flex flex-col gap-1"
-                            >
-                                <span className="text-[0.625rem] font-medium leading-none text-muted-foreground">
-                                    {group.label}
-                                </span>
+                        ).map(group =>
+                            group.subgroups ? (
+                                // «Новые» делятся на подгруппы: подпись
+                                // группы и под ней — подгруппы со своими
+                                // подписями.
                                 <div
-                                    className="grid gap-1.5"
-                                    style={{
-                                        gridTemplateColumns: `repeat(${GRID_COLUMNS}, 1.25rem)`,
-                                    }}
+                                    key={group.id}
+                                    role="group"
+                                    aria-label={group.label}
+                                    className="flex flex-col gap-1.5"
                                 >
-                                    {group.schemes.map(value => (
-                                        <button
-                                            key={value}
-                                            type="button"
-                                            className={`cursor-pointer rounded-md border border-border transition hover:scale-110 ${
-                                                scheme === value
-                                                    ? 'ring-2 ring-foreground ring-offset-1 ring-offset-popover'
-                                                    : ''
-                                            }`}
-                                            style={{
-                                                width: '1.25rem',
-                                                height: '1.25rem',
-                                                backgroundColor:
-                                                    COLOR_SCHEME_SWATCH[value],
-                                            }}
-                                            title={COLOR_SCHEME_LABEL[value]}
-                                            aria-label={`Цветовая схема «${COLOR_SCHEME_LABEL[value]}»`}
-                                            aria-pressed={scheme === value}
-                                            onClick={() => {
-                                                setScheme(value);
-                                                setOpen(false);
-                                            }}
+                                    <span className="text-[0.625rem] font-medium leading-none text-muted-foreground">
+                                        {group.label}
+                                    </span>
+                                    {group.subgroups.map(subgroup => (
+                                        <SchemeSwatchGrid
+                                            key={subgroup.id}
+                                            label={subgroup.label}
+                                            schemes={subgroup.schemes}
+                                            current={scheme}
+                                            onSelect={select}
+                                            nested
                                         />
                                     ))}
                                 </div>
-                            </div>
-                        ))}
+                            ) : (
+                                <SchemeSwatchGrid
+                                    key={group.id}
+                                    label={group.label}
+                                    schemes={group.schemes}
+                                    current={scheme}
+                                    onSelect={select}
+                                />
+                            ),
+                        )}
                     </motion.div>
                 )}
             </AnimatePresence>

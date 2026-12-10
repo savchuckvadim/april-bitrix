@@ -1,0 +1,67 @@
+/*
+ * «Средиземноморье», светлый режим — группа «Новые», подгруппа «с пасхалками»
+ * (этап B, 10.12.2026). Своя схема по мотивам Mediterráneo из gran-kush:
+ * беленая стена, морской синий, терракота черепицы и олива.
+ *
+ * Синий — ссылки, выбор, фокус; терракота — главное действие («Отправить»);
+ * олива — успех и спокойные графики. В «Звонках» за контентом — мягкий
+ * орнамент волн с солнцем (ThemeBackdrop).
+ *
+ * Только hex/rgb. Стекло не задаётся (см. bitrix-light.css).
+ */
+:root.mediterranean-light {
+    --radius: 0.8rem;
+
+    --background: #fbf8f3;
+    --foreground: #1d2b3a;
+
+    --card: #ffffff;
+    --card-foreground: #1d2b3a;
+
+    --popover: #ffffff;
+    --popover-foreground: #1d2b3a;
+
+    --primary: #1f5fa8;
+    --primary-foreground: #ffffff;
+
+    --secondary: #f6e6d6;
+    --secondary-foreground: #5a2c18;
+
+    --muted: #f3eee5;
+    --muted-foreground: #586777;
+
+    --accent: #e8f0f9;
+    --accent-foreground: #1d2b3a;
+
+    --destructive: #b83b2e;
+    --destructive-foreground: #ffffff;
+
+    --border: #e6ddcf;
+    --input: #d6cab8;
+    --ring: #1f5fa8;
+
+    --chart-1: #1f5fa8;
+    --chart-2: #c8643b;
+    --chart-3: #6b7d3a;
+    --chart-4: #e3b23c;
+    --chart-5: #3f8f86;
+
+    --success: #55692a;
+    --warning: #9a5a16;
+
+    --sidebar: #f7f1e8;
+    --sidebar-foreground: #1d2b3a;
+    --sidebar-primary: #1f5fa8;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #e8f0f9;
+    --sidebar-accent-foreground: #1d2b3a;
+    --sidebar-border: #e6ddcf;
+    --sidebar-ring: #1f5fa8;
+
+    /* «Отправить» — терракота черепицы */
+    --action: #b4532f;
+    --action-foreground: #ffffff;
+
+    --flat-card-shadow: 0 1px 2px rgba(29, 43, 58, 0.05),
+        0 16px 34px -28px rgba(29, 43, 58, 0.3);
+}

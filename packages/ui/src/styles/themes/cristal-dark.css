@@ -1,0 +1,61 @@
+/*
+ * «Кристалл», тёмный режим — ночное стекло: чернильно-синий фон,
+ * непрозрачные карточки (см. cristal-light.css), светлый сапфир.
+ *
+ * Только hex/rgb. Стекло не задаётся (см. bitrix-light.css).
+ */
+:root.cristal-dark {
+    --radius: 1rem;
+
+    --background: #0a0f1c;
+    --foreground: #eef2ff;
+
+    --card: #121a2e;
+    --card-foreground: #eef2ff;
+
+    --popover: #141d33;
+    --popover-foreground: #eef2ff;
+
+    --primary: #8aa2ff;
+    --primary-foreground: #0a0f1c;
+
+    --secondary: #1a2340;
+    --secondary-foreground: #eef2ff;
+
+    --muted: #161f36;
+    --muted-foreground: #aeb8d3;
+
+    --accent: #1e2947;
+    --accent-foreground: #eef2ff;
+
+    --destructive: #ff7a70;
+    --destructive-foreground: #0a0f1c;
+
+    --border: #232e4d;
+    --input: #2e3a5e;
+    --ring: #8aa2ff;
+
+    --chart-1: #8aa2ff;
+    --chart-2: #3a4a85;
+    --chart-3: #4fd1e8;
+    --chart-4: #ff8cc6;
+    --chart-5: #4ade80;
+
+    --success: #4ade80;
+    --warning: #f5b94a;
+
+    --sidebar: #0e1426;
+    --sidebar-foreground: #eef2ff;
+    --sidebar-primary: #8aa2ff;
+    --sidebar-primary-foreground: #0a0f1c;
+    --sidebar-accent: #1e2947;
+    --sidebar-accent-foreground: #eef2ff;
+    --sidebar-border: #232e4d;
+    --sidebar-ring: #8aa2ff;
+
+    --action: #8aa2ff;
+    --action-foreground: #0a0f1c;
+
+    --flat-card-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.8),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}

@@ -17,6 +17,12 @@ import {
     resolveEffectiveScale,
 } from '../model/effective-scale';
 import {
+    forcedSchemeMode,
+    preferredSchemeMode,
+    resolveSchemeMode,
+} from '../model/scheme-modes';
+import { themeWithMode } from '../model/theme-mode';
+import {
     applyThemeTraitDataset,
     getThemeTraits,
     type ThemeTraits,
@@ -27,7 +33,13 @@ export type { ColorScheme, UIScale };
 
 interface ColorContextValue {
     scheme: ColorScheme;
+    /**
+     * Выбор схемы. Схема со своим режимом переводит тему в него: «Чёрная» —
+     * только тёмная, «Социопат» открывается тёмной (model/scheme-modes.ts).
+     */
     setScheme: (s: ColorScheme) => void;
+    /** У схемы один режим — переключатель солнце/луна ей не нужен. */
+    modeLocked: boolean;
     /**
      * Итоговый масштаб — тот, что стоит на <html> (с учётом fontBoost схемы).
      */
@@ -96,7 +108,7 @@ export const AprilThemeProvider = ({
      * страницу в default и снимала черты схемы.
      */
     const [ready, setReady] = useState(false);
-    const { theme } = useTheme();
+    const { theme, setTheme } = useTheme();
     const traits = getThemeTraits(scheme);
     const effectiveScale = resolveEffectiveScale({
         scale,
@@ -111,6 +123,25 @@ export const AprilThemeProvider = ({
     }, []);
 
     const fromTheme = splitTheme(theme);
+    // Режим в классе <схема>-<режим>: у схемы с одним режимом — её режим.
+    const mode = resolveSchemeMode(scheme, fromTheme.mode);
+    const modeLocked = forcedSchemeMode(scheme) !== null;
+
+    /*
+     * Выбор схемы пользователем: схема со своим режимом переводит в него и
+     * саму тему next-themes — тогда класс .dark (Tailwind dark:) и иконка
+     * переключателя совпадают с тем, что видно.
+     */
+    const selectScheme = useCallback(
+        (next: ColorScheme) => {
+            setScheme(next);
+            const preferred = preferredSchemeMode(next);
+            if (preferred && preferred !== fromTheme.mode) {
+                setTheme(themeWithMode(theme, preferred));
+            }
+        },
+        [fromTheme.mode, setTheme, theme],
+    );
 
     useEffect(() => {
         const stored = localStorage.getItem('color-scheme') as ColorScheme;
@@ -140,13 +171,24 @@ export const AprilThemeProvider = ({
 
     useEffect(() => {
         if (!ready) return;
-        const className = `${scheme}-${fromTheme.mode}`;
+        const className = `${scheme}-${mode}`;
         document.documentElement.classList.remove(
             ...ColorSchemes.flatMap(s => [`${s}-light`, `${s}-dark`]),
         );
         document.documentElement.classList.add(className);
         localStorage.setItem('color-scheme', scheme);
-    }, [ready, scheme, fromTheme.mode]);
+    }, [ready, scheme, mode]);
+
+    /*
+     * Схема с одним режимом, а тема в другом (сохранена так, переключена в
+     * соседнем приложении того же домена): возвращаем теме режим схемы, как
+     * SkinModeScript в gran-kush. Класс схемы уже верный (mode выше) — это
+     * только для .dark и иконки.
+     */
+    useEffect(() => {
+        if (!ready || theme === undefined) return;
+        if (mode !== fromTheme.mode) setTheme(themeWithMode(theme, mode));
+    }, [ready, theme, mode, fromTheme.mode, setTheme]);
 
     // Черты схемы — data-атрибутами на <html> (их же ставит ThemeInitScript
     // до гидратации): CSS гасит рамки и кромки, не дожидаясь React.
@@ -171,7 +213,8 @@ export const AprilThemeProvider = ({
         <ColorContext.Provider
             value={{
                 scheme,
-                setScheme,
+                setScheme: selectScheme,
+                modeLocked,
                 scale: effectiveScale,
                 setScale,
                 chooseScale,

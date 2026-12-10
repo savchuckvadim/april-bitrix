@@ -1,0 +1,64 @@
+/*
+ * Оформление подгруппы «с пасхалками» (этап B, 10.12.2026), общее для всех
+ * приложений. Фоновые картинки и сами пасхалки здесь НЕ живут — они пока
+ * только в «Звонках» (apps/event-sales, ThemeBackdrop); в остальных
+ * приложениях эти схемы — цвета, черты и вот это.
+ *
+ * «Чёрная» и «Социопат» — как в gran-kush (surfaces.css, skins.css):
+ * поднятые блоки без рамок. Рамки карточек снимает черта flatCards
+ * (theme-traits.css), а здесь — то, что без рамок иначе теряется:
+ *  · поля ввода различаются заливкой, а не обводкой;
+ *  · диалог стоит на заливке карточки (на фоне страницы он сливался бы);
+ *  · у диалогов, поповеров и меню тот же мягкий ореол, что у карточек.
+ * Ореол — через --tw-shadow: Tailwind собирает box-shadow из ring и shadow,
+ * так кольца фокуса и рамки-кольца сохраняются.
+ *
+ * Файл подключён вне @layer (как theme-traits.css) — перебивает утилиты
+ * без !important. Без :has/@container/color-mix — Chrome 99–109.
+ */
+
+:root.black-dark [data-slot='input'],
+:root.black-dark [data-slot='select-trigger'],
+:root.black-dark [data-slot='textarea'],
+:root.sociopath-light [data-slot='input'],
+:root.sociopath-light [data-slot='select-trigger'],
+:root.sociopath-light [data-slot='textarea'],
+:root.sociopath-dark [data-slot='input'],
+:root.sociopath-dark [data-slot='select-trigger'],
+:root.sociopath-dark [data-slot='textarea'] {
+    background-color: var(--muted);
+    border-color: transparent;
+}
+
+:root.black-dark [data-slot='dialog-content'],
+:root.sociopath-light [data-slot='dialog-content'],
+:root.sociopath-dark [data-slot='dialog-content'] {
+    background-color: var(--card);
+}
+
+:root.black-dark [data-slot='dialog-content'],
+:root.black-dark [data-slot='popover-content'],
+:root.black-dark [data-slot='dropdown-menu-content'],
+:root.black-dark [data-slot='select-content'],
+:root.sociopath-light [data-slot='dialog-content'],
+:root.sociopath-light [data-slot='popover-content'],
+:root.sociopath-light [data-slot='dropdown-menu-content'],
+:root.sociopath-light [data-slot='select-content'],
+:root.sociopath-dark [data-slot='dialog-content'],
+:root.sociopath-dark [data-slot='popover-content'],
+:root.sociopath-dark [data-slot='dropdown-menu-content'],
+:root.sociopath-dark [data-slot='select-content'] {
+    --tw-shadow: var(--flat-card-shadow);
+}
+
+/* «Чёрная»: заголовок едва светится «костью», как в gran-kush. */
+:root.black-dark h1 {
+    text-shadow: 0 0 18px rgba(233, 228, 218, 0.18);
+}
+
+/* «Социопат»: тяжёлые заголовки карточек (gran-kush --display-weight: 800). */
+:root.sociopath-light [data-slot='card-title'],
+:root.sociopath-dark [data-slot='card-title'] {
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}

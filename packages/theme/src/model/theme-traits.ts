@@ -64,11 +64,21 @@ const HOST_TRAITS: Omit<ThemeTraits, 'planTypeView'> = {
 };
 
 /**
+ * Подгруппа «с пасхалками»: то же спокойное поведение, но у приложения свой
+ * фон (в «Звонках» — картинка-призрак), поэтому с фоном карточки Битрикса
+ * он не сливается: hostSeamless выключен.
+ */
+const EASTER_TRAITS: Omit<ThemeTraits, 'planTypeView'> = {
+    ...HOST_TRAITS,
+    hostSeamless: false,
+};
+
+/**
  * Черты каждой схемы. Record по ColorScheme: новая схема без строки здесь
  * не соберётся.
  *
- * «Битрикс» и «Белая» различаются выбором типа звонка — так видны оба
- * варианта: крупные кнопки и выпадающий список.
+ * Выбор типа звонка в группе «Новые» нарочно разный — так видны все три
+ * варианта: крупные кнопки, выпадающий список и прежние радиокнопки.
  */
 export const THEME_TRAITS: Record<ColorScheme, ThemeTraits> = {
     default: DEFAULT_THEME_TRAITS,
@@ -87,6 +97,11 @@ export const THEME_TRAITS: Record<ColorScheme, ThemeTraits> = {
     aurora: DEFAULT_THEME_TRAITS,
     bitrix: { ...HOST_TRAITS, planTypeView: 'buttons' },
     white: { ...HOST_TRAITS, planTypeView: 'select' },
+    black: { ...EASTER_TRAITS, planTypeView: 'select' },
+    sociopath: { ...EASTER_TRAITS, planTypeView: 'buttons' },
+    coqueta: { ...EASTER_TRAITS, planTypeView: 'buttons' },
+    mediterranean: { ...EASTER_TRAITS, planTypeView: 'radio' },
+    cristal: { ...EASTER_TRAITS, planTypeView: 'select' },
 };
 
 export const getThemeTraits = (scheme: ColorScheme): ThemeTraits =>

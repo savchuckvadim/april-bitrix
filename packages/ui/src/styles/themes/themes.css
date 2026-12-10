@@ -37,9 +37,21 @@
 @import './bitrix-dark.css';
 @import './white-light.css';
 @import './white-dark.css';
+/* Подгруппа «с пасхалками» (этап B); у «Чёрной» только тёмный режим. */
+@import './black-dark.css';
+@import './sociopath-light.css';
+@import './sociopath-dark.css';
+@import './coqueta-light.css';
+@import './coqueta-dark.css';
+@import './mediterranean-light.css';
+@import './mediterranean-dark.css';
+@import './cristal-light.css';
+@import './cristal-dark.css';
 @import './host-group-events.css';
 /* Оформление по чертам темы (data-атрибуты на <html>). */
 @import './theme-traits.css';
+/* Поля, диалоги и заголовки подгруппы «с пасхалками» (без фоновых картинок). */
+@import './easter-group.css';
 /*
 @theme inline {
     --color-background: var(--background);

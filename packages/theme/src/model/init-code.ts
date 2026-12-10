@@ -20,6 +20,10 @@
  * правило fontBoost — с resolveEffectiveScale: данные для обоих берутся из
  * одних реестров и вписываются в скрипт JSON-ом.
  *
+ * Режим схемы с одним режимом (scheme-modes.ts) подменяется здесь же: иначе
+ * до гидратации «Чёрная» в светлом режиме получила бы класс black-light, под
+ * который нет токенов.
+ *
  * ui-glass пишем только при явном выборе ('on'|'off'). Отсутствие атрибута —
  * это режим «как решит система»: CSS сам учтёт prefers-reduced-transparency
  * (см. tokens/effects.css).
@@ -32,6 +36,7 @@ import {
     UI_SCALE_EXPLICIT_STORAGE_KEY,
     UI_SCALE_STORAGE_KEY,
 } from './effective-scale';
+import { forcedSchemeModes } from './scheme-modes';
 import { THEME_TRAITS, themeTraitDataset } from './theme-traits';
 
 /** dataset черт по схемам — только у схем, где он не пустой. */
@@ -58,18 +63,25 @@ d.dataset.scale=scale;
 
 var t=localStorage.getItem('theme')||${JSON.stringify(defaultTheme)};
 if(t==='system'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}
-/* класс самой темы — его же поставит next-themes с attribute="class" */
-d.classList.add(t);
 
 var s=localStorage.getItem('color-scheme');
 var mode=t;
+var composite=false;
 var i=t.lastIndexOf('-');
 if(i>0){
 var prefix=t.slice(0,i),suffix=t.slice(i+1);
-if((suffix==='light'||suffix==='dark')&&schemes.indexOf(prefix)!==-1){mode=suffix;if(!s){s=prefix;}}
+if((suffix==='light'||suffix==='dark')&&schemes.indexOf(prefix)!==-1){mode=suffix;composite=true;if(!s){s=prefix;}}
 }
 mode=mode==='dark'?'dark':'light';
 if(schemes.indexOf(s)===-1){s='default';}
+
+/* схема с одним режимом (black — только тёмная) возвращает себе свой режим —
+   и в классе схемы, и в классе темы (.dark нужен Tailwind-варианту dark:) */
+var forced=${JSON.stringify(forcedSchemeModes(ColorSchemes))}[s];
+if(forced&&forced!==mode){mode=forced;t=composite?t.slice(0,i)+'-'+forced:forced;}
+
+/* класс самой темы — его же поставит next-themes с attribute="class" */
+d.classList.add(t);
 d.classList.add(s+'-'+mode);
 d.style.colorScheme=mode;
 

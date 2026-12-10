@@ -29,10 +29,20 @@ export type { PlanTypeView, ThemeTraits } from './model/theme-traits';
 export {
     COLOR_SCHEME_GROUPS,
     COLOR_SCHEME_LABEL,
-    PLANNED_COLOR_SCHEMES,
+    COLOR_SCHEME_SUBGROUP_LABEL,
 } from './model/scheme-catalog';
 export type {
     ColorSchemeGroup,
     ColorSchemeGroupId,
-    PlannedColorScheme,
+    ColorSchemeSubgroup,
+    ColorSchemeSubgroupId,
 } from './model/scheme-catalog';
+
+// Режимы схем: «Чёрная» — только тёмная, «Социопат» открывается тёмной.
+export {
+    SCHEME_MODE_POLICY,
+    forcedSchemeMode,
+    preferredSchemeMode,
+    resolveSchemeMode,
+} from './model/scheme-modes';
+export type { SchemeModePolicy, ThemeMode } from './model/scheme-modes';

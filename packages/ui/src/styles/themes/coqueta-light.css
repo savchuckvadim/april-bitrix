@@ -1,0 +1,67 @@
+/*
+ * «Кокетка», светлый режим («Жвачка») — группа «Новые», подгруппа
+ * «с пасхалками» (этап B, 10.12.2026). Источник — тема Coqueta из gran-kush.
+ *
+ * Решение владельца 10.12: у «Кокетки» берём ТОЛЬКО цвета. Никаких
+ * пасхалок, сердечек, глянцевых бликов на кнопках, градиентных заголовков,
+ * особых шрифтов и эмодзи — поэтому и тень карточки без светлой «глянцевой»
+ * кромки, и фона в «Звонках» у схемы нет.
+ *
+ * Только hex/rgb. Стекло не задаётся (см. bitrix-light.css).
+ */
+:root.coqueta-light {
+    --radius: 1.25rem;
+
+    --background: #fff0f6;
+    --foreground: #3b0a26;
+
+    --card: #ffffff;
+    --card-foreground: #3b0a26;
+
+    --popover: #ffffff;
+    --popover-foreground: #3b0a26;
+
+    --primary: #e2127a;
+    --primary-foreground: #ffffff;
+
+    --secondary: #ffe0ee;
+    --secondary-foreground: #3b0a26;
+
+    --muted: #fde6f0;
+    --muted-foreground: #8a4a69;
+
+    --accent: #ffd6ea;
+    --accent-foreground: #3b0a26;
+
+    --destructive: #d61f4b;
+    --destructive-foreground: #ffffff;
+
+    --border: #ffcfe4;
+    --input: #f5b8d4;
+    --ring: #ff6fb3;
+
+    --chart-1: #e2127a;
+    --chart-2: #ff8fc4;
+    --chart-3: #b86bff;
+    --chart-4: #ffb347;
+    --chart-5: #4ad7d1;
+
+    --success: #0f8a5f;
+    --warning: #b85c00;
+
+    --sidebar: #ffe4f0;
+    --sidebar-foreground: #3b0a26;
+    --sidebar-primary: #e2127a;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #ffd6ea;
+    --sidebar-accent-foreground: #3b0a26;
+    --sidebar-border: #ffcfe4;
+    --sidebar-ring: #ff6fb3;
+
+    --action: #e2127a;
+    --action-foreground: #ffffff;
+
+    /* мягкая розоватая тень — без «глянцевой» светлой кромки */
+    --flat-card-shadow: 0 1px 2px rgba(59, 10, 38, 0.05),
+        0 14px 32px -24px rgba(226, 18, 122, 0.35);
+}

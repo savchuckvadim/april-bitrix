@@ -1,0 +1,75 @@
+/*
+ * «Чёрная» — группа «Новые», подгруппа «с пасхалками» (этап B, 10.12.2026).
+ * Источник — тема Black из gran-kush (packages/ui/src/styles/skins.css).
+ *
+ * Только тёмный режим: светлой «Чёрной» нет (packages/theme/src/model/
+ * scheme-modes.ts), поэтому и файла black-light.css нет — класс black-light
+ * на <html> не встаёт никогда.
+ *
+ * Матовый чёрный и графит, поднятые блоки без рамок: карточка светлее фона,
+ * вокруг неё мягкий тёмный ореол (--flat-card-shadow), поля различаются
+ * заливкой (easter-group.css). Единственный красный — кровь (пасхалка в
+ * «Звонках», ThemeBackdrop) и ошибки. Рамки у таблиц и разделителей не
+ * прозрачные, как в gran-kush, а едва видные: строки списка дел без них
+ * слипаются.
+ *
+ * Только hex/rgb. Стекло не задаётся (см. bitrix-light.css).
+ */
+:root.black-dark {
+    --radius: 1rem;
+
+    --background: #0a0a0a;
+    --foreground: #ececec;
+
+    --card: #202020;
+    --card-foreground: #ececec;
+
+    --popover: #202020;
+    --popover-foreground: #ececec;
+
+    /* «кость» — светлый акцент на чёрном вместо цвета */
+    --primary: #e9e4da;
+    --primary-foreground: #0a0a0a;
+
+    --secondary: #2c2c2c;
+    --secondary-foreground: #ececec;
+
+    --muted: #292929;
+    --muted-foreground: #969696;
+
+    --accent: #333333;
+    --accent-foreground: #ececec;
+
+    /* красный gran-kush (#c0162a) на графите нечитаем мелким текстом —
+       ошибкам чуть светлее; сам #c0162a остался у капли крови */
+    --destructive: #e5484d;
+    --destructive-foreground: #ffffff;
+
+    --border: #2e2e2e;
+    --input: #3a3a3a;
+    --ring: #8d877d;
+
+    --chart-1: #e9e4da;
+    --chart-2: #8d877d;
+    --chart-3: #c0162a;
+    --chart-4: #4a4744;
+    --chart-5: #2c2c2c;
+
+    --success: #9db48a;
+    --warning: #c9a14a;
+
+    --sidebar: #121212;
+    --sidebar-foreground: #ececec;
+    --sidebar-primary: #e9e4da;
+    --sidebar-primary-foreground: #0a0a0a;
+    --sidebar-accent: #2c2c2c;
+    --sidebar-accent-foreground: #ececec;
+    --sidebar-border: #2e2e2e;
+    --sidebar-ring: #8d877d;
+
+    --action: #e9e4da;
+    --action-foreground: #0a0a0a;
+
+    /* ореол вместо рамки: край карточки виден даже поверх леттеринга */
+    --flat-card-shadow: 0 14px 36px -16px rgba(0, 0, 0, 0.85);
+}

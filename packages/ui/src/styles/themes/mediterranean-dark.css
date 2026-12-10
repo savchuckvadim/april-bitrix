@@ -1,0 +1,60 @@
+/*
+ * «Средиземноморье», тёмный режим — ночное море: глубокий синий фон, лунный
+ * голубой акцент, тёплая терракота действия и светлая олива.
+ *
+ * Только hex/rgb. Стекло не задаётся (см. bitrix-light.css).
+ */
+:root.mediterranean-dark {
+    --radius: 0.8rem;
+
+    --background: #0e1824;
+    --foreground: #f1ebe1;
+
+    --card: #132132;
+    --card-foreground: #f1ebe1;
+
+    --popover: #132132;
+    --popover-foreground: #f1ebe1;
+
+    --primary: #7fb2ea;
+    --primary-foreground: #0e1824;
+
+    --secondary: #3a2a20;
+    --secondary-foreground: #f1ebe1;
+
+    --muted: #192a3d;
+    --muted-foreground: #a9b6c4;
+
+    --accent: #1b2f46;
+    --accent-foreground: #f1ebe1;
+
+    --destructive: #ef7d6a;
+    --destructive-foreground: #0e1824;
+
+    --border: #22364c;
+    --input: #2c4560;
+    --ring: #7fb2ea;
+
+    --chart-1: #7fb2ea;
+    --chart-2: #e08a5f;
+    --chart-3: #a3b56a;
+    --chart-4: #e9c46a;
+    --chart-5: #5fb3a8;
+
+    --success: #a3b56a;
+    --warning: #e9c46a;
+
+    --sidebar: #0f1b29;
+    --sidebar-foreground: #f1ebe1;
+    --sidebar-primary: #7fb2ea;
+    --sidebar-primary-foreground: #0e1824;
+    --sidebar-accent: #1b2f46;
+    --sidebar-accent-foreground: #f1ebe1;
+    --sidebar-border: #22364c;
+    --sidebar-ring: #7fb2ea;
+
+    --action: #e08a5f;
+    --action-foreground: #0e1824;
+
+    --flat-card-shadow: 0 20px 44px -32px rgba(0, 0, 0, 0.8);
+}

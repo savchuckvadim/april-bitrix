@@ -1,0 +1,60 @@
+/*
+ * «Кокетка», тёмный режим («Будуар») — только цвета, как и светлая
+ * (см. coqueta-light.css). Источник — gran-kush, Coqueta.dark.
+ *
+ * Только hex/rgb. Стекло не задаётся (см. bitrix-light.css).
+ */
+:root.coqueta-dark {
+    --radius: 1.25rem;
+
+    --background: #150611;
+    --foreground: #ffe6f1;
+
+    --card: #23101d;
+    --card-foreground: #ffe6f1;
+
+    --popover: #23101d;
+    --popover-foreground: #ffe6f1;
+
+    --primary: #ff3ea5;
+    --primary-foreground: #1a0612;
+
+    --secondary: #3a1a2e;
+    --secondary-foreground: #ffe6f1;
+
+    --muted: #2c1424;
+    --muted-foreground: #d79fbd;
+
+    --accent: #3f1631;
+    --accent-foreground: #ffe6f1;
+
+    --destructive: #ff5c7a;
+    --destructive-foreground: #1a0612;
+
+    --border: #41183a;
+    --input: #5a2250;
+    --ring: #ff6fb3;
+
+    --chart-1: #ff3ea5;
+    --chart-2: #8a2560;
+    --chart-3: #c58bff;
+    --chart-4: #ffb347;
+    --chart-5: #5fe3d6;
+
+    --success: #5fe3a1;
+    --warning: #ffb347;
+
+    --sidebar: #1c0a17;
+    --sidebar-foreground: #ffe6f1;
+    --sidebar-primary: #ff3ea5;
+    --sidebar-primary-foreground: #1a0612;
+    --sidebar-accent: #3f1631;
+    --sidebar-accent-foreground: #ffe6f1;
+    --sidebar-border: #41183a;
+    --sidebar-ring: #ff6fb3;
+
+    --action: #ff3ea5;
+    --action-foreground: #1a0612;
+
+    --flat-card-shadow: 0 20px 44px -30px rgba(255, 62, 165, 0.45);
+}

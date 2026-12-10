@@ -24,7 +24,13 @@ export type ColorScheme =
     | 'aurora'
     // Группа «Новые», подгруппа «как часть Битрикса» (10.12.2026)
     | 'bitrix'
-    | 'white';
+    | 'white'
+    // Группа «Новые», подгруппа «с пасхалками» (этап B, 10.12.2026)
+    | 'black'
+    | 'sociopath'
+    | 'coqueta'
+    | 'mediterranean'
+    | 'cristal';
 
 export const ColorSchemes = [
     'default',
@@ -43,6 +49,11 @@ export const ColorSchemes = [
     'aurora',
     'bitrix',
     'white',
+    'black',
+    'sociopath',
+    'coqueta',
+    'mediterranean',
+    'cristal',
 ] as const;
 
 /**
@@ -71,6 +82,11 @@ export const COLOR_SCHEME_SWATCH: Record<ColorScheme, string> = {
     aurora: '#7c5cff',
     bitrix: '#eef2f4',
     white: '#ffffff',
+    black: '#0a0a0a',
+    sociopath: '#f44848',
+    coqueta: '#e2127a',
+    mediterranean: '#1f5fa8',
+    cristal: '#9fb3ef',
 };
 
 /*

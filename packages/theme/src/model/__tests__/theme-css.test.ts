@@ -16,9 +16,18 @@ const SCHEME_FILES = [
     'bitrix-dark.css',
     'white-light.css',
     'white-dark.css',
+    'black-dark.css',
+    'sociopath-light.css',
+    'sociopath-dark.css',
+    'coqueta-light.css',
+    'coqueta-dark.css',
+    'mediterranean-light.css',
+    'mediterranean-dark.css',
+    'cristal-light.css',
+    'cristal-dark.css',
     'host-group-events.css',
 ];
-const NEW_FILES = [...SCHEME_FILES, 'theme-traits.css'];
+const NEW_FILES = [...SCHEME_FILES, 'theme-traits.css', 'easter-group.css'];
 
 /** Без комментариев — в них слова вроде «color-mix» законны. */
 const code = (file: string): string =>
@@ -73,4 +82,42 @@ describe('theme-traits.css — селекторы совпадают с dataset 
             );
         },
     );
+});
+
+describe('подгруппа «с пасхалками» — решения владельца', () => {
+    it('«Чёрная» — только тёмная: файла и правил black-light нет', () => {
+        expect(read('themes.css')).not.toContain('black-light');
+        expect(code('black-dark.css')).not.toContain('black-light');
+    });
+
+    it.each(['coqueta-light.css', 'coqueta-dark.css'])(
+        '%s — только цвета: без шрифтов, градиентов и картинок',
+        file => {
+            const css = code(file);
+            expect(css).not.toMatch(/font-family|--font|gradient|url\(/);
+            expect(css).not.toMatch(/inset/);
+        },
+    );
+
+    it('картинок и пасхалок в общих стилях нет — они только в «Звонках»', () => {
+        ['easter-group.css', ...SCHEME_FILES].forEach(file => {
+            expect(code(file)).not.toMatch(/url\(|::before|::after|animation/);
+        });
+    });
+
+    it.each([
+        'black-dark.css',
+        'sociopath-light.css',
+        'sociopath-dark.css',
+        'coqueta-light.css',
+        'coqueta-dark.css',
+        'mediterranean-light.css',
+        'mediterranean-dark.css',
+        'cristal-light.css',
+        'cristal-dark.css',
+    ])('%s — задаёт тень карточки без рамки и кнопку действия', file => {
+        const css = code(file);
+        expect(css).toContain('--flat-card-shadow');
+        expect(css).toContain('--action:');
+    });
 });

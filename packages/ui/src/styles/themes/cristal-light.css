@@ -1,0 +1,71 @@
+/*
+ * «Кристалл», светлый режим — группа «Новые», подгруппа «с пасхалками»
+ * (этап B, 10.12.2026). Источник — порт Cristal из gran-kush
+ * (apps/itfirma/app/globals.css): холодный голубовато-белый, сапфировый
+ * акцент.
+ *
+ * В оригинале карточки полупрозрачные поверх «фото» из размытых пятен.
+ * Здесь карточки НЕПРОЗРАЧНЫЕ: во фрейме «Звонков» стекло выключено
+ * (data-glass="off"), а полупрозрачная карточка без размытия пускала бы
+ * фоновый рисунок под текст. Стекло там, где оно включено, по-прежнему
+ * выводится из --card (tokens/effects.css). «Фото» и грани кристалла — только
+ * в «Звонках» (ThemeBackdrop).
+ *
+ * Только hex/rgb. Стекло не задаётся (см. bitrix-light.css).
+ */
+:root.cristal-light {
+    --radius: 1rem;
+
+    --background: #e9eef6;
+    --foreground: #0f1722;
+
+    --card: #fafbfe;
+    --card-foreground: #0f1722;
+
+    --popover: #ffffff;
+    --popover-foreground: #0f1722;
+
+    --primary: #2f54eb;
+    --primary-foreground: #ffffff;
+
+    --secondary: #eef2fa;
+    --secondary-foreground: #0f1722;
+
+    --muted: #eef2f8;
+    --muted-foreground: #3f4b5c;
+
+    --accent: #e1e8fb;
+    --accent-foreground: #0f1722;
+
+    --destructive: #d92d20;
+    --destructive-foreground: #ffffff;
+
+    --border: #d8e0ee;
+    --input: #c6d1e5;
+    --ring: #2f54eb;
+
+    --chart-1: #2f54eb;
+    --chart-2: #8ea6ff;
+    --chart-3: #00a3c4;
+    --chart-4: #ff6fb5;
+    --chart-5: #12733f;
+
+    --success: #12733f;
+    --warning: #a35c00;
+
+    --sidebar: #f2f5fb;
+    --sidebar-foreground: #0f1722;
+    --sidebar-primary: #2f54eb;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #e1e8fb;
+    --sidebar-accent-foreground: #0f1722;
+    --sidebar-border: #d8e0ee;
+    --sidebar-ring: #2f54eb;
+
+    --action: #2f54eb;
+    --action-foreground: #ffffff;
+
+    /* светлая верхняя грань — «кромка стекла», без размытия */
+    --flat-card-shadow: 0 20px 50px -30px rgba(15, 23, 34, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}

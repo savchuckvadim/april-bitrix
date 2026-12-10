@@ -5,26 +5,14 @@ import { useTheme } from 'next-themes';
 import { MoonStar, SunDim } from 'lucide-react';
 
 import { ColorSchemePicker } from './ColorSchemePicker';
+import { useColorScheme } from '../hook/useColorScheme';
+import { COLOR_SCHEME_LABEL } from '../model/scheme-catalog';
+import { isDarkTheme, toggledTheme } from '../model/theme-mode';
 
-/**
- * Приложения именуют тему двумя способами, и переключатель обязан понимать оба.
- *
- *  · Простой: `light` / `dark` — так живут kpi-sales, kpi-service, konstructor.
- *  · Составной: `<схема>-<light|dark>` (`air-dark`, `default-dark`, `bx-light`) —
- *    так живут bitrix и admin, и там переключение на голое `dark` вешало на
- *    <html> несуществующий класс, то есть ломало тему.
- *
- * Поэтому переворачиваем только суффикс, сохраняя цветовую схему.
+/*
+ * Имя темы и переворот режима — model/theme-mode.ts (простые `light`/`dark`
+ * и составные `<схема>-<режим>` темы приложений).
  */
-const isDarkTheme = (theme: string | undefined): boolean =>
-    theme === 'dark' || Boolean(theme?.endsWith('-dark'));
-
-const toggledTheme = (theme: string | undefined): string => {
-    if (theme?.endsWith('-dark')) return `${theme.slice(0, -5)}-light`;
-    if (theme?.endsWith('-light')) return `${theme.slice(0, -6)}-dark`;
-    return theme === 'dark' ? 'light' : 'dark';
-};
-
 export const ThemeToggler = ({
     pickerAlign = 'end',
 }: {
@@ -36,6 +24,7 @@ export const ThemeToggler = ({
     pickerAlign?: 'start' | 'end';
 }) => {
     const { theme, setTheme } = useTheme();
+    const { scheme, modeLocked } = useColorScheme();
 
     /*
      * На сервере темы не существует, поэтому до гидратации иконку выбирать
@@ -48,7 +37,16 @@ export const ThemeToggler = ({
     useEffect(() => setIsMounted(true), []);
 
     const isDark = isMounted && isDarkTheme(theme);
-    const label = isDark ? 'Светлая тема' : 'Тёмная тема';
+    /*
+     * У схемы с одним режимом («Чёрная») кнопка остаётся на месте — шапка не
+     * прыгает при смене схемы, — но неактивна и объясняет почему.
+     */
+    const locked = isMounted && modeLocked;
+    const label = locked
+        ? `У схемы «${COLOR_SCHEME_LABEL[scheme]}» только ${isDark ? 'тёмный' : 'светлый'} режим`
+        : isDark
+          ? 'Светлая тема'
+          : 'Тёмная тема';
 
     return (
         // gap-2, а не gap-1: у кнопки-свотча нет внутреннего отступа (это
@@ -58,10 +56,15 @@ export const ThemeToggler = ({
             <button
                 type="button"
                 onClick={() => setTheme(toggledTheme(theme))}
+                disabled={locked}
                 aria-label={label}
                 title={label}
                 suppressHydrationWarning
-                className="cursor-pointer transition-transform duration-300"
+                className={
+                    locked
+                        ? 'cursor-default opacity-40'
+                        : 'cursor-pointer transition-transform duration-300'
+                }
             >
                 {isDark ? <MoonStar size={20} /> : <SunDim size={20} />}
             </button>

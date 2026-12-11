@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { Button } from '@workspace/ui/components/button';
 import { EVENT_TAG_LIMITS, EVENT_TAGS_TEXT } from '../../../../consts/event-tags.const';
@@ -11,6 +12,7 @@ import {
     parseEventTagRows,
     serializeEventTagRows,
 } from '../../../../lib/event-tags';
+import { appendRowKey, removeRowKey, syncRowKeys } from '../../../../lib/row-keys';
 import type { PortalAppSettingValue } from '../../../../model';
 import { EventTagRowEditor } from './EventTagRowEditor';
 
@@ -30,11 +32,19 @@ interface EventTagsFormProps {
  */
 export const EventTagsForm = ({ portalId, value, savedCodes, onChange }: EventTagsFormProps) => {
     const rows = parseEventTagRows(value);
+    const [keys, setKeys] = useState<string[]>([]);
+    // Число строк поменялось снаружи (вкладка «JSON») — ключи заново.
+    const count = rows?.length ?? 0;
+    if (keys.length !== count) setKeys(syncRowKeys(keys, count));
+
     if (rows === null) {
         return <p className="text-sm text-amber-600">{EVENT_TAGS_TEXT.invalidJson}</p>;
     }
 
-    const update = (next: EventTagRow[]) => onChange(serializeEventTagRows(next));
+    const update = (next: EventTagRow[], nextKeys: string[] = keys) => {
+        setKeys(nextKeys);
+        onChange(serializeEventTagRows(next));
+    };
     const errors = rows.map((_, index) => eventTagRowError(rows, index));
     const hasErrors = errors.some(Boolean);
     const atLimit = rows.length >= EVENT_TAG_LIMITS.entries;
@@ -46,9 +56,9 @@ export const EventTagsForm = ({ portalId, value, savedCodes, onChange }: EventTa
             )}
             {rows.map((row, index) => (
                 <EventTagRowEditor
-                    // Ключ — позиция: код меняется при вводе, и ключ по коду
-                    // пересоздавал бы поле на каждый символ.
-                    key={index}
+                    // Ключ строки едет вместе с ней (не позиция и не код: код
+                    // меняется при вводе).
+                    key={keys[index] ?? index}
                     row={row}
                     index={index}
                     count={rows.length}
@@ -61,8 +71,18 @@ export const EventTagsForm = ({ portalId, value, savedCodes, onChange }: EventTa
                     }
                     portalId={portalId}
                     onChange={next => update(rows.map((item, at) => (at === index ? next : item)))}
-                    onMove={delta => update(moveEventTagRow(rows, index, delta))}
-                    onRemove={() => update(rows.filter((_, at) => at !== index))}
+                    onMove={delta =>
+                        update(
+                            moveEventTagRow(rows, index, delta),
+                            moveEventTagRow(keys, index, delta),
+                        )
+                    }
+                    onRemove={() =>
+                        update(
+                            rows.filter((_, at) => at !== index),
+                            removeRowKey(keys, index),
+                        )
+                    }
                 />
             ))}
             <div className="flex flex-wrap items-center gap-3">
@@ -71,7 +91,7 @@ export const EventTagsForm = ({ portalId, value, savedCodes, onChange }: EventTa
                     variant="outline"
                     size="sm"
                     disabled={atLimit}
-                    onClick={() => update([...rows, emptyEventTagRow()])}
+                    onClick={() => update([...rows, emptyEventTagRow()], appendRowKey(keys))}
                 >
                     <Plus aria-hidden className="size-4" />
                     {EVENT_TAGS_TEXT.add}

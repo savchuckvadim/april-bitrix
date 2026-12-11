@@ -73,7 +73,7 @@ export const EVENT_TAGS_TEXT = {
     invalidJson:
         'Значение не разбирается как список признаков — исправьте его во вкладке «JSON».',
     limitReached: `Больше ${EVENT_TAG_LIMITS.entries} признаков не сохранится.`,
-    rowsWithErrors: 'Строки с ошибками сервер не сохранит.',
+    rowsWithErrors: 'Пока в строках есть ошибки, «Сохранить» выключено.',
 } as const;
 
 /** Ошибки строки признака. */

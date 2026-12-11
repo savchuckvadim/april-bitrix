@@ -94,7 +94,10 @@ export const serializeEventTagRows = (
     const entries = rows.map(row => {
         const entry: Record<string, unknown> = {
             code: row.code,
-            title: row.title.trim(),
+            // Без обрезки: форма пересобирает значение на каждое нажатие,
+            // и пробел между словами иначе не набирался бы. Сервер
+            // обрезает название сам (parseEventTags).
+            title: row.title,
             types: row.types,
         };
         if (row.prefill?.field) {

@@ -2,8 +2,10 @@
  * Отказ сервера при сохранении настроек, привязанный к настройке.
  *
  * Бэк отклоняет неразбираемый JSON настройки с редактором ответом 400
- * `{ message, setting }`: `setting` — код настройки. По нему ошибка
- * показывается прямо под полем, а не только всплывающим сообщением.
+ * `{ resultCode, message, setting }` (UserInputException): `setting` — код
+ * настройки. По нему ошибка показывается прямо под полем, а не только
+ * всплывающим сообщением. На случай ответа в форме валидации текст берётся
+ * и из `errors[0]`.
  */
 export interface SettingSaveError {
     /** Код настройки (snake_case). */
@@ -19,8 +21,13 @@ export const settingSaveErrorOf = (error: unknown): SettingSaveError | null => {
     if (!isRecord(error) || !isRecord(error.response)) return null;
     const data = error.response.data;
     if (!isRecord(data)) return null;
-    const { setting, message } = data;
-    return typeof setting === 'string' && typeof message === 'string'
-        ? { setting, message }
-        : null;
+    const { setting, message, errors } = data;
+    if (typeof setting !== 'string') return null;
+    const text =
+        typeof message === 'string' && message.trim()
+            ? message
+            : Array.isArray(errors) && typeof errors[0] === 'string'
+              ? errors[0]
+              : null;
+    return text ? { setting, message: text } : null;
 };

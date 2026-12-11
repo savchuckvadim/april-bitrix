@@ -56,6 +56,14 @@ describe('settingSaveErrorOf: отказ сервера по настройке'
         });
     });
 
+    it('текст из errors[0], если message нет', () => {
+        expect(
+            settingSaveErrorOf({
+                response: { data: { setting: 'event_tags', errors: ['Ошибка в JSON'] } },
+            }),
+        ).toEqual({ setting: 'event_tags', message: 'Ошибка в JSON' });
+    });
+
     it('иной сбой (без кода настройки, сеть) — null', () => {
         expect(settingSaveErrorOf({ response: { data: { message: 'x' } } })).toBeNull();
         expect(settingSaveErrorOf(new Error('Network Error'))).toBeNull();

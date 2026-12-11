@@ -42,6 +42,11 @@ describe('event-tags: значение ↔ строки формы', () => {
         ]);
     });
 
+    it('название не обрезается при сборке — пробел между словами набирается', () => {
+        const value = serializeEventTagRows([row({ code: 'yur', title: 'Юр ' })]);
+        expect(JSON.parse(value as string)[0].title).toBe('Юр ');
+    });
+
     it('пустой каталог — сброс (null)', () => {
         expect(serializeEventTagRows([])).toBeNull();
     });

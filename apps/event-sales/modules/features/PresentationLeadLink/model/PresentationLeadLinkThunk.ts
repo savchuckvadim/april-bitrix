@@ -2,11 +2,23 @@ import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
 // Прямые пути, а не барель сущности: тот тянет за собой UI.
 import { isLeadOpen } from '@/modules/entities/RelatedCrm/lib/lead-status-view';
 import { ensureRelatedDetails } from '@/modules/entities/RelatedCrm/model/RelatedCrmThunk';
+import {
+    LEAD_REG_NUMBER_FIELD,
+    hasPartnerCode,
+} from '@/modules/entities/RelatedCrm/lib/lead-request';
 import { LeadRequestHelper } from '@/modules/features/LeadRequestCard/lib/api/lead-request-helper';
 import { presentationLeadLinkActions } from './PresentationLeadLinkSlice';
 import type { PresentationLeadCandidate } from './index';
 
 const leadRequestHelper = new LeadRequestHelper();
+
+/** «Код партнёра» из сырого лида Битрикса (встройка, лид события). */
+const rawRegNumber = (lead: unknown): string | null => {
+    const value = (lead as Record<string, unknown> | null | undefined)?.[
+        LEAD_REG_NUMBER_FIELD
+    ];
+    return typeof value === 'string' ? value : null;
+};
 
 /** Продолжить отправку после закрытия вопроса (ленивый импорт — цикл). */
 const continueSend = async (dispatch: AppDispatch) => {
@@ -24,6 +36,10 @@ export const openPresentationLeadLink =
     () => async (dispatch: AppDispatch, getState: AppGetState) => {
         const state = getState();
         dispatch(presentationLeadLinkActions.opened({ pendingSend: true }));
+        // Настройка портала: связывать только с заявками (лид с «Кодом
+        // партнёра»), обычные лиды не предлагать — та же, что у блока
+        // «Связать с заявками».
+        const requestsOnly = state.app.config.leadLinksRequestsOnly;
 
         const candidates: PresentationLeadCandidate[] = [];
         const seen = new Set<number>();
@@ -44,16 +60,22 @@ export const openPresentationLeadLink =
                 state.leadRequest.card?.leadId === contextLeadId
                     ? state.leadRequest.card
                     : null;
-            push({
-                id: contextLeadId,
-                title:
-                    panelCard?.title ??
-                    state.app.bitrix.lead?.TITLE ??
-                    state.eventLead.lead?.TITLE ??
-                    `Лид ${contextLeadId}`,
-                isRequest: panelCard?.isRequest ?? false,
-                responsibleName: null,
-            });
+            const contextRegNumber =
+                panelCard?.regNumber ??
+                rawRegNumber(state.app.bitrix.lead) ??
+                rawRegNumber(state.eventLead.lead);
+            if (!requestsOnly || hasPartnerCode(contextRegNumber)) {
+                push({
+                    id: contextLeadId,
+                    title:
+                        panelCard?.title ??
+                        state.app.bitrix.lead?.TITLE ??
+                        state.eventLead.lead?.TITLE ??
+                        `Лид ${contextLeadId}`,
+                    isRequest: panelCard?.isRequest ?? false,
+                    responsibleName: null,
+                });
+            }
         }
 
         // Связи клиента — из общего стора: уже загруженные берутся сразу,
@@ -63,6 +85,7 @@ export const openPresentationLeadLink =
         const details = await dispatch(ensureRelatedDetails());
         for (const lead of details?.leads ?? []) {
             if (!isLeadOpen(lead.statusSemanticId)) continue;
+            if (requestsOnly && !hasPartnerCode(lead.regNumber)) continue;
             push({
                 id: lead.id,
                 title: lead.title,

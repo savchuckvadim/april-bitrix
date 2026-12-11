@@ -13,6 +13,7 @@ import {
     PORTAL_APP_TITLE,
 } from '../../../consts/app-settings.const';
 import { useSavePortalAppSettings } from '../../../lib/hooks/use-app-settings';
+import { settingSaveErrorOf } from '../../../lib/setting-save-error';
 import {
     buildGroupViews,
     normalizeSettingsQuery,
@@ -47,6 +48,9 @@ export const AppSettingsBlock = ({
     const hasChanges = Object.keys(draft).length > 0;
     const searching = normalizeSettingsQuery(query).length > 0;
     const views = useMemo(() => buildGroupViews(block, query), [block, query]);
+    // Отказ сервера по конкретной настройке (битый JSON) — показывается
+    // под её полем, пока владелец не начнёт править снова.
+    const saveError = settingSaveErrorOf(save.error);
 
     if (searching && views.length === 0) return null;
 
@@ -98,13 +102,15 @@ export const AppSettingsBlock = ({
                             view={view}
                             searching={searching}
                             draft={draft}
+                            saveError={saveError}
                             // Ключ черновика — snake_case code настройки.
-                            onChange={(code, value) =>
+                            onChange={(code, value) => {
+                                if (save.isError) save.reset();
                                 setDraft(current => ({
                                     ...current,
                                     [code]: value,
-                                }))
-                            }
+                                }));
+                            }}
                         />
                     ))
                 )}

@@ -14,6 +14,7 @@ import {
     isGroupAnchored,
     resolveSettingsLink,
 } from '../../../lib/settings-view';
+import type { SettingSaveError } from '../../../lib/setting-save-error';
 import type { PortalAppSettingValue } from '../../../model';
 import { AppSettingField } from './AppSettingField';
 import { AppSettingGroupRelations } from './AppSettingRelations';
@@ -26,6 +27,8 @@ interface AppSettingsGroupSectionProps {
     searching: boolean;
     draft: Record<string, PortalAppSettingValue>;
     onChange: (code: string, value: PortalAppSettingValue) => void;
+    /** Отказ сервера при последнем сохранении — под полем своей настройки. */
+    saveError?: SettingSaveError | null;
 }
 
 /**
@@ -44,6 +47,7 @@ export const AppSettingsGroupSection = ({
     searching,
     draft,
     onChange,
+    saveError,
 }: AppSettingsGroupSectionProps) => {
     const [hash] = useLocationHash();
     const anchored = isGroupAnchored(
@@ -150,6 +154,11 @@ export const AppSettingsGroupSection = ({
                         draft={draft[descriptor.code]}
                         onChange={value => onChange(descriptor.code, value)}
                         portalId={portalId}
+                        serverError={
+                            saveError?.setting === descriptor.code
+                                ? saveError.message
+                                : null
+                        }
                     />
                 ))}
             </div>

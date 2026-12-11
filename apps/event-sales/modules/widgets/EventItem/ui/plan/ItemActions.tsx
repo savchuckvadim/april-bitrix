@@ -5,7 +5,11 @@ import { Button } from '@workspace/ui/components/button';
 import { cn } from '@workspace/ui/lib/utils';
 import { useThemeTraits } from '@workspace/theme';
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
-import { send, useEventNavigation } from '@/modules/processes/event';
+import {
+    send,
+    useEventNavigation,
+    useFlowShowcasePreload,
+} from '@/modules/processes/event';
 import { useLeadRequestSendBlock } from '@/modules/features/LeadRequestCard/lib/hooks/use-lead-request-send-block';
 
 interface ItemActionsProps {
@@ -40,6 +44,9 @@ export const ItemActions: FC<ItemActionsProps> = ({ variant }) => {
     // Непринятая заявка блокирует отправку: сначала «Принять в работу».
     const acceptBlock = useLeadRequestSendBlock();
     const { singleSubmit } = useThemeTraits();
+    // Форма открыта — к «Отправить» картинки экрана загрузки должны быть
+    // готовы (если фоновая загрузка после старта уже прошла — ничего не качаем).
+    useFlowShowcasePreload(true);
 
     // Только уход: форму сбросит EventProcessInit, когда список уже открыт
     // (сброс до навигации показывал «Новое событие» прямо в уходящей форме).

@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ColorScheme } from '@workspace/theme';
+import { STATIC_ASSET_VERSION } from '@/modules/app/lib/utills/static-asset';
 import { THEME_BACKDROP_ART, getBackdropArt } from './theme-backdrop-art';
 import { ThemeBackdrop } from './ThemeBackdrop';
 
@@ -58,7 +59,9 @@ describe('фон-призрак: разметка', () => {
         const html = render('black');
         expect(html).toContain('aria-hidden="true"');
         expect(html).toContain('data-art="black-lettering"');
-        expect(html).toContain('-webkit-mask-image:url(&quot;/theme-art/black-lettering.svg&quot;)');
+        expect(html).toContain(
+            `-webkit-mask-image:url(&quot;/theme-art/black-lettering.svg?v=${STATIC_ASSET_VERSION}&quot;)`,
+        );
         expect(html).toContain('data-wash="grain"');
         expect(html).toContain('es-theme-backdrop__drop');
     });

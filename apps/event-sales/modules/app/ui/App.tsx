@@ -5,6 +5,7 @@ import { cn } from '@workspace/ui/lib/utils';
 import { BootPreloaderGate } from '@workspace/april-ui/feedback';
 import { PreloaderScreen } from '@workspace/april-ui';
 import { EntityHeader } from '@/modules/widgets/EntityBar';
+import { useFlowShowcasePreload } from '@/modules/processes/event/lib/hooks/use-flow-showcase-preload';
 
 import { useApp } from '../lib/hooks/app';
 import { useAppSelector } from '../lib/hooks/redux';
@@ -39,6 +40,10 @@ export const App = ({ children }: { children: React.ReactNode }) => {
     }, [isMounted]);
 
     const isReady = isClient && initialized && !isLoading;
+
+    // Картинки экрана отправки — заранее, но только после старта: сеть и
+    // главный поток в первую очередь у самого приложения.
+    useFlowShowcasePreload(isReady);
 
     /*
      * Экран загрузки ровно один — SSR boot-прелоадер из корневого layout.

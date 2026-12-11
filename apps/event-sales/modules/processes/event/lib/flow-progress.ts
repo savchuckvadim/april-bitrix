@@ -54,12 +54,11 @@ export interface FlowShowcaseImage {
 }
 
 export const FLOW_SHOWCASE_IMAGES: FlowShowcaseImage[] = [
-    { src: '/process/verification-img.png' },
+    { src: '/process/verification-img.webp' },
     { src: '/process/coming-soon.svg' },
-    { src: '/process/megamenu-img.png' },
-    { src: '/process/profile-img.png' },
-    { src: '/process/error-img.png' },
-
+    { src: '/process/megamenu-img.webp' },
+    { src: '/process/profile-img.webp' },
+    { src: '/process/error-img.webp' },
 ];
 
 /** Не мигаем с первой секунды: короткая отправка должна пройти без картинок. */
@@ -68,17 +67,29 @@ export const FLOW_SHOWCASE_START_MS = 1500;
 /** Как часто меняется кадр. Кратно тику прогресса (1с) — смены равномерные. */
 export const FLOW_SHOWCASE_INTERVAL_MS = 3000;
 
+/**
+ * Кадр на этот момент ожидания. `isReady` — загружена ли картинка: не
+ * загруженную не показываем (иначе рамка рисуется пустой и картинка
+ * проступает через секунды) — берём следующую готовую по кругу, а если
+ * готовых нет — кадра нет, место под него просто пустое.
+ */
 export const getFlowShowcaseImage = (
     elapsedMs: number,
+    isReady: (image: FlowShowcaseImage) => boolean = () => true,
 ): FlowShowcaseImage | null => {
     if (elapsedMs < FLOW_SHOWCASE_START_MS) return null;
 
-    const index =
+    const total = FLOW_SHOWCASE_IMAGES.length;
+    const start =
         Math.floor(
             (elapsedMs - FLOW_SHOWCASE_START_MS) / FLOW_SHOWCASE_INTERVAL_MS,
-        ) % FLOW_SHOWCASE_IMAGES.length;
+        ) % total;
 
-    return FLOW_SHOWCASE_IMAGES[index] ?? null;
+    for (let shift = 0; shift < total; shift++) {
+        const candidate = FLOW_SHOWCASE_IMAGES[(start + shift) % total];
+        if (candidate && isReady(candidate)) return candidate;
+    }
+    return null;
 };
 
 export const getFlowProgressStep = (elapsedMs: number): FlowProgressStep => {

@@ -64,6 +64,8 @@ export interface DeepRoute {
     isSupport: boolean;
     /** Раздел «Журналы» (`/logs`): журналы всех приложений из ClickHouse. */
     isLogs: boolean;
+    /** Раздел «База данных» (`/database`): размеры таблиц и очистка мёртвых. */
+    isDatabase: boolean;
     /** Раздел «Настройки приложения» (`/settings`): прокси за рубеж и ключи AI. */
     isSettings: boolean;
     /** Раздел «КП на год» (`/renewal-offer`): персональные ссылки клиентам. */
@@ -105,6 +107,7 @@ export const resolveDeepRoute = (
     const isHooks = root === 'hooks';
     const isSupport = root === 'support';
     const isLogs = root === 'logs';
+    const isDatabase = root === 'database';
     const isSettings = root === 'settings';
     const isRenewalOffer = root === 'renewal-offer';
     const isSite = root === 'site';
@@ -198,6 +201,7 @@ export const resolveDeepRoute = (
         isPortalHooks,
         isSupport,
         isLogs,
+        isDatabase,
         isSettings,
         isRenewalOffer,
         isSite,

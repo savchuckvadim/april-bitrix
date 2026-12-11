@@ -439,3 +439,17 @@ describe('resolveDeepRoute: вкладка «Расход на распозна�
         expect(portal.isPortalStatistics).toBe(true);
     });
 });
+
+describe('resolveDeepRoute: раздел «База данных»', () => {
+    it('/database — свой раздел, не журналы и не настройки', () => {
+        const route = resolveDeepRoute('/database', '');
+
+        expect(route.isDatabase).toBe(true);
+        expect(route.isLogs).toBe(false);
+        expect(route.isSettings).toBe(false);
+    });
+
+    it('другие разделы раздел «База данных» не включают', () => {
+        expect(resolveDeepRoute('/logs', '').isDatabase).toBe(false);
+    });
+});

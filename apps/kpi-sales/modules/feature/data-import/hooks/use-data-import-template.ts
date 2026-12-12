@@ -5,31 +5,39 @@ import {
     DATA_IMPORT_TEXT,
     DataImportApi,
     dataImportErrorText,
+    type DataImportTemplateFormat,
 } from '@/modules/entities/data-import';
 import { saveBlobAsFile } from '../lib/save-blob';
 
 export interface DataImportTemplateResult {
-    downloading: boolean;
+    /** Какой шаблон сейчас качается (null — ни один). */
+    downloading: DataImportTemplateFormat | null;
     error: string | null;
-    download: () => Promise<void>;
+    download: (format: DataImportTemplateFormat) => Promise<void>;
 }
 
-/** «Скачать шаблон»: файл .xlsx с бэка сохраняется под русским именем. */
+const TEMPLATE_FILE_NAME: Record<DataImportTemplateFormat, string> = {
+    xlsx: DATA_IMPORT_TEXT.upload.templateFile,
+    csv: DATA_IMPORT_TEXT.upload.templateFileCsv,
+};
+
+/** «Шаблон Excel» / «Шаблон CSV»: файл с бэка сохраняется под русским именем. */
 export const useDataImportTemplate = (): DataImportTemplateResult => {
     const api = useMemo(() => new DataImportApi(), []);
-    const [downloading, setDownloading] = useState(false);
+    const [downloading, setDownloading] =
+        useState<DataImportTemplateFormat | null>(null);
     const [error, setError] = useState<string | null>(null);
 
-    const download = useCallback(async () => {
-        setDownloading(true);
+    const download = useCallback(async (format: DataImportTemplateFormat) => {
+        setDownloading(format);
         setError(null);
         try {
-            const blob = await api.downloadTemplate();
-            saveBlobAsFile(blob, DATA_IMPORT_TEXT.upload.templateFile);
+            const blob = await api.downloadTemplate(format);
+            saveBlobAsFile(blob, TEMPLATE_FILE_NAME[format]);
         } catch (e) {
             setError(dataImportErrorText(e, 'template'));
         } finally {
-            setDownloading(false);
+            setDownloading(null);
         }
     }, [api]);
 

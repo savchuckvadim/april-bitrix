@@ -11,6 +11,11 @@ export const DATA_IMPORT_MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const DATA_IMPORT_FILE_EXTENSIONS = ['.xlsx', '.csv'] as const;
 
 /** Атрибут accept поля выбора файла. */
+/** Форматы шаблона: таблица Excel с пояснениями или CSV (заголовки и пример). */
+export const DATA_IMPORT_TEMPLATE_FORMATS = ['xlsx', 'csv'] as const;
+export type DataImportTemplateFormat =
+    (typeof DATA_IMPORT_TEMPLATE_FORMATS)[number];
+
 export const DATA_IMPORT_FILE_ACCEPT =
     '.xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv';
 

@@ -46,11 +46,19 @@ export const UploadCard = ({ context, onUploaded }: UploadCardProps) => {
             <div className="flex flex-wrap items-center gap-2">
                 <ActionButton
                     variant="outline"
-                    pending={template.downloading}
-                    onClick={() => void template.download()}
+                    pending={template.downloading === 'xlsx'}
+                    onClick={() => void template.download('xlsx')}
                 >
                     <Download className="size-3.5" />
                     {T.template}
+                </ActionButton>
+                <ActionButton
+                    variant="outline"
+                    pending={template.downloading === 'csv'}
+                    onClick={() => void template.download('csv')}
+                >
+                    <Download className="size-3.5" />
+                    {T.templateCsv}
                 </ActionButton>
                 <input
                     ref={inputRef}

@@ -60,6 +60,8 @@ export interface DeepRoute {
     isHooks: boolean;
     /** «Хуки и автоматика» карточки портала (`/portal/:id/hooks`). */
     isPortalHooks: boolean;
+    /** «Импорт данных» карточки портала (`/portal/:id/data-import`): поля загрузки клиентов kpi-sales. */
+    isPortalDataImport: boolean;
     /** Раздел «Поддержка клиентов» (`/support`). */
     isSupport: boolean;
     /** Раздел «Журналы» (`/logs`): журналы всех приложений из ClickHouse. */
@@ -129,6 +131,7 @@ export const resolveDeepRoute = (
     const isPortalKonstructor = isPortal && portalSection === 'konstructor';
     const isPortalEvent = isPortal && portalSection === 'event';
     const isPortalHooks = isPortal && portalSection === 'hooks';
+    const isPortalDataImport = isPortal && portalSection === 'data-import';
 
     // Карточка портала — это «портал без раздела»: каждый новый раздел
     // обязан быть исключением, иначе он получит навигацию карточки.
@@ -146,7 +149,8 @@ export const resolveDeepRoute = (
             !isPortalCabinet &&
             !isPortalProvider &&
             !isPortalKonstructor &&
-            !isPortalHooks,
+            !isPortalHooks &&
+            !isPortalDataImport,
     );
 
     const isStatisticsTranscription = isStatistics && second === 'transcription';
@@ -199,6 +203,7 @@ export const resolveDeepRoute = (
         isPortalStatisticsTranscriptionSpend,
         isHooks,
         isPortalHooks,
+        isPortalDataImport,
         isSupport,
         isLogs,
         isDatabase,

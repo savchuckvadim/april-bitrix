@@ -30,6 +30,8 @@ export * from './admin-measures-management/admin-measures-management';
 export * from './admin-portal-ai-providers/admin-portal-ai-providers';
 export * from './admin-portal-ai-settings/admin-portal-ai-settings';
 export * from './admin-portal-app-settings/admin-portal-app-settings';
+// Поля «Загрузки данных» kpi-sales по порталам — страница «Импорт данных»
+export * from './admin-data-import/admin-data-import';
 export * from './admin-portal-contracts-management/admin-portal-contracts-management';
 export * from './admin-portal-garant-region/admin-portal-garant-region';
 export * from './admin-portal-employees/admin-portal-employees';

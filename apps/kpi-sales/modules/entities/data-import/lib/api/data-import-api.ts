@@ -1,4 +1,8 @@
-import { getDataImport } from '@workspace/nest-kpi-report-sales-api';
+import {
+    customAxios,
+    getDataImport,
+} from '@workspace/nest-kpi-report-sales-api';
+import type { DataImportTemplateFormat } from '../data-import.const';
 import type {
     DataImportActor,
     DataImportListItem,
@@ -23,8 +27,19 @@ import {
 export class DataImportApi {
     private readonly api = getDataImport();
 
-    downloadTemplate(): Promise<Blob> {
-        return this.api.dataImportDownloadTemplate();
+    /**
+     * Шаблон: xlsx — generated-функцией; csv — тем же адресом с ?format=csv
+     * через customAxios пакета (в generated-клиенте параметра пока нет, а
+     * правка пакета пересобирает все фронты).
+     */
+    downloadTemplate(format: DataImportTemplateFormat = 'xlsx'): Promise<Blob> {
+        if (format === 'xlsx') return this.api.dataImportDownloadTemplate();
+        return customAxios<Blob>({
+            url: '/api/data-import/template',
+            method: 'GET',
+            params: { format },
+            responseType: 'blob',
+        });
     }
 
     preview(actor: DataImportActor, file: File): Promise<DataImportUpload> {

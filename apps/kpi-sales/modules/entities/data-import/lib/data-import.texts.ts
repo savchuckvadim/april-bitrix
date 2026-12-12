@@ -17,8 +17,10 @@ export const DATA_IMPORT_TEXT = {
         title: 'Новая загрузка',
         description:
             'Скачайте шаблон, заполните его или возьмите свою таблицу (.xlsx или .csv, до 10 МБ) и загрузите. В Битрикс на этом шаге ничего не пишется.',
-        template: 'Скачать шаблон',
+        template: 'Шаблон Excel',
+        templateCsv: 'Шаблон CSV',
         templateFile: 'Шаблон загрузки клиентов.xlsx',
+        templateFileCsv: 'Шаблон загрузки клиентов.csv',
         templateFailed: 'Не удалось скачать шаблон — попробуйте ещё раз',
         pick: 'Выбрать файл',
         submit: 'Проверить файл',

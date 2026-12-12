@@ -7,12 +7,14 @@ import {
     isRollbackActive,
     isWriteActive,
     validateWriteForm,
+    writePreflightItems,
     writeStartKind,
     type DataImportActions,
     type DataImportWriteStartKind,
 } from '@/modules/entities/data-import';
 import type {
     DataImportEmployees,
+    DataImportPreflightResult,
     DataImportSessionResult,
     WriteFormResult,
 } from '@/modules/feature/data-import';
@@ -29,6 +31,8 @@ interface WriteCardProps {
     actions: DataImportActions;
     employees: DataImportEmployees;
     writeForm: WriteFormResult;
+    /** Проверка полей портала до запуска записи. */
+    check: DataImportPreflightResult;
     onRollback: () => void;
 }
 
@@ -43,10 +47,10 @@ const START_LABEL: Readonly<Record<DataImportWriteStartKind, string>> = {
 /**
  * Шаг 3: запись в Битрикс. До проверки дублей — подсказка; потом выбор и
  * запуск; во время записи — ход и «Остановить»; после — итог и «Откатить».
- * Замечания preflight (какие колонки пропустятся) — из ответа запуска и из
- * итога записи.
+ * Замечания preflight (какие колонки пропустятся) — до кнопки запуска: до
+ * запуска из проверки, после — из ответа запуска и из итога записи.
  */
-export const WriteCard = ({ session, actions, employees, writeForm, onRollback }: WriteCardProps) => {
+export const WriteCard = ({ session, actions, employees, writeForm, check, onRollback }: WriteCardProps) => {
     const [formError, setFormError] = useState<string | null>(null);
     const { state, pending } = session;
     if (!state) return null;
@@ -54,7 +58,13 @@ export const WriteCard = ({ session, actions, employees, writeForm, onRollback }
     const { progress, summary, rollback } = state.write;
     const kind = writeStartKind(status);
     const running = isWriteActive(status) || isRollbackActive(status);
-    const preflight = session.preflight.length ? session.preflight : (summary?.preflightWarnings ?? []);
+    const preflight = writePreflightItems({
+        started: session.preflight,
+        beforeStart: check.warnings,
+        canStart: kind !== null,
+        summary: summary?.preflightWarnings,
+    });
+    const checking = kind !== null && !session.preflight.length;
     const locked = kind === null && !running && !summary && !rollback;
 
     const start = () => {
@@ -71,6 +81,9 @@ export const WriteCard = ({ session, actions, employees, writeForm, onRollback }
                 {status === 'write_failed' && <NoteText kind="error">{error ?? T.writeFailed}</NoteText>}
                 {status === 'write_cancelled' && <NoteText kind="warning">{T.stopped}</NoteText>}
                 {status === 'rollback_failed' && error && <NoteText kind="error">{error}</NoteText>}
+                {checking && check.loading && <NoteText>{T.preflightChecking}</NoteText>}
+                {checking && check.error && <NoteText kind="warning">{check.error}</NoteText>}
+                <TextList title={T.preflight} note={T.preflightNote} items={preflight} tone="warning" />
                 {actions.startWrite && kind && (
                     <>
                         <WriteForm writeForm={writeForm} employees={employees} disabled={pending !== null} />
@@ -92,7 +105,6 @@ export const WriteCard = ({ session, actions, employees, writeForm, onRollback }
                         </ActionButton>
                     )}
                 </div>
-                <TextList title={T.preflight} note={T.preflightNote} items={preflight} tone="warning" />
                 {summary && <WriteSummary summary={summary} />}
                 {rollback && <RollbackSummary summary={rollback} />}
             </div>

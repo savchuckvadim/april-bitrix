@@ -1,13 +1,13 @@
 'use client';
 
-import { DATA_IMPORT_TEXT, type DataImportUpload } from '@/modules/entities/data-import';
+import { DATA_IMPORT_TEXT, type DataImportPreview } from '@/modules/entities/data-import';
 import { StatGrid, type StatItem } from '../common/StatGrid';
 
 const T = DATA_IMPORT_TEXT.preview;
 
 /** Главные числа файла и реквизиты (Организация / ИП, без адреса). */
-export const PreviewTotals = ({ upload }: { upload: DataImportUpload }) => {
-    const { totals, requisites } = upload;
+export const PreviewTotals = ({ preview }: { preview: DataImportPreview }) => {
+    const { totals, requisites } = preview;
     const items: StatItem[] = [
         { label: T.rows, value: totals.rows },
         { label: T.companies, value: totals.companies },

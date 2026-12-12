@@ -2,6 +2,7 @@ import { getDataImport } from '@workspace/nest-kpi-report-sales-api';
 import type {
     DataImportActor,
     DataImportListItem,
+    DataImportSavedPreview,
     DataImportState,
     DataImportUpload,
     DataImportWriteForm,
@@ -48,6 +49,16 @@ export class DataImportApi {
             importId,
             dataImportStatusParams(domain, page, pageSize),
         );
+    }
+
+    /** Предпросмотр сохранённой загрузки — как при загрузке файла. */
+    savedPreview(domain: string, importId: string): Promise<DataImportSavedPreview> {
+        return this.api.dataImportSessionGetPreview(importId, { domain });
+    }
+
+    /** Замечания проверки перед записью — без запуска записи. */
+    async preflight(domain: string, importId: string): Promise<string[]> {
+        return (await this.api.dataImportWriteGetPreflight(importId, { domain })).warnings;
     }
 
     startDuplicates(

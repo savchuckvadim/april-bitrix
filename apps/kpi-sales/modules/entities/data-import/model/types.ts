@@ -10,6 +10,7 @@ import type {
     DataImportProgressDto,
     DataImportRollbackSummaryDto,
     DataImportRowIssueDto,
+    DataImportSavedPreviewResponseDto,
     DataImportSessionDtoStatus,
     DataImportStatusResponseDto,
     DataImportUploadResponseDto,
@@ -28,6 +29,14 @@ import type {
 export type DataImportStatus = DataImportSessionDtoStatus;
 /** Ответ предпросмотра файла. */
 export type DataImportUpload = DataImportUploadResponseDto;
+/** Предпросмотр сохранённой загрузки (повторное открытие). */
+export type DataImportSavedPreview = DataImportSavedPreviewResponseDto;
+/**
+ * Что показывает карточка предпросмотра: разбор файла — сразу после загрузки
+ * (с пометкой о прошлой загрузке того же файла) или сохранённый.
+ */
+export type DataImportPreview = DataImportSavedPreview &
+    Partial<Pick<DataImportUpload, 'previousUpload'>>;
 export type DataImportPreviewCompany = DataImportCompanyDto;
 export type DataImportRowIssue = DataImportRowIssueDto;
 /** Состояние загрузки целиком: сессия, ход проверки, совпадения, запись. */

@@ -10,4 +10,5 @@ export * from './lib/data-import-error';
 export * from './lib/data-import-format';
 export * from './lib/data-import-ws';
 export * from './lib/data-import-apply';
+export * from './lib/data-import-review';
 export { DataImportApi } from './lib/api/data-import-api';

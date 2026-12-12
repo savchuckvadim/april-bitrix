@@ -10,6 +10,8 @@ export type DataImportErrorAction =
     | 'upload'
     | 'template'
     | 'load'
+    | 'preview'
+    | 'preflight'
     | 'duplicates'
     | 'write'
     | 'cancel'
@@ -19,6 +21,8 @@ const ACTION_FALLBACK: Readonly<Record<DataImportErrorAction, string>> = {
     upload: 'Не удалось проверить файл — попробуйте ещё раз',
     template: 'Не удалось скачать шаблон — попробуйте ещё раз',
     load: 'Не удалось загрузить данные — обновите страницу',
+    preview: 'Не удалось показать разбор файла — обновите страницу',
+    preflight: 'Не удалось проверить поля портала — проверка повторится при записи',
     duplicates: 'Не удалось запустить проверку дублей — попробуйте ещё раз',
     write: 'Не удалось запустить запись — попробуйте ещё раз',
     cancel: 'Не удалось остановить — попробуйте ещё раз',

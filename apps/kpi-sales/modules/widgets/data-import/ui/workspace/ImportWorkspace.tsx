@@ -9,6 +9,8 @@ import {
     type DataImportUpload,
 } from '@/modules/entities/data-import';
 import {
+    useDataImportPreflight,
+    useDataImportPreview,
     useWriteForm,
     type DataImportContext,
     type DataImportSessionResult,
@@ -16,7 +18,7 @@ import {
 import { NoteText } from '../common/NoteText';
 import { RollbackDialog } from '../common/RollbackDialog';
 import { DuplicatesCard } from '../duplicates/DuplicatesCard';
-import { PreviewCard } from '../preview/PreviewCard';
+import { PreviewSlot } from '../preview/PreviewSlot';
 import { WriteCard } from '../write/WriteCard';
 import { ImportHeader } from './ImportHeader';
 
@@ -31,14 +33,16 @@ interface ImportWorkspaceProps {
 }
 
 /**
- * Открытая загрузка: заголовок, предпросмотр (если файл загружен сейчас),
- * проверка дублей и запись. Кнопки — по состоянию и правам: автор и
+ * Открытая загрузка: заголовок, предпросмотр (только что загруженный или
+ * сохранённый), проверка дублей и запись (с проверкой полей портала до запуска). Кнопки — по состоянию и правам: автор и
  * суперпользователь; чужим и в «Смотреть как…» — подсказка вместо кнопок.
  */
 export const ImportWorkspace = ({ importId, context, session, upload, imports, onOpen }: ImportWorkspaceProps) => {
     const writeForm = useWriteForm(importId);
     const [rollbackOpen, setRollbackOpen] = useState(false);
     const { state } = session;
+    const preview = useDataImportPreview(importId, context.domain, upload);
+    const check = useDataImportPreflight(importId, context.domain, state?.session.status ?? null);
 
     if (!state) {
         return session.loadError ? (
@@ -70,9 +74,12 @@ export const ImportWorkspace = ({ importId, context, session, upload, imports, o
             {access.reason && <NoteText kind="warning">{access.reason}</NoteText>}
             {session.actionError && <NoteText kind="error">{session.actionError}</NoteText>}
             {session.loadError && <NoteText kind="error">{session.loadError}</NoteText>}
-            {upload && upload.importId === importId && (
-                <PreviewCard upload={upload} names={context.employees.names} onOpenImport={onOpen} />
-            )}
+            <PreviewSlot
+                preview={preview}
+                atStart={state.session.status === 'uploaded'}
+                names={context.employees.names}
+                onOpenImport={onOpen}
+            />
             <DuplicatesCard
                 session={session}
                 actions={actions}
@@ -87,6 +94,7 @@ export const ImportWorkspace = ({ importId, context, session, upload, imports, o
                 actions={actions}
                 employees={context.employees}
                 writeForm={writeForm}
+                check={check}
                 onRollback={() => setRollbackOpen(true)}
             />
             <RollbackDialog

@@ -29,6 +29,7 @@ export const DATA_IMPORT_TEXT = {
     },
     preview: {
         title: 'Что в файле',
+        loading: 'Показываем разбор файла…',
         rows: 'Строк',
         skippedRows: 'Не загрузим (нет названия)',
         companies: 'Компаний',
@@ -115,6 +116,7 @@ export const DATA_IMPORT_TEXT = {
         queued: 'Ждёт очереди',
         rollbackRunning: 'Идёт откат',
         preflight: 'Что пропустим при записи',
+        preflightChecking: 'Проверяем поля портала…',
         preflightNote:
             'Эти колонки и значения в Битрикс не попадут: на портале нет подходящего поля или варианта. Чтобы их загрузить, попросите разработчика настроить поля.',
         summary: 'Итог записи',

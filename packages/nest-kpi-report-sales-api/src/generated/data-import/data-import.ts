@@ -9,12 +9,16 @@ import type {
     DataImportActorRequestDto,
     DataImportDuplicatesStartRequestDto,
     DataImportListResponseDto,
+    DataImportPreflightResponseDto,
     DataImportPreviewBody,
     DataImportRollbackRequestDto,
+    DataImportSavedPreviewResponseDto,
+    DataImportSessionGetPreviewParams,
     DataImportSessionGetStatusParams,
     DataImportStatusResponseDto,
     DataImportUploadResponseDto,
     DataImportWriteGetListParams,
+    DataImportWriteGetPreflightParams,
     DataImportWriteStartRequestDto,
     DataImportWriteStartResponseDto,
 } from '.././model';
@@ -67,6 +71,20 @@ export const getDataImport = () => {
         });
     };
     /**
+     * Те же замечания, что вернёт запуск записи, но до него: какие колонки пропустятся (поля нет на портале или другого типа), нет шаблона реквизитов, варианты, которых нет в списке. Ничего не ставит в очередь и в Битрикс не пишет — только читает поля портала. Портал не ответил — одно замечание об этом. Видят все сотрудники портала. Нужен ключ сессии портала (Bearer), он проверяется всегда; загрузки другого портала недоступны (403).
+     * @summary Проверка загрузки перед записью
+     */
+    const dataImportWriteGetPreflight = (
+        importId: string,
+        params: DataImportWriteGetPreflightParams,
+    ) => {
+        return customAxios<DataImportPreflightResponseDto>({
+            url: `/api/data-import/${importId}/preflight`,
+            method: 'GET',
+            params,
+        });
+    };
+    /**
      * После проверки дублей ставит запись в очередь: компании пачками (компания → реквизит «Организация»/«ИП» по ИНН с юр. адресом → контакты), с паузами между пачками и лимитом одновременных загрузок портала. Новые компании распределяются между ответственными поровну; совпавшие с порталом по умолчанию дописываются (только пустые поля, ответственный не меняется). Каждая созданная сущность помечается меткой загрузки. Повторный вызов продолжает с места остановки, уже записанное пропускается. В ответе — замечания preflight: какие колонки пропустятся. Ход — WS data-import:write:*; итог — в GET data-import/:importId и колокольчике Битрикса запустившего. Нужен ключ сессии портала (Bearer), он проверяется всегда; запуск — только от своего имени.
      * @summary Запустить или продолжить запись загрузки в Битрикс
      */
@@ -111,6 +129,20 @@ export const getDataImport = () => {
         });
     };
     /**
+     * Тот же предпросмотр, что отдала загрузка файла (POST data-import/preview): сводка, колонки, конкуренты, все замечания по строкам и первые компании, плюс номер загрузки. Нужен, чтобы снова открыть загрузку из списка или по адресу. Файл заново не разбирается, в Битрикс не обращается. Разбор файла хранится 7 дней — после этого 404. Видят все сотрудники портала. Нужен ключ сессии портала (Bearer), он проверяется всегда; загрузки другого портала недоступны (403).
+     * @summary Предпросмотр сохранённой загрузки
+     */
+    const dataImportSessionGetPreview = (
+        importId: string,
+        params: DataImportSessionGetPreviewParams,
+    ) => {
+        return customAxios<DataImportSavedPreviewResponseDto>({
+            url: `/api/data-import/${importId}/preview`,
+            method: 'GET',
+            params,
+        });
+    };
+    /**
      * Ставит в очередь проверку всех компаний загрузки с порталом: ИНН (реквизиты и поля ИНН компании, в том числе старые поля портала), телефоны и почты (компании и контакты), точное название. В Битрикс ничего не пишется. Ответ сразу; ход — WS-событиями data-import:duplicates:progress/done/error/cancelled и GET data-import/:importId. Идущая проверка не дублируется, готовая перезапускается только с forceRefresh. Нужен ключ сессии портала (Bearer), он проверяется всегда; запуск — только от своего имени.
      * @summary Запустить проверку дублей загрузки
      */
@@ -144,9 +176,11 @@ export const getDataImport = () => {
         dataImportDownloadTemplate,
         dataImportPreview,
         dataImportWriteGetList,
+        dataImportWriteGetPreflight,
         dataImportWriteStart,
         dataImportWriteRollback,
         dataImportSessionGetStatus,
+        dataImportSessionGetPreview,
         dataImportSessionStartDuplicates,
         dataImportSessionCancel,
     };
@@ -166,6 +200,13 @@ export type DataImportWriteGetListResult = NonNullable<
         ReturnType<ReturnType<typeof getDataImport>['dataImportWriteGetList']>
     >
 >;
+export type DataImportWriteGetPreflightResult = NonNullable<
+    Awaited<
+        ReturnType<
+            ReturnType<typeof getDataImport>['dataImportWriteGetPreflight']
+        >
+    >
+>;
 export type DataImportWriteStartResult = NonNullable<
     Awaited<
         ReturnType<ReturnType<typeof getDataImport>['dataImportWriteStart']>
@@ -180,6 +221,13 @@ export type DataImportSessionGetStatusResult = NonNullable<
     Awaited<
         ReturnType<
             ReturnType<typeof getDataImport>['dataImportSessionGetStatus']
+        >
+    >
+>;
+export type DataImportSessionGetPreviewResult = NonNullable<
+    Awaited<
+        ReturnType<
+            ReturnType<typeof getDataImport>['dataImportSessionGetPreview']
         >
     >
 >;

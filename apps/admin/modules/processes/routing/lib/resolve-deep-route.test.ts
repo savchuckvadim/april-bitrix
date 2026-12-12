@@ -11,6 +11,7 @@ import {
     portalEntities,
     portalGarantEntities,
     portalHooksEntities,
+    portalDataImportEntities,
     portalKeysEntities,
     portalKonstructorEntities,
     portalPbxEntities,
@@ -42,6 +43,7 @@ const PORTAL_SECTIONS = [
     { section: 'provider', entities: portalProviderEntities },
     { section: 'konstructor', entities: portalKonstructorEntities },
     { section: 'hooks', entities: portalHooksEntities },
+    { section: 'data-import', entities: portalDataImportEntities },
 ] as const;
 
 describe('resolveDeepRoute: раздел «Поддержка клиентов»', () => {

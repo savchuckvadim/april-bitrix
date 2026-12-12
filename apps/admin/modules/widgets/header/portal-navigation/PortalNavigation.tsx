@@ -24,6 +24,7 @@ export const PortalNavigation = () => {
         isPortalStatistics,
         isPortalKonstructor,
         isPortalHooks,
+        isPortalDataImport,
     } = useDeepRouting();
     const { data: currentPortal } = usePortal(Number(portalId))
 
@@ -43,6 +44,8 @@ export const PortalNavigation = () => {
                 {portalId && <Link href={`/portal/${portalId}/ai-settings`} className={isPortalAiSettings ? 'text-primary' : 'text-gray-500'}>{'AI'}</Link>}
 
                 {portalId && <Link href={`/portal/${portalId}/app-settings`} className={isPortalAppSettings ? 'text-primary' : 'text-gray-500'}>{'Settings'}</Link>}
+
+                {portalId && <Link href={`/portal/${portalId}/data-import`} className={isPortalDataImport ? 'text-primary' : 'text-gray-500'}>{'Импорт данных'}</Link>}
 
                 {portalId && <Link href={`/portal/${portalId}/hooks`} className={isPortalHooks ? 'text-primary' : 'text-gray-500'}>{'Хуки'}</Link>}
 

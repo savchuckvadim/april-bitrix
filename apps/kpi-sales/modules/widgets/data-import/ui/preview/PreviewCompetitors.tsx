@@ -1,41 +1,43 @@
 'use client';
 
-import { ToneBadge } from '@workspace/april-ui';
-import { DATA_IMPORT_TEXT, formatImportCount, type DataImportUpload } from '@/modules/entities/data-import';
+import { Info } from 'lucide-react';
+import { HintTooltip } from '@workspace/april-ui';
+import { cn } from '@workspace/ui/lib/utils';
+import {
+    competitorSummaryLines,
+    DATA_IMPORT_PREVIEW_TEXT,
+    type DataImportPreview,
+} from '@/modules/entities/data-import';
+import { CollapsibleList } from '../common/CollapsibleList';
 
-const T = DATA_IMPORT_TEXT.preview;
+const T = DATA_IMPORT_PREVIEW_TEXT.competitors;
 
-/** Конкуренты: распознанные бренды с комплектами и нераспознанные написания с частотами. */
-export const PreviewCompetitors = ({ competitors }: { competitors: DataImportUpload['competitors'] }) => {
-    if (competitors.recognized.length === 0 && competitors.unrecognized.length === 0) return null;
+/**
+ * Конкуренты строками: «Консультант+ — комплект «Проф» — 2 строки»;
+ * нераспознанные — что уйдут в «Другое». В подсказке — в какие поля что
+ * пишется (есть ли эти поля на портале — видно в таблице колонок).
+ */
+export const PreviewCompetitors = ({ competitors }: { competitors: DataImportPreview['competitors'] }) => {
+    const lines = competitorSummaryLines(competitors);
+    if (lines.length === 0) return null;
     return (
-        <div className="space-y-2">
-            <h4 className="text-sm font-medium">{T.competitors}</h4>
-            {competitors.recognized.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1">
-                    <span className="mr-1 text-xs text-muted-foreground">
-                        {T.competitorsRecognized} ({formatImportCount(competitors.recognizedRows)}):
+        <div className="space-y-1">
+            <h4 className="flex items-center gap-1 text-sm font-medium">
+                {T.title}
+                <HintTooltip lines={[...T.hint]}>
+                    <span tabIndex={0} className="inline-flex cursor-help text-muted-foreground">
+                        <Info className="size-3.5" />
                     </span>
-                    {competitors.recognized.map(item => (
-                        <ToneBadge key={`${item.brand}-${item.kit ?? ''}`} tone="neutral" variant="outline">
-                            {item.kit ? `${item.brandTitle} / ${item.kit}` : item.brandTitle} ·{' '}
-                            {formatImportCount(item.count)}
-                        </ToneBadge>
-                    ))}
-                </div>
-            )}
-            {competitors.unrecognized.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1">
-                    <span className="mr-1 text-xs text-muted-foreground">
-                        {T.competitorsUnrecognized} ({formatImportCount(competitors.unrecognizedRows)}):
-                    </span>
-                    {competitors.unrecognized.map(item => (
-                        <ToneBadge key={item.raw} tone="warning" variant="outline">
-                            {item.raw} · {formatImportCount(item.count)}
-                        </ToneBadge>
-                    ))}
-                </div>
-            )}
+                </HintTooltip>
+            </h4>
+            <CollapsibleList
+                items={lines}
+                render={line => (
+                    <li key={line.key} className={cn('text-xs', line.unrecognized && 'text-warning')}>
+                        {line.text}
+                    </li>
+                )}
+            />
         </div>
     );
 };

@@ -14,7 +14,12 @@ export interface WriteFormResult {
     setNewCompanies: (action: DataImportNewAction) => void;
     setMatchedCompanies: (action: DataImportMatchedAction) => void;
     setResponsibles: (ids: string[]) => void;
-    setOverride: (groupKey: string, action: DataImportCompanyAction) => void;
+    /** base — решение по умолчанию для этой компании (см. companyDecision). */
+    setOverride: (
+        groupKey: string,
+        action: DataImportCompanyAction,
+        base: DataImportCompanyAction,
+    ) => void;
 }
 
 /**
@@ -42,8 +47,8 @@ export const useWriteForm = (importId: string | null): WriteFormResult => {
         [],
     );
     const setOverride = useCallback(
-        (groupKey: string, action: DataImportCompanyAction) =>
-            setForm(prev => withOverride(prev, groupKey, action)),
+        (groupKey: string, action: DataImportCompanyAction, base: DataImportCompanyAction) =>
+            setForm(prev => withOverride(prev, groupKey, action, base)),
         [],
     );
 

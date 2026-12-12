@@ -30,6 +30,8 @@ interface WriteCardProps {
     session: DataImportSessionResult;
     actions: DataImportActions;
     employees: DataImportEmployees;
+    /** Bitrix-id того, кто открыл страницу, — для «Выбрать себя». */
+    selfId: string;
     writeForm: WriteFormResult;
     /** Проверка полей портала до запуска записи. */
     check: DataImportPreflightResult;
@@ -50,7 +52,15 @@ const START_LABEL: Readonly<Record<DataImportWriteStartKind, string>> = {
  * Замечания preflight (какие колонки пропустятся) — до кнопки запуска: до
  * запуска из проверки, после — из ответа запуска и из итога записи.
  */
-export const WriteCard = ({ session, actions, employees, writeForm, check, onRollback }: WriteCardProps) => {
+export const WriteCard = ({
+    session,
+    actions,
+    employees,
+    selfId,
+    writeForm,
+    check,
+    onRollback,
+}: WriteCardProps) => {
     const [formError, setFormError] = useState<string | null>(null);
     const { state, pending } = session;
     if (!state) return null;
@@ -86,7 +96,12 @@ export const WriteCard = ({ session, actions, employees, writeForm, check, onRol
                 <TextList title={T.preflight} note={T.preflightNote} items={preflight} tone="warning" />
                 {actions.startWrite && kind && (
                     <>
-                        <WriteForm writeForm={writeForm} employees={employees} disabled={pending !== null} />
+                        <WriteForm
+                            writeForm={writeForm}
+                            employees={employees}
+                            selfId={selfId}
+                            disabled={pending !== null}
+                        />
                         <ActionButton pending={pending === 'write'} onClick={start}>
                             {START_LABEL[kind]}
                         </ActionButton>

@@ -9,6 +9,7 @@ import {
     type DataImportUpload,
 } from '@/modules/entities/data-import';
 import {
+    useDataImportColumns,
     useDataImportPreflight,
     useDataImportPreview,
     useWriteForm,
@@ -42,6 +43,7 @@ export const ImportWorkspace = ({ importId, context, session, upload, imports, o
     const [rollbackOpen, setRollbackOpen] = useState(false);
     const { state } = session;
     const preview = useDataImportPreview(importId, context.domain, upload);
+    const columns = useDataImportColumns(importId, context.domain);
     const check = useDataImportPreflight(importId, context.domain, state?.session.status ?? null);
 
     if (!state) {
@@ -76,6 +78,8 @@ export const ImportWorkspace = ({ importId, context, session, upload, imports, o
             {session.loadError && <NoteText kind="error">{session.loadError}</NoteText>}
             <PreviewSlot
                 preview={preview}
+                columns={columns}
+                domain={domain}
                 atStart={state.session.status === 'uploaded'}
                 names={context.employees.names}
                 onOpenImport={onOpen}
@@ -93,6 +97,7 @@ export const ImportWorkspace = ({ importId, context, session, upload, imports, o
                 session={session}
                 actions={actions}
                 employees={context.employees}
+                selfId={context.viewer.userId}
                 writeForm={writeForm}
                 check={check}
                 onRollback={() => setRollbackOpen(true)}

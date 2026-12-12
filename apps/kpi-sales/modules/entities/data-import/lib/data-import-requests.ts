@@ -57,16 +57,15 @@ export const toResponsibleIds = (ids: readonly string[]): number[] => {
 };
 
 /**
- * Точечные решения: только отличающиеся от решения по умолчанию для
- * совпавших (точечно решают в списке совпадений — это совпавшие компании).
+ * Точечные решения — все сохранённые. Лишние форма убирает сама в момент
+ * выбора (совпало с решением по умолчанию для этой компании), а сверять
+ * здесь с решением для совпавших нельзя: у компании, которой дописать
+ * некуда, по умолчанию действует решение для новых.
  */
 export const toOverrides = (
     overrides: Readonly<Record<string, DataImportCompanyAction>>,
-    matchedDefault: DataImportCompanyAction,
 ): DataImportCompanyActionDto[] =>
-    Object.entries(overrides)
-        .filter(([, action]) => action !== matchedDefault)
-        .map(([groupKey, action]) => ({ groupKey, action }));
+    Object.entries(overrides).map(([groupKey, action]) => ({ groupKey, action }));
 
 /** Ошибка формы записи текстом; всё верно — null. */
 export const validateWriteForm = (form: DataImportWriteForm): string | null =>
@@ -78,7 +77,7 @@ export const dataImportWriteBody = (
     actor: DataImportActor,
     form: DataImportWriteForm,
 ): DataImportWriteRequest => {
-    const overrides = toOverrides(form.overrides, form.matchedCompanies);
+    const overrides = toOverrides(form.overrides);
     return {
         ...dataImportActorBody(actor),
         responsibleIds: toResponsibleIds(form.responsibleIds),

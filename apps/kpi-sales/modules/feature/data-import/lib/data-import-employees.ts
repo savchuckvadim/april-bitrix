@@ -1,10 +1,14 @@
-import type { MultiComboboxOption } from '@workspace/april-ui';
 import type { BXUser } from '@workspace/bx';
+import type { DataImportEmployee } from '@/modules/entities/data-import';
 
-/** Сотрудники структуры: имена по id и варианты выбора ответственных. */
+/** Сотрудники для раздела: имена по id и все активные сотрудники портала. */
 export interface DataImportEmployees {
     names: ReadonlyMap<string, string>;
-    options: MultiComboboxOption[];
+    /** Все активные сотрудники портала — выбор ответственных. */
+    portal: readonly DataImportEmployee[];
+    /** Список сотрудников портала ещё грузится. */
+    loading: boolean;
+    error: string | null;
 }
 
 const fullName = (user: Pick<BXUser, 'NAME' | 'LAST_NAME' | 'ID'>): string =>
@@ -12,29 +16,24 @@ const fullName = (user: Pick<BXUser, 'NAME' | 'LAST_NAME' | 'ID'>): string =>
     String(user.ID);
 
 /**
- * Все сотрудники отделов продаж без повторов (один человек бывает в
- * нескольких отделах), по алфавиту фамилий. Реальный пользователь фрейма
- * добавляется, даже если его нет в структуре: его имя нужно в списке загрузок.
+ * Имена по Bitrix-id: структура отделов продаж, реальный пользователь
+ * фрейма (его может не быть в структуре) и все сотрудники портала — у
+ * загрузок бывают авторы-руководители вне отделов продаж.
  */
-export const dataImportEmployees = (
+export const dataImportEmployeeNames = (
     departments: ReadonlyArray<{ allUsers: readonly BXUser[] }>,
     realUser: BXUser | null,
-): DataImportEmployees => {
-    const byId = new Map<string, BXUser>();
+    portal: readonly DataImportEmployee[],
+): Map<string, string> => {
+    const names = new Map<string, string>();
+    for (const employee of portal) names.set(String(employee.id), employee.name);
     for (const dep of departments) {
         for (const user of dep.allUsers) {
-            if (user?.ID) byId.set(String(user.ID), user);
+            if (user?.ID && !names.has(String(user.ID))) names.set(String(user.ID), fullName(user));
         }
     }
-    const inStructure = [...byId.values()].sort((a, b) =>
-        fullName(a).localeCompare(fullName(b), 'ru'),
-    );
-    const names = new Map(inStructure.map(user => [String(user.ID), fullName(user)]));
     if (realUser?.ID && !names.has(String(realUser.ID))) {
         names.set(String(realUser.ID), fullName(realUser));
     }
-    return {
-        names,
-        options: inStructure.map(user => ({ value: String(user.ID), label: fullName(user) })),
-    };
+    return names;
 };

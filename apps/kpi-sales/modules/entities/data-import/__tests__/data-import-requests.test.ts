@@ -47,8 +47,9 @@ describe('запись', () => {
         expect(toResponsibleIds(['5', '3', '5', 'x', '0', '-2', '1.5'])).toEqual([5, 3]);
     });
 
-    it('точечные решения: только отличающиеся от решения для совпавших', () => {
-        expect(toOverrides({ 'inn:1': 'merge', 'inn:2': 'skip', 'title:ромашка': 'create' }, 'merge')).toEqual([
+    it('точечные решения уходят все: у компании без цели «по умолчанию» — решение для новых', () => {
+        expect(toOverrides({ 'inn:1': 'merge', 'inn:2': 'skip', 'title:ромашка': 'create' })).toEqual([
+            { groupKey: 'inn:1', action: 'merge' },
             { groupKey: 'inn:2', action: 'skip' },
             { groupKey: 'title:ромашка', action: 'create' },
         ]);
@@ -68,7 +69,10 @@ describe('запись', () => {
         expect(body.actions).toEqual({
             newCompanies: 'create',
             matchedCompanies: 'skip',
-            overrides: [{ groupKey: 'inn:1', action: 'merge' }],
+            overrides: [
+                { groupKey: 'inn:1', action: 'merge' },
+                { groupKey: 'inn:2', action: 'skip' },
+            ],
         });
     });
 

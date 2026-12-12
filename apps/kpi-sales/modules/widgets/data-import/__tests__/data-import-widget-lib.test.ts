@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { MATCHED_ACTION_OPTIONS, NEW_ACTION_OPTIONS, toCompanyAction } from '../lib/action-options';
+import {
+    companyActionOptions,
+    MATCHED_ACTION_OPTIONS,
+    NEW_ACTION_OPTIONS,
+    toCompanyAction,
+} from '../lib/action-options';
 import { listProgressText } from '../lib/list-progress';
-import { contactLine } from '../lib/preview-lines';
 
 describe('listProgressText', () => {
     it('запись не запускали — прочерк', () => {
@@ -21,28 +25,24 @@ describe('listProgressText', () => {
     });
 });
 
-describe('contactLine', () => {
-    it('ФИО, должность, телефоны и почты; пустое пропускается', () => {
-        expect(
-            contactLine({
-                rowNumbers: [2],
-                lastName: 'Иванова',
-                name: 'Мария',
-                secondName: null,
-                position: 'главный бухгалтер',
-                phones: [{ value: '+79001112233', key: '9001112233' }],
-                emails: ['buh@firma.ru'],
-            }),
-        ).toBe('Иванова Мария · главный бухгалтер · +79001112233, buh@firma.ru');
-    });
-});
-
 describe('варианты решений', () => {
     it('подписи по-русски, без кодов', () => {
         for (const option of [...NEW_ACTION_OPTIONS, ...MATCHED_ACTION_OPTIONS]) {
             expect(option.label).toMatch(/^[А-ЯЁ]/);
         }
         expect(MATCHED_ACTION_OPTIONS[0]?.value).toBe('merge');
+    });
+
+    it('новые компании: «Создать» / «Не создавать — только дописать найденные»', () => {
+        expect(NEW_ACTION_OPTIONS.map(option => option.label)).toEqual([
+            'Создать',
+            'Не создавать — только дописать найденные',
+        ]);
+    });
+
+    it('дописать некуда — «дописать» не предлагаем', () => {
+        expect(companyActionOptions(true).map(option => option.value)).toEqual(['merge', 'create', 'skip']);
+        expect(companyActionOptions(false).map(option => option.value)).toEqual(['create', 'skip']);
     });
 
     it('значение селекта → решение; чужое — null', () => {

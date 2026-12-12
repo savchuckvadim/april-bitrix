@@ -12,6 +12,8 @@ export type DataImportErrorAction =
     | 'load'
     | 'preview'
     | 'preflight'
+    | 'columns'
+    | 'employees'
     | 'duplicates'
     | 'write'
     | 'cancel'
@@ -23,6 +25,8 @@ const ACTION_FALLBACK: Readonly<Record<DataImportErrorAction, string>> = {
     load: 'Не удалось загрузить данные — обновите страницу',
     preview: 'Не удалось показать разбор файла — обновите страницу',
     preflight: 'Не удалось проверить поля портала — проверка повторится при записи',
+    columns: 'Не удалось сверить колонки с полями портала — обновите страницу',
+    employees: 'Не удалось загрузить сотрудников портала — обновите страницу',
     duplicates: 'Не удалось запустить проверку дублей — попробуйте ещё раз',
     write: 'Не удалось запустить запись — попробуйте ещё раз',
     cancel: 'Не удалось остановить — попробуйте ещё раз',

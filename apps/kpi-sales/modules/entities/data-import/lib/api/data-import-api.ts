@@ -3,6 +3,7 @@ import {
     getDataImport,
 } from '@workspace/nest-kpi-report-sales-api';
 import type { DataImportTemplateFormat } from '../data-import.const';
+import type { DataImportColumns, DataImportEmployee } from '../../model/review-types';
 import type {
     DataImportActor,
     DataImportListItem,
@@ -74,6 +75,28 @@ export class DataImportApi {
     /** Замечания проверки перед записью — без запуска записи. */
     async preflight(domain: string, importId: string): Promise<string[]> {
         return (await this.api.dataImportWriteGetPreflight(importId, { domain })).warnings;
+    }
+
+    /**
+     * Колонки файла и куда они запишутся. Ручки нет в generated-клиенте —
+     * через customAxios пакета (он и разворачивает ответ бэка).
+     */
+    columns(domain: string, importId: string): Promise<DataImportColumns> {
+        return customAxios<DataImportColumns>({
+            url: `/api/data-import/${encodeURIComponent(importId)}/columns`,
+            method: 'GET',
+            params: { domain },
+        });
+    }
+
+    /** Все активные сотрудники портала — кандидаты в ответственные. */
+    async employees(domain: string): Promise<DataImportEmployee[]> {
+        const response = await customAxios<{ items: DataImportEmployee[] }>({
+            url: '/api/data-import/employees',
+            method: 'GET',
+            params: { domain },
+        });
+        return response.items;
     }
 
     startDuplicates(

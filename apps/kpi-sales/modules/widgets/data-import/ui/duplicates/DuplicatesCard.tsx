@@ -11,7 +11,7 @@ import {
     type DataImportManageAccess,
 } from '@/modules/entities/data-import';
 import {
-    companyAction,
+    companyDecision,
     type DataImportSessionResult,
     type WriteFormResult,
 } from '@/modules/feature/data-import';
@@ -36,7 +36,8 @@ const T = DATA_IMPORT_TEXT.duplicates;
 /**
  * Шаг 2: проверка дублей. Кнопка запуска → ход (проценты и штуки, по WS, с
  * запасным опросом) → итог и список совпадений. Пока запись не запускали,
- * у каждой компании с совпадением можно выбрать своё решение.
+ * у каждой компании с совпадением можно выбрать своё решение и видно, в
+ * какую компанию портала её допишут.
  */
 export const DuplicatesCard = ({
     session,
@@ -100,7 +101,13 @@ export const DuplicatesCard = ({
                         loading={session.loading}
                         domain={domain}
                         names={names}
-                        actionOf={canDecide ? groupKey => companyAction(writeForm.form, groupKey) : null}
+                        decisionOf={
+                            canDecide
+                                ? company =>
+                                      // Дописать некуда (null) — запись считает компанию новой.
+                                      companyDecision(writeForm.form, company.groupKey, company.mergeTarget !== null)
+                                : null
+                        }
                         onAction={writeForm.setOverride}
                         onPageChange={session.setPage}
                     />

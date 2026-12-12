@@ -5,8 +5,10 @@ import {
     DATA_IMPORT_DUPLICATES_PAGE_SIZE,
     DATA_IMPORT_TEXT,
     type DataImportCompanyAction,
+    type DataImportCompanyMatchesView,
     type DataImportDuplicatesPage,
 } from '@/modules/entities/data-import';
+import type { DataImportCompanyDecision } from '@/modules/feature/data-import';
 import { DuplicatesCompany } from './DuplicatesCompany';
 
 interface DuplicatesListProps {
@@ -16,8 +18,8 @@ interface DuplicatesListProps {
     domain: string;
     names: ReadonlyMap<string, string>;
     /** Решение по компании; null — список только для просмотра. */
-    actionOf: ((groupKey: string) => DataImportCompanyAction) | null;
-    onAction: (groupKey: string, action: DataImportCompanyAction) => void;
+    decisionOf: ((company: DataImportCompanyMatchesView) => DataImportCompanyDecision) | null;
+    onAction: (groupKey: string, action: DataImportCompanyAction, base: DataImportCompanyAction) => void;
     onPageChange: (page: number) => void;
 }
 
@@ -30,7 +32,7 @@ export const DuplicatesList = ({
     loading,
     domain,
     names,
-    actionOf,
+    decisionOf,
     onAction,
     onPageChange,
 }: DuplicatesListProps) => {
@@ -44,13 +46,13 @@ export const DuplicatesList = ({
                 </span>
             </h4>
             <ul className="space-y-2">
-                {page.companies.map(company => (
+                {page.companies.map((company: DataImportCompanyMatchesView) => (
                     <DuplicatesCompany
                         key={company.groupKey}
                         company={company}
                         domain={domain}
                         names={names}
-                        action={actionOf ? actionOf(company.groupKey) : null}
+                        decision={decisionOf ? decisionOf(company) : null}
                         onAction={onAction}
                     />
                 ))}

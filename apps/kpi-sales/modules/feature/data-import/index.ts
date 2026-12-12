@@ -21,8 +21,17 @@ export {
     useDataImportPreflight,
     type DataImportPreflightResult,
 } from './hooks/use-data-import-preflight';
+export { useDataImportColumns, type DataImportColumnsResult } from './hooks/use-data-import-columns';
+export {
+    useDataImportEmployees,
+    type DataImportPortalEmployees,
+} from './hooks/use-data-import-employees';
 export { useSelectedImport } from './hooks/use-selected-import';
 export { useWriteForm, type WriteFormResult } from './hooks/use-write-form';
-export { companyAction, overrideCount } from './lib/data-import-write-form';
+export {
+    companyDecision,
+    overrideCount,
+    type DataImportCompanyDecision,
+} from './lib/data-import-write-form';
 export type { DataImportCommand } from './lib/data-import-commands';
 export type { DataImportEmployees } from './lib/data-import-employees';

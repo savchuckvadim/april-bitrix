@@ -1,0 +1,101 @@
+'use client';
+
+import { useState } from 'react';
+import { SectionCard } from '@workspace/april-ui';
+import {
+    DATA_IMPORT_TEXT,
+    isRollbackActive,
+    isWriteActive,
+    validateWriteForm,
+    writeStartKind,
+    type DataImportActions,
+    type DataImportWriteStartKind,
+} from '@/modules/entities/data-import';
+import type {
+    DataImportEmployees,
+    DataImportSessionResult,
+    WriteFormResult,
+} from '@/modules/feature/data-import';
+import { ActionButton } from '../common/ActionButton';
+import { NoteText } from '../common/NoteText';
+import { TextList } from '../common/TextList';
+import { RollbackSummary } from './RollbackSummary';
+import { WriteForm } from './WriteForm';
+import { WriteProgress } from './WriteProgress';
+import { WriteSummary } from './WriteSummary';
+
+interface WriteCardProps {
+    session: DataImportSessionResult;
+    actions: DataImportActions;
+    employees: DataImportEmployees;
+    writeForm: WriteFormResult;
+    onRollback: () => void;
+}
+
+const T = DATA_IMPORT_TEXT.write;
+
+const START_LABEL: Readonly<Record<DataImportWriteStartKind, string>> = {
+    start: T.start,
+    resume: T.resume,
+    again: T.again,
+};
+
+/**
+ * Шаг 3: запись в Битрикс. До проверки дублей — подсказка; потом выбор и
+ * запуск; во время записи — ход и «Остановить»; после — итог и «Откатить».
+ * Замечания preflight (какие колонки пропустятся) — из ответа запуска и из
+ * итога записи.
+ */
+export const WriteCard = ({ session, actions, employees, writeForm, onRollback }: WriteCardProps) => {
+    const [formError, setFormError] = useState<string | null>(null);
+    const { state, pending } = session;
+    if (!state) return null;
+    const { status, error } = state.session;
+    const { progress, summary, rollback } = state.write;
+    const kind = writeStartKind(status);
+    const running = isWriteActive(status) || isRollbackActive(status);
+    const preflight = session.preflight.length ? session.preflight : (summary?.preflightWarnings ?? []);
+    const locked = kind === null && !running && !summary && !rollback;
+
+    const start = () => {
+        const invalid = validateWriteForm(writeForm.form);
+        setFormError(invalid);
+        if (!invalid) void session.startWrite(writeForm.form);
+    };
+
+    return (
+        <SectionCard title={T.title} description={T.description}>
+            <div className="space-y-3">
+                {locked && <NoteText>{T.locked}</NoteText>}
+                {running && <WriteProgress status={status} progress={progress} />}
+                {status === 'write_failed' && <NoteText kind="error">{error ?? T.writeFailed}</NoteText>}
+                {status === 'write_cancelled' && <NoteText kind="warning">{T.stopped}</NoteText>}
+                {status === 'rollback_failed' && error && <NoteText kind="error">{error}</NoteText>}
+                {actions.startWrite && kind && (
+                    <>
+                        <WriteForm writeForm={writeForm} employees={employees} disabled={pending !== null} />
+                        <ActionButton pending={pending === 'write'} onClick={start}>
+                            {START_LABEL[kind]}
+                        </ActionButton>
+                        {formError && <NoteText kind="error">{formError}</NoteText>}
+                    </>
+                )}
+                <div className="flex flex-wrap gap-2">
+                    {actions.cancel && isWriteActive(status) && (
+                        <ActionButton variant="outline" pending={pending === 'cancel'} onClick={() => void session.run('cancel')}>
+                            {T.stop}
+                        </ActionButton>
+                    )}
+                    {actions.rollback && (
+                        <ActionButton variant="destructive" onClick={onRollback}>
+                            {DATA_IMPORT_TEXT.rollback.button}
+                        </ActionButton>
+                    )}
+                </div>
+                <TextList title={T.preflight} note={T.preflightNote} items={preflight} tone="warning" />
+                {summary && <WriteSummary summary={summary} />}
+                {rollback && <RollbackSummary summary={rollback} />}
+            </div>
+        </SectionCard>
+    );
+};

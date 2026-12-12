@@ -18,6 +18,13 @@ describe('appLayoutKind — каркас страницы по адресу', ()
         expect(appLayoutKind('/settings/')).toBe('bare');
     });
 
+    it('«Загрузка данных» — тоже приложение без обвязки отчёта, отчёт не считается', () => {
+        expect(appLayoutKind('/data-import')).toBe('bare');
+        expect(appLayoutKind('/data-import/')).toBe('bare');
+        expect(appLayoutKind('/data-importx')).toBe('report');
+        expect(isReportChainAllowed(appLayoutKind('/data-import'))).toBe(false);
+    });
+
     it('остальное — отчёт; похожие адреса не путаются', () => {
         expect(appLayoutKind('/report')).toBe('report');
         expect(appLayoutKind('/report/user')).toBe('report');

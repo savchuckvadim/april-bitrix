@@ -98,6 +98,11 @@ export const ACCESS_RULES: Record<
     // менеджер кнопку не видит.
     [EAccessFeature.REPORT_RECALCULATE]: ctx =>
         ctx.isSuperUser || ctx.headOf !== null,
+
+    // «Загрузка данных»: видят и пользуются все сотрудники портала (решение
+    // владельца 12.12.2026). Публичная часть (/share) отсекается отдельно —
+    // useCanOpenDataImport; в «Смотреть как…» кнопки записи выключены.
+    [EAccessFeature.DATA_IMPORT]: () => true,
 };
 
 /** Проверка доступа — чистая функция, удобна и вне React (thunks/утилы). */

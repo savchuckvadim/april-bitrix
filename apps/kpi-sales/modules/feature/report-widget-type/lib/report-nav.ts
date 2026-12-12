@@ -17,10 +17,11 @@ export function isCallReviewsTabHidden(hiddenTabs: readonly string[]): boolean {
 }
 
 /**
- * Где показан ряд вкладок: в отчёте, на странице «Разборов звонков» или на
- * странице настроек отчёта (там ни одна вкладка не активна — все ведут по ссылке).
+ * Где показан ряд вкладок: в отчёте, на странице «Разборов звонков», на
+ * странице настроек отчёта или «Загрузки данных» (на двух последних ни одна
+ * вкладка не активна — все ведут по ссылке).
  */
-export type ReportNavPage = 'report' | 'calls' | 'settings';
+export type ReportNavPage = 'report' | 'calls' | 'settings' | 'data-import';
 
 export type ReportNavItem =
     | { kind: 'type'; type: EReportType; label: string }

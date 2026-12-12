@@ -8,6 +8,8 @@ import { ShareLinksControl } from '@/modules/feature/report-links';
 import { ViewAsControl } from '@/modules/feature/view-as';
 import { PlansSettingsControl } from '@/modules/feature/plans';
 import { ReportSettingsLink, SupportChatLink } from '@/modules/feature/portal-view';
+// Прямой путь, не index фичи: нужна одна кнопка (без хуков раздела).
+import { DataImportLink } from '@/modules/feature/data-import/ui/DataImportLink';
 import { useIsUserReport } from '../../lib/use-is-user-report';
 import SaveFilter from './SaveFilter';
 import { RecalculateAction } from './RecalculateAction';
@@ -67,6 +69,8 @@ export const ReportHeaderActions = ({
                             <DownLoad />
                             {/* Настройки отчёта — руководитель группы и выше (гейт внутри) */}
                             {!isViewAs && <ReportSettingsLink />}
+                            {/* Загрузка данных — руководители и суперпользователь (гейт внутри) */}
+                            <DataImportLink />
                         </>
                     )}
                     {/* Чат поддержки — виден, когда ссылка настроена на портале */}

@@ -13,7 +13,7 @@ import { ViewAsBanner } from '@/modules/feature/view-as';
 // Прямой путь (не барель вкладок): каркас стоит в корневом layout.
 import { ReportTypeUrlSync } from '@/modules/feature/report-widget-type/ui/ReportTypeUrlSync';
 import { ReportHeader } from '../../report-header';
-import { ReportFilter } from '../../report-filter';
+import { ReportFilter, ReportFilterBackdrop } from '../../report-filter';
 import { useReportProvider } from '../hooks/use-report-provider';
 
 /**
@@ -26,7 +26,10 @@ import { useReportProvider } from '../hooks/use-report-provider';
  * видимой части окна (внутри iframe Битрикса прокрутка к панели ненадёжна).
  * Хедер — колонка не выше окна: строка кнопок остаётся целиком, а панель
  * занимает остаток и прокручивается сама. Пока панель открыта, хедер
- * непрозрачный; закрытая — прежнее полупрозрачное стекло.
+ * непрозрачный; закрытая — прежнее полупрозрачное стекло. Под открытой
+ * панелью контент страницы затемнён и размыт подложкой; клик по ней
+ * закрывает панель без «Применить». Контент — в своём слое (isolate), чтобы
+ * его внутренние z-index не вылезали поверх подложки и хедера.
  *
  * Полноэкранный Processing ограничен капом (~50с): дальше страница
  * оживает — фильтры доступны (можно сузить период и переотправить),
@@ -106,7 +109,12 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
                     <ReportFilter isOpen={isFilterOpen} />
                 </header>
 
-                <div className={PAGE_BODY_CLASS}>
+                <ReportFilterBackdrop
+                    isOpen={isFilterOpen}
+                    onClose={() => setIsFilterOpen(false)}
+                />
+
+                <div className={cn('isolate', PAGE_BODY_CLASS)}>
                     {hasReportData ? (
                         <div>{children}</div>
                     ) : isReportPending ? (

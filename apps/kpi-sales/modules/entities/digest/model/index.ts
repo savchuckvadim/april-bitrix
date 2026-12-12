@@ -24,6 +24,9 @@ import type {
     KpiDigestResponseDtoStatus,
     KpiDigestSummaryDto,
 } from '@workspace/nest-kpi-report-sales-api';
+import type { DigestTasksCounters, DigestTasksMeta } from './digest-tasks.types';
+
+export * from './digest-tasks.types';
 
 /**
  * Доменные алиасы generated DTO дневного дайджеста
@@ -51,10 +54,19 @@ export type DigestCalls = KpiDigestCallsDto;
 /** Счётчики дня по событиям списка. */
 export type DigestCounters = KpiDigestCountersDto;
 
-export type DigestEmployee = KpiDigestEmployeeDto;
+/**
+ * Строка сотрудника. tasks — задачи Битрикса за день (поле ответа бэка,
+ * которого ещё нет в generated-типе): нет поля — старый бэк, null — задачи
+ * не считались.
+ */
+export type DigestEmployee = KpiDigestEmployeeDto & {
+    tasks?: DigestTasksCounters | null;
+};
 
 /** Сводка по всем ответственным портала (база «Ø все»). */
-export type DigestSummary = KpiDigestSummaryDto;
+export type DigestSummary = KpiDigestSummaryDto & {
+    tasks?: DigestTasksCounters | null;
+};
 
 /** Презентации и продажи дня (сделки «ОП Презентации» / «ОП Основная»). */
 export type DigestEntityRef = KpiDigestEntityRefDto;
@@ -66,7 +78,12 @@ export type DigestSalePresentation = KpiDigestSalePresentationDto;
 
 export type DigestCatalogItem = KpiDigestCatalogItemDto;
 export type DigestCatalog = KpiDigestCatalogDto;
-export type DigestReport = KpiDigestReportDto;
+/** Отчёт дня; tasksMeta — метаданные задач (нет поля — старый бэк). */
+export type DigestReport = Omit<KpiDigestReportDto, 'employees' | 'summary'> & {
+    employees: DigestEmployee[];
+    summary: DigestSummary;
+    tasksMeta?: DigestTasksMeta;
+};
 export type DigestFilters = KpiDigestFiltersDto;
 export type DigestRequest = KpiDigestRequestDto;
 export type DigestResponse = KpiDigestResponseDto;

@@ -7,6 +7,7 @@ import type {
 } from '@/modules/entities/finance';
 import type { AiCallTypeSelection } from '@/modules/entities/ai-analytics/lib/ai-call-types.data';
 import type { AiByTypeLayout } from '@/modules/entities/ai-analytics/model';
+import type { DigestMetricCode } from '@/modules/entities/digest/lib/digest-catalog';
 
 /**
  * Выбор объединённого отчёта в блобе. Форма — как у блобов, уже лежащих на
@@ -52,6 +53,11 @@ export interface UiSettingsBlob {
         selectedCallType: AiCallTypeSelection;
         /** Раскладка среза по типу (wide | long). */
         typesLayout?: AiByTypeLayout;
+    };
+    /** Настройки вкладки «Дайджест». */
+    digest?: {
+        /** Скрытые колонки таблицы «По сотрудникам» (коды показателей). */
+        hiddenColumns: DigestMetricCode[];
     };
     /** Настройки страницы «Разборы звонков». */
     callsList?: {

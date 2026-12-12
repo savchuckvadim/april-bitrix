@@ -86,7 +86,12 @@ describe('ui-settings-slice — добавленные бейджи «Разбо
             { ...initial(), hydrated: true, touchCount: 3 },
             uiSettingsActions.hydrateCallsListSettings({ extraBadges: ['ok', 7, 'ok', ''] }),
         );
-        expect(state).toEqual({ hydrated: true, touchCount: 3, callsListExtraBadges: ['ok'] });
+        expect(state).toEqual({
+            hydrated: true,
+            touchCount: 3,
+            callsListExtraBadges: ['ok'],
+            digestHiddenColumns: [],
+        });
         expect(
             uiSettingsReducer(state, uiSettingsActions.hydrateCallsListSettings({}))
                 .callsListExtraBadges,

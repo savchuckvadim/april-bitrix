@@ -9,12 +9,15 @@ import {
 } from '@workspace/ui/components/table';
 import {
     DIGEST_METRIC_BY_CODE,
-    DIGEST_TABLE_METRICS,
+    type DigestMetricCode,
     type DigestMetricValues,
     type DigestRow,
 } from '@/modules/entities/digest';
-import type { NameMap } from '../../lib/catalog-names.util';
-import type { DigestSort, DigestSortKey } from '../lib/digest-table.util';
+import type {
+    DigestCellContext,
+    DigestSort,
+    DigestSortKey,
+} from '../lib/digest-table.util';
 import { DigestMetricCell } from './DigestMetricCell';
 import { DigestTableHead } from './DigestTableHead';
 import { DigestTableRow } from './DigestTableRow';
@@ -22,22 +25,27 @@ import { DigestTableRow } from './DigestTableRow';
 interface DigestTableViewProps {
     rows: DigestRow[];
     totals: DigestMetricValues;
+    /** Видимые колонки (порядок показа). */
+    columns: readonly DigestMetricCode[];
     sort: DigestSort;
     onSort: (key: DigestSortKey) => void;
-    names: { types: NameMap; reasons: NameMap };
+    context: DigestCellContext;
     focusUserId: number | null;
     onFocus: (userId: number) => void;
+    onOpenCell: (userId: number, code: DigestMetricCode) => void;
 }
 
 /** Таблица сотрудник × метрики с итоговой строкой. */
 export const DigestTableView = ({
     rows,
     totals,
+    columns,
     sort,
     onSort,
-    names,
+    context,
     focusUserId,
     onFocus,
+    onOpenCell,
 }: DigestTableViewProps) => (
     <div className="overflow-x-auto">
         <Table className="text-sm">
@@ -50,7 +58,7 @@ export const DigestTableView = ({
                         onSort={onSort}
                         align="left"
                     />
-                    {DIGEST_TABLE_METRICS.map(code => (
+                    {columns.map(code => (
                         <DigestTableHead
                             key={code}
                             sortKey={code}
@@ -67,15 +75,17 @@ export const DigestTableView = ({
                     <DigestTableRow
                         key={row.userId}
                         row={row}
-                        names={names}
+                        columns={columns}
+                        context={context}
                         focused={focusUserId === row.userId}
                         onFocus={onFocus}
+                        onOpenCell={onOpenCell}
                     />
                 ))}
                 {rows.length > 1 && (
                     <TableRow className="border-t-2">
                         <TableCell className="font-semibold">Итого</TableCell>
-                        {DIGEST_TABLE_METRICS.map(code => (
+                        {columns.map(code => (
                             <DigestMetricCell key={code} code={code} value={totals[code]} bold />
                         ))}
                     </TableRow>

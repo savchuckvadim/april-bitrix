@@ -8,9 +8,9 @@ import {
 
 /*
  * Состав объединённого отчёта решается по коду показателя: сводные «План» и
- * «Результативные», все «К исполнению» и звонковые действия не входят
- * (звонки — из статистики звонков). Название не участвует: портал может
- * переименовать показатель как угодно.
+ * «Результативные» и звонковые действия не входят (звонки — из статистики
+ * звонков). «К исполнению», звонки по решению, «Просрочено» и подколонки
+ * входят (решение владельца 11.12.2026). Название не участвует.
  */
 
 describe('isMergedKpiCode', () => {
@@ -26,8 +26,8 @@ describe('isMergedKpiCode', () => {
         'call_due',
         'site_due',
         'presentation_due',
-    ])('«К исполнению» %s не входит', code => {
-        expect(isMergedKpiCode(code)).toBe(false);
+    ])('«К исполнению» %s входит', code => {
+        expect(isMergedKpiCode(code)).toBe(true);
     });
 
     it.each([
@@ -36,8 +36,6 @@ describe('isMergedKpiCode', () => {
         'call_expired',
         'call_pound',
         'call_act_noresult_fail',
-        'call_in_progress_plan',
-        'call_in_progress_done',
     ])('звонковое действие %s не входит — звонки из статистики', code => {
         expect(isMergedKpiCode(code)).toBe(false);
     });
@@ -60,6 +58,13 @@ describe('isMergedKpiCode', () => {
         expect(isMergedKpiCode(code)).toBe(true);
     });
 
+    it.each(['call_in_progress_plan', 'call_in_progress_done'])(
+        'звонки по решению %s входят — это события, не статистика звонков',
+        code => {
+            expect(isMergedKpiCode(code)).toBe(true);
+        },
+    );
+
     it('неизвестный код входит: новая колонка не пропадает молча', () => {
         expect(isMergedKpiCode('something_new')).toBe(true);
     });
@@ -74,8 +79,8 @@ describe('isMergedKpiCode', () => {
         'call_done__ct__state',
         'call_done__tag__taken_to_work__ct__commerc',
         'ev_offer_act_send__ct__other',
-    ])('подколонка %s не входит — детализация своей базы', code => {
-        expect(isMergedKpiCode(code)).toBe(false);
+    ])('подколонка %s входит', code => {
+        expect(isMergedKpiCode(code)).toBe(true);
     });
 
     it('список исключённых без повторов и совпадает с проверкой', () => {
@@ -94,10 +99,10 @@ describe('DUE_KPI_CODES — коды «К исполнению»', () => {
         ]);
     });
 
-    it('все они исключены из объединённого отчёта — список один', () => {
+    it('все они входят в объединённый отчёт (решение владельца 11.12.2026)', () => {
         DUE_KPI_CODES.forEach(code => {
-            expect(MERGED_EXCLUDED_KPI_CODES).toContain(code);
-            expect(isMergedKpiCode(code)).toBe(false);
+            expect(MERGED_EXCLUDED_KPI_CODES).not.toContain(code);
+            expect(isMergedKpiCode(code)).toBe(true);
         });
     });
 });

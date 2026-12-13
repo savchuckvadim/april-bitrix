@@ -60,10 +60,14 @@ export interface DeepRoute {
     isHooks: boolean;
     /** «Хуки и автоматика» карточки портала (`/portal/:id/hooks`). */
     isPortalHooks: boolean;
+    /** «Импорт данных» карточки портала (`/portal/:id/data-import`): поля загрузки клиентов kpi-sales. */
+    isPortalDataImport: boolean;
     /** Раздел «Поддержка клиентов» (`/support`). */
     isSupport: boolean;
     /** Раздел «Журналы» (`/logs`): журналы всех приложений из ClickHouse. */
     isLogs: boolean;
+    /** Раздел «База данных» (`/database`): размеры таблиц и очистка мёртвых. */
+    isDatabase: boolean;
     /** Раздел «Настройки приложения» (`/settings`): прокси за рубеж и ключи AI. */
     isSettings: boolean;
     /** Раздел «КП на год» (`/renewal-offer`): персональные ссылки клиентам. */
@@ -105,6 +109,7 @@ export const resolveDeepRoute = (
     const isHooks = root === 'hooks';
     const isSupport = root === 'support';
     const isLogs = root === 'logs';
+    const isDatabase = root === 'database';
     const isSettings = root === 'settings';
     const isRenewalOffer = root === 'renewal-offer';
     const isSite = root === 'site';
@@ -126,6 +131,7 @@ export const resolveDeepRoute = (
     const isPortalKonstructor = isPortal && portalSection === 'konstructor';
     const isPortalEvent = isPortal && portalSection === 'event';
     const isPortalHooks = isPortal && portalSection === 'hooks';
+    const isPortalDataImport = isPortal && portalSection === 'data-import';
 
     // Карточка портала — это «портал без раздела»: каждый новый раздел
     // обязан быть исключением, иначе он получит навигацию карточки.
@@ -143,7 +149,8 @@ export const resolveDeepRoute = (
             !isPortalCabinet &&
             !isPortalProvider &&
             !isPortalKonstructor &&
-            !isPortalHooks,
+            !isPortalHooks &&
+            !isPortalDataImport,
     );
 
     const isStatisticsTranscription = isStatistics && second === 'transcription';
@@ -196,8 +203,10 @@ export const resolveDeepRoute = (
         isPortalStatisticsTranscriptionSpend,
         isHooks,
         isPortalHooks,
+        isPortalDataImport,
         isSupport,
         isLogs,
+        isDatabase,
         isSettings,
         isRenewalOffer,
         isSite,

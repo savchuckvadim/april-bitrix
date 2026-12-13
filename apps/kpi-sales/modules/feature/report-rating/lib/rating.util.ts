@@ -127,8 +127,10 @@ export const buildMergedRatingDataset = (
 ): RatingDataset => {
     const callingDataset = buildCallingRatingDataset(callings);
 
+    // В рейтинг подколонки не идут: это детализация своей базовой колонки.
     const isMergedKpi = (kpi: ReportData['kpi'][number]): boolean =>
-        isMergedKpiCode(kpi.action.innerCode);
+        isMergedKpiCode(kpi.action.innerCode) &&
+        !isKpiBreakdownCode(kpi.action.innerCode);
     const callingNames = new Set(
         callingDataset.actions.map(action => action.name),
     );

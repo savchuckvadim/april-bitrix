@@ -66,6 +66,9 @@ const buildBlob = (state: RootState): UiSettingsBlob => {
         callsList: {
             extraBadges: state.uiSettings.callsListExtraBadges,
         },
+        digest: {
+            hiddenColumns: state.uiSettings.digestHiddenColumns,
+        },
     };
 };
 
@@ -90,6 +93,9 @@ const applyBlob = (blob: UiSettingsBlob, dispatch: AppDispatch): void => {
     }
     if (blob.callsList) {
         dispatch(uiSettingsActions.hydrateCallsListSettings(blob.callsList));
+    }
+    if (blob.digest) {
+        dispatch(uiSettingsActions.hydrateDigestSettings(blob.digest));
     }
 };
 
@@ -189,6 +195,7 @@ export const startUiSettingsSyncListeners = (
             aiAnalyticsActions.setSelectedCallType,
             aiAnalyticsActions.setTypesLayout,
             uiSettingsActions.setCallsListExtraBadges,
+            uiSettingsActions.setDigestHiddenColumns,
             uiSettingsActions.touched,
         ),
         effect: async (_action, listenerApi) => {

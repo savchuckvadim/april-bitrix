@@ -12,14 +12,17 @@ import {
 } from '@workspace/ui/components/select';
 import { APP_SETTINGS_TEXT } from '../../../consts/app-settings.const';
 import { settingAnchorId } from '../../../lib/settings-view';
-import type {
-    PortalAppSettingDescriptor,
-    PortalAppSettingValue,
+import {
+    PORTAL_APP_SETTING_EDITOR,
+    type PortalAppSettingDescriptor,
+    type PortalAppSettingValue,
 } from '../../../model';
 import { bitrixFieldEntityOf } from '../../../lib/setting-bitrix-fields';
 import { AppSettingBitrixFieldsField } from './AppSettingBitrixFieldsField';
 import { AppSettingChoiceField } from './AppSettingChoiceField';
 import { AppSettingEmployeeField } from './AppSettingEmployeeField';
+import { AppSettingEventTagsField } from './AppSettingEventTagsField';
+import { AppSettingJsonField } from './AppSettingJsonField';
 import { AppSettingListField } from './AppSettingListField';
 import { AppSettingUsage } from './AppSettingRelations';
 
@@ -33,6 +36,8 @@ interface AppSettingFieldProps {
      * встроено в карточку хука) — связи не показываются: там они и так видны.
      */
     portalId?: number;
+    /** Отказ сервера по этой настройке при последнем сохранении. */
+    serverError?: string | null;
 }
 
 /** Трёхсостояние булевой настройки (Radix Select не терпит ''). */
@@ -60,6 +65,7 @@ export const AppSettingField = ({
     draft,
     onChange,
     portalId,
+    serverError,
 }: AppSettingFieldProps) => {
     // Текущее отображаемое значение: черновик приоритетнее сохранённого.
     const effective =
@@ -108,7 +114,27 @@ export const AppSettingField = ({
                 </span>
             </div>
 
-            {fieldEntity && portalId !== undefined ? (
+            {descriptor.editor === PORTAL_APP_SETTING_EDITOR.eventTags &&
+            portalId !== undefined ? (
+                /* Каталог признаков: форма строк и вкладка «JSON» над одним
+                   значением; коды сохранённых признаков заперты. */
+                <AppSettingEventTagsField
+                    portalId={portalId}
+                    value={effective}
+                    savedValue={normalizeValue(descriptor.value)}
+                    onChange={onChange}
+                    serverError={serverError}
+                />
+            ) : descriptor.editor ? (
+                /* Значение-JSON: редактор на всю ширину с проверкой на лету
+                   вместо однострочного поля. Без портала (карточка хука)
+                   каталог признаков тоже правится здесь — JSON'ом. */
+                <AppSettingJsonField
+                    value={effective}
+                    onChange={onChange}
+                    serverError={serverError}
+                />
+            ) : fieldEntity && portalId !== undefined ? (
                 /* Поля портала: выбор из живых полей сущности вместо
                    UF-имён руками. */
                 <AppSettingBitrixFieldsField

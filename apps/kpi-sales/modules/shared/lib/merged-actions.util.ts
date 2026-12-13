@@ -1,4 +1,3 @@
-import { isKpiBreakdownCode } from './kpi-breakdown-codes.util';
 
 /**
  * Состав объединённого отчёта (события + звонки): какие показатели событий
@@ -64,16 +63,12 @@ export const MERGED_EXCLUDED_KPI_CODES = [
     // Сводные: сумма звонка, заявки с сайта и презентации.
     'result_communication_plan',
     'result_communication_done',
-    // «К исполнению»: сводная и по группам.
-    ...DUE_KPI_CODES,
     // Звонковые действия — в объединённом отчёте звонки из статистики звонков.
     'call_plan',
     'call_done',
     'call_expired',
     'call_pound',
     'call_act_noresult_fail',
-    // Звонки по решению отдельно — часть «Звонка» («в т. ч.»), как и он.
-    ...DECISION_CALL_KPI_CODES,
 ] as const;
 
 export type MergedExcludedKpiCode = (typeof MERGED_EXCLUDED_KPI_CODES)[number];
@@ -83,8 +78,10 @@ const MERGED_EXCLUDED_KPI_CODE_SET: ReadonlySet<string> = new Set(
 );
 
 /**
- * Показатель событий с таким кодом входит в объединённый отчёт: не из
- * исключённых и не подколонка (детализация своей базовой колонки).
+ * Показатель событий с таким кодом входит в объединённый отчёт: всё, кроме
+ * сводных «План»/«Результативные» и звонковых действий (звонки там — из
+ * статистики звонков). «К исполнению», звонки по решению, «Просрочено» и
+ * подколонки признаков/типа клиента входят — решение владельца 11.12.2026.
  */
 export const isMergedKpiCode = (innerCode: string): boolean =>
-    !MERGED_EXCLUDED_KPI_CODE_SET.has(innerCode) && !isKpiBreakdownCode(innerCode);
+    !MERGED_EXCLUDED_KPI_CODE_SET.has(innerCode);

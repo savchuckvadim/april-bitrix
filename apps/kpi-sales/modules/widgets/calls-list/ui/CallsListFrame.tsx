@@ -5,9 +5,10 @@ import { CALLS_LIST_TEXT } from '@/modules/entities/calls-list';
 import { PageFrame } from '@/modules/shared';
 // Прямой путь, не index фичи: нужен только ряд вкладок (без загрузки отчёта).
 import { ReportType } from '@/modules/feature/report-widget-type/ui/ReportType';
-// Прямые пути, не index фичи: нужны две кнопки (без стора и форм настроек).
+// Прямые пути, не index фичи: нужны кнопки шапки (без стора и форм настроек).
 import { ReportSettingsLink } from '@/modules/feature/portal-view/ui/ReportSettingsLink';
 import { SupportChatLink } from '@/modules/feature/portal-view/ui/SupportChatLink';
+import { DataImportLink } from '@/modules/feature/data-import/ui/DataImportLink';
 
 interface CallsListFrameProps {
     /** Сколько разборов нашлось; ещё не известно — null. */
@@ -31,6 +32,7 @@ export const CallsListFrame = ({ total, children }: CallsListFrameProps) => (
         actions={
             <>
                 <ReportSettingsLink from="calls" />
+                <DataImportLink />
                 <SupportChatLink />
             </>
         }

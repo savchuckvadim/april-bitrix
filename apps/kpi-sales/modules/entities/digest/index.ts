@@ -13,3 +13,8 @@ export * from './lib/digest-metrics.util';
 export * from './lib/digest-period.util';
 export * from './lib/digest-timeline.util';
 export * from './lib/digest-presentations.util';
+export * from './lib/digest-tasks.util';
+export * from './lib/digest-tasks-texts.util';
+export * from './lib/digest-record-metric.util';
+export * from './lib/digest-task-pages.util';
+export { DigestTasksHelper } from './lib/api/digest-tasks-helper';

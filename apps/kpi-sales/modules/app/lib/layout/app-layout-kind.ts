@@ -1,4 +1,5 @@
 import { CALLS_LIST_PATH } from '@/modules/entities/calls-list/lib/calls-list.const';
+import { DATA_IMPORT_PATH } from '@/modules/entities/data-import/lib/data-import.const';
 // Прямой путь к константе: барель фичи тянет UI и стор.
 import { REPORT_SETTINGS_PATH } from '@/modules/feature/portal-view/consts/portal-view.consts';
 
@@ -8,7 +9,8 @@ import { REPORT_SETTINGS_PATH } from '@/modules/feature/portal-view/consts/porta
  *   разбор звонка): без Bitrix-инициализации и каркаса отчёта, данные
  *   приходят готовыми;
  * - `bare` — страницы приложения на всю ширину без обвязки отчёта
- *   («Разборы звонков» `/calls`, «Настройки отчёта» `/settings`): инициализация
+ *   («Разборы звонков» `/calls`, «Настройки отчёта» `/settings`, «Загрузка
+ *   данных» `/data-import`): инициализация
  *   приложения (сессия портала, пользователь) есть, шапки, фильтров и вкладок
  *   отчёта нет;
  * - `report` — всё остальное: приложение и каркас отчёта.
@@ -16,7 +18,7 @@ import { REPORT_SETTINGS_PATH } from '@/modules/feature/portal-view/consts/porta
 export type AppLayoutKind = 'public' | 'bare' | 'report';
 
 const PUBLIC_PREFIXES = ['/share', '/call/'] as const;
-const BARE_PATHS = [CALLS_LIST_PATH, REPORT_SETTINGS_PATH] as const;
+const BARE_PATHS = [CALLS_LIST_PATH, REPORT_SETTINGS_PATH, DATA_IMPORT_PATH] as const;
 
 const isUnder = (pathname: string, path: string): boolean =>
     pathname === path || pathname.startsWith(`${path}/`);

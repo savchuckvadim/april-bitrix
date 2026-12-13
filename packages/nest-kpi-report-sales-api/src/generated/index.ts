@@ -5,6 +5,7 @@ export * from './model';
 export * from './app-cache/app-cache';
 export * from './bitrix-domain-department/bitrix-domain-department';
 export * from './bitrix-domain-team/bitrix-domain-team';
+export * from './data-import/data-import';
 export * from './front-portal/front-portal';
 export * from './health/health';
 export * from './kpi-sales-report-download/kpi-sales-report-download';

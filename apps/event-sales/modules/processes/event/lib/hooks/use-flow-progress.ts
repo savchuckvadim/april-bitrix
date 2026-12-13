@@ -10,6 +10,10 @@ import {
     getFlowShowcaseImage,
     getIsFlowSlow,
 } from '../flow-progress';
+import {
+    isFlowShowcaseReady,
+    preloadFlowShowcase,
+} from '../flow-showcase-preload';
 
 interface FlowProgress {
     stage: FLOW_STAGE;
@@ -42,6 +46,12 @@ export const useFlowProgress = (): FlowProgress => {
         stage === FLOW_STAGE.SENDING &&
         outboxState !== FLOW_OUTBOX_STATE.QUEUED;
 
+    // Подстраховка: если фоновая предзагрузка ещё не успела — грузим сразу,
+    // не дожидаясь простоя (уже загруженное повторно не качается).
+    useEffect(() => {
+        if (isFlying) preloadFlowShowcase();
+    }, [isFlying]);
+
     useEffect(() => {
         if (!isFlying || !startedAt) return;
 
@@ -57,7 +67,10 @@ export const useFlowProgress = (): FlowProgress => {
         outboxState,
         step: getFlowProgressStep(elapsedMs),
         isSlow: getIsFlowSlow(elapsedMs),
-        showcase: isFlying ? getFlowShowcaseImage(elapsedMs) : null,
+        // Готовность перепроверяется на каждом тике (раз в секунду).
+        showcase: isFlying
+            ? getFlowShowcaseImage(elapsedMs, isFlowShowcaseReady)
+            : null,
         result,
         error,
     };

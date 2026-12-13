@@ -593,6 +593,48 @@ export const portalAppSettingsEntities: Entity[] = [
             }
         },
     },
+    // Поля загрузки клиентов kpi-sales: лимиты загрузки — те же настройки.
+    {
+        id: 2,
+        item: {
+            name: 'data-import',
+            title: 'Импорт данных',
+            type: ENTITY_QUANTITY.ENTITY,
+            get: {
+                url: '/data-import',
+                method: API_METHOD.GET
+            }
+        },
+    },
+];
+
+// Раздел «Импорт данных» карточки портала (baseUrl `/portal/{id}`): поля
+// загрузки клиентов kpi-sales и лимиты загрузки рядом с настройками.
+export const portalDataImportEntities: Entity[] = [
+    {
+        id: 0,
+        item: {
+            name: 'data-import',
+            title: 'Импорт данных',
+            type: ENTITY_QUANTITY.ENTITY,
+            get: {
+                url: '/data-import',
+                method: API_METHOD.GET
+            }
+        },
+    },
+    {
+        id: 1,
+        item: {
+            name: 'app-settings',
+            title: 'Настройки приложений',
+            type: ENTITY_QUANTITY.ENTITY,
+            get: {
+                url: '/app-settings',
+                method: API_METHOD.GET
+            }
+        },
+    },
 ];
 
 // Раздел «Хуки и автоматика» карточки портала (baseUrl `/portal/{id}`).

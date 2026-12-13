@@ -98,13 +98,17 @@ describe('mergeRowsByUser', () => {
             ]),
         ];
         const [merged] = mergeRowsByUser([], kpis, ADAPTER, 'calling');
-        expect(merged?.cells).toEqual([
-            cell('Презентация', 4, 'presentation_done'),
-            cell('Просрочено (задачи)', 6, 'tasks_overdue'),
+        // Решение владельца 11.12.2026: подколонки входят в объединённый отчёт.
+        expect(merged?.cells.map(c => c.code)).toEqual([
+            'presentation_done',
+            'presentation_done__tag__law_forum',
+            'presentation_done__ct__state',
+            'call_done__tag__taken_to_work__ct__state',
+            'tasks_overdue',
         ]);
     });
 
-    it('«К исполнению» (сводная и по группам) в объединённый отчёт не входит, как бы ни называлась', () => {
+    it('«К исполнению» (сводная и по группам) входит в объединённый отчёт', () => {
         const kpis = [
             row(1, 'k', [
                 cell('К исполнению', 7, 'result_communication_due'),
@@ -117,7 +121,13 @@ describe('mergeRowsByUser', () => {
 
         const [merged] = mergeRowsByUser([], kpis, ADAPTER, 'calling');
 
-        expect(merged?.cells).toEqual([cell('Заявка', 4, 'site_done')]);
+        expect(merged?.cells.map(c => c.code)).toEqual([
+            'result_communication_due',
+            'call_due',
+            'site_due',
+            'presentation_due',
+            'site_done',
+        ]);
     });
 
     it('состав — по коду, не по названию: своё название со словом «звонок» колонку не исключает', () => {

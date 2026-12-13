@@ -318,3 +318,23 @@ describe('ACCESS_RULES — REPORT_RECALCULATE («Пересчитать» отч
         ).toBe(true);
     });
 });
+
+describe('ACCESS_RULES — DATA_IMPORT («Загрузка данных»)', () => {
+    const can = (overrides: Partial<AccessContext>): boolean =>
+        checkAccess(EAccessFeature.DATA_IMPORT, ctx(overrides));
+
+    it('рядовой менеджер раздел видит и пользуется (решение 12.12.2026)', () => {
+        expect(can({ isSelf: true })).toBe(true);
+    });
+
+    it('руководитель любого уровня видит', () => {
+        expect(can({ headOf: 'group' })).toBe(true);
+        expect(can({ headOf: 'op' })).toBe(true);
+        expect(can({ headOf: 'cup' })).toBe(true);
+    });
+
+    it('суперпользователь видит и в «Смотреть как…» менеджера (только просмотр)', () => {
+        expect(can({ isRealSuperUser: true, isSuperUser: true })).toBe(true);
+        expect(can({ isSelf: true, isViewAs: true, isRealSuperUser: true })).toBe(true);
+    });
+});

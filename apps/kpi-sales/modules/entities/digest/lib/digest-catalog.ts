@@ -10,6 +10,10 @@ import type { DigestTypeGroup } from '../model';
 
 export type DigestMetricCode =
     | 'plannedAtStart'
+    | 'tasksMorning'
+    | 'tasksEver'
+    | 'tasksNow'
+    | 'tasksClosed'
     | 'worked'
     | 'done'
     | 'notHeld'
@@ -43,7 +47,37 @@ export const DIGEST_METRICS: readonly DigestMetricDef[] = [
         code: 'plannedAtStart',
         label: 'Запланировано в CRM на день',
         short: 'План CRM',
-        hint: 'События (план и переносы) с дедлайном в этот день, поставленные до его начала.',
+        hint:
+            'Записи KPI „запланирован“ и „перенос“ со сроком на этот день, сделанные до полуночи. ' +
+            'Ночные заявки и задачи, поставленные в этот же день, сюда не входят — их видно в колонках задач.',
+        kind: 'count',
+    },
+    {
+        code: 'tasksMorning',
+        label: 'Задачи с утра',
+        short: 'С утра',
+        hint: 'Задачи, открытые в начале рабочего дня со сроком на этот день.',
+        kind: 'count',
+    },
+    {
+        code: 'tasksEver',
+        label: 'Задачи на день хоть раз',
+        short: 'Хоть раз',
+        hint: 'Задачи, срок которых хоть раз стоял на этот день, даже если потом перенесли.',
+        kind: 'count',
+    },
+    {
+        code: 'tasksNow',
+        label: 'Задачи сейчас на день',
+        short: 'Сейчас на день',
+        hint: 'Задачи, срок которых сейчас в этом дне.',
+        kind: 'count',
+    },
+    {
+        code: 'tasksClosed',
+        label: 'Задачи закрыто',
+        short: 'Закрыто',
+        hint: 'Задачи, закрытые в этот день, с любым сроком.',
         kind: 'count',
     },
     {
@@ -129,7 +163,9 @@ export const DIGEST_METRICS: readonly DigestMetricDef[] = [
         code: 'planResultRate',
         label: 'Конверсия плана CRM',
         short: 'Конв. плана %',
-        hint: 'Состоялось / запланировано в CRM на день: сколько из плана дня состоялось.',
+        hint:
+            'Состоялось / План CRM. В числителе все состоявшиеся за день, а не только из плана, ' +
+            'поэтому бывает больше 100 %.',
         kind: 'percent',
         ratingMinBase: 1,
     },
@@ -155,9 +191,26 @@ export const DIGEST_METRIC_BY_CODE: Record<DigestMetricCode, DigestMetricDef> =
         DigestMetricDef
     >;
 
+/** Колонки задач Битрикса (блок сразу после «План CRM»). */
+export const DIGEST_TASK_TABLE_METRICS = [
+    'tasksMorning',
+    'tasksEver',
+    'tasksNow',
+    'tasksClosed',
+] as const satisfies readonly DigestMetricCode[];
+
+export type DigestTaskMetricCode = (typeof DIGEST_TASK_TABLE_METRICS)[number];
+
+const TASK_METRIC_CODES = new Set<string>(DIGEST_TASK_TABLE_METRICS);
+
+/** Колонка задач Битрикса (показывается, только если задачи посчитаны). */
+export const isDigestTaskMetric = (code: DigestMetricCode): code is DigestTaskMetricCode =>
+    TASK_METRIC_CODES.has(code);
+
 /** Колонки таблицы по сотрудникам (порядок показа). */
 export const DIGEST_TABLE_METRICS: readonly DigestMetricCode[] = [
     'plannedAtStart',
+    ...DIGEST_TASK_TABLE_METRICS,
     'done',
     'notHeld',
     'postponed',
@@ -170,6 +223,13 @@ export const DIGEST_TABLE_METRICS: readonly DigestMetricCode[] = [
     'callsCount',
     'airtimeMinutes',
 ];
+
+/**
+ * Метрики графика победителей рейтинга: колонки таблицы без задач Битрикса
+ * (рейтинги и сравнения задачи не трогают).
+ */
+export const DIGEST_RATING_CHART_METRICS: readonly DigestMetricCode[] =
+    DIGEST_TABLE_METRICS.filter(code => !isDigestTaskMetric(code));
 
 /** Ключевые метрики доски рейтингов. */
 export const DIGEST_RATING_METRICS: readonly DigestMetricCode[] = [

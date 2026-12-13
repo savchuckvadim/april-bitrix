@@ -6,6 +6,9 @@
  * OpenAPI spec version: 1.0
  */
 import type {
+  DbCleanupRequestDto,
+  DbCleanupResultDto,
+  DbTablesOverviewDto,
   OfferLettersImportDto,
   OfferLettersImportResponseDto,
   TimestampsBackfillDto,
@@ -45,6 +48,34 @@ const offerLettersImportImportLegacy = (
     },
       );
     }
-  return {timestampsBackfillBackfill,offerLettersImportImportLegacy}};
+  /**
+ * Таблицы общей базы с размером, примерным числом строк и датами, самые большие сверху. Отдельно — наборы «мёртвых» таблиц, которые разрешено очистить, с датой их самой свежей записи.
+ * @summary Database tables overview
+ */
+const dbTablesOverview = (
+    
+ ) => {
+      return customAxios<DbTablesOverviewDto>(
+      {url: `/api/admin/maintenance/db-tables`, method: 'GET'
+    },
+      );
+    }
+  /**
+ * Очищает (TRUNCATE) набор таблиц из закрытого списка и освобождает место на диске. Нужно подтверждение — ключ набора, введённый вручную. Очистка запрещена, если в наборе есть записи моложе порога: значит, запись снова включили. Каждая очистка пишется в журнал с логином.
+ * @summary Clean up a whitelisted table set
+ */
+const dbTablesCleanup = (
+    dbCleanupRequestDto: DbCleanupRequestDto,
+ ) => {
+      return customAxios<DbCleanupResultDto>(
+      {url: `/api/admin/maintenance/db-tables/cleanup`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: dbCleanupRequestDto
+    },
+      );
+    }
+  return {timestampsBackfillBackfill,offerLettersImportImportLegacy,dbTablesOverview,dbTablesCleanup}};
 export type TimestampsBackfillBackfillResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAdminMaintenance>['timestampsBackfillBackfill']>>>
 export type OfferLettersImportImportLegacyResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAdminMaintenance>['offerLettersImportImportLegacy']>>>
+export type DbTablesOverviewResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAdminMaintenance>['dbTablesOverview']>>>
+export type DbTablesCleanupResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAdminMaintenance>['dbTablesCleanup']>>>

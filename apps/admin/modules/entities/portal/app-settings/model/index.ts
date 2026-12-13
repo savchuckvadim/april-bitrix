@@ -68,7 +68,24 @@ interface PortalAppSettingRelations {
  * PORTAL_APP_SETTINGS_SCHEMA — фронт ничего не хардкодит.
  */
 export type PortalAppSettingDescriptor = PortalAppSettingDescriptorDto &
-    PortalAppSettingRelations;
+    PortalAppSettingRelations &
+    PortalAppSettingEditorField;
+
+/**
+ * Вид редактора значения-JSON (бэк отдаёт с 11.12.2026, generated-клиент ещё
+ * не перегенерирован): `json` — общий JSON-редактор, `event-tags` — форма
+ * каталога признаков событий. Нет поля — обычное поле по типу.
+ */
+export const PORTAL_APP_SETTING_EDITOR = {
+    json: 'json',
+    eventTags: 'event-tags',
+} as const;
+export type PortalAppSettingEditor =
+    (typeof PORTAL_APP_SETTING_EDITOR)[keyof typeof PORTAL_APP_SETTING_EDITOR];
+
+interface PortalAppSettingEditorField {
+    editor?: PortalAppSettingEditor;
+}
 /**
  * Особая пометка категории (бэк отдаёт с 17.11.2026, generated-клиент ещё
  * не перегенерирован): ярлык рядом с названием и строка пояснения, видная

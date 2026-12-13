@@ -11,6 +11,7 @@ import {
     portalEntities,
     portalGarantEntities,
     portalHooksEntities,
+    portalDataImportEntities,
     portalKeysEntities,
     portalKonstructorEntities,
     portalPbxEntities,
@@ -42,6 +43,7 @@ const PORTAL_SECTIONS = [
     { section: 'provider', entities: portalProviderEntities },
     { section: 'konstructor', entities: portalKonstructorEntities },
     { section: 'hooks', entities: portalHooksEntities },
+    { section: 'data-import', entities: portalDataImportEntities },
 ] as const;
 
 describe('resolveDeepRoute: раздел «Поддержка клиентов»', () => {
@@ -437,5 +439,19 @@ describe('resolveDeepRoute: вкладка «Расход на распозна�
         expect(portal.isPortalStatisticsTranscriptionSpend).toBe(true);
         expect(portal.isPortalStatisticsTranscription).toBe(false);
         expect(portal.isPortalStatistics).toBe(true);
+    });
+});
+
+describe('resolveDeepRoute: раздел «База данных»', () => {
+    it('/database — свой раздел, не журналы и не настройки', () => {
+        const route = resolveDeepRoute('/database', '');
+
+        expect(route.isDatabase).toBe(true);
+        expect(route.isLogs).toBe(false);
+        expect(route.isSettings).toBe(false);
+    });
+
+    it('другие разделы раздел «База данных» не включают', () => {
+        expect(resolveDeepRoute('/logs', '').isDatabase).toBe(false);
     });
 });

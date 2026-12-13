@@ -12,6 +12,7 @@ import {
     portalEntities,
     portalGarantEntities,
     portalHooksEntities,
+    portalDataImportEntities,
     portalKeysEntities,
     portalKonstructorEntities,
     portalPbxEntities,
@@ -63,6 +64,7 @@ export const resolveSideBar = (route: DeepRoute): SideBarView => {
         isAiAnalytics,
         isHooks,
         isPortalHooks,
+        isPortalDataImport,
         isSupport,
         isLogs,
         isSettings,
@@ -110,6 +112,9 @@ export const resolveSideBar = (route: DeepRoute): SideBarView => {
             baseUrl = `/portal/${portalId}/konstructor`;
         } else if (isPortalHooks) {
             currentNavItems = portalHooksEntities;
+            baseUrl = `/portal/${portalId}`;
+        } else if (isPortalDataImport) {
+            currentNavItems = portalDataImportEntities;
             baseUrl = `/portal/${portalId}`;
         } else if (isPortalDetail) {
             currentNavItems = portalEntities;

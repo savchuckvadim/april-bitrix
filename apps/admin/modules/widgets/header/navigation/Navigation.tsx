@@ -3,7 +3,7 @@ import { useDeepRouting } from "@/modules/processes";
 import { NavigationItem } from "./NavigationItem";
 
 export const Navigation = () => {
-    const { isGarant, isPortal, isClient, isMarketplace, isDashboard, isStatistics, isKonstructor, isEvent, isAiKnowledge, isAiAnalytics, isHooks, isSupport, isLogs, isSettings, isRenewalOffer, isSite } = useDeepRouting();
+    const { isGarant, isPortal, isClient, isMarketplace, isDashboard, isStatistics, isKonstructor, isEvent, isAiKnowledge, isAiAnalytics, isHooks, isSupport, isLogs, isDatabase, isSettings, isRenewalOffer, isSite } = useDeepRouting();
 
 
     return (
@@ -21,6 +21,7 @@ export const Navigation = () => {
             <NavigationItem isActive={isHooks} href="/hooks" title="Хуки" />
             <NavigationItem isActive={isSupport} href="/support" title="Поддержка" />
             <NavigationItem isActive={isLogs} href="/logs" title="Журналы" />
+            <NavigationItem isActive={isDatabase} href="/database" title="База данных" />
             <NavigationItem isActive={isRenewalOffer} href="/renewal-offer" title="КП на год" />
             <NavigationItem isActive={isSite} href="/site/media" title="Сайт" />
             <NavigationItem isActive={isSettings} href="/settings" title="Настройки" />

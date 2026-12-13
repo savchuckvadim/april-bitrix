@@ -2,7 +2,7 @@
 
 import type { CSSProperties } from 'react';
 import { useColorScheme } from '@workspace/theme';
-import { withBasePath } from '@/modules/app/lib/utills/base-path';
+import { getStaticAssetUrl } from '@/modules/app/lib/utills/static-asset';
 import { getBackdropArt } from './theme-backdrop-art';
 import './theme-backdrop.css';
 
@@ -41,7 +41,7 @@ export const ThemeBackdrop = ({
     const art = getBackdropArt(scheme);
     if (!art) return null;
 
-    const mask = `url("${withBasePath(art.src)}")`;
+    const mask = `url("${getStaticAssetUrl(art.src)}")`;
     const style: BackdropStyle = {
         '--art-ratio': art.ratio,
         WebkitMaskImage: mask,

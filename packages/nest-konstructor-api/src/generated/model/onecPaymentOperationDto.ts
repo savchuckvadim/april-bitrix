@@ -9,29 +9,42 @@ import type { OnecPaymentOperationDtoStatus } from './onecPaymentOperationDtoSta
 import type { OnecPaymentOperationDtoState } from './onecPaymentOperationDtoState';
 import type { OnecPaymentOperationDtoMatchType } from './onecPaymentOperationDtoMatchType';
 import type { OnecPaymentOperationDtoInvoice } from './onecPaymentOperationDtoInvoice';
-import type { OnecPaymentOperationDtoError } from './onecPaymentOperationDtoError';
-import type { OnecPaymentOperationDtoReceivedAt } from './onecPaymentOperationDtoReceivedAt';
-import type { OnecPaymentOperationDtoProcessedAt } from './onecPaymentOperationDtoProcessedAt';
+import type { OnecPaymentAllocationDto } from './onecPaymentAllocationDto';
 
 export interface OnecPaymentOperationDto {
-    /** Номер операции: по нему 1С опрашивает результат */
+    /** Номер операции: по нему 1С опрашивает результат (GET /api/onec/payments/{operationId}). Повтор того же платежа отдаёт ту же операцию. */
     operationId: string;
     /** GUID документа поступления в 1С */
     paymentId: string;
+    /** Что прислала 1С: paid — проведено, cancelled — отменено. */
     status: OnecPaymentOperationDtoStatus;
-    /** queued — ждёт обработки; matched — счёт найден; unmatched — счёт не найден, разбор в админке; resolved — привязан руками; failed — обработка упала */
+    /** queued — ждёт обработки (опросить позже); matched — платёж разложен по счетам (для отмены — доли сняты); unmatched — счёт не найден или версию нельзя выбрать однозначно, менеджер получил сообщение, привязка вручную в админке; resolved — привязан вручную; failed — обработка упала, причина в error (повторите ту же отправку). */
     state: OnecPaymentOperationDtoState;
-    /** @nullable */
-    matchType?: OnecPaymentOperationDtoMatchType;
-    /** @nullable */
-    invoice?: OnecPaymentOperationDtoInvoice;
     /**
-     * Почему обработка упала
+     * Как найден счёт: number — по номеру (расшифровка или назначение), inn_sum — по ИНН и сумме, manual — вручную в админке.
      * @nullable
      */
-    error?: OnecPaymentOperationDtoError;
-    /** @nullable */
-    receivedAt?: OnecPaymentOperationDtoReceivedAt;
-    /** @nullable */
-    processedAt?: OnecPaymentOperationDtoProcessedAt;
+    matchType?: OnecPaymentOperationDtoMatchType;
+    /**
+     * Первый счёт операции (для совместимости). Все счета с суммами — в allocations.
+     * @nullable
+     */
+    invoice?: OnecPaymentOperationDtoInvoice;
+    /** На какие счета и сколько положила операция (активные доли). Пусто у спорной оплаты, у отмены и после ручной отвязки. */
+    allocations: OnecPaymentAllocationDto[];
+    /**
+     * Почему обработка упала (state = failed)
+     * @nullable
+     */
+    error?: string | null;
+    /**
+     * Когда операция принята (ISO 8601). При перепроведении — время последнего приёма.
+     * @nullable
+     */
+    receivedAt?: string | null;
+    /**
+     * Когда операция обработана (ISO 8601)
+     * @nullable
+     */
+    processedAt?: string | null;
 }

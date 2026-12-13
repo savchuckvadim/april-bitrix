@@ -7,6 +7,7 @@
  */
 
 /**
+ * Как найден счёт: number — по номеру (расшифровка или назначение), inn_sum — по ИНН и сумме, manual — вручную в админке.
  * @nullable
  */
 export type OnecPaymentOperationDtoMatchType =

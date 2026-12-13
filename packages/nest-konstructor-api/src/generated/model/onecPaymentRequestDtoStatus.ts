@@ -7,7 +7,7 @@
  */
 
 /**
- * paid — поступление проведено, cancelled — отменено
+ * paid — поступление проведено (на каждое проведение, в том числе повторное после исправления); cancelled — проведение отменено. Отмена снимает все доли этого платежа со счетов.
  */
 export type OnecPaymentRequestDtoStatus =
     (typeof OnecPaymentRequestDtoStatus)[keyof typeof OnecPaymentRequestDtoStatus];

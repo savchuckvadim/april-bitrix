@@ -1,8 +1,4 @@
-// Тег «Admin Konstructor Invoices» сгенерирован, но в ручной баррель
-// `@workspace/nest-admin-api/src/generated/index.ts` не внесён, поэтому клиент
-// берётся прямым путём к сгенерированному файлу. Появится строка в барреле —
-// импорт сменится на корневой `@workspace/nest-admin-api`.
-import { getAdminKonstructorInvoices } from '@workspace/nest-admin-api/src/generated/admin-konstructor-invoices/admin-konstructor-invoices';
+import { getAdminKonstructorInvoices } from '@workspace/nest-admin-api';
 import type { OnecInvoiceDealPage, OnecInvoicesQuery } from '../../model';
 import { toOnecInvoiceDealPage } from '../onec-invoice-normalize.util';
 

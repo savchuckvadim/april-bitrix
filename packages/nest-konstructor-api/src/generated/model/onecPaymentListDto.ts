@@ -8,5 +8,14 @@
 import type { OnecPaymentOperationDto } from './onecPaymentOperationDto';
 
 export interface OnecPaymentListDto {
+    /** Всего записей по фильтру. */
+    total: number;
+    /** Текущая страница, с 1. */
+    page: number;
+    /** Записей на странице. */
+    pageSize: number;
+    /** Всего страниц. */
+    pages: number;
+    /** Операции портала, свежие первыми */
     items: OnecPaymentOperationDto[];
 }

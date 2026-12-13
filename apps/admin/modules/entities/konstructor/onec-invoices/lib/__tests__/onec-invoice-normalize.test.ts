@@ -17,7 +17,8 @@ const rawInvoice = (over: Partial<OnecInvoiceRaw> = {}): OnecInvoiceRaw => ({
 });
 
 /** Как значение реально приходит с бэка при типе `{ [key: string]: unknown } | null`. */
-const loose = (value: string | number) => value as unknown as { [key: string]: unknown };
+// значение «не того» типа, как его мог бы прислать бэк: проверка нормализатора
+const loose = (value: string | number): never => value as never;
 
 describe('asText / asNumber', () => {
     it('строки и числа проходят, пустое и чужое — null', () => {

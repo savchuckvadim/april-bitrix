@@ -1,8 +1,4 @@
-// Тег «Admin Konstructor 1C» сгенерирован, но в ручной баррель
-// `@workspace/nest-admin-api/src/generated/index.ts` не внесён, поэтому клиент
-// берётся прямым путём к сгенерированному файлу. Появится строка в барреле —
-// импорт сменится на корневой `@workspace/nest-admin-api`.
-import { getAdminKonstructor1c } from '@workspace/nest-admin-api/src/generated/admin-konstructor-1c/admin-konstructor-1c';
+import { getAdminKonstructor1c } from '@workspace/nest-admin-api';
 import type {
     OnecAllocationInput,
     OnecPayment,

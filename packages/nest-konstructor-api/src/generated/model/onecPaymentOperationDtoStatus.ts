@@ -6,6 +6,9 @@
  * OpenAPI spec version: 1.0
  */
 
+/**
+ * Что прислала 1С: paid — проведено, cancelled — отменено.
+ */
 export type OnecPaymentOperationDtoStatus =
     (typeof OnecPaymentOperationDtoStatus)[keyof typeof OnecPaymentOperationDtoStatus];
 

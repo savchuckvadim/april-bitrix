@@ -20,7 +20,7 @@ page?: number;
  */
 pageSize?: number;
 /**
- * Счета, выданные начиная с этой даты
+ * Счета, выданные начиная с этой даты (ISO 8601).
  */
 from?: string;
 /**
@@ -36,11 +36,11 @@ inn?: string;
  */
 clientType?: string;
 /**
- * Номер счёта целиком
+ * Номер счёта целиком. Вернёт все версии номера: менеджер мог пересобрать набор под тем же номером.
  */
 number?: string;
 /**
- * issued — выдан, paid — оплачен, cancelled — оплату отменили
+ * issued — не оплачен, partial — оплачен частично, paid — оплачен, cancelled — отменён.
  */
 status?: AdminInvoicesListStatus;
 /**

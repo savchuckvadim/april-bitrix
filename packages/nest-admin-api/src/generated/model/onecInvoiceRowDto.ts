@@ -7,7 +7,10 @@
  */
 
 export interface OnecInvoiceRowDto {
+  /** Название товара */
   name: string;
+  /** Количество (месяцев) */
   quantity: number;
+  /** Сумма строки */
   sum: number;
 }

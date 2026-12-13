@@ -1,8 +1,4 @@
-// Тег «Admin Konstructor 1C» сгенерирован, но в ручной баррель
-// `@workspace/nest-admin-api/src/generated/index.ts` не внесён, поэтому клиент
-// берётся прямым путём к сгенерированному файлу. Появится строка в барреле —
-// импорт сменится на корневой `@workspace/nest-admin-api`.
-import { getAdminKonstructor1c } from '@workspace/nest-admin-api/src/generated/admin-konstructor-1c/admin-konstructor-1c';
+import { getAdminKonstructor1c } from '@workspace/nest-admin-api';
 import type {
     OnecMappingChange,
     OnecMappingCount,
@@ -29,9 +25,7 @@ export class OnecMappingsHelper {
     }
 
     /**
-     * Записать правки руками. `itemKey as never` вынужденное: orval
-     * развернул nullable-строку в `{ [key: string]: unknown } | null`, бэк
-     * ждёт строку или `null`. Снимется регенерацией после исправления спеки.
+     * Записать правки руками.
      */
     write(
         portalId: number,
@@ -44,7 +38,7 @@ export class OnecMappingsHelper {
             changes: changes.map(change => ({
                 entityCode: change.entityCode,
                 catalog: change.catalog,
-                itemKey: change.itemKey as never,
+                itemKey: change.itemKey,
             })),
         });
     }

@@ -7,7 +7,7 @@
  */
 
 /**
- * queued — ждёт обработки; matched — счёт найден; unmatched — счёт не найден, разбор в админке; resolved — привязан руками; failed — обработка упала
+ * queued — ждёт обработки (опросить позже); matched — платёж разложен по счетам (для отмены — доли сняты); unmatched — счёт не найден или версию нельзя выбрать однозначно, менеджер получил сообщение, привязка вручную в админке; resolved — привязан вручную; failed — обработка упала, причина в error (повторите ту же отправку).
  */
 export type OnecPaymentOperationDtoState =
     (typeof OnecPaymentOperationDtoState)[keyof typeof OnecPaymentOperationDtoState];

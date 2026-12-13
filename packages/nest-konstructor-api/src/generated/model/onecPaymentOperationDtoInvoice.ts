@@ -8,6 +8,7 @@
 import type { OnecMatchedInvoiceDto } from './onecMatchedInvoiceDto';
 
 /**
+ * Первый счёт операции (для совместимости). Все счета с суммами — в allocations.
  * @nullable
  */
 export type OnecPaymentOperationDtoInvoice = OnecMatchedInvoiceDto | null;

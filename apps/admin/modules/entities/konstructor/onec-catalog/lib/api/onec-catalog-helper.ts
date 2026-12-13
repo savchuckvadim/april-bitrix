@@ -1,8 +1,4 @@
-// Тег «Admin Konstructor 1C» сгенерирован, но в ручной баррель
-// `@workspace/nest-admin-api/src/generated/index.ts` не внесён, поэтому клиент
-// берётся прямым путём к сгенерированному файлу. Появится строка в барреле —
-// импорт сменится на корневой `@workspace/nest-admin-api`.
-import { getAdminKonstructor1c } from '@workspace/nest-admin-api/src/generated/admin-konstructor-1c/admin-konstructor-1c';
+import { getAdminKonstructor1c } from '@workspace/nest-admin-api';
 import type {
     OnecCatalogItem,
     OnecCatalogItemPatch,
@@ -39,9 +35,7 @@ export class OnecCatalogHelper {
     }
 
     /**
-     * Ручная правка элемента. `code as never` вынужденное: orval развернул
-     * nullable-строку тела в `{ [key: string]: unknown } | null`, бэк ждёт
-     * строку или `null`. Снимется регенерацией после исправления спеки.
+     * Ручная правка элемента.
      */
     async patch(
         portalId: number,
@@ -51,7 +45,7 @@ export class OnecCatalogHelper {
         const item = await this.api.adminOnecCatalogPatch(id, {
             portalId,
             name: patch.name,
-            code: patch.code as never,
+            code: patch.code,
             restore: patch.restore,
         });
         return toCatalogItem(item);

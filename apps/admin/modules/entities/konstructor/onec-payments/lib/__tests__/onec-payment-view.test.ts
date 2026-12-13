@@ -130,7 +130,8 @@ describe('toResolveLines / describeDraftBalance', () => {
 
 describe('toOnecPayment', () => {
     it('nullable-поля приведены, invoice в домен не попадает', () => {
-        const loose = (value: string | number) => value as unknown as { [key: string]: unknown };
+        // значение «не того» типа, как его мог бы прислать бэк: проверка нормализатора
+        const loose = (value: string | number): never => value as never;
         const raw: OnecPaymentRaw = {
             operationId: 'op',
             paymentId: 'pay',

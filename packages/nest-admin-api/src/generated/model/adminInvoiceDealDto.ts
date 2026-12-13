@@ -5,25 +5,21 @@
  * API приложения admin
  * OpenAPI spec version: 1.0
  */
-import type { AdminInvoiceDealDtoClientName } from './adminInvoiceDealDtoClientName';
-import type { AdminInvoiceDealDtoClientInn } from './adminInvoiceDealDtoClientInn';
-import type { AdminInvoiceDealDtoClientType } from './adminInvoiceDealDtoClientType';
-import type { AdminInvoiceDealDtoProviderName } from './adminInvoiceDealDtoProviderName';
 import type { OnecInvoiceDto } from './onecInvoiceDto';
 
 export interface AdminInvoiceDealDto {
   dealId: number;
   /** @nullable */
-  clientName?: AdminInvoiceDealDtoClientName;
+  clientName?: string | null;
   /** @nullable */
-  clientInn?: AdminInvoiceDealDtoClientInn;
+  clientInn?: string | null;
   /**
    * Тип клиента: fiz, ip, org, org_state, advokat
    * @nullable
    */
-  clientType?: AdminInvoiceDealDtoClientType;
+  clientType?: string | null;
   /** @nullable */
-  providerName?: AdminInvoiceDealDtoProviderName;
+  providerName?: string | null;
   /** Дата последнего счёта, yyyy-MM-dd */
   lastIssuedAt: string;
   /** Сумма счетов сделки без отменённых */

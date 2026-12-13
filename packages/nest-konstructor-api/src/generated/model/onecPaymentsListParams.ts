@@ -9,15 +9,22 @@ import type { OnecPaymentsListState } from './onecPaymentsListState';
 
 export type OnecPaymentsListParams = {
     /**
-     * Операции, принятые начиная с этого момента
+     * Номер страницы, начиная с 1.
+     * @minimum 1
+     */
+    page?: number;
+    /**
+     * Записей на странице (1–500).
+     * @minimum 1
+     * @maximum 500
+     */
+    pageSize?: number;
+    /**
+     * Операции, принятые начиная с этого момента (ISO 8601: дата или дата и время).
      */
     from?: string;
     /**
-     * Только в этом состоянии
+     * Только в этом состоянии: queued — ждёт обработки, matched — разложена по счетам, unmatched — спорная или счёт не найден, resolved — привязана вручную, failed — обработка упала.
      */
     state?: OnecPaymentsListState;
-    /**
-     * Сколько последних операций вернуть (1–500)
-     */
-    limit?: number;
 };

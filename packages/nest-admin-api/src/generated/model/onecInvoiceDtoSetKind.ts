@@ -6,6 +6,9 @@
  * OpenAPI spec version: 1.0
  */
 
+/**
+ * general — общий набор, alternative — набор для сравнения
+ */
 export type OnecInvoiceDtoSetKind = typeof OnecInvoiceDtoSetKind[keyof typeof OnecInvoiceDtoSetKind];
 
 

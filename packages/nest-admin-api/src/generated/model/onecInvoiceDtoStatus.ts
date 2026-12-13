@@ -6,12 +6,16 @@
  * OpenAPI spec version: 1.0
  */
 
+/**
+ * issued — не оплачен, partial — оплачен частично, paid — оплачен (с допуском в копейку), cancelled — отменён.
+ */
 export type OnecInvoiceDtoStatus = typeof OnecInvoiceDtoStatus[keyof typeof OnecInvoiceDtoStatus];
 
 
 // eslint-disable-next-line @typescript-eslint/no-redeclare
 export const OnecInvoiceDtoStatus = {
   issued: 'issued',
+  partial: 'partial',
   paid: 'paid',
   cancelled: 'cancelled',
 } as const;

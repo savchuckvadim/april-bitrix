@@ -6,6 +6,9 @@
  * OpenAPI spec version: 1.0
  */
 import type {
+    OnecInvoiceDetailDto,
+    OnecInvoiceListDto,
+    OnecInvoicesListParams,
     OnecPaymentListDto,
     OnecPaymentOperationDto,
     OnecPaymentRequestDto,
@@ -16,9 +19,25 @@ import { customAxios } from '../../lib/konstructor-api';
 
 export const get1 = () => {
     /**
-     * Поступление проведено (status: paid) или отменено (cancelled). Ответ сразу, с номером операции: счёт ищется в очереди. Результат — опросом GET onec/payments/{operationId}. Повтор того же платежа (тот же paymentId и status) возвращает прежнюю операцию.
-     * @summary Пришла оплата или её отмена
-     */
+ * Слать при каждом проведении «Поступления на расчётный счёт» (status: paid) и при отмене проведения (status: cancelled). Ответ сразу, 202, с номером операции; раскладка по счетам идёт в очереди, результат — опросом GET /api/onec/payments/{operationId} раз в 5–10 секунд, пока state = queued.
+
+Как сервер находит счёт:
+1) по расшифровке invoices[] — номер нашего счёта и сумма на него (главный путь); без расшифровки — по номеру из назначения после «№»;
+2) под номером может быть несколько версий счёта: выбирается версия, чей остаток равен сумме (допуск копейка); при равных суммах — по дате счёта; если версия одна, а сумма меньше — частичная оплата, больше — переплата (счёт оплачен, менеджер получает предупреждение);
+3) поиск сужается по orgInn (наша организация) и ИНН плательщика; без номеров — по ИНН и сумме среди неоплаченных, если такой счёт ровно один;
+4) не вышло однозначно — state = unmatched: менеджер получает сообщение со списком версий, оплату привязывают вручную в админке (state станет resolved).
+
+Повторы и исправления:
+— тот же paymentId, тот же status и то же тело — вернётся прежняя операция, ничего не повторится (сеть упала — шлите смело);
+— провели, отменили, провели снова (тот же GUID) — операция открывается заново, платёж раскладывается с нуля;
+— исправили сумму или расшифровку и перепровели без отмены — то же: прежние доли снимаются, платёж раскладывается заново;
+— прежняя операция упала (failed) — та же отправка ставит её в очередь снова.
+
+Частичные оплаты копятся: два платежа на один счёт — две доли, статус partial до полной суммы. Отмена снимает только доли своего платежа. Один платёж на несколько счетов — по строке расшифровки на каждый.
+
+Для точного поиска просьба слать orgInn и purpose; номер и сумма в каждой строке invoices[] обязательны. ИНН плательщика может отсутствовать.
+ * @summary Пришла оплата, её исправление или отмена
+ */
     const onecPaymentsAccept = (
         onecPaymentRequestDto: OnecPaymentRequestDto,
     ) => {
@@ -30,7 +49,7 @@ export const get1 = () => {
         });
     };
     /**
-     * Последние операции портала, свежие первыми. Фильтр по дате приёма и состоянию.
+     * Операции портала, свежие первыми: сверка «что из отправленного принято и чем кончилось». Фильтры: from — принятые с даты, state — состояние. Пагинация: page с 1, pageSize до 500 (по умолчанию 100); листайте, пока page < pages.
      * @summary Список принятых оплат
      */
     const onecPaymentsList = (params?: OnecPaymentsListParams) => {
@@ -41,16 +60,64 @@ export const get1 = () => {
         });
     };
     /**
-     * state: queued — ждёт обработки; matched — счёт найден, оплата отмечена; unmatched — счёт не найден, разбор в админке; resolved — привязан руками; failed — обработка упала (причина в error, задание повторится).
-     * @summary Чем кончилась операция оплаты
-     */
+ * state:
+— queued — ждёт обработки, опросите позже;
+— matched — платёж разложен по счетам (для отмены — доли сняты): какие счета и сколько — в allocations, у каждого id версии счёта для детализации;
+— unmatched — счёт не найден или версию нельзя выбрать однозначно; менеджер получил сообщение, привязка вручную в админке; повтор той же отправки не поможет;
+— resolved — привязано вручную, allocations заполнены;
+— failed — обработка упала, причина в error; повторите ту же отправку.
+
+Состав оплаченного счёта для документов 1С берите по allocations[].id: GET /api/onec/invoices/{id}. Не ищите счёт по номеру: под номером бывает несколько версий.
+ * @summary Чем кончилась операция оплаты
+ */
     const onecPaymentsGet = (operationId: string) => {
         return customAxios<OnecPaymentOperationDto>({
             url: `/api/onec/payments/${operationId}`,
             method: 'GET',
         });
     };
-    return { onecPaymentsAccept, onecPaymentsList, onecPaymentsGet };
+    /**
+ * Журнал счетов портала, свежие первыми. Каждая строка — версия счёта со своим id.
+
+Версии. Под одним номером может быть несколько версий: менеджер пересобирал набор под тем же номером (до 14.12 так бывало часто, с 14.12 сервер в этом случае выдаёт новый номер). Фильтр number вернёт все версии; superseded = true у версий, которые заменены более новой. Заменённую версию тоже могут оплатить: клиент платит по тому PDF, что получил.
+
+Как 1С узнаёт, какой счёт оплачен: из операции оплаты (GET /api/onec/payments/{operationId} → allocations[].id), а состав берёт детализацией GET /api/onec/invoices/{id}. Искать счёт по номеру в этом списке для загрузки в 1С не нужно.
+
+Статусы: issued — не оплачен, partial — оплачен частично (платежи копятся), paid — оплачен (допуск копейка), cancelled — отменён. Фильтры: дата выдачи, сделка, ИНН клиента, тип клиента, номер, статус. Пагинация: page с 1, pageSize до 500 (по умолчанию 100); листайте, пока page < pages.
+ * @summary Список выданных счетов (все версии)
+ */
+    const onecInvoicesList = (params?: OnecInvoicesListParams) => {
+        return customAxios<OnecInvoiceListDto>({
+            url: `/api/onec/invoices`,
+            method: 'GET',
+            params,
+        });
+    };
+    /**
+ * Полный состав конкретной версии счёта по её id (invoice.id из операции оплаты или из списка).
+
+snapshot — замороженный состав на момент выдачи: строки набора с ценами, количеством, мерой и скидкой, комплект, поставка, договор, получатель, менеджер, срок оплаты, наполнение. Пересборка счёта его не меняет: у новой версии свой id и свой снимок. У счетов, выданных до 14.12, снимка нет.
+
+allocations — какие платежи 1С и сколько положили на счёт; снятые доли (отмена, перепроведение, ручная отвязка) помечены active = false.
+
+onec — счёт на языке 1С: GUID элементов справочников (организация, комплект, носитель, размещение, доставка, периодичность, вид договора, менеджер, блоки) по соответствиям, заполненным в админке. Где соответствия нет — null, а в unmapped написано, чего не хватает. Создавать документы в 1С стоит, когда unmapped пуст.
+
+Перед созданием документа в 1С сверьте сумму и ИНН с платежом: при расхождении документ не создавайте, напишите ошибку в монитор обмена.
+ * @summary Детализация версии счёта: состав и GUID 1С
+ */
+    const onecInvoicesDetail = (id: string) => {
+        return customAxios<OnecInvoiceDetailDto>({
+            url: `/api/onec/invoices/${id}`,
+            method: 'GET',
+        });
+    };
+    return {
+        onecPaymentsAccept,
+        onecPaymentsList,
+        onecPaymentsGet,
+        onecInvoicesList,
+        onecInvoicesDetail,
+    };
 };
 export type OnecPaymentsAcceptResult = NonNullable<
     Awaited<ReturnType<ReturnType<typeof get1>['onecPaymentsAccept']>>
@@ -60,4 +127,10 @@ export type OnecPaymentsListResult = NonNullable<
 >;
 export type OnecPaymentsGetResult = NonNullable<
     Awaited<ReturnType<ReturnType<typeof get1>['onecPaymentsGet']>>
+>;
+export type OnecInvoicesListResult = NonNullable<
+    Awaited<ReturnType<ReturnType<typeof get1>['onecInvoicesList']>>
+>;
+export type OnecInvoicesDetailResult = NonNullable<
+    Awaited<ReturnType<ReturnType<typeof get1>['onecInvoicesDetail']>>
 >;

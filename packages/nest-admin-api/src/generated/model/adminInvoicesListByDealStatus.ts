@@ -12,6 +12,7 @@ export type AdminInvoicesListByDealStatus = typeof AdminInvoicesListByDealStatus
 // eslint-disable-next-line @typescript-eslint/no-redeclare
 export const AdminInvoicesListByDealStatus = {
   issued: 'issued',
+  partial: 'partial',
   paid: 'paid',
   cancelled: 'cancelled',
 } as const;

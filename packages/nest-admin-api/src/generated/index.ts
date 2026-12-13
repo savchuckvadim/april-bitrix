@@ -80,3 +80,5 @@ export * from './telegram/telegram';
 export * from './user-selected-template/user-selected-template';
 export * from './admin-call-page/admin-call-page';
 export * from './admin-maintenance/admin-maintenance';
+export * from './admin-konstructor-1c/admin-konstructor-1c';
+export * from './admin-konstructor-invoices/admin-konstructor-invoices';

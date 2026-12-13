@@ -38,6 +38,7 @@ import {
     UI_SCALE_STORAGE_KEY,
 } from './effective-scale';
 import { forcedSchemeModes, preferredSchemeMode } from './scheme-modes';
+import { COLOR_SCHEME_STORAGE_KEY } from './scheme-sync';
 import { THEME_BEFORE_SCHEME_STORAGE_KEY } from './theme-memory';
 import { THEME_TRAITS, themeTraitDataset } from './theme-traits';
 
@@ -68,7 +69,7 @@ var scale=localStorage.getItem(${JSON.stringify(UI_SCALE_STORAGE_KEY)})||${JSON.
 d.dataset.scale=scale;
 
 var t=localStorage.getItem('theme')||${JSON.stringify(defaultTheme)};
-var s=localStorage.getItem('color-scheme');
+var s=localStorage.getItem(${JSON.stringify(COLOR_SCHEME_STORAGE_KEY)});
 
 /* схема без своего режима, а тема запомнена до «Чёрной»/«Социопата» —
    первый кадр рисуем возвращённой темой (её же вернёт провайдер) */

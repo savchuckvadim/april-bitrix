@@ -9,3 +9,4 @@ export * from './lib/rules/academy';
 export * from './lib/lt-count';
 export * from './lib/rules/consalting';
 export * from './lib/rules/infoblock-links';
+export { WEIGHT_MISMATCH_CODE } from './lib/rules/weight-rule';

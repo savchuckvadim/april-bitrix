@@ -5,11 +5,12 @@ import { useStore } from 'react-redux';
 import { useAppDispatch } from '@/modules/app/lib/hooks/redux';
 import { runDocumentToDeal } from '@/modules/app/model/document-run.thunk';
 import type { RootState } from '@/modules/app/model/store';
-import { selectOfferSalesFlowFields, takeInvoiceNumber } from '../../offer-document';
+import { offerDocumentActions, selectOfferSalesFlowFields, takeInvoiceNumber } from '../../offer-document';
 import { saveSnapshot } from '../../snapshot';
 import { offerPdfApi, readOfferPdfError } from '../lib/api/offer-pdf.api';
 import { withOfferPdfInvoice, withOfferPdfSalesFlow } from '../lib/build-offer-pdf-request';
 import { isOfferPdfSavedToDeal, readOfferPdfResult } from '../lib/offer-pdf-result';
+import { renumberedInvoiceNumber } from '../lib/renumbered-invoice.util';
 import type { OfferPdfGenerateRequest, OfferPdfGenerateState } from '../model/types';
 
 const INITIAL_GENERATE: OfferPdfGenerateState = { status: 'idle', result: null, error: null };
@@ -56,6 +57,9 @@ export const useOfferPdfGenerate = (request: OfferPdfGenerateRequest | null, blo
                 selectOfferSalesFlowFields(store.getState()),
             );
             const result = await offerPdfApi.generate(body);
+            // номер был занят счётом с другим составом: сервер выдал новый и записал его в сделку
+            const renumbered = renumberedInvoiceNumber(result, taken.invoice.invoiceNumber);
+            if (renumbered) dispatch(offerDocumentActions.setInvoiceNumber(renumbered));
             setGenerate({ status: 'done', result, error: null });
             // файлы не легли в сделку: уходить из конструктора нельзя, ссылки и причина остаются на экране
             return isOfferPdfSavedToDeal(result);

@@ -1,6 +1,9 @@
 import { violation, type Rule } from '../../model/types';
 import { checkComplectWeight } from '../weight';
 
+/** Код нарушения «вес состава не сходится с комплектом» */
+export const WEIGHT_MISMATCH_CODE = 'weight/mismatch';
+
 /** Вес состава должен сходиться с эталоном комплекта (Максимум — не меньше). */
 export const weightRule: Rule = {
     code: 'weight',
@@ -10,7 +13,7 @@ export const weightRule: Rule = {
         if (check.matches) return [];
         return [
             violation(
-                'weight/mismatch',
+                WEIGHT_MISMATCH_CODE,
                 `Неправильный вес комплекта: ${check.weight} вместо ${check.expected}`,
                 'warning',
             ),

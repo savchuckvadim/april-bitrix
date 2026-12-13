@@ -1,8 +1,26 @@
+import type { RuleViolation } from '@/modules/entities/composition';
+
 /**
  * Как менеджеру удобнее видеть наполнение: один и тот же состав и одни правила,
  * разная вёрстка. Выбор и видимость весов — личная настройка пользователя.
  */
 export type CompositionViewMode = 'classic' | 'cards' | 'flat' | 'dense' | 'summary';
+
+/**
+ * Где стоят сообщения о составе: `top` — над списком блоков, в потоке
+ * (экран «Комплект»); `bottom` — под блоками, прилипая к низу прокрутки (окна).
+ */
+export type CompositionMessagesPlacement = 'top' | 'bottom';
+
+/** Что сказать менеджеру о составе */
+export interface CompositionMessagesData {
+    /** Нарушения текущего состава (подсветка) */
+    violations: RuleViolation[];
+    /** Отказ последнего действия в режиме правил */
+    blocked: RuleViolation[];
+    /** Автоправки последнего действия */
+    autoFixes: string[];
+}
 
 /** Как метить вес блока: у каждого вида своя метка */
 export type WeightMarkKind = 'tag' | 'number' | 'dots';

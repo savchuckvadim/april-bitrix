@@ -15,6 +15,7 @@ import {
     type RuleViolation,
 } from '@/modules/entities/composition';
 import { rowSetActions, setTermMonths, type KRow } from '@/modules/entities/row-set';
+import { hideUniversalWeightMismatch } from '../lib/composition-messages.util';
 import { toggleSectionItem, type SectionKind } from '../lib/composition-sections.util';
 import { describeLtPacketLines } from '../lib/lt-packet-line.util';
 import { useCompositionRegions } from './use-composition-regions';
@@ -139,6 +140,11 @@ export const useCompositionEditor = (
             : null;
     const regions = useCompositionRegions(catalog, composition, regionCode);
     const universal = useUniversalComplectHint(row, composition, ctx, onComplectSwitched);
+    // плашка Универсала уже говорит про вес — жёлтая строка weight/mismatch её не дублирует
+    const shownViolations = useMemo(
+        () => hideUniversalWeightMismatch(violations, Boolean(universal.text)),
+        [violations, universal.text],
+    );
 
     return {
         row,
@@ -160,8 +166,11 @@ export const useCompositionEditor = (
         toggleItem: (kind: SectionKind, code: string, next: boolean) =>
             applyComposition(toggleSectionItem(kind, code, next)),
         toggleMode,
-        /** Что сказать менеджеру: живые нарушения + отказ последнего действия + автоправки */
-        messages: { violations, blocked, autoFixes },
+        /**
+         * Что сказать менеджеру: живые нарушения (без строки веса, пока видна
+         * плашка Универсала) + отказ последнего действия + автоправки
+         */
+        messages: { violations: shownViolations, blocked, autoFixes },
         weightCheck,
     };
 };

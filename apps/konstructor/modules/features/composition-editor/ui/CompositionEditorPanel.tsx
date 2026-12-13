@@ -13,6 +13,7 @@ export interface CompositionEditorPanelProps {
 /**
  * Наполнение строки карточкой на экране (шаг «Комплект», легаси
  * CheckboxesContainer): категории сворачиваются, в шапке — вес и режим.
+ * Предупреждения — сверху тела, сразу под выбором комплекта и до блоков.
  */
 export const CompositionEditorPanel = ({ row }: CompositionEditorPanelProps) => {
     const editor = useCompositionEditor(row);
@@ -24,7 +25,7 @@ export const CompositionEditorPanel = ({ row }: CompositionEditorPanelProps) => 
             actions={<CompositionToolbar editor={editor} />}
             wrapActions
         >
-            <CompositionEditorBody editor={editor} />
+            <CompositionEditorBody editor={editor} messagesPlacement="top" />
         </SectionCard>
     );
 };

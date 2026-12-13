@@ -2,7 +2,7 @@
 
 import type { ComponentType } from 'react';
 import type { CompositionEditorState } from '../hooks/use-composition-editor';
-import type { CompositionViewMode } from '../model/types';
+import type { CompositionMessagesPlacement, CompositionViewMode } from '../model/types';
 import { CompositionConsaltingBlock } from './CompositionConsaltingBlock';
 import { CompositionLtOtherBlock } from './CompositionLtOtherBlock';
 import { CompositionMessages } from './CompositionMessages';
@@ -23,6 +23,12 @@ export interface CompositionEditorBodyProps {
      * строка пакета) — в наполнении Гаранта только его LT-чекбоксы.
      */
     showExtraLt?: boolean;
+    /**
+     * Где плашка Универсала и сообщения правил: `top` — до списка блоков
+     * (экран «Комплект»); `bottom` (по умолчанию) — плашка под списком,
+     * сообщения прилипают к низу прокрутки (окна).
+     */
+    messagesPlacement?: CompositionMessagesPlacement;
 }
 
 const VIEWS: Record<CompositionViewMode, ComponentType<CompositionViewProps>> = {
@@ -36,19 +42,28 @@ const VIEWS: Record<CompositionViewMode, ComponentType<CompositionViewProps>> = 
 /**
  * Категории наполнения в выбранном пользователем виде, пакеты LT-other,
  * консалтинг и СТАР отдельными блоками. Академия привязана к количеству
- * товара, поэтому выбирается на шаге цен (features/academy-picker). Сообщения правил прижаты к низу области
- * прокрутки: остаются на виду при длинном списке и, появляясь, не двигают
- * чекбоксы. Одно тело для панели шага «Комплект» и окна товара на «Ценах».
+ * товара, поэтому выбирается на шаге цен (features/academy-picker). Плашка
+ * Универсала и сообщения правил на шаге «Комплект» стоят сверху, между выбором
+ * комплекта и блоками; в окнах — внизу, сообщения прижаты к низу области
+ * прокрутки и, появляясь, не двигают чекбоксы. Одно тело для панели шага
+ * «Комплект» и окна товара на «Ценах».
  */
-export const CompositionEditorBody = ({ editor, showExtraLt = true }: CompositionEditorBodyProps) => {
+export const CompositionEditorBody = ({
+    editor,
+    showExtraLt = true,
+    messagesPlacement = 'bottom',
+}: CompositionEditorBodyProps) => {
     const { composition } = editor;
     if (!composition) return null;
     const View = VIEWS[editor.view.mode];
+    const onTop = messagesPlacement === 'top';
 
     return (
         <div className="flex flex-col gap-3">
+            {onTop ? <UniversalComplectHint editor={editor} /> : null}
+            {onTop ? <CompositionMessages {...editor.messages} placement="top" /> : null}
             <View editor={editor} />
-            <UniversalComplectHint editor={editor} />
+            {onTop ? null : <UniversalComplectHint editor={editor} />}
             {showExtraLt ? (
                 <CompositionLtOtherBlock
                     composition={composition}
@@ -70,7 +85,7 @@ export const CompositionEditorBody = ({ editor, showExtraLt = true }: Compositio
                     onApply={editor.applyComposition}
                 />
             </div>
-            <CompositionMessages {...editor.messages} />
+            {onTop ? null : <CompositionMessages {...editor.messages} />}
             {editor.regions.open ? <RegionsDialog editor={editor} /> : null}
         </div>
     );

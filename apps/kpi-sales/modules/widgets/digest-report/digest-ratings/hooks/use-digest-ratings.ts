@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import {
-    DIGEST_TABLE_METRICS,
+    DIGEST_RATING_CHART_METRICS,
     buildDigestRatingDataset,
 } from '@/modules/entities/digest';
 import { useDigestData } from '../../lib/digest-data.context';
@@ -14,7 +14,7 @@ export const useDigestRatings = () => {
 
     const boards = useMemo(() => buildRatingBoards(rows, averages), [rows, averages]);
     const dataset = useMemo(
-        () => buildDigestRatingDataset(rows, DIGEST_TABLE_METRICS),
+        () => buildDigestRatingDataset(rows, DIGEST_RATING_CHART_METRICS),
         [rows],
     );
     const comparison = useMemo(

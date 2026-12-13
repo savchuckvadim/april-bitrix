@@ -9,13 +9,16 @@ import type {
     DigestCounters,
     DigestEmployee,
     DigestSummary,
+    DigestTasksCounters,
 } from '../model';
 import {
     DIGEST_CALL_TYPE_CODES,
     DIGEST_METRIC_BY_CODE,
     DIGEST_METRICS,
     DigestMetricCode,
+    isDigestTaskMetric,
 } from './digest-catalog';
+import { taskMetricValues } from './digest-tasks.util';
 
 export type DigestMetricValues = Record<DigestMetricCode, number | null>;
 
@@ -33,15 +36,24 @@ export const callTypesTotal = (byType: Record<string, number>): number =>
 const ratio = (numerator: number, denominator: number): number | null =>
     denominator > 0 ? numerator / denominator : null;
 
+/**
+ * Метрики, у которых может не быть значения у части сотрудников (звонки
+ * недоступны, задачи не посчитаны): сумма — только по тем, у кого есть,
+ * ни у кого нет — «—»; среднее — на сотрудника со значением.
+ */
+const isOptionalMetric = (code: DigestMetricCode): boolean =>
+    code === 'callsCount' || code === 'airtimeMinutes' || isDigestTaskMetric(code);
+
 const callsValues = (calls: DigestCalls | null) => ({
     callsCount: calls ? calls.callsCount : null,
     airtimeMinutes: calls ? Math.round(calls.airtimeSeconds / 60) : null,
 });
 
-/** Значения метрик из счётчиков (сотрудник или сводка). */
+/** Значения метрик из счётчиков (сотрудник или сводка); задачи — если посчитаны. */
 export const metricValuesOf = (
     counters: DigestCounters,
     calls: DigestCalls | null,
+    tasks?: DigestTasksCounters | null,
 ): DigestMetricValues => {
     // «Просрочено» в отработанное не входит: честных данных о просрочке нет.
     const worked =
@@ -61,6 +73,7 @@ export const metricValuesOf = (
         planCompletion: ratio(worked, counters.plannedAtStart.total),
         planResultRate: ratio(counters.done.total, counters.plannedAtStart.total),
         ...callsValues(calls),
+        ...taskMetricValues(tasks),
     };
 };
 
@@ -68,7 +81,7 @@ export const buildDigestRows = (employees: readonly DigestEmployee[]): DigestRow
     employees.map(employee => ({
         userId: employee.userId,
         name: employee.name,
-        values: metricValuesOf(employee, employee.calls),
+        values: metricValuesOf(employee, employee.calls, employee.tasks),
         employee,
     }));
 
@@ -80,21 +93,20 @@ export const filterRowsByUsers = (
 /** Суммарные значения выборки (счётчики складываются, доли — из сумм). */
 export const sumRows = (rows: readonly DigestRow[]): DigestMetricValues => {
     const total = emptyMetricValues();
-    let hasCalls = false;
+    const present = new Set<DigestMetricCode>();
     for (const row of rows) {
         for (const metric of DIGEST_METRICS) {
             if (metric.kind === 'percent') continue;
             const value = row.values[metric.code];
             if (value === null) continue;
-            if (metric.code === 'callsCount' || metric.code === 'airtimeMinutes') {
-                hasCalls = true;
-            }
+            present.add(metric.code);
             total[metric.code] = (total[metric.code] ?? 0) + value;
         }
     }
-    if (!hasCalls) {
-        total.callsCount = null;
-        total.airtimeMinutes = null;
+    for (const metric of DIGEST_METRICS) {
+        if (isOptionalMetric(metric.code) && !present.has(metric.code)) {
+            total[metric.code] = null;
+        }
     }
     total.resultRate = ratio(total.done ?? 0, total.worked ?? 0);
     total.planCompletion = ratio(total.worked ?? 0, total.plannedAtStart ?? 0);
@@ -192,16 +204,14 @@ export interface DigestAverages {
 export const averageOfRows = (rows: readonly DigestRow[]): DigestMetricValues => {
     const total = sumRows(rows);
     const count = rows.length;
-    const callsCount = rows.filter(row => row.values.callsCount !== null).length;
     const result = { ...total };
     for (const metric of DIGEST_METRICS) {
         if (metric.kind === 'percent') continue;
         const value = total[metric.code];
         if (value === null) continue;
-        const divisor =
-            metric.code === 'callsCount' || metric.code === 'airtimeMinutes'
-                ? callsCount
-                : count;
+        const divisor = isOptionalMetric(metric.code)
+            ? rows.filter(row => row.values[metric.code] !== null).length
+            : count;
         result[metric.code] = divisor > 0 ? value / divisor : null;
     }
     return result;
@@ -209,7 +219,7 @@ export const averageOfRows = (rows: readonly DigestRow[]): DigestMetricValues =>
 
 /** Ø по всему порталу из сводки бэка. */
 export const averageOfSummary = (summary: DigestSummary): DigestMetricValues => {
-    const totals = metricValuesOf(summary.totals, summary.calls);
+    const totals = metricValuesOf(summary.totals, summary.calls, summary.tasks);
     const result = { ...totals };
     for (const metric of DIGEST_METRICS) {
         if (metric.kind === 'percent') continue;

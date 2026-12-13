@@ -16,24 +16,40 @@ interface DigestMetricCellProps {
     lines?: string[];
     muted?: boolean;
     bold?: boolean;
+    /** Клик по числу — список того, что за ним стоит; нет — число не кликабельно. */
+    onOpen?: () => void;
 }
 
-/** Значение метрики с разбивкой в подсказке. */
-export const DigestMetricCell = ({ code, value, lines, muted, bold }: DigestMetricCellProps) => {
+/** Значение метрики с разбивкой в подсказке; кликабельное — открывает список. */
+export const DigestMetricCell = ({
+    code,
+    value,
+    lines,
+    muted,
+    bold,
+    onOpen,
+}: DigestMetricCellProps) => {
     const def = DIGEST_METRIC_BY_CODE[code];
     const text = formatDigestMetric(value, def.kind);
     const hasLines = !!lines?.length;
-    const content = (
-        <span
-            className={cn(
-                'tabular-nums',
-                muted && 'text-muted-foreground',
-                bold && 'font-semibold',
-                hasLines && 'cursor-help underline decoration-dotted underline-offset-2',
-            )}
+    const className = cn(
+        'tabular-nums',
+        muted && 'text-muted-foreground',
+        bold && 'font-semibold',
+        hasLines && 'cursor-help underline decoration-dotted underline-offset-2',
+        onOpen && 'cursor-pointer hover:text-primary',
+    );
+    const content = onOpen ? (
+        <button
+            type="button"
+            className={className}
+            aria-label={`${def.label}: ${text} — открыть список`}
+            onClick={onOpen}
         >
             {text}
-        </span>
+        </button>
+    ) : (
+        <span className={className}>{text}</span>
     );
     return (
         <TableCell className="text-right">

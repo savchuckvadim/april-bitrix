@@ -1,5 +1,7 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import type { DigestMetricCode } from '@/modules/entities/digest/lib/digest-catalog';
 import { sanitizeExtraBadges } from '../lib/ui-settings-calls-list';
+import { sanitizeDigestHiddenColumns } from '../lib/ui-settings-digest';
 
 export interface UiSettingsState {
     /**
@@ -11,12 +13,15 @@ export interface UiSettingsState {
     touchCount: number;
     /** «Разборы звонков»: бейджи и пункты методики, добавленные в панель (id). */
     callsListExtraBadges: string[];
+    /** «Дайджест»: скрытые колонки таблицы «По сотрудникам». */
+    digestHiddenColumns: DigestMetricCode[];
 }
 
 const initialState: UiSettingsState = {
     hydrated: false,
     touchCount: 0,
     callsListExtraBadges: [],
+    digestHiddenColumns: [],
 };
 
 const uiSettingsSlice = createSlice({
@@ -44,6 +49,22 @@ const uiSettingsSlice = createSlice({
         ) => {
             state.callsListExtraBadges = sanitizeExtraBadges(
                 action.payload.extraBadges,
+            );
+        },
+        /** Пользователь скрыл/показал колонки таблицы дайджеста → автосейв. */
+        setDigestHiddenColumns: (
+            state: UiSettingsState,
+            action: PayloadAction<DigestMetricCode[]>,
+        ) => {
+            state.digestHiddenColumns = sanitizeDigestHiddenColumns(action.payload);
+        },
+        /** Гидратация настроек дайджеста из блоба (без автосейва; значения могли протухнуть). */
+        hydrateDigestSettings: (
+            state: UiSettingsState,
+            action: PayloadAction<{ hiddenColumns?: unknown }>,
+        ) => {
+            state.digestHiddenColumns = sanitizeDigestHiddenColumns(
+                action.payload.hiddenColumns,
             );
         },
     },

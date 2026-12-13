@@ -40,6 +40,26 @@ const ENTITIES: { slug: string; title: string; description: string }[] = [
         title: 'Нумераторы',
         description: 'Нумерация документов в разрезе реквизитов (Rq) портала.',
     },
+    {
+        slug: 'onec-payments',
+        title: 'Оплаты из 1С',
+        description: 'Оплаты, присланные 1С: на какие счета легли, спорные и ручная привязка.',
+    },
+    {
+        slug: 'onec-invoices',
+        title: 'Счета 1С',
+        description: 'Журнал выданных счетов по сделкам: версии состава, статусы и оплаты.',
+    },
+    {
+        slug: 'onec-catalog',
+        title: 'Справочники 1С',
+        description: 'Справочники 1С бухгалтера: загрузка выгрузки JSON, поиск и правка.',
+    },
+    {
+        slug: 'onec-mappings',
+        title: 'Соответствия 1С',
+        description: 'Наши комплекты, поставки, инфоблоки, поставщики и менеджеры ↔ элементы 1С.',
+    },
 ];
 
 export default function PortalKonstructorPage() {

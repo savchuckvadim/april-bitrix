@@ -1134,4 +1134,53 @@ export const portalKonstructorEntities: Entity[] = [
             }
         },
     },
+    // Обмен с 1С бухгалтера: оплаты, журнал счетов, справочники и соответствия
+    {
+        id: 10,
+        item: {
+            name: 'onec-payments',
+            title: 'Оплаты из 1С',
+            type: ENTITY_QUANTITY.ENTITY,
+            get: {
+                url: '/onec-payments',
+                method: API_METHOD.GET
+            }
+        },
+    },
+    {
+        id: 11,
+        item: {
+            name: 'onec-invoices',
+            title: 'Счета 1С',
+            type: ENTITY_QUANTITY.ENTITY,
+            get: {
+                url: '/onec-invoices',
+                method: API_METHOD.GET
+            }
+        },
+    },
+    {
+        id: 12,
+        item: {
+            name: 'onec-catalog',
+            title: 'Справочники 1С',
+            type: ENTITY_QUANTITY.ENTITY,
+            get: {
+                url: '/onec-catalog',
+                method: API_METHOD.GET
+            }
+        },
+    },
+    {
+        id: 13,
+        item: {
+            name: 'onec-mappings',
+            title: 'Соответствия 1С',
+            type: ENTITY_QUANTITY.ENTITY,
+            get: {
+                url: '/onec-mappings',
+                method: API_METHOD.GET
+            }
+        },
+    },
 ]

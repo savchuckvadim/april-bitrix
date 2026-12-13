@@ -25,47 +25,22 @@ export type OnecMappingSource = NonNullable<AdminOnecMappingCellDtoSource>;
 /** Ответ «сколько записано / заполнено». */
 export type OnecMappingCount = AdminOnecCountDto;
 
-/** Сырые формы ответа сгенерированного клиента. */
-export type OnecItemRefRaw = OnecItemRefDto;
-export type OnecMappingRowRaw = AdminOnecMappingRowDto;
-export type OnecCatalogItemRaw = AdminOnecCatalogItemDto;
-
-/*
- * Поля, тип которых в сгенерированном клиенте потерян: orval развернул
- * `nullable` без `type` в `{ [key: string]: unknown } | null`. По бэку
- * (`back/apps/admin/src/konstructor/onec/dto/admin-onec-catalog.dto.ts`,
- * `OnecItemRefDto`) это строки. После исправления спеки и регенерации
- * переопределения сводятся к алиасам.
- */
-
 /** Ссылка на элемент справочника 1С. */
-export interface OnecItemRef extends Omit<OnecItemRefDto, 'guid' | 'code'> {
-    guid: string | null;
-    code: string | null;
-}
+export type OnecItemRef = OnecItemRefDto;
 
-/** Элемент для выбора в ячейке: папку выбрать нельзя. */
-export interface OnecPickItem extends OnecItemRef {
-    isFolder: boolean;
-}
+/**
+ * Элемент справочника для выбора в ячейке: ссылка и признак папки (папку
+ * выбрать нельзя). Элемент списка справочника подходит под него как есть.
+ */
+export type OnecPickItem = OnecItemRef & Pick<AdminOnecCatalogItemDto, 'isFolder'>;
 
 /** Ячейка: справочник, текущий выбор, источник и подсказка. */
-export interface OnecMappingCell
-    extends Omit<AdminOnecMappingCellDto, 'current' | 'source' | 'suggestion'> {
-    current: OnecItemRef | null;
-    source: OnecMappingSource | null;
-    suggestion: OnecItemRef | null;
-}
+export type OnecMappingCell = AdminOnecMappingCellDto;
 
 /** Наша запись и её ячейки по справочникам 1С. */
-export interface OnecMappingRow extends Omit<AdminOnecMappingRowDto, 'hint' | 'cells'> {
-    hint: string | null;
-    cells: OnecMappingCell[];
-}
+export type OnecMappingRow = AdminOnecMappingRowDto;
 
 /** Одна правка соответствия; `itemKey: null` — снять. */
-export interface OnecMappingChange extends Omit<AdminOnecMappingChangeDto, 'itemKey'> {
-    itemKey: string | null;
-}
+export type OnecMappingChange = AdminOnecMappingChangeDto;
 
 export * from './onec-mapping-view';

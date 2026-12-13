@@ -41,7 +41,7 @@ export const buildCellView = (
     columnOptions: OnecColumnOptions,
 ): OnecMappingCellView => {
     const pending = pendingDraftCell(cell, draftCell);
-    const effective = pending ? pending.item : cell.current;
+    const effective = pending ? pending.item : (cell.current ?? null);
     const value = effective ? refValue(effective) : undefined;
     const options =
         effective && value && !columnOptions.refs.has(value)
@@ -87,7 +87,7 @@ export const buildMappingView = (
     const views = rows.map(row => ({
         entityCode: row.entityCode,
         entityName: row.entityName,
-        hint: row.hint,
+        hint: row.hint ?? null,
         cells: columns.map(column => {
             const cell = cellOf(row, column);
             if (!cell) return { slot: column.slot, view: null };

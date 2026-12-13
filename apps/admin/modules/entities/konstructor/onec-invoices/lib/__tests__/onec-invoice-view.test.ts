@@ -141,6 +141,7 @@ describe('dealClientLine / clientTypeLabel', () => {
             ),
         ).toBe('ООО «Ромашка» · ИНН 7708450296 · Организация · поставщик: Гарант');
         expect(dealClientLine(deal())).toBe('Клиент не указан');
+        expect(dealClientLine(deal({ clientName: '' }))).toBe('Клиент не указан');
     });
 
     it('незнакомый тип клиента показывается как есть', () => {
@@ -173,6 +174,13 @@ describe('toDealView', () => {
         ]);
         expect(view.rows[0]?.paidAt).toBe('14.12.2026');
         expect(view.rows[1]?.paidSum).toBe('—');
+    });
+
+    it('пустые строки с бэка показываются прочерком', () => {
+        const [row] = toDealView(
+            deal({ invoices: [invoice({ complectTitle: '', providerName: '', providerInn: '', fileUrl: '' })] }),
+        ).rows;
+        expect(row).toMatchObject({ complect: '—', provider: '—', providerInn: null, fileUrl: null });
     });
 });
 

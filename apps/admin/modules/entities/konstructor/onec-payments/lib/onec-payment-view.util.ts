@@ -160,19 +160,20 @@ const candidatesNoteOf = (payment: OnecPayment): string | null => {
     return payment.candidates.length === 0 ? TEXT.noCandidates : null;
 };
 
+/** Пустая строка с бэка показывается так же, как отсутствующее значение. */
 export const toPaymentRowView = (payment: OnecPayment): OnecPaymentRowView => ({
     id: payment.operationId,
     receivedAt: formatMoment(payment.receivedAt),
     status: ONEC_PAYMENT_STATUS_VIEW[payment.status] ?? unknownView(payment.status),
     paymentNumber: payment.number ? TEXT.paymentNumber(payment.number) : '—',
     paymentDate: formatDay(payment.paymentDate),
-    inn: payment.inn ?? '—',
+    inn: payment.inn || '—',
     orgInn: payment.orgInn ? TEXT.orgInn(payment.orgInn) : null,
     sum: formatRub(payment.sum),
-    purpose: payment.purpose ?? '—',
+    purpose: payment.purpose || '—',
     state: ONEC_PAYMENT_STATE_VIEW[payment.state] ?? unknownView(payment.state),
     matchType: payment.matchType ? ONEC_MATCH_TYPE_LABELS[payment.matchType] : null,
-    error: payment.error,
+    error: payment.error || null,
     allocations: payment.allocations.map(toAllocationView),
     canResolve: canResolvePayment(payment),
     canRelease: canReleasePayment(payment),

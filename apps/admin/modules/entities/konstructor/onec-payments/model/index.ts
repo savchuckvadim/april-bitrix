@@ -16,18 +16,20 @@ import type {
 } from '@workspace/nest-admin-api';
 import { AdminOnecPaymentDtoState as ONEC_PAYMENT_STATE } from '@workspace/nest-admin-api';
 
-/** Сырые ответы бэка: читает только хелпер и нормализатор. */
-export type OnecPaymentRaw = AdminOnecPaymentDto;
-export type OnecPaymentPageRaw = AdminOnecPaymentListDto;
-export type OnecPaymentRefRaw = AdminOnecPaymentRefDto;
-export type OnecInvoiceCandidateRaw = AdminInvoiceCandidateDto;
-
 /** Запрос страницы оплат портала. */
 export type OnecPaymentsQuery = AdminOnecPaymentsListParams;
 /** Доля ручной привязки: версия счёта и сумма на неё. */
 export type OnecAllocationInput = AdminOnecAllocationInputDto;
 /** Активная доля операции на версии счёта. */
 export type OnecPaymentAllocation = OnecPaymentAllocationDto;
+/** Ссылка платежа на счёт; `sum: null` — номер из назначения, суммы нет. */
+export type OnecPaymentRef = AdminOnecPaymentRefDto;
+/** Версия счёта, к которой можно привязать оплату. */
+export type OnecInvoiceCandidate = AdminInvoiceCandidateDto;
+/** Операция оплаты: что прислала 1С, итог обработки, доли и кандидаты. */
+export type OnecPayment = AdminOnecPaymentDto;
+/** Страница оплат: свежие первыми. */
+export type OnecPaymentPage = AdminOnecPaymentListDto;
 
 /** Что прислала 1С: paid — проведено, cancelled — отменено. */
 export type OnecPaymentStatus = AdminOnecPaymentDtoStatus;
@@ -41,68 +43,6 @@ export type OnecCandidateStatus = AdminInvoiceCandidateDtoStatus;
 export type OnecPaymentRefSource = AdminOnecPaymentRefDtoSource;
 
 export { ONEC_PAYMENT_STATE };
-
-/**
- * Поля, которые бэк описал как `string | null` / `number | null` без явного
- * типа в Swagger: orval сгенерировал для них `{ [key: string]: unknown } | null`.
- * Нормализатор (`lib/onec-payment-normalize.util.ts`) приводит их к настоящим
- * типам без слепых кастов.
- */
-export interface OnecPaymentRef extends Omit<OnecPaymentRefRaw, 'sum' | 'date'> {
-    /** Сумма на этот счёт; null — номер из назначения, суммы нет. */
-    sum: number | null;
-    /** Дата счёта в 1С. */
-    date: string | null;
-}
-
-type CandidateLooseKey = 'paidSum' | 'complectTitle' | 'supplyTitle' | 'clientInn';
-
-/** Версия счёта, к которой можно привязать оплату. */
-export interface OnecInvoiceCandidate extends Omit<OnecInvoiceCandidateRaw, CandidateLooseKey> {
-    paidSum: number | null;
-    complectTitle: string | null;
-    supplyTitle: string | null;
-    clientInn: string | null;
-}
-
-type PaymentLooseKey =
-    | 'matchType'
-    | 'error'
-    | 'receivedAt'
-    | 'processedAt'
-    | 'number'
-    | 'paymentDate'
-    | 'inn'
-    | 'orgInn'
-    | 'purpose'
-    | 'invoice'
-    | 'refs'
-    | 'candidates';
-
-/** Операция оплаты: что прислала 1С, итог обработки, доли и кандидаты. */
-export interface OnecPayment extends Omit<OnecPaymentRaw, PaymentLooseKey> {
-    matchType: OnecMatchType | null;
-    error: string | null;
-    /** Когда операция принята (ISO 8601). */
-    receivedAt: string | null;
-    processedAt: string | null;
-    /** Номер поступления в 1С. */
-    number: string | null;
-    /** Дата поступления, yyyy-MM-dd. */
-    paymentDate: string | null;
-    /** ИНН плательщика. */
-    inn: string | null;
-    /** ИНН нашей организации. */
-    orgInn: string | null;
-    purpose: string | null;
-    refs: OnecPaymentRef[];
-    candidates: OnecInvoiceCandidate[];
-}
-
-/** Страница оплат: свежие первыми. */
-export interface OnecPaymentPage extends Omit<OnecPaymentPageRaw, 'items'> {
-    items: OnecPayment[];
-}
 
 /** Фильтры списка в том виде, в каком их держит форма. */
 export interface OnecPaymentsFilter {

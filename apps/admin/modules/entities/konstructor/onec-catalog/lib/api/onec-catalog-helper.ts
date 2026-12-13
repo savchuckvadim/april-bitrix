@@ -7,13 +7,10 @@ import type {
     OnecCatalogSummary,
     OnecImportReport,
 } from '../../model';
-import { toCatalogItem } from '../onec-catalog-dto.util';
 
 /**
  * Единственное место импорта `@workspace/nest-admin-api` в слайсе
  * справочников 1С (`admin/konstructor/onec/catalog*`, доступ SUPER_USER).
- * Ответы с элементами приводятся к доменному виду: строковые поля orval
- * описал объектами (см. `model`).
  */
 export class OnecCatalogHelper {
     private readonly api = getAdminKonstructor1c();
@@ -24,9 +21,8 @@ export class OnecCatalogHelper {
     }
 
     /** Страница элементов: справочник, поиск, удалённые по флагу. */
-    async list(params: OnecCatalogListParams): Promise<OnecCatalogPage> {
-        const page = await this.api.adminOnecCatalogList(params);
-        return { ...page, items: page.items.map(toCatalogItem) };
+    list(params: OnecCatalogListParams): Promise<OnecCatalogPage> {
+        return this.api.adminOnecCatalogList(params);
     }
 
     /** Выгрузка бухгалтера (JSON); `dryRun` — только отчёт, без записи. */
@@ -34,20 +30,13 @@ export class OnecCatalogHelper {
         return this.api.adminOnecCatalogImport({ file, portalId, dryRun });
     }
 
-    /**
-     * Ручная правка элемента.
-     */
-    async patch(
-        portalId: number,
-        id: string,
-        patch: OnecCatalogItemPatch,
-    ): Promise<OnecCatalogItem> {
-        const item = await this.api.adminOnecCatalogPatch(id, {
+    /** Ручная правка элемента. */
+    patch(portalId: number, id: string, patch: OnecCatalogItemPatch): Promise<OnecCatalogItem> {
+        return this.api.adminOnecCatalogPatch(id, {
             portalId,
             name: patch.name,
             code: patch.code,
             restore: patch.restore,
         });
-        return toCatalogItem(item);
     }
 }

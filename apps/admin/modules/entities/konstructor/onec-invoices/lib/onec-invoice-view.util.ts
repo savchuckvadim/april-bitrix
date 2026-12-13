@@ -67,7 +67,7 @@ export const invoiceSetLabel = (invoice: OnecInvoice): string => {
 /** Шапка сделки: клиент, ИНН, тип клиента, поставщик — что известно. */
 export const dealClientLine = (deal: OnecInvoiceDeal): string => {
     const parts = [
-        deal.clientName ?? ONEC_INVOICES_TEXT.noClient,
+        deal.clientName || ONEC_INVOICES_TEXT.noClient,
         deal.clientInn ? `ИНН ${deal.clientInn}` : null,
         clientTypeLabel(deal.clientType),
         deal.providerName ? `поставщик: ${deal.providerName}` : null,
@@ -95,6 +95,7 @@ export interface OnecInvoiceRowView {
     fileUrl: string | null;
 }
 
+/** Пустая строка с бэка показывается так же, как отсутствующее значение. */
 export const toInvoiceRowView = (invoice: OnecInvoice): OnecInvoiceRowView => ({
     id: invoice.id,
     number: invoice.number,
@@ -102,16 +103,16 @@ export const toInvoiceRowView = (invoice: OnecInvoice): OnecInvoiceRowView => ({
     superseded: invoice.superseded,
     issuedAt: formatDay(invoice.issuedAt),
     set: invoiceSetLabel(invoice),
-    complect: invoice.complectTitle ?? '—',
-    supply: invoice.supplyTitle ?? '—',
+    complect: invoice.complectTitle || '—',
+    supply: invoice.supplyTitle || '—',
     sum: formatRub(invoice.sum),
     status: invoice.status,
     paidSum: formatRub(invoice.paidSum),
     paidAt: formatDay(invoice.paidAt),
-    clientInn: invoice.clientInn ?? '—',
-    provider: invoice.providerName ?? '—',
-    providerInn: invoice.providerInn,
-    fileUrl: invoice.fileUrl,
+    clientInn: invoice.clientInn || '—',
+    provider: invoice.providerName || '—',
+    providerInn: invoice.providerInn || null,
+    fileUrl: invoice.fileUrl || null,
 });
 
 /** Шапка карточки сделки. */

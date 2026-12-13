@@ -7,21 +7,18 @@ import type {
     OnecPickItem,
 } from '../../model';
 import { ONEC_PICK_PAGE_SIZE } from '../onec-mapping.consts';
-import { toMappingRow, toPickItem } from '../onec-mapping-dto.util';
 
 /**
  * Единственное место импорта `@workspace/nest-admin-api` в слайсе
  * соответствий 1С (`admin/konstructor/onec/mappings*` и список элементов
- * справочника для выбора). Ответы приводятся к доменному виду: строковые
- * поля orval описал объектами (см. `model`).
+ * справочника для выбора).
  */
 export class OnecMappingsHelper {
     private readonly api = getAdminKonstructor1c();
 
     /** Наши записи типа, текущий выбор и подсказки по каждой ячейке. */
-    async rows(portalId: number, entityType: OnecMappingEntityType): Promise<OnecMappingRow[]> {
-        const rows = await this.api.adminOnecCatalogMappings({ portalId, entityType });
-        return rows.map(toMappingRow);
+    rows(portalId: number, entityType: OnecMappingEntityType): Promise<OnecMappingRow[]> {
+        return this.api.adminOnecCatalogMappings({ portalId, entityType });
     }
 
     /**
@@ -60,7 +57,7 @@ export class OnecMappingsHelper {
                 page,
                 pageSize: ONEC_PICK_PAGE_SIZE,
             });
-            items.push(...result.items.map(toPickItem));
+            items.push(...result.items);
             pages = result.pages;
             page += 1;
         } while (page <= pages);

@@ -27,38 +27,16 @@ export type OnecMovedMapping = AdminOnecMovedMappingDto;
 /** Параметры списка элементов. */
 export type OnecCatalogListParams = AdminOnecCatalogListParams;
 
-/** Элемент справочника в том виде, как его отдал сгенерированный клиент. */
-export type OnecCatalogItemRaw = AdminOnecCatalogItemDto;
+/** Элемент справочника 1С; `id` — uuid строки. */
+export type OnecCatalogItem = AdminOnecCatalogItemDto;
+/** Страница элементов. */
+export type OnecCatalogPage = AdminOnecCatalogListDto;
 
 /**
- * Поля элемента, тип которых в сгенерированном клиенте потерян: orval
- * развернул `nullable` без `type` в `{ [key: string]: unknown } | null`.
- * По бэку это строки (`AdminOnecCatalogItemDto` в
- * `back/apps/admin/src/konstructor/onec/dto/admin-onec-catalog.dto.ts`).
- * После исправления спеки и регенерации блок сводится к алиасу.
+ * Ручная правка элемента: имя, код (`null` — стереть), восстановление.
+ * Портал подставляет хелпер.
  */
-type OnecCatalogItemTextFields = 'guid' | 'code' | 'synonym' | 'inn' | 'kpp';
-
-/** Элемент справочника 1С; `id` — uuid строки. */
-export interface OnecCatalogItem
-    extends Omit<AdminOnecCatalogItemDto, OnecCatalogItemTextFields> {
-    guid: string | null;
-    code: string | null;
-    synonym: string | null;
-    inn: string | null;
-    kpp: string | null;
-}
-
-/** Страница элементов. */
-export interface OnecCatalogPage extends Omit<AdminOnecCatalogListDto, 'items'> {
-    items: OnecCatalogItem[];
-}
-
-/** Ручная правка элемента: имя, код (`null` — стереть), восстановление. */
-export interface OnecCatalogItemPatch
-    extends Omit<AdminOnecCatalogItemPatchDto, 'portalId' | 'code'> {
-    code?: string | null;
-}
+export type OnecCatalogItemPatch = Omit<AdminOnecCatalogItemPatchDto, 'portalId'>;
 
 /** Поля формы правки элемента. */
 export interface OnecCatalogItemForm {

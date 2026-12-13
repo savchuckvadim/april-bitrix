@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ONEC_PAYMENTS_PAGE_SIZE } from '../../consts/onec-payments.consts';
-import type { OnecPaymentRaw } from '../../model';
 import { formatDay } from '../format.util';
-import { toOnecPayment } from '../onec-payment-normalize.util';
 import {
     canReleasePayment,
     canResolvePayment,
@@ -93,6 +91,11 @@ describe('toPaymentRowView', () => {
         expect(row.candidatesNote).toContain('отмена поступления');
     });
 
+    it('пустые строки с бэка показываются прочерком', () => {
+        const row = toPaymentRowView(payment({ inn: '', purpose: '', error: '' }));
+        expect(row).toMatchObject({ inn: '—', purpose: '—', error: null });
+    });
+
     it('незнакомое состояние с бэка показывается как есть', () => {
         const row = toPaymentRowView(payment({ state: 'archived' as never }));
         expect(row.state).toMatchObject({ label: 'archived', tone: 'neutral' });
@@ -125,47 +128,5 @@ describe('toResolveLines / describeDraftBalance', () => {
         expect(plain(describeDraftBalance(250))).toBe('Не распределено: 250,00 ₽');
         expect(plain(describeDraftBalance(-10))).toBe('Больше суммы платежа на 10,00 ₽');
         expect(describeDraftBalance(0)).toBeNull();
-    });
-});
-
-describe('toOnecPayment', () => {
-    it('nullable-поля приведены, invoice в домен не попадает', () => {
-        // значение «не того» типа, как его мог бы прислать бэк: проверка нормализатора
-        const loose = (value: string | number): never => value as never;
-        const raw: OnecPaymentRaw = {
-            operationId: 'op',
-            paymentId: 'pay',
-            status: 'paid',
-            state: 'unmatched',
-            allocations: [],
-            sum: 1000,
-            number: loose('245'),
-            inn: null,
-            purpose: loose(''),
-            invoice: null,
-            refs: [{ number: '112', sum: loose('50432.00'), date: null, source: 'invoices' }],
-            candidates: [
-                {
-                    id: 'c1',
-                    number: '112',
-                    version: 1,
-                    superseded: false,
-                    dealId: 1,
-                    sum: 1000,
-                    paidSum: loose('100'),
-                    status: 'issued',
-                    complectTitle: loose('Гарант-Офис'),
-                    issuedAt: '2026-12-13',
-                },
-            ],
-        };
-        const result = toOnecPayment(raw);
-        expect(result).not.toHaveProperty('invoice');
-        expect(result.number).toBe('245');
-        expect(result.inn).toBeNull();
-        expect(result.purpose).toBeNull();
-        expect(result.matchType).toBeNull();
-        expect(result.refs[0]?.sum).toBe(50432);
-        expect(result.candidates[0]).toMatchObject({ paidSum: 100, complectTitle: 'Гарант-Офис' });
     });
 });

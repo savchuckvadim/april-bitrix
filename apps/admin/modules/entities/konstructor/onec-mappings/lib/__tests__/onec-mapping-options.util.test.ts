@@ -49,7 +49,9 @@ describe('соответствия 1С: варианты выбора', () => {
 
     it('сравнение элементов учитывает справочник и пустоту', () => {
         expect(sameRef(null, null)).toBe(true);
+        expect(sameRef(null, undefined)).toBe(true);
         expect(sameRef(ref('A', '1'), null)).toBe(false);
+        expect(sameRef(ref('A', '1'), undefined)).toBe(false);
         expect(sameRef(ref('A', '1'), ref('A', '1', { name: 'другое имя' }))).toBe(true);
         expect(sameRef(ref('A', '1'), ref('B', '1'))).toBe(false);
     });

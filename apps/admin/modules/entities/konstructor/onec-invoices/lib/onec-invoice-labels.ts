@@ -49,7 +49,7 @@ export const ONEC_CLIENT_TYPE_OPTIONS: readonly SelectFieldOption<string>[] = [
 ];
 
 /** Подпись типа клиента; незнакомый код показывается как есть. */
-export const clientTypeLabel = (code: string | null): string | null => {
+export const clientTypeLabel = (code: string | null | undefined): string | null => {
     if (!code) return null;
     return (CLIENT_TYPE_LABELS as Record<string, string>)[code] ?? code;
 };

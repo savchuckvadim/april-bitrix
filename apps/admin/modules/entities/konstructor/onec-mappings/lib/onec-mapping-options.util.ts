@@ -10,9 +10,12 @@ import type {
 export const refValue = (ref: Pick<OnecItemRef, 'catalog' | 'itemKey'>): string =>
     JSON.stringify([ref.catalog, ref.itemKey]);
 
-/** Один и тот же элемент (или оба пусты). */
-export const sameRef = (a: OnecItemRef | null, b: OnecItemRef | null): boolean => {
-    if (a === null || b === null) return a === b;
+/** Один и тот же элемент (или оба пусты: `null` и не пришедшее с бэка поле равны). */
+export const sameRef = (
+    a: OnecItemRef | null | undefined,
+    b: OnecItemRef | null | undefined,
+): boolean => {
+    if (a == null || b == null) return a == null && b == null;
     return a.catalog === b.catalog && a.itemKey === b.itemKey;
 };
 

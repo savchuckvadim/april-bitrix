@@ -18,6 +18,11 @@ import {
 } from '../model/effective-scale';
 import { forcedSchemeMode, resolveSchemeMode } from '../model/scheme-modes';
 import {
+    COLOR_SCHEME_STORAGE_KEY,
+    parseStoredScheme,
+    schemeChangedElsewhere,
+} from '../model/scheme-sync';
+import {
     THEME_BEFORE_SCHEME_STORAGE_KEY,
     planSchemeTheme,
     type SchemeThemeReason,
@@ -152,18 +157,37 @@ export const AprilThemeProvider = ({
         [setTheme, theme],
     );
 
-    /* Выбор схемы пользователем в палитре. */
+    /*
+     * Выбор схемы пользователем в палитре. Схема пишется в хранилище ДО смены
+     * темы: соседние окна получают события storage в порядке записи и узнают
+     * новую схему раньше новой темы — иначе окно со старой «Чёрной» увидело
+     * бы светлую тему и вернуло тёмную (model/scheme-sync.ts).
+     */
     const selectScheme = useCallback(
         (next: ColorScheme) => {
+            localStorage.setItem(COLOR_SCHEME_STORAGE_KEY, next);
             setScheme(next);
             applySchemeTheme(next, 'select');
         },
         [applySchemeTheme],
     );
 
+    /* Схему выбрали в соседнем окне того же адреса — принимаем её. */
     useEffect(() => {
-        const stored = localStorage.getItem('color-scheme') as ColorScheme;
-        if (stored && ColorSchemes.includes(stored)) setScheme(stored);
+        const onStorage = (event: StorageEvent) => {
+            if (event.key !== COLOR_SCHEME_STORAGE_KEY) return;
+            const next = parseStoredScheme(event.newValue);
+            if (next) setScheme(next);
+        };
+        window.addEventListener('storage', onStorage);
+        return () => window.removeEventListener('storage', onStorage);
+    }, []);
+
+    useEffect(() => {
+        const stored = parseStoredScheme(
+            localStorage.getItem(COLOR_SCHEME_STORAGE_KEY),
+        );
+        if (stored) setScheme(stored);
         const storedScale = localStorage.getItem(
             UI_SCALE_STORAGE_KEY,
         ) as UIScale;
@@ -183,7 +207,7 @@ export const AprilThemeProvider = ({
      */
     useEffect(() => {
         if (!fromTheme.scheme) return;
-        if (localStorage.getItem('color-scheme')) return;
+        if (localStorage.getItem(COLOR_SCHEME_STORAGE_KEY)) return;
         setScheme(fromTheme.scheme);
     }, [fromTheme.scheme]);
 
@@ -194,8 +218,17 @@ export const AprilThemeProvider = ({
             ...ColorSchemes.flatMap(s => [`${s}-light`, `${s}-dark`]),
         );
         document.documentElement.classList.add(className);
-        localStorage.setItem('color-scheme', scheme);
     }, [ready, scheme, mode]);
+
+    /*
+     * Схема — в хранилище только когда она сменилась в этом окне. Раньше
+     * запись шла и на смену режима: окно с устаревшей схемой, получив новую
+     * тему из соседнего окна, перезаписывало чужой выбор своей схемой.
+     */
+    useEffect(() => {
+        if (!ready) return;
+        localStorage.setItem(COLOR_SCHEME_STORAGE_KEY, scheme);
+    }, [ready, scheme]);
 
     /*
      * Схема уже стоит, а тема с ней разошлась: «Чёрная» при светлой теме
@@ -206,6 +239,16 @@ export const AprilThemeProvider = ({
      */
     useEffect(() => {
         if (!ready || theme === undefined) return;
+        // Схему уже сменили в соседнем окне (событие storage ещё в пути) —
+        // сначала принять её, а не навязывать теме режим устаревшей схемы.
+        const elsewhere = schemeChangedElsewhere(
+            scheme,
+            localStorage.getItem(COLOR_SCHEME_STORAGE_KEY),
+        );
+        if (elsewhere) {
+            setScheme(elsewhere);
+            return;
+        }
         applySchemeTheme(scheme, 'sync');
     }, [ready, theme, scheme, applySchemeTheme]);
 

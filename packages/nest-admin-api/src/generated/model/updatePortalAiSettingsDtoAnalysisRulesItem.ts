@@ -14,5 +14,7 @@ export const UpdatePortalAiSettingsDtoAnalysisRulesItem = {
   cold_demo: 'cold_demo',
   connection_lost: 'connection_lost',
   agreed_step: 'agreed_step',
+  cold_single: 'cold_single',
+  no_question_norm: 'no_question_norm',
   client_story: 'client_story',
 } as const;

@@ -5,6 +5,7 @@
  * API приложения pbx-install
  * OpenAPI spec version: 1.0
  */
+import type { InstallFieldFailureDto } from './installFieldFailureDto';
 
 export interface InstallAicallSmartResponseDto {
   /** entityTypeId смарт-процесса на портале. */
@@ -17,4 +18,10 @@ export interface InstallAicallSmartResponseDto {
   fieldsExisting: string[];
   /** UF-имена полей, которые не удалось создать (см. логи). */
   fieldsFailed: string[];
+  /** Существующие поля-перечисления, которым долиты недостающие значения справочника (например, новый риск-флаг): «UF-имя поля: коды значений». */
+  enumItemsAdded: string[];
+  /** true — портал достиг лимита пользовательских полей Битрикс24: часть полей не создана, остальные после первого отказа не пробовались. */
+  fieldLimitReached?: boolean;
+  /** Причина по каждому несозданному полю — словами. */
+  fieldsFailedDetails?: InstallFieldFailureDto[];
 }

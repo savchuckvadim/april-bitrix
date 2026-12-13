@@ -21,4 +21,6 @@ export const VendorSettingDtoGroup = {
   'telegram-bots': 'telegram-bots',
   widgets: 'widgets',
   konstructor: 'konstructor',
+  dadata: 'dadata',
+  'april-connect': 'april-connect',
 } as const;

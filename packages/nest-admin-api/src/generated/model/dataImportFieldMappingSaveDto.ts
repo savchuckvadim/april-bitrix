@@ -10,7 +10,7 @@ import type { DataImportFieldMappingSaveDtoColumn } from './dataImportFieldMappi
 export interface DataImportFieldMappingSaveDto {
   /** Домен портала Битрикс24, для которого показываются колонки импорта и поля компании. Без протокола и завершающего слэша. */
   domain: string;
-  /** Колонка импорта (цель карты полей). */
+  /** Колонка импорта (цель карты полей): region — регион, segment — сегмент, listName — название списка строкой, listNameList — название списка в поле-список, amount — сумма, source — источник, competitors — конкуренты, competitorKit — комплект конкурента, competitorRaw — конкурент исходным текстом, inn — ИНН, innPool — все ИНН компании. */
   column: DataImportFieldMappingSaveDtoColumn;
   /**
    * UF-имя существующего поля компании портала, в которое импорт будет писать колонку. null — убрать сопоставление: импорт пишет в наше поле, если оно установлено. Поле должно быть на портале и подходить колонке по типу.

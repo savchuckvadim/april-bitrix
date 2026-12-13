@@ -24,4 +24,5 @@ export const InstallEntityFieldDtoType = {
   money: 'money',
   crm: 'crm',
   employee: 'employee',
+  file: 'file',
 } as const;

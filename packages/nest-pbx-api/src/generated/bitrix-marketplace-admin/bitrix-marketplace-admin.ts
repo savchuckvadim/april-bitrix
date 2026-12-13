@@ -5,13 +5,36 @@
  * API общего кэша данных портала (pbx)
  * OpenAPI spec version: 1.0
  */
-import type { PlacementSyncResultDto, RefreshPlacementsDto } from '.././model';
+import type {
+    ActivateProductDto,
+    ActivationResultDto,
+    AdminInstallDto,
+    LivePlacementsDto,
+    LivePlacementsResultDto,
+    MarketplaceAdminGetInstallsParams,
+    PlacementSyncResultDto,
+    RefreshPlacementsDto,
+} from '.././model';
 
 import { customAxios } from '../../lib/pbx-api';
 
 export const getBitrixMarketplaceAdmin = () => {
     /**
-     * @summary Синхронизировать привязки виджетов портала с эталоном-манифестом (после изменения состава/мест)
+     * Возвращает установки портала со статусами, ошибками шагов и компонентами. Токены доступа в ответ не попадают.
+     * @summary Диагностика установок портала
+     */
+    const marketplaceAdminGetInstalls = (
+        params?: MarketplaceAdminGetInstallsParams,
+    ) => {
+        return customAxios<AdminInstallDto[]>({
+            url: `/api/bitrix-marketplace/admin/installs`,
+            method: 'GET',
+            params,
+        });
+    };
+    /**
+     * Приводит привязки виджетов портала к эталону-манифесту. Вызывается после изменения состава виджетов или мест их встраивания.
+     * @summary Синхронизировать привязки виджетов портала
      */
     const marketplaceAdminRefreshPlacements = (
         refreshPlacementsDto: RefreshPlacementsDto,
@@ -23,14 +46,98 @@ export const getBitrixMarketplaceAdmin = () => {
             data: refreshPlacementsDto,
         });
     };
-    return { marketplaceAdminRefreshPlacements };
+    /**
+     * Живой список из Битрикса (placement.get): наши и чужие привязки. Только чтение — ничего не ставит и не снимает.
+     * @summary Привязки виджетов на портале сейчас
+     */
+    const marketplaceAdminLivePlacements = (
+        livePlacementsDto: LivePlacementsDto,
+    ) => {
+        return customAxios<LivePlacementsResultDto>({
+            url: `/api/bitrix-marketplace/admin/placements/live`,
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            data: livePlacementsDto,
+        });
+    };
+    /**
+     * Одобряет допуск портала, включает продукт в portal_products и ставит в очередь фоновый provisioning pbx-сущностей.
+     * @summary Активировать продукт на портале (approve заявки)
+     */
+    const marketplaceAdminActivateProduct = (
+        activateProductDto: ActivateProductDto,
+    ) => {
+        return customAxios<ActivationResultDto>({
+            url: `/api/bitrix-marketplace/admin/products/activate`,
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            data: activateProductDto,
+        });
+    };
+    /**
+     * Повторно ставит в очередь provisioning pbx-сущностей уже активированного продукта — например, после исправления ошибок установки.
+     * @summary Повторно запустить provisioning продукта
+     */
+    const marketplaceAdminRedispatchProvision = (
+        activateProductDto: ActivateProductDto,
+    ) => {
+        return customAxios<ActivationResultDto>({
+            url: `/api/bitrix-marketplace/admin/provision/refresh`,
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            data: activateProductDto,
+        });
+    };
+    return {
+        marketplaceAdminGetInstalls,
+        marketplaceAdminRefreshPlacements,
+        marketplaceAdminLivePlacements,
+        marketplaceAdminActivateProduct,
+        marketplaceAdminRedispatchProvision,
+    };
 };
+export type MarketplaceAdminGetInstallsResult = NonNullable<
+    Awaited<
+        ReturnType<
+            ReturnType<
+                typeof getBitrixMarketplaceAdmin
+            >['marketplaceAdminGetInstalls']
+        >
+    >
+>;
 export type MarketplaceAdminRefreshPlacementsResult = NonNullable<
     Awaited<
         ReturnType<
             ReturnType<
                 typeof getBitrixMarketplaceAdmin
             >['marketplaceAdminRefreshPlacements']
+        >
+    >
+>;
+export type MarketplaceAdminLivePlacementsResult = NonNullable<
+    Awaited<
+        ReturnType<
+            ReturnType<
+                typeof getBitrixMarketplaceAdmin
+            >['marketplaceAdminLivePlacements']
+        >
+    >
+>;
+export type MarketplaceAdminActivateProductResult = NonNullable<
+    Awaited<
+        ReturnType<
+            ReturnType<
+                typeof getBitrixMarketplaceAdmin
+            >['marketplaceAdminActivateProduct']
+        >
+    >
+>;
+export type MarketplaceAdminRedispatchProvisionResult = NonNullable<
+    Awaited<
+        ReturnType<
+            ReturnType<
+                typeof getBitrixMarketplaceAdmin
+            >['marketplaceAdminRedispatchProvision']
         >
     >
 >;

@@ -5,12 +5,12 @@
  * API приложения admin
  * OpenAPI spec version: 1.0
  */
-import type { DataImportFieldCandidateDto } from './dataImportFieldCandidateDto';
-import type { DataImportFieldMappingDto } from './dataImportFieldMappingDto';
 import type { DataImportFieldRowDtoColumn } from './dataImportFieldRowDtoColumn';
 import type { DataImportFieldRowDtoKind } from './dataImportFieldRowDtoKind';
 import type { DataImportFieldRowDtoStatus } from './dataImportFieldRowDtoStatus';
-import type { DataImportOwnFieldDto } from './dataImportOwnFieldDto';
+import type { DataImportFieldRowDtoOwnField } from './dataImportFieldRowDtoOwnField';
+import type { DataImportFieldRowDtoMapping } from './dataImportFieldRowDtoMapping';
+import type { DataImportFieldCandidateDto } from './dataImportFieldCandidateDto';
 
 export interface DataImportFieldRowDto {
   /** Колонка импорта (цель карты полей). */
@@ -32,12 +32,12 @@ export interface DataImportFieldRowDto {
    * Наше поле колонки; у колонки своего поля нет — null.
    * @nullable
    */
-  ownField: DataImportOwnFieldDto | null;
+  ownField: DataImportFieldRowDtoOwnField;
   /**
    * Текущее сопоставление из настройки; нет — null.
    * @nullable
    */
-  mapping: DataImportFieldMappingDto | null;
+  mapping: DataImportFieldRowDtoMapping;
   /** Поля компании портала, подходящие колонке по типу. */
   candidates: DataImportFieldCandidateDto[];
 }

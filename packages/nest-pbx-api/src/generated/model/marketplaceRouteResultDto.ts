@@ -18,4 +18,8 @@ export interface MarketplaceRouteResultDto {
     memberId?: string;
     /** Код места встройки (PLACEMENT) */
     placement?: string;
+    /** Состояние допуска портала (onboarding | pending | active | blocked | unauthorized) — уходит фронту в query */
+    state?: string;
+    /** HTML-заглушка «приложение пока не готово»: если задана — контроллер отдаёт её (200) ВМЕСТО redirect (readiness-гейт виджетов) */
+    stubHtml?: string;
 }

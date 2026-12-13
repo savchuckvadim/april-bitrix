@@ -11,4 +11,6 @@ export interface RefreshPlacementsDto {
     memberId?: string;
     /** Домен портала (fallback, если member_id неизвестен) */
     domain?: string;
+    /** Переустановить: снять все наши привязки виджетов портала и поставить выбранные (app_widgets) заново. Без флага — только недостающие и лишние. */
+    force?: boolean;
 }

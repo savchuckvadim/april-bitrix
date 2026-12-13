@@ -19,7 +19,16 @@ export const getBitrixMarketplaceEvents = () => {
             method: 'POST',
         });
     };
-    return { marketplaceEventHandleEvent };
+    /**
+     * @summary GET/HEAD доступности event-URL (валидатор); событий не обрабатывает
+     */
+    const marketplaceEventEventProbe = () => {
+        return customAxios<void>({
+            url: `/api/bitrix-marketplace/event`,
+            method: 'GET',
+        });
+    };
+    return { marketplaceEventHandleEvent, marketplaceEventEventProbe };
 };
 export type MarketplaceEventHandleEventResult = NonNullable<
     Awaited<
@@ -27,6 +36,15 @@ export type MarketplaceEventHandleEventResult = NonNullable<
             ReturnType<
                 typeof getBitrixMarketplaceEvents
             >['marketplaceEventHandleEvent']
+        >
+    >
+>;
+export type MarketplaceEventEventProbeResult = NonNullable<
+    Awaited<
+        ReturnType<
+            ReturnType<
+                typeof getBitrixMarketplaceEvents
+            >['marketplaceEventEventProbe']
         >
     >
 >;

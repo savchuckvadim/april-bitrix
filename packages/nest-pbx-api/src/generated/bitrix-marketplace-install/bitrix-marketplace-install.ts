@@ -19,7 +19,16 @@ export const getBitrixMarketplaceInstall = () => {
             method: 'POST',
         });
     };
-    return { marketplaceInstallInstall };
+    /**
+     * @summary GET/HEAD доступности установочного URL (валидатор кабинета); с параметрами установки — полный пайплайн
+     */
+    const marketplaceInstallInstallGet = () => {
+        return customAxios<MarketplaceInstallResultDto>({
+            url: `/api/bitrix-marketplace/install`,
+            method: 'GET',
+        });
+    };
+    return { marketplaceInstallInstall, marketplaceInstallInstallGet };
 };
 export type MarketplaceInstallInstallResult = NonNullable<
     Awaited<
@@ -27,6 +36,15 @@ export type MarketplaceInstallInstallResult = NonNullable<
             ReturnType<
                 typeof getBitrixMarketplaceInstall
             >['marketplaceInstallInstall']
+        >
+    >
+>;
+export type MarketplaceInstallInstallGetResult = NonNullable<
+    Awaited<
+        ReturnType<
+            ReturnType<
+                typeof getBitrixMarketplaceInstall
+            >['marketplaceInstallInstallGet']
         >
     >
 >;

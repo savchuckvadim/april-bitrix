@@ -19,4 +19,6 @@ export const InstallSmartCategoryDtoSmartName = {
   cold: 'cold',
   aicall: 'aicall',
   skap: 'skap',
+  zpr: 'zpr',
+  pres: 'pres',
 } as const;

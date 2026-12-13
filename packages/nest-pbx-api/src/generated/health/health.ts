@@ -5,14 +5,36 @@
  * API общего кэша данных портала (pbx)
  * OpenAPI spec version: 1.0
  */
+import type { HealthResponseDto, ReadinessResponseDto } from '.././model';
+
 import { customAxios } from '../../lib/pbx-api';
 
 export const getHealth = () => {
+    /**
+     * Отвечает «ok», пока процесс жив; это проверяет docker healthcheck. Поле role показывает, рабочий это прод («active») или тёплый резерв на зеркале («standby» — кроны и воркеры очередей остановлены). Базу и Redis НЕ проверяет: иначе короткий сбой базы перезапустил бы все контейнеры.
+     * @summary Проверка живости приложения
+     */
     const healthHealthCheck = () => {
-        return customAxios<void>({ url: `/api/health`, method: 'GET' });
+        return customAxios<HealthResponseDto>({
+            url: `/api/health`,
+            method: 'GET',
+        });
     };
-    return { healthHealthCheck };
+    /**
+     * Проверяет базу и Redis (режим — переменная HEALTH_READY_MODE: single или cluster) и флаг «вывод из работы» (файл HEALTH_DRAIN_FILE). По этой ручке DNS-сторожа решают, оставлять ли узел в DNS. Битрикс, Telegram и AI не проверяются. Результат кэшируется на 2 с, каждая проверка ограничена 2 с.
+     * @summary Готовность узла обслуживать клиентов
+     */
+    const healthReady = () => {
+        return customAxios<ReadinessResponseDto>({
+            url: `/api/health/ready`,
+            method: 'GET',
+        });
+    };
+    return { healthHealthCheck, healthReady };
 };
 export type HealthHealthCheckResult = NonNullable<
     Awaited<ReturnType<ReturnType<typeof getHealth>['healthHealthCheck']>>
+>;
+export type HealthReadyResult = NonNullable<
+    Awaited<ReturnType<ReturnType<typeof getHealth>['healthReady']>>
 >;

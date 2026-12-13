@@ -23,7 +23,7 @@ import { customAxios } from '../../lib/pbx-install-api';
  */
 const pbxSmartCategoryInstallInstallSmartCategories = (
     domain: string,
-    smartName: 'service_offer' | 'presentation' | 'cold' | 'aicall' | 'skap',
+    smartName: 'service_offer' | 'presentation' | 'cold' | 'aicall' | 'skap' | 'zpr' | 'pres',
     group: 'service' | 'sales' | 'general',
  ) => {
       return customAxios<void>(

@@ -10,6 +10,7 @@ import type { PortalAppSettingDescriptorDtoDefault } from './portalAppSettingDes
 import type { PortalAppSettingDescriptorDtoValue } from './portalAppSettingDescriptorDtoValue';
 import type { PortalAppSettingOptionDto } from './portalAppSettingOptionDto';
 import type { PortalAppSettingDescriptorDtoPick } from './portalAppSettingDescriptorDtoPick';
+import type { PortalAppSettingDescriptorDtoEditor } from './portalAppSettingDescriptorDtoEditor';
 import type { PortalAppSettingHookLinkDto } from './portalAppSettingHookLinkDto';
 import type { PortalAppSettingPbxFieldDto } from './portalAppSettingPbxFieldDto';
 import type { PortalAppSettingStageDto } from './portalAppSettingStageDto';
@@ -38,6 +39,8 @@ export interface PortalAppSettingDescriptorDto {
   isList?: boolean;
   /** Чем заполняется значение. bitrix-users — Bitrix-id сотрудников через запятую, bitrix-user — один Bitrix-id (0 — никто): админка рисует выбор сотрудников по ручке admin/portal/:id/employees. bitrix-deal-fields / bitrix-company-fields / bitrix-lead-fields — имена полей сущности портала (UF_CRM_…) через запятую: выбор из живых полей по ручке admin/portal/:id/questionnaire-fields. */
   pick?: PortalAppSettingDescriptorDtoPick;
+  /** Каким редактором правится значение-JSON (тип при этом string). json — общий JSON-редактор: поле на всю ширину, проверка разбора, форматирование; event-tags — форма каталога признаков событий с вкладкой JSON. При сохранении непустое значение такой настройки обязано разбираться как JSON, иначе 400 с местом ошибки и кодом настройки в поле setting. */
+  editor?: PortalAppSettingDescriptorDtoEditor;
   /** Код категории настройки (секция в админке); описание категории — в groups блока приложения. */
   group: string;
   /** Хуки каталога, которые читают именно эту настройку. */

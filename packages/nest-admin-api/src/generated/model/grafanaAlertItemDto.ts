@@ -18,4 +18,6 @@ export interface GrafanaAlertItemDto {
   annotations?: GrafanaAlertItemDtoAnnotations;
   /** Время начала тревоги в ISO 8601. */
   startsAt?: string;
+  /** Время окончания тревоги в ISO 8601. У прошедшей — когда прошла (по нему считается длительность), у сработавшей Grafana шлёт 0001-01-01T00:00:00Z. */
+  endsAt?: string;
 }

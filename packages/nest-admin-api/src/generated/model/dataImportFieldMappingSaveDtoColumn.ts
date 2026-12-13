@@ -7,7 +7,7 @@
  */
 
 /**
- * Колонка импорта (цель карты полей).
+ * Колонка импорта (цель карты полей): region — регион, segment — сегмент, listName — название списка строкой, listNameList — название списка в поле-список, amount — сумма, source — источник, competitors — конкуренты, competitorKit — комплект конкурента, competitorRaw — конкурент исходным текстом, inn — ИНН, innPool — все ИНН компании.
  */
 export type DataImportFieldMappingSaveDtoColumn = typeof DataImportFieldMappingSaveDtoColumn[keyof typeof DataImportFieldMappingSaveDtoColumn];
 

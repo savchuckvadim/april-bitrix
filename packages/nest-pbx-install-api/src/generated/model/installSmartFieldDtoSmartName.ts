@@ -19,4 +19,6 @@ export const InstallSmartFieldDtoSmartName = {
   cold: 'cold',
   aicall: 'aicall',
   skap: 'skap',
+  zpr: 'zpr',
+  pres: 'pres',
 } as const;

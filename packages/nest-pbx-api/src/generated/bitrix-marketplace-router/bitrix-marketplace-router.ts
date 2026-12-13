@@ -35,7 +35,13 @@ export const getBitrixMarketplaceRouter = () => {
      * @summary Открытие плейсмента (виджета) по коду из манифеста → redirect на страницу плейсмента фронта
      */
     const marketplaceRouterOpenPlacement = (
-        code: 'event-sales' | 'konstructor' | 'report-sales',
+        code:
+            | 'event-sales'
+            | 'konstructor'
+            | 'report-sales'
+            | 'event-service'
+            | 'konstructor-service'
+            | 'report-service',
     ) => {
         return customAxios<MarketplaceRouteResultDto>({
             url: `/api/bitrix-marketplace/placement/${code}`,
@@ -46,7 +52,13 @@ export const getBitrixMarketplaceRouter = () => {
      * @summary GET-вариант открытия плейсмента
      */
     const marketplaceRouterOpenPlacementGet = (
-        code: 'event-sales' | 'konstructor' | 'report-sales',
+        code:
+            | 'event-sales'
+            | 'konstructor'
+            | 'report-sales'
+            | 'event-service'
+            | 'konstructor-service'
+            | 'report-service',
     ) => {
         return customAxios<MarketplaceRouteResultDto>({
             url: `/api/bitrix-marketplace/placement/${code}`,
@@ -62,12 +74,22 @@ export const getBitrixMarketplaceRouter = () => {
             method: 'POST',
         });
     };
+    /**
+     * @summary GET/HEAD-вариант хука (валидаторы и GET-вызовы Битрикса)
+     */
+    const marketplaceRouterListHookGet = (code: string) => {
+        return customAxios<MarketplaceHookResultDto>({
+            url: `/api/bitrix-marketplace/hook/list/${code}`,
+            method: 'GET',
+        });
+    };
     return {
         marketplaceRouterOpenApp,
         marketplaceRouterOpenAppGet,
         marketplaceRouterOpenPlacement,
         marketplaceRouterOpenPlacementGet,
         marketplaceRouterListHook,
+        marketplaceRouterListHookGet,
     };
 };
 export type MarketplaceRouterOpenAppResult = NonNullable<
@@ -112,6 +134,15 @@ export type MarketplaceRouterListHookResult = NonNullable<
             ReturnType<
                 typeof getBitrixMarketplaceRouter
             >['marketplaceRouterListHook']
+        >
+    >
+>;
+export type MarketplaceRouterListHookGetResult = NonNullable<
+    Awaited<
+        ReturnType<
+            ReturnType<
+                typeof getBitrixMarketplaceRouter
+            >['marketplaceRouterListHookGet']
         >
     >
 >;

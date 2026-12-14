@@ -31,6 +31,7 @@ import {
     useSetPortalKey,
 } from '../../lib/hooks';
 import { PORTAL_KEY_META, type PortalKeyMeta } from '../../model';
+import { WebhookCheckCard } from './WebhookCheckCard';
 
 /** Строка одного ключа: значение, статус, сохранение и очистка. */
 function KeyRow({
@@ -173,6 +174,8 @@ export function PortalKeysPanel({ portalId }: { portalId: number }) {
                     Портал: {portal.data?.domain ?? '…'}
                 </p>
             </div>
+
+            <WebhookCheckCard portalId={portalId} />
 
             <Card>
                 <CardHeader>

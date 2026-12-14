@@ -28,8 +28,9 @@ export interface PortalKeyMeta {
 export const PORTAL_KEY_META: PortalKeyMeta[] = [
     {
         name: PortalKeyResponseDtoKeyName.nestKey,
-        label: 'Nest (основной)',
-        description: 'Ключ основного nest-приложения (back).',
+        label: 'Вебхук Битрикс24',
+        description:
+            'Входящий вебхук портала вида rest/<id>/<код> — им бэкенд ходит в Битрикс24 (главнее ключа из Laravel).',
     },
     {
         name: PortalKeyResponseDtoKeyName.nestKonstructorKey,
@@ -73,3 +74,4 @@ export const PORTAL_KEY_META: PortalKeyMeta[] = [
             'Ключ, с которым 1С бухгалтера присылает оплаты в конструктор (Authorization: Bearer). Придумайте длинную случайную строку, сохраните здесь и передайте бухгалтеру: в 1С это поле «Токен обмена». Ещё нужна включённая настройка конструктора «Счета и оплаты из 1С».',
     },
 ];
+export * from './webhook-check';

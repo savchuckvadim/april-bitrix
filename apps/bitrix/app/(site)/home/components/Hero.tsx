@@ -48,7 +48,7 @@ export const Hero: React.FC = () => {
                                 onClick={() => scrollToSectionWithSource('#contact', 'hero')}
                                 className="bg-primary text-primary-foreground hover:bg-primary/90 text-lg px-8 py-6"
                             >
-                                Зарегистрироваться
+                                Оставить заявку
                                 <ArrowRight className="ml-2 h-5 w-5" />
                             </Button>
                             <Button

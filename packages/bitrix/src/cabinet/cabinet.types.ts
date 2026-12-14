@@ -145,3 +145,15 @@ export interface CabinetBitrixAppCheck {
     result: CabinetBitrixAppCheckResult;
     message: string;
 }
+
+/** Ключи портала владельца: вебхук и ключ VibeCode (значения наружу не отдаются). */
+export interface CabinetPortalKeys {
+    webhook: { set: boolean; masked: string | null };
+    vibeKey: { set: boolean };
+}
+
+/** Что сохранить; пустое поле не передаём — сохранённое не меняется. */
+export interface CabinetPortalKeysPayload {
+    webhook?: string;
+    vibeKey?: string;
+}

@@ -1,3 +1,10 @@
+import type {
+    AUTH_CHECK_STATUSES,
+    AUTH_CHECK_STEPS,
+    AUTH_MODES,
+    SWITCHABLE_AUTH_MODES,
+} from '../consts/cabinet-app.const';
+
 /**
  * Кабинет клиента-портала в админке April (бэк — @lib/cabinet,
  * `admin/cabinet/portals/:portalId`).
@@ -129,4 +136,27 @@ export type CabinetBitrixAppCheckResult =
 export interface CabinetBitrixAppCheck {
     result: CabinetBitrixAppCheckResult;
     message: string;
+}
+
+/** Режим доступа бэкенда к порталу (бэк: admin/cabinet/portals/:id/auth-mode). */
+export type CabinetAuthMode = (typeof AUTH_MODES)[number];
+export type CabinetSwitchableAuthMode = (typeof SWITCHABLE_AUTH_MODES)[number];
+export type CabinetAuthCheckStepCode = (typeof AUTH_CHECK_STEPS)[number];
+export type CabinetAuthCheckStatus = (typeof AUTH_CHECK_STATUSES)[number];
+
+export interface CabinetAuthModeState {
+    mode: CabinetAuthMode;
+    stored: boolean;
+}
+
+export interface CabinetAuthCheckStep {
+    step: CabinetAuthCheckStepCode;
+    title: string;
+    status: CabinetAuthCheckStatus;
+    message: string;
+}
+
+export interface CabinetAuthCheck {
+    ready: boolean;
+    steps: CabinetAuthCheckStep[];
 }

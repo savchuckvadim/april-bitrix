@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { ABadge, AButton } from '@workspace/april-ui';
+import { CabinetAuthModeBlock } from './CabinetAuthModeBlock';
 import { useRefreshCabinetWidgets } from '../../../lib/hooks/use-cabinet';
 import type { CabinetAppStatus } from '../../../model';
 import { AUTH_MODE_TITLE, WIDGET_TITLE } from '../../../consts/cabinet-app.const';
@@ -46,6 +47,7 @@ export const CabinetAppBlock = ({ portalId, app }: CabinetAppBlockProps) => {
                     Бэкенд ходит в портал: {AUTH_MODE_TITLE[app.bitrixAuthMode] ?? app.bitrixAuthMode}
                 </span>
             </div>
+            {app.installed && <CabinetAuthModeBlock portalId={portalId} />}
             <p className="text-sm">
                 Виджеты по списку:{' '}
                 {app.widgets.length > 0 ? (

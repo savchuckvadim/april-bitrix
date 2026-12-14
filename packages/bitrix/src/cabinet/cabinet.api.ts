@@ -16,6 +16,8 @@ import type {
     CabinetPerson,
     CabinetPortalOverview,
     CabinetPortalSummary,
+    CabinetPortalKeys,
+    CabinetPortalKeysPayload,
     CabinetProfile,
     CabinetTelegramBinding,
     CabinetTelegramCode,
@@ -145,3 +147,9 @@ export const saveBitrixAppKeys = (portalId: number, keys: CabinetBitrixAppKeys) 
 
 export const checkBitrixAppKeys = (portalId: number) =>
     post<CabinetBitrixAppCheck>(`/portals/${portalId}/bitrix-app/check`);
+
+export const getPortalKeys = (portalId: number) =>
+    get<CabinetPortalKeys>(`/portals/${portalId}/keys`);
+
+export const savePortalKeys = (portalId: number, payload: CabinetPortalKeysPayload) =>
+    put<CabinetPortalKeys>(`/portals/${portalId}/keys`, payload);

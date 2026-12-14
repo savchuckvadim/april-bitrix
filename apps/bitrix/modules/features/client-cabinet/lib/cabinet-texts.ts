@@ -34,3 +34,16 @@ export function formatDateTime(iso: string): string {
         minute: '2-digit',
     });
 }
+
+/** Блок «Ключи портала» (владелец кабинета). */
+export const PORTAL_KEYS_TEXT = {
+    title: 'Ключи портала',
+    webhookLabel: 'Входящий вебхук Битрикс24',
+    webhookHint:
+        'Битрикс24 → Разработчикам → Другое → Входящий вебхук. Вставьте адрес целиком: https://ваш-портал.bitrix24.ru/rest/1/…/',
+    vibeLabel: 'Ключ VibeCode',
+    save: 'Сохранить',
+    saving: 'Сохраняем…',
+    notSet: 'не задан',
+    set: 'задан',
+} as const;

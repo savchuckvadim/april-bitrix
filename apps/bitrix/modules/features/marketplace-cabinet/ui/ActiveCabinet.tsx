@@ -396,7 +396,7 @@ export const ActiveCabinet = ({
                 </div>
 
                 {/* Кабинет клиента: доступ с сайта, Telegram, сотрудники */}
-                <FrameCabinetBlocks user={user} />
+                <FrameCabinetBlocks />
             </div>
         </div>
     );

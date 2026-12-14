@@ -218,22 +218,6 @@ export const Header: React.FC = () => {
                     {/* CTA Buttons */}
 
                     <div className="hidden lg:flex lg:items-center lg:space-x-4">
-                        <Link href="/auth/login">
-                            <Button
-                                variant="ghost"
-                                onClick={() => console.log('/auth/login')}
-                            >
-                                Вход в ЛК
-                            </Button>
-                        </Link>
-                        <Link href="/auth/login">
-                            <Button
-                                onClick={() => console.log('/auth/login')}
-                                className="bg-primary text-primary-foreground hover:bg-primary/90"
-                            >
-                                Зарегистрироваться
-                            </Button>
-                        </Link>
                         <div className="w-[10px]">
                             <ThemeTogglePanel />
                         </div>
@@ -279,26 +263,6 @@ export const Header: React.FC = () => {
                                     </button>
                                 );
                             })}
-                            <div className="flex flex-col space-y-2 pt-4 border-t">
-                                <Link href="/auth/login">
-                                    <Button
-                                        variant="outline"
-                                        onClick={() => console.log('#contact')}
-                                        className="w-full"
-                                    >
-                                        Вход в ЛК
-                                    </Button>
-                                </Link>
-                                <Link href="/auth/login">
-                                    <Button
-                                        onClick={() => console.log('#contact')}
-                                        className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
-                                    >
-                                        Зарегистрироваться
-                                    </Button>
-
-                                </Link>
-                            </div>
                         </div>
                     </div>
                 )}

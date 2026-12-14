@@ -1,14 +1,13 @@
 'use client'
 import React from 'react';
 import { Button } from '@workspace/ui/components/button';
-import { ArrowRight, Link2Off, Play } from 'lucide-react';
+import { Link2Off, Play } from 'lucide-react';
 import Image from 'next/image';
 import { scrollToSectionWithSource } from '../utils/tracking';
 import Orb from '@workspace/ui/components/Orb';
 import Aurora from '@workspace/ui/components/Aurora';
 import LiquidEther from '@workspace/ui/components/LiquidEther';
 import { cn } from '@workspace/ui/lib/utils';
-import Link from 'next/link';
 
 
 export const Hero2: React.FC = () => {
@@ -59,16 +58,7 @@ export const Hero2: React.FC = () => {
 
                     {/* CTA Buttons */}
                     <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                        <Link href="/auth/login">
-                            <Button
-                                size="lg"
-                                // onClick={() => scrollToSectionWithSource('#contact', 'hero_video')}
-                                className="bg-primary text-primary-foreground hover:bg-primary/90 text-lg px-8 py-6 shadow-lg"
-                            >
-                                Установить модуль
-                                <ArrowRight className="ml-2 h-5 w-5" />
-                            </Button>
-                        </Link>
+
                         <Button
                             size="lg"
                             variant="outline"

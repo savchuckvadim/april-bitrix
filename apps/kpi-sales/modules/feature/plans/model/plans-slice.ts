@@ -5,6 +5,9 @@ import type {
     PlansConfig,
     PlanTargetsByCode,
 } from './index';
+import type { PlanPeriodPlans, ReadyPlansByUser } from './plans-by-day.types';
+import { READY_PLANS_CACHE_LIMIT } from '../lib/plans-by-day.consts';
+import { readyPlansByUser, readyPlansKey } from '../lib/ready-plans.util';
 
 export type PlansLoadStatus = 'idle' | 'loading' | 'ready' | 'error';
 export type PlansSaveStatus = 'idle' | 'saving' | 'saved' | 'error';
@@ -20,6 +23,15 @@ export interface PlansState {
     /** Статус сохранения из диалога настроек. */
     saveStatus: PlansSaveStatus;
     saveError: string | null;
+    /**
+     * Планы по дням включены на портале (report_plans_by_day): план считает
+     * бэк, фронт берёт готовые числа (readyPlans), цели из полей не читает.
+     */
+    byDay: boolean;
+    /** Готовые планы периодов: ключ «from|to» → сотрудник → код → план. */
+    readyPlans: Record<string, ReadyPlansByUser>;
+    /** Порядок ключей readyPlans — старые вытесняются сверх предела. */
+    readyPlansOrder: string[];
 }
 
 const initialState: PlansState = {
@@ -29,6 +41,9 @@ const initialState: PlansState = {
     targetsByUser: {},
     saveStatus: 'idle',
     saveError: null,
+    byDay: false,
+    readyPlans: {},
+    readyPlansOrder: [],
 };
 
 /**
@@ -49,9 +64,11 @@ const plansSlice = createSlice({
                 catalog: PlanIndicatorMeta[];
                 config: PlansConfig;
                 targetsByUser: Record<number, PlanTargetsByCode>;
+                byDay: boolean;
             }>,
         ) => {
             state.status = 'ready';
+            state.byDay = action.payload.byDay;
             state.catalog = action.payload.catalog;
             state.indicators = action.payload.config.indicators;
             state.targetsByUser = action.payload.targetsByUser;
@@ -81,6 +98,33 @@ const plansSlice = createSlice({
         resetSaveStatus: (state: PlansState) => {
             state.saveStatus = 'idle';
             state.saveError = null;
+        },
+        /**
+         * Готовые планы периода (ответ отчёта, ручка period): сотрудники
+         * периода добавляются к уже лежащим (известные — заменяются).
+         */
+        readyPlansReceived: (
+            state: PlansState,
+            action: PayloadAction<PlanPeriodPlans>,
+        ) => {
+            const key = readyPlansKey(action.payload.from, action.payload.to);
+            state.readyPlans[key] = {
+                ...(state.readyPlans[key] ?? {}),
+                ...readyPlansByUser(action.payload),
+            };
+            state.readyPlansOrder = [
+                ...state.readyPlansOrder.filter(item => item !== key),
+                key,
+            ];
+            while (state.readyPlansOrder.length > READY_PLANS_CACHE_LIMIT) {
+                const oldest = state.readyPlansOrder.shift();
+                if (oldest !== undefined) delete state.readyPlans[oldest];
+            }
+        },
+        /** Нормы или дни поправили — готовые планы устарели. */
+        readyPlansCleared: (state: PlansState) => {
+            state.readyPlans = {};
+            state.readyPlansOrder = [];
         },
     },
 });

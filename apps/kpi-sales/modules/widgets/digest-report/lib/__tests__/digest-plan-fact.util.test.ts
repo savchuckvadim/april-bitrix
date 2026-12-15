@@ -160,3 +160,27 @@ describe('expectedShareOfDay', () => {
         expect(expectedShareOfDay('2026-10-14', new Date(2026, 9, 14, 21, 0))).toBe(1);
     });
 });
+
+describe('buildDigestPlanRows — планы по дням', () => {
+    it('план дня — готовое число бэка, цели из полей не используются', () => {
+        const rows = buildDigestPlanRows(
+            [employee(42)],
+            [indicator('calls_done', 'call_done')],
+            { 42: { calls_done: 2480 } },
+            '2026-10-14',
+            { 42: { calls_done: 4.761905 } },
+        );
+        expect(rows[0]?.cells[0]?.plan).toBe(4.76);
+    });
+
+    it('план дня ещё не пришёл — плана нет (без пересчёта по календарным дням)', () => {
+        const rows = buildDigestPlanRows(
+            [employee(42)],
+            [indicator('calls_done', 'call_done')],
+            { 42: { calls_done: 2480 } },
+            '2026-10-14',
+            {},
+        );
+        expect(rows[0]?.cells[0]?.plan).toBeNull();
+    });
+});

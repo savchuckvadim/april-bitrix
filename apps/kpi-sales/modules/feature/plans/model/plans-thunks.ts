@@ -28,16 +28,21 @@ export const loadPlansData = (): AppThunk => async (dispatch, getState) => {
 
     dispatch(plansActions.loading());
     try {
-        const { catalog, config } = await helper.getConfig(state.app.domain);
+        const { catalog, config, byDay } = await helper.getConfig(
+            state.app.domain,
+        );
         const hasEnabled = config.indicators.some(item => item.enabled);
-        // Цели тянем только если планы вообще настроены на портале.
-        const targetsByUser = hasEnabled
+        // Цели тянем, только если планы настроены и ведутся в полях
+        // пользователя: при планах по дням план считает бэк.
+        const targetsByUser = hasEnabled && !byDay
             ? await helper.getTargets(
                   state.app.domain,
                   structureUserIds(getState().department.items),
               )
             : {};
-        dispatch(plansActions.ready({ catalog, config, targetsByUser }));
+        dispatch(
+            plansActions.ready({ catalog, config, targetsByUser, byDay }),
+        );
     } catch {
         dispatch(plansActions.error());
     }
@@ -65,6 +70,17 @@ export const savePlans =
                 state.app.domain,
                 config,
             );
+            // Планы по дням: цели в поля пишет бэк (зеркало), здесь — только
+            // показатели и названия.
+            if (state.plans.byDay) {
+                dispatch(
+                    plansActions.saved({
+                        config: savedConfig,
+                        targetsByUser: state.plans.targetsByUser,
+                    }),
+                );
+                return true;
+            }
             await helper.saveTargets(state.app.domain, targets);
             const targetsByUser = await helper.getTargets(
                 state.app.domain,

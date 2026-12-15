@@ -13,6 +13,8 @@ import {
     planExpectedShare,
 } from '../lib/plan-achievement.util';
 import type { PlanFactSources } from '../lib/plan-fact.util';
+import { selectPlansByDayFor } from '../model/plans.selectors';
+import { useEnsureReadyPlans } from './use-ensure-ready-plans';
 
 export interface UsePlanAchievementResult {
     rows: PlanAchievementRow[];
@@ -53,6 +55,11 @@ export const usePlanAchievement = (
             : undefined,
     );
     const targetsByUser = useAppSelector(state => state.plans.targetsByUser);
+    // Планы по дням: готовые числа периода (нет — по-старому из целей)
+    const plansByDay = useAppSelector(state =>
+        selectPlansByDayFor(state, from, to),
+    );
+    useEnsureReadyPlans(userIds, from, to);
     const departmentItems = useAppSelector(state => state.department.items);
 
     return useMemo(() => {
@@ -84,6 +91,7 @@ export const usePlanAchievement = (
                 userId,
                 from,
                 to,
+                plansByDay,
             ),
         }));
 
@@ -97,6 +105,7 @@ export const usePlanAchievement = (
         closedEmployees,
         userFinanceEmployees,
         targetsByUser,
+        plansByDay,
         departmentItems,
         from,
         to,

@@ -8,8 +8,9 @@ import {
     type PresSummary,
 } from '@/modules/entities/digest';
 import {
-    planForRange,
+    resolvePlanValue,
     type EnabledPlanIndicator,
+    type ReadyPlansByUser,
 } from '@/modules/feature/plans';
 
 /** Ключ факта показателя «Презентации» в каталоге планов. */
@@ -42,16 +43,16 @@ export const buildPresEmployeeRows = (
     indicator: EnabledPlanIndicator | null,
     targetsByUser: Record<number, Record<string, number | null> | undefined>,
     date: string,
+    plansByDay?: ReadyPlansByUser,
 ): PresEmployeeRow[] =>
     userIds
         .map(userId => {
             const own = items.filter(item => item.assignedId === userId);
             const summary = summarizePresentations(own);
             const target = indicator ? (targetsByUser[userId]?.[indicator.code] ?? null) : null;
-            const managerPlan =
-                indicator && target !== null && target > 0
-                    ? planForRange(target, indicator.periodType, date, date)
-                    : null;
+            const managerPlan = indicator
+                ? resolvePlanValue(plansByDay, userId, indicator, target, date, date)
+                : null;
             return {
                 userId,
                 name: nameOf(userId),

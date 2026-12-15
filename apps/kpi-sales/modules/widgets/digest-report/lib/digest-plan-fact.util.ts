@@ -1,7 +1,9 @@
 /**
  * Связка «запланировано в CRM → план руководителя → факт» за день (фича
  * «Планы»): факт дня из данных дайджеста, план на день — цель периода,
- * пропорционально одному календарному дню (planForRange), план CRM —
+ * пропорционально одному календарному дню (planForRange), а при планах по
+ * дням — готовый план дня с бэка (норма на рабочий день × отметка дня,
+ * правка на дату); план CRM —
  * события с дедлайном в этот день по группе показателя. Финансовые
  * показатели в дне не считаются (null → «—»).
  */
@@ -10,8 +12,9 @@ import {
     type DigestEmployee,
 } from '@/modules/entities/digest';
 import {
-    planForRange,
+    resolvePlanValue,
     type EnabledPlanIndicator,
+    type ReadyPlansByUser,
     type PlanAchievementCell,
     type PlanAchievementRow,
 } from '@/modules/feature/plans';
@@ -92,6 +95,7 @@ export const buildDigestPlanRows = (
     indicators: readonly EnabledPlanIndicator[],
     targetsByUser: Record<number, Record<string, number | null> | undefined>,
     date: string,
+    plansByDay?: ReadyPlansByUser,
 ): DigestPlanRow[] =>
     employees.map(employee => ({
         userId: employee.userId,
@@ -100,9 +104,16 @@ export const buildDigestPlanRows = (
             const fact = digestPlanFact(employee, indicator);
             const rawTarget = targetsByUser[employee.userId]?.[indicator.code] ?? null;
             const plan =
-                fact === null || rawTarget === null || rawTarget <= 0
+                fact === null
                     ? null
-                    : planForRange(rawTarget, indicator.periodType, date, date);
+                    : resolvePlanValue(
+                          plansByDay,
+                          employee.userId,
+                          indicator,
+                          rawTarget,
+                          date,
+                          date,
+                      );
             const crmPlanned = fact === null ? null : digestPlanCrmPlanned(employee, indicator);
             return {
                 code: indicator.code,

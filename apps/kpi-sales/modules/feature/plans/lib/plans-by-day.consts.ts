@@ -1,0 +1,73 @@
+/**
+ * Коды планов по дням (как у бэка: plans/by-day/constants/plan-days.const):
+ * сроки норм, состояния версий, доли дня, причины отметки дня; адреса ручек.
+ */
+
+/** Срок нормы: на какой период задано значение. */
+export const PLAN_NORM_UNITS = [
+    'day',
+    'week',
+    'month',
+    'quarter',
+    'year',
+] as const;
+export type PlanNormUnit = (typeof PLAN_NORM_UNITS)[number];
+
+/** Состояние версии нормы на сегодня портала. */
+export const PLAN_NORM_STATUS = {
+    active: 'active',
+    superseded: 'superseded',
+    future: 'future',
+} as const;
+export type PlanNormStatus =
+    (typeof PLAN_NORM_STATUS)[keyof typeof PLAN_NORM_STATUS];
+
+/** Доля рабочего дня: не было, полдня, был. */
+export const PLAN_DAY_SHARES = [1, 0.5, 0] as const;
+export type PlanDayShare = (typeof PLAN_DAY_SHARES)[number];
+
+/** Причина отметки дня (коды бэка). */
+export const PLAN_DAY_REASONS = [
+    'sick',
+    'vacation',
+    'training',
+    'business_trip',
+    'day_off',
+    'other',
+] as const;
+export type PlanDayReason = (typeof PLAN_DAY_REASONS)[number];
+
+/** Ручки планов по дням (сессия портала, общий конверт снимает customAxios). */
+export const PLANS_BY_DAY_URL = {
+    normsList: '/api/kpi-report/plans/norms/list',
+    normsAdd: '/api/kpi-report/plans/norms/add',
+    normsDelete: '/api/kpi-report/plans/norms/delete',
+    calendar: '/api/kpi-report/plans/days/calendar',
+    daySave: '/api/kpi-report/plans/days/save',
+    overrideSave: '/api/kpi-report/plans/overrides/save',
+    overrideDelete: '/api/kpi-report/plans/overrides/delete',
+    period: '/api/kpi-report/plans/period',
+} as const;
+
+/** «Действует всегда»: дата версий, перенесённых из полей пользователя. */
+export const PLAN_NORMS_BEGINNING = '2000-01-01';
+
+/** Сколько периодов готовых планов держим в сторе. */
+export const READY_PLANS_CACHE_LIMIT = 12;
+
+/** Сотрудников в одном запросе плана (предел бэка). */
+export const PLANS_PERIOD_MAX_USERS = 500;
+
+/**
+ * Пауза перед дозапросом готовых планов: ответ отчёта обычно приносит их
+ * сам, а за это время смена периода или пересчёт отменит лишний запрос.
+ */
+export const READY_PLANS_ENSURE_DELAY_MS = 800;
+
+/** На что смотреть в календаре: отметки дней или план дня по показателю. */
+export const PLAN_CALENDAR_MODE = {
+    marks: 'marks',
+    plan: 'plan',
+} as const;
+export type PlanCalendarMode =
+    (typeof PLAN_CALENDAR_MODE)[keyof typeof PLAN_CALENDAR_MODE];

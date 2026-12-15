@@ -1,0 +1,90 @@
+import type { PlanNorm } from '../model/plans-by-day.types';
+import { PLAN_NORM_STATUS, PLAN_NORMS_BEGINNING } from './plans-by-day.consts';
+
+/**
+ * Нормы планов для экрана: версии одной нормы (показатель × сотрудник или
+ * «для всех») — группой; в строке — действующая версия и ближайшая будущая,
+ * по клику — вся история.
+ */
+
+export interface PlanNormGroupView {
+    key: string;
+    code: string;
+    /** null — норма «для всех». */
+    userId: number | null;
+    /** Действующая версия; нет — норма ещё не началась. */
+    active: PlanNorm | null;
+    /** Ближайшая будущая версия. */
+    next: PlanNorm | null;
+    /** Все версии, новые сверху. */
+    versions: PlanNorm[];
+}
+
+const groupKey = (norm: Pick<PlanNorm, 'code' | 'userId'>): string =>
+    `${norm.code}:${norm.userId ?? 'all'}`;
+
+const byValidFromDesc = (a: PlanNorm, b: PlanNorm): number =>
+    b.validFrom.localeCompare(a.validFrom);
+
+/**
+ * Группы норм в порядке показателей каталога; внутри показателя сначала
+ * «для всех», затем личные по id сотрудника.
+ */
+export const groupPlanNorms = (
+    norms: readonly PlanNorm[],
+    codeOrder: readonly string[],
+): PlanNormGroupView[] => {
+    const groups = new Map<string, PlanNorm[]>();
+    norms.forEach(norm => {
+        const key = groupKey(norm);
+        groups.set(key, [...(groups.get(key) ?? []), norm]);
+    });
+    const orderOf = (code: string): number => {
+        const index = codeOrder.indexOf(code);
+        return index < 0 ? codeOrder.length : index;
+    };
+    return [...groups.entries()]
+        .map(([key, list]) => {
+            const versions = [...list].sort(byValidFromDesc);
+            const first = versions[0] as PlanNorm;
+            const future = versions.filter(
+                norm => norm.status === PLAN_NORM_STATUS.future,
+            );
+            return {
+                key,
+                code: first.code,
+                userId: first.userId,
+                active:
+                    versions.find(
+                        norm => norm.status === PLAN_NORM_STATUS.active,
+                    ) ?? null,
+                next: future[future.length - 1] ?? null,
+                versions,
+            };
+        })
+        .sort(
+            (a, b) =>
+                orderOf(a.code) - orderOf(b.code) ||
+                (a.userId ?? 0) - (b.userId ?? 0),
+        );
+};
+
+/** Версия перенесена из полей пользователя: действует «всегда». */
+export const isBeginningNorm = (norm: Pick<PlanNorm, 'validFrom'>): boolean =>
+    norm.validFrom === PLAN_NORMS_BEGINNING;
+
+/** Удалить можно только версию, которая ещё не началась. */
+export const canDeleteNorm = (norm: Pick<PlanNorm, 'status'>): boolean =>
+    norm.status === PLAN_NORM_STATUS.future;
+
+/** День YYYY-MM-DD → «01.12.2026». */
+export const formatPlanDay = (day: string): string => {
+    const [year, month, date] = day.split('-');
+    return year && month && date ? `${date}.${month}.${year}` : day;
+};
+
+/** Число нормы или плана для показа: до сотых, без лишних нулей. */
+export const formatPlanNumber = (value: number): string =>
+    (Math.round(value * 100) / 100).toLocaleString('ru-RU', {
+        maximumFractionDigits: 2,
+    });

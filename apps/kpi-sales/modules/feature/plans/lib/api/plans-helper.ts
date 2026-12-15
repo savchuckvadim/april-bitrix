@@ -17,15 +17,22 @@ export class PlansHelper {
         this.api = getSalesPlans();
     }
 
-    /** Каталог показателей + конфиг портала. */
+    /**
+     * Каталог показателей + конфиг портала и признак «планы по дням»
+     * (поле новое — клиент о нём ещё не знает, читаем без типа клиента).
+     */
     async getConfig(domain: string): Promise<{
         catalog: PlanIndicatorMeta[];
         config: PlansConfig;
+        byDay: boolean;
     }> {
         const response = await this.api.plansGetConfig({ domain });
+        const byDay =
+            (response as { plansByDay?: unknown }).plansByDay === true;
         return {
             catalog: response.catalog as PlanIndicatorMeta[],
             config: response.config as PlansConfig,
+            byDay,
         };
     }
 

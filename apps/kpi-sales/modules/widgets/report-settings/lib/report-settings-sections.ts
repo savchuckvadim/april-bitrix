@@ -11,28 +11,74 @@ export const REPORT_SETTINGS_SECTIONS = [
     'calls',
     'indicators',
     'callView',
+    'plans',
     'myTable',
 ] as const;
 export type ReportSettingsSection = (typeof REPORT_SETTINGS_SECTIONS)[number];
+
+/** Разделы настроек портала: правятся формой и сохраняются «Сохранить». */
+export const REPORT_SETTINGS_PORTAL_SECTIONS = [
+    'report',
+    'calls',
+    'indicators',
+    'callView',
+] as const satisfies readonly ReportSettingsSection[];
 
 /** Раздел, открытый при входе на страницу. */
 export const REPORT_SETTINGS_DEFAULT_SECTION: ReportSettingsSection =
     REPORT_SETTINGS_SECTIONS[0];
 
 /**
+ * Раздел «Планы»: плановые показатели сотрудников — тем же, кто меняет
+ * настройки отчёта (руководитель группы и выше); сохраняется своей кнопкой.
+ */
+export const REPORT_SETTINGS_PLANS_SECTION: ReportSettingsSection = 'plans';
+
+/**
  * Личный раздел: виден всем сотрудникам (и тем, кто не меняет настройки
  * портала), сохраняется сразу, без «Сохранить».
  */
-export const REPORT_SETTINGS_PERSONAL_SECTION: ReportSettingsSection = 'myTable';
+export const REPORT_SETTINGS_PERSONAL_SECTION: ReportSettingsSection =
+    'myTable';
 
 export const isReportSettingsSection = (
     value: string,
 ): value is ReportSettingsSection =>
     (REPORT_SETTINGS_SECTIONS as readonly string[]).includes(value);
 
+/** Раздел настроек портала (под ним — строка «Сохранить»). */
+export const isPortalSettingsSection = (
+    section: ReportSettingsSection,
+): boolean =>
+    (REPORT_SETTINGS_PORTAL_SECTIONS as readonly string[]).includes(section);
+
+/**
+ * Доступные разделы: настройки портала и «Планы» — тем, кто меняет
+ * настройки отчёта (руководитель группы и выше; планы меняет он же);
+ * «Моя таблица» — всем.
+ */
+export const availableReportSettingsSections = (
+    canEditPortal: boolean,
+): ReportSettingsSection[] =>
+    REPORT_SETTINGS_SECTIONS.filter(
+        section =>
+            section === REPORT_SETTINGS_PERSONAL_SECTION || canEditPortal,
+    );
+
+/** Раздел при входе: из адреса (`section=plans`), если доступен, иначе первый доступный. */
+export const initialReportSettingsSection = (
+    requested: string | null,
+    available: readonly ReportSettingsSection[],
+): ReportSettingsSection => {
+    const fromAddress = available.find(section => section === requested);
+    return fromAddress ?? available[0] ?? REPORT_SETTINGS_PERSONAL_SECTION;
+};
+
 /** Пункты списка разделов: название и короткое пояснение под ним. */
-export const reportSettingsNavItems = (): SectionNavItem[] =>
-    REPORT_SETTINGS_SECTIONS.map(section => ({
+export const reportSettingsNavItems = (
+    sections: readonly ReportSettingsSection[] = REPORT_SETTINGS_SECTIONS,
+): SectionNavItem[] =>
+    sections.map(section => ({
         code: section,
         label: REPORT_SETTINGS_TEXT.sections[section].title,
         description: REPORT_SETTINGS_TEXT.sections[section].nav,

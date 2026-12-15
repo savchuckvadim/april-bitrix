@@ -1,6 +1,14 @@
 'use client';
 
+import { useMemo } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { selectIsViewAs, useAppSelector } from '@/modules/app';
+// Прямой путь, не index фичи: нужен только параметр адреса.
+import { REPORT_SETTINGS_SECTION_PARAM } from '@/modules/feature/portal-view/lib/report-settings-nav';
+import {
+    availableReportSettingsSections,
+    initialReportSettingsSection,
+} from '../lib/report-settings-sections';
 import { useReportSettingsForm } from '../hooks/use-report-settings-form';
 import { ReportSettingsForm } from './ReportSettingsForm';
 import { ReportSettingsFrame } from './ReportSettingsFrame';
@@ -13,8 +21,9 @@ import { ReportSettingsSkeleton } from './ReportSettingsSkeleton';
  * обвязки отчёта: настройки вида отчёта и списка разборов для ВСЕХ сотрудников
  * портала, по разделам (ReportSettingsForm). Сверху облегчённая шапка со
  * стрелкой «назад» и ряд вкладок (ReportSettingsFrame). Менять может
- * руководитель группы и выше; остальным — только личный раздел «Моя
- * таблица» (вид таблиц отчёта для себя). Пока настройки грузятся — скелет;
+ * руководитель группы и выше, он же — «Планы» (кнопка «Планы» в шапке
+ * отчёта ведёт сюда с разделом в адресе); остальным —
+ * только личный раздел «Моя таблица» (вид таблиц отчёта для себя). Пока настройки грузятся — скелет;
  * не загрузились — сообщение с повтором.
  */
 export const ReportSettingsPage = () => {
@@ -22,6 +31,11 @@ export const ReportSettingsPage = () => {
     const { portal, canEdit } = settings;
     const { options } = portal;
     const isViewAs = useAppSelector(selectIsViewAs);
+    const requested = useSearchParams().get(REPORT_SETTINGS_SECTION_PARAM);
+    const sections = useMemo(
+        () => availableReportSettingsSections(canEdit),
+        [canEdit],
+    );
 
     const body = (() => {
         if (!portal.loaded) return <ReportSettingsSkeleton />;
@@ -30,7 +44,7 @@ export const ReportSettingsPage = () => {
         }
         // «Смотреть как…»: личные настройки чужие — прежнее уведомление
         if (isViewAs) return <ReportSettingsNotice kind="forbidden" />;
-        // Без права менять настройки портала — только личный раздел
+        // Без права менять настройки отчёта (и планы) — только личный раздел
         if (!canEdit) {
             return (
                 <div className="max-w-[1600px]">
@@ -38,7 +52,14 @@ export const ReportSettingsPage = () => {
                 </div>
             );
         }
-        return <ReportSettingsForm settings={settings} options={options} />;
+        return (
+            <ReportSettingsForm
+                settings={settings}
+                options={options}
+                sections={sections}
+                initialSection={initialReportSettingsSection(requested, sections)}
+            />
+        );
     })();
 
     return <ReportSettingsFrame>{body}</ReportSettingsFrame>;

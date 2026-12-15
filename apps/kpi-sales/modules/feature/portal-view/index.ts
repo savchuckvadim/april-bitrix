@@ -30,6 +30,7 @@ export { PORTAL_VIEW_TEXT } from './consts/portal-view.texts';
 export {
     REPORT_SETTINGS_FROM,
     REPORT_SETTINGS_FROM_PARAM,
+    REPORT_SETTINGS_SECTION_PARAM,
     parseReportSettingsFrom,
     reportSettingsHref,
 } from './lib/report-settings-nav';

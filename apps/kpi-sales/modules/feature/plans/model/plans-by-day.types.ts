@@ -1,0 +1,153 @@
+/**
+ * Планы по дням (настройка портала `report_plans_by_day`): типы ручек
+ * `kpi-report/plans/norms/*`, `days/*`, `overrides/*`, `period` и поля
+ * `plans` ответа KPI-отчёта. Клиент ещё не сгенерирован — типы повторяют
+ * DTO бэка (apps/kpi-report-sales/src/plans/by-day/dto) вручную. Код
+ * показателя — строка: каталог планов на бэке шире сгенерированного.
+ */
+
+import type {
+    PlanDayReason,
+    PlanDayShare,
+    PlanNormStatus,
+    PlanNormUnit,
+} from '../lib/plans-by-day.consts';
+
+export type {
+    PlanDayReason,
+    PlanDayShare,
+    PlanNormStatus,
+    PlanNormUnit,
+} from '../lib/plans-by-day.consts';
+
+/** Версия нормы. */
+export interface PlanNorm {
+    id: string;
+    /** null — норма «для всех». */
+    userId: number | null;
+    code: string;
+    periodUnit: PlanNormUnit;
+    value: number;
+    /** YYYY-MM-DD; 2000-01-01 — «действует всегда» (перенос из полей). */
+    validFrom: string;
+    status: PlanNormStatus;
+    createdBy: number | null;
+    createdAt: string | null;
+}
+
+/** Показатель каталога для экрана норм. */
+export interface PlanNormIndicator {
+    code: string;
+    defaultName: string;
+    unit: string;
+    /** План не уменьшают отсутствия (продажи, суммы, аванс). */
+    absenceIndependent: boolean;
+}
+
+export interface PlanNormsList {
+    enabled: boolean;
+    /** Сегодня портала (YYYY-MM-DD). */
+    today: string;
+    norms: PlanNorm[];
+    catalog: PlanNormIndicator[];
+}
+
+export interface PlanNormAddRequest {
+    /** Не задан — норма «для всех». */
+    userId: number | null;
+    code: string;
+    periodUnit: PlanNormUnit;
+    value: number;
+    validFrom: string;
+}
+
+/** Отметка дня сотрудника. */
+export interface PlanDayMark {
+    userId: number;
+    day: string;
+    share: number;
+    reason: string | null;
+    comment: string | null;
+    updatedBy: number | null;
+    updatedAt: string | null;
+}
+
+/** Правка числа плана показателя на дату. */
+export interface PlanOverride {
+    userId: number;
+    day: string;
+    code: string;
+    value: number;
+    comment: string | null;
+    updatedBy: number | null;
+    updatedAt: string | null;
+}
+
+export interface PlanCalendarDay {
+    day: string;
+    /** Рабочий ли день по графику портала (выходные и праздники — нет). */
+    working: boolean;
+}
+
+/** План показателя сотрудника за месяц и по дням (null — не задан). */
+export interface PlanCalendarCode {
+    code: string;
+    plan: number | null;
+    days: (number | null)[];
+}
+
+export interface PlanCalendarUser {
+    userId: number;
+    marks: PlanDayMark[];
+    overrides: PlanOverride[];
+    plans: PlanCalendarCode[];
+}
+
+export interface PlanDayReasonOption {
+    code: string;
+    name: string;
+}
+
+export interface PlanCalendar {
+    enabled: boolean;
+    month: string;
+    days: PlanCalendarDay[];
+    users: PlanCalendarUser[];
+    reasons: PlanDayReasonOption[];
+}
+
+export interface PlanDaySaveRequest {
+    userId: number;
+    day: string;
+    share: PlanDayShare;
+    reason: PlanDayReason | null;
+    comment: string | null;
+}
+
+export interface PlanOverrideSaveRequest {
+    userId: number;
+    day: string;
+    code: string;
+    value: number;
+    comment: string | null;
+}
+
+/** План периода: сотрудник × показатель (поле `plans` отчёта и ручка period). */
+export interface PlanPeriodPlans {
+    from: string;
+    to: string;
+    users: {
+        userId: number;
+        values: { code: string; plan: number | null }[];
+    }[];
+}
+
+export interface PlanPeriodResponse {
+    enabled: boolean;
+    plans?: PlanPeriodPlans;
+}
+
+/** Готовые планы периода в сторе: userId → код → план (null — не задан). */
+export type ReadyPlansByUser = Readonly<
+    Record<number, Readonly<Record<string, number | null>>>
+>;

@@ -11,6 +11,9 @@ import type { PlanPeriodType, PlanUnit } from '../model';
  */
 export const PLANS_BLOCK_ID = 'plans';
 
+/** Раздел «Настроек отчёта», куда ведёт кнопка «Планы» в шапке отчёта. */
+export const PLANS_SETTINGS_SECTION = 'plans';
+
 /** Подписи период-типов задания плана. */
 export const PLAN_PERIOD_LABELS: Record<PlanPeriodType, string> = {
     month: 'на месяц',

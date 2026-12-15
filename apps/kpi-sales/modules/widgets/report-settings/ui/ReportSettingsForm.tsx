@@ -1,14 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { SectionNav } from '@workspace/april-ui';
 import type { PortalViewOptions } from '@/modules/feature/portal-view';
 import { REPORT_SETTINGS_TEXT } from '../consts/report-settings.texts';
 import type { useReportSettingsForm } from '../hooks/use-report-settings-form';
 import { lastChangeText } from '../lib/report-settings-format';
 import {
-    REPORT_SETTINGS_DEFAULT_SECTION,
     REPORT_SETTINGS_PERSONAL_SECTION,
+    REPORT_SETTINGS_PLANS_SECTION,
+    isPortalSettingsSection,
     isReportSettingsSection,
     reportSettingsNavItems,
     type ReportSettingsSection,
@@ -18,13 +19,16 @@ import { ReportSettingsCallViewSection } from './ReportSettingsCallViewSection';
 import { ReportSettingsFooter } from './ReportSettingsFooter';
 import { ReportSettingsIndicatorsSection } from './ReportSettingsIndicatorsSection';
 import { ReportSettingsMyTableSection } from './ReportSettingsMyTableSection';
+import { ReportSettingsPlansSection } from './ReportSettingsPlansSection';
 import { ReportSettingsReportSection } from './ReportSettingsReportSection';
-
-const NAV_ITEMS = reportSettingsNavItems();
 
 interface ReportSettingsFormProps {
     settings: ReturnType<typeof useReportSettingsForm>;
     options: PortalViewOptions;
+    /** Доступные разделы (availableReportSettingsSections). */
+    sections: readonly ReportSettingsSection[];
+    /** Раздел при входе (из адреса или первый доступный). */
+    initialSection: ReportSettingsSection;
 }
 
 /**
@@ -37,16 +41,20 @@ interface ReportSettingsFormProps {
  * теряет, «Сохранить» сохраняет всё сразу. Список разделов прилипает под
  * шапкой страницы, пока прокручивается длинный раздел.
  */
-export const ReportSettingsForm = ({ settings, options }: ReportSettingsFormProps) => {
-    const [section, setSection] = useState<ReportSettingsSection>(
-        REPORT_SETTINGS_DEFAULT_SECTION,
-    );
+export const ReportSettingsForm = ({
+    settings,
+    options,
+    sections,
+    initialSection,
+}: ReportSettingsFormProps) => {
+    const [section, setSection] = useState<ReportSettingsSection>(initialSection);
+    const navItems = useMemo(() => reportSettingsNavItems(sections), [sections]);
     const { portal, form } = settings;
 
     return (
         <div className="flex max-w-[1600px] flex-col gap-4 md:flex-row md:gap-6">
             <SectionNav
-                items={NAV_ITEMS}
+                items={navItems}
                 current={section}
                 onSelect={code => {
                     if (isReportSettingsSection(code)) setSection(code);
@@ -93,13 +101,17 @@ export const ReportSettingsForm = ({ settings, options }: ReportSettingsFormProp
                         onChange={settings.setCallView}
                     />
                 )}
+                {section === REPORT_SETTINGS_PLANS_SECTION && <ReportSettingsPlansSection />}
                 {section === REPORT_SETTINGS_PERSONAL_SECTION && (
-                    <ReportSettingsMyTableSection indicators={options.indicators} />
+                    <ReportSettingsMyTableSection
+                        indicators={options.indicators}
+                        editorsOnlyNote={!settings.canEdit}
+                    />
                 )}
                 {/* Личный раздел сохраняется сразу; строка «Сохранить» — для
                     настроек портала (видна и тут, если в других разделах
                     остались несохранённые правки). */}
-                {(section !== REPORT_SETTINGS_PERSONAL_SECTION || settings.dirty) && (
+                {(isPortalSettingsSection(section) || settings.dirty) && (
                     <ReportSettingsFooter
                         dirty={settings.dirty}
                         saving={portal.saving}

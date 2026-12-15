@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { plansActions } from '../model/plans-slice';
 import { savePlans } from '../model/plans-thunks';
@@ -17,8 +17,6 @@ const draftKey = (userId: number, code: string): string =>
     `${userId}:${code}`;
 
 export interface UsePlansSettingsResult {
-    isOpen: boolean;
-    setOpen: (open: boolean) => void;
     draftIndicators: PlanIndicatorConfig[];
     /**
      * Видимые в диалоге показатели: по умолчанию только настроенные
@@ -41,14 +39,15 @@ export interface UsePlansSettingsResult {
     save: () => void;
     saveStatus: string;
     saveError: string | null;
-    /** Вернуться из статус-панели (ошибка) к форме. */
+    /** Вернуться из статус-панели (ошибка, «Готово») к форме. */
     resetStatus: () => void;
 }
 
 /**
- * Черновик диалога настроек планов: конфиг показателей + цели
- * сотрудников; при открытии заполняется из стора, «Сохранить» шлёт
- * конфиг целиком и ТОЛЬКО изменённые цели (diff).
+ * Черновик раздела «Планы» в «Настройках отчёта»: конфиг показателей + цели
+ * сотрудников; заполняется из стора, когда данные планов загружены или
+ * сохранены, «Сохранить» шлёт конфиг целиком и ТОЛЬКО изменённые цели
+ * (diff).
  */
 export const usePlansSettings = (): UsePlansSettingsResult => {
     const dispatch = useAppDispatch();
@@ -59,15 +58,15 @@ export const usePlansSettings = (): UsePlansSettingsResult => {
     const departmentItems = useAppSelector(state => state.department.items);
     const saveStatus = useAppSelector(state => state.plans.saveStatus);
     const saveError = useAppSelector(state => state.plans.saveError);
+    const status = useAppSelector(state => state.plans.status);
 
-    const [isOpen, setOpenState] = useState(false);
     const [draftIndicators, setDraftIndicators] = useState<
         PlanIndicatorConfig[]
     >([]);
     const [targetDraft, setTargetDraft] = useState<TargetDraft>({});
     const [showAllIndicators, setShowAllIndicators] = useState(false);
-    // Снимок включённых на момент открытия: выключенный в черновике
-    // показатель не исчезает из списка до закрытия диалога.
+    // Снимок включённых на момент заполнения: выключенный в черновике
+    // показатель не исчезает из списка до следующего заполнения.
     const [openEnabledCodes, setOpenEnabledCodes] = useState<
         ReadonlySet<string>
     >(new Set());
@@ -86,37 +85,32 @@ export const usePlansSettings = (): UsePlansSettingsResult => {
         [departmentItems],
     );
 
-    // Открытие — черновик из стора (конфиг + текущие цели).
-    const setOpen = useCallback(
-        (open: boolean) => {
-            setOpenState(open);
-            if (open) {
-                setDraftIndicators(
-                    catalogIndicators.map(indicator => ({ ...indicator })),
-                );
-                const draft: TargetDraft = {};
-                Object.entries(targetsByUser).forEach(([userId, byCode]) => {
-                    Object.entries(byCode).forEach(([code, value]) => {
-                        if (value !== null) {
-                            draft[draftKey(Number(userId), code)] =
-                                String(value);
-                        }
-                    });
-                });
-                setTargetDraft(draft);
-                setShowAllIndicators(false);
-                setOpenEnabledCodes(
-                    new Set(
-                        catalogIndicators
-                            .filter(indicator => indicator.enabled)
-                            .map(indicator => indicator.code),
-                    ),
-                );
-                dispatch(plansActions.resetSaveStatus());
-            }
-        },
-        [catalogIndicators, targetsByUser, dispatch],
-    );
+    // Черновик из стора (конфиг + текущие цели).
+    const fillFromStore = useCallback(() => {
+        setDraftIndicators(catalogIndicators.map(indicator => ({ ...indicator })));
+        const draft: TargetDraft = {};
+        Object.entries(targetsByUser).forEach(([userId, byCode]) => {
+            Object.entries(byCode).forEach(([code, value]) => {
+                if (value !== null) {
+                    draft[draftKey(Number(userId), code)] = String(value);
+                }
+            });
+        });
+        setTargetDraft(draft);
+        setShowAllIndicators(false);
+        setOpenEnabledCodes(
+            new Set(
+                catalogIndicators
+                    .filter(indicator => indicator.enabled)
+                    .map(indicator => indicator.code),
+            ),
+        );
+    }, [catalogIndicators, targetsByUser]);
+
+    // Данные загружены или сохранены — форма заново с них.
+    useEffect(() => {
+        if (status === 'ready') fillFromStore();
+    }, [status, fillFromStore]);
 
     const visibleIndicators = useMemo(() => {
         if (showAllIndicators || openEnabledCodes.size === 0) {
@@ -196,8 +190,8 @@ export const usePlansSettings = (): UsePlansSettingsResult => {
                 }
             });
         });
-        // Диалог не закрываем: статус-панель покажет прогресс/успех/ошибку
-        // (при первом сохранении Bitrix ставит поля — это долго).
+        // Статус-панель покажет прогресс/успех/ошибку (при первом
+        // сохранении Bitrix ставит поля — это долго).
         void dispatch(savePlans(config, changes));
     }, [dispatch, draftIndicators, employees, targetDraft, targetsByUser]);
 
@@ -206,8 +200,6 @@ export const usePlansSettings = (): UsePlansSettingsResult => {
     }, [dispatch]);
 
     return {
-        isOpen,
-        setOpen,
         draftIndicators,
         visibleIndicators,
         showAllIndicators,

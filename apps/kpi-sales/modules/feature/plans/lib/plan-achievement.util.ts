@@ -10,7 +10,9 @@ import type {
     PlanTargetsByCode,
 } from '../model';
 import type { PlansLoadStatus } from '../model/plans-slice';
-import { expectedShare, planForRange } from './plan-period.util';
+import type { ReadyPlansByUser } from '../model/plans-by-day.types';
+import { expectedShare } from './plan-period.util';
+import { resolvePlanValue } from './ready-plans.util';
 import { PlanFactSources, planFact } from './plan-fact.util';
 
 /** Включённый показатель с готовым отображаемым именем. */
@@ -68,7 +70,11 @@ export const loadedEnabledPlanCodes = (
         ? new Set(enabledIndicators(catalog, configs).map(item => item.code))
         : null;
 
-/** Достижение одного сотрудника по включённым показателям. */
+/**
+ * Достижение одного сотрудника по включённым показателям. План — готовое
+ * число бэка при планах по дням (plansByDay), иначе цель из полей
+ * пользователя, пересчитанная на период.
+ */
 export const buildUserAchievementCells = (
     indicators: EnabledPlanIndicator[],
     targets: PlanTargetsByCode | undefined,
@@ -76,18 +82,17 @@ export const buildUserAchievementCells = (
     userId: number,
     fromISO: string,
     toISO: string,
+    plansByDay?: ReadyPlansByUser,
 ): PlanAchievementCell[] =>
     indicators.map(indicator => {
-        const rawTarget = targets?.[indicator.code] ?? null;
-        const plan =
-            rawTarget === null || rawTarget <= 0
-                ? null
-                : planForRange(
-                      rawTarget,
-                      indicator.periodType,
-                      fromISO,
-                      toISO,
-                  );
+        const plan = resolvePlanValue(
+            plansByDay,
+            userId,
+            indicator,
+            targets?.[indicator.code] ?? null,
+            fromISO,
+            toISO,
+        );
         const fact = planFact(sources, indicator, userId);
         return {
             code: indicator.code,

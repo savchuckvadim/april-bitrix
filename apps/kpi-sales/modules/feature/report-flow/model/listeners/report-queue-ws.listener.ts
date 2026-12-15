@@ -16,6 +16,8 @@ import type { ReportCallingData } from '@/modules/entities/calling-statistics';
 import { reportActions } from '@/modules/entities/report/model/report-slice';
 import type { ReportData } from '@/modules/entities/report/model/types/report/report-type';
 import { applyReportData } from '../report-flow-thunks';
+// Прямой путь, не барель фичи: нужен один thunk (без UI и хуков планов).
+import { receiveReportPlans } from '@/modules/feature/plans/model/ready-plans.thunks';
 import { clearPoll, isCurrentKey, markLoadedKey } from '../report-queue.util';
 
 /** WS-события queue-флоу отчёта (зеркало KPI_REPORT_WS_EVENTS бэка). */
@@ -79,6 +81,8 @@ export const startReportQueueWsListener = (
                             pickCalculationInfo(payload),
                         ),
                     );
+                    // Планы по дням: готовые планы периода в том же событии
+                    dispatch(receiveReportPlans(payload));
                     markLoadedKey('report', payload.requestKey);
                 },
             );

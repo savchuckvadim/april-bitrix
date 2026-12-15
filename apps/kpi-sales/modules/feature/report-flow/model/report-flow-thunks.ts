@@ -26,6 +26,8 @@ import { ReportData } from '@/modules/entities/report/model/types/report/report-
 import { ReportHelper } from '@/modules/entities/report/lib/api/report-helper';
 import { ReportFilterHelper } from '@/modules/entities/report/lib/api/filter-helper';
 import { safeSocketId } from '@/modules/entities/airtime';
+// Прямой путь, не барель фичи: нужен один thunk (без UI и хуков планов).
+import { receiveReportPlans } from '@/modules/feature/plans/model/ready-plans.thunks';
 import {
     buildReportFlowRequestKey,
     isCurrentKey,
@@ -274,6 +276,8 @@ export const getReportData =
                     pickCalculationInfo(envelope),
                 ),
             );
+            // Планы по дням: готовые планы периода в том же ответе
+            dispatch(receiveReportPlans(envelope));
             // Отчёт получен — загружен для этого ключа (ошибка расчёта и
             // сбой запроса сюда не доходят и отметку не ставят).
             markLoadedKey('report', requestKey);

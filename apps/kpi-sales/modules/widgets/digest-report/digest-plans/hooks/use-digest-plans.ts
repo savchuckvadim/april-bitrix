@@ -2,7 +2,11 @@
 
 import { useMemo } from 'react';
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
-import { usePlansData } from '@/modules/feature/plans';
+import {
+    selectPlansByDayFor,
+    useEnsureReadyPlans,
+    usePlansData,
+} from '@/modules/feature/plans';
 import { useDigestData } from '../../lib/digest-data.context';
 import {
     buildDigestPlanRows,
@@ -19,12 +23,27 @@ export const useDigestPlans = () => {
         usePlansData();
     const targetsByUser = useAppSelector(state => state.plans.targetsByUser);
     const { rows: allRows, date } = useDigestData();
+    // Планы по дням: готовый план дня с бэка (дайджест его сам не несёт)
+    const plansByDay = useAppSelector(state =>
+        selectPlansByDayFor(state, date, date),
+    );
+    useEnsureReadyPlans(
+        allRows.map(row => row.userId),
+        date,
+        date,
+    );
 
     return useMemo(() => {
         const employees = allRows
             .filter(row => canViewAll || row.userId === currentUserId)
             .map(row => row.employee);
-        const rows = buildDigestPlanRows(employees, indicators, targetsByUser, date);
+        const rows = buildDigestPlanRows(
+            employees,
+            indicators,
+            targetsByUser,
+            date,
+            plansByDay,
+        );
         return {
             visible: canView && isConfigured && rows.length > 0,
             indicators,
@@ -32,5 +51,15 @@ export const useDigestPlans = () => {
             presentUserIds: rows.map(row => row.userId),
             expected: expectedShareOfDay(date),
         };
-    }, [allRows, canViewAll, currentUserId, indicators, targetsByUser, date, canView, isConfigured]);
+    }, [
+        allRows,
+        canViewAll,
+        currentUserId,
+        indicators,
+        targetsByUser,
+        plansByDay,
+        date,
+        canView,
+        isConfigured,
+    ]);
 };

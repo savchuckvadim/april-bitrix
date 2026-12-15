@@ -18,6 +18,7 @@ import {
     type PlanAchievementRow,
 } from '../../plans/lib/plan-achievement.util';
 import type { PlanFactSources } from '../../plans/lib/plan-fact.util';
+import { selectPlansByDayFor } from '../../plans/model/plans.selectors';
 import type { PlanColumnsTab } from '../../plans/lib/plan-columns.consts';
 import {
     tablePlanColumnSpecs,
@@ -77,6 +78,7 @@ export const selectExcelPlansContext = (
             userId,
             from,
             to,
+            selectPlansByDayFor(state, from, to),
         ),
     }));
     return { indicators, canView, canViewAll, rows };

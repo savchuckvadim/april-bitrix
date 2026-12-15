@@ -4,6 +4,9 @@ import {
     REPORT_SETTINGS_DEFAULT_SECTION,
     REPORT_SETTINGS_PERSONAL_SECTION,
     REPORT_SETTINGS_SECTIONS,
+    availableReportSettingsSections,
+    initialReportSettingsSection,
+    isPortalSettingsSection,
     isReportSettingsSection,
     reportSettingsNavItems,
 } from '../report-settings-sections';
@@ -25,6 +28,7 @@ describe('разделы настроек', () => {
             'calls',
             'indicators',
             'callView',
+            'plans',
             'myTable',
         ]);
     });
@@ -75,5 +79,26 @@ describe('isReportSettingsSection — код раздела из списка', 
 
     it.each(['', 'badges', 'REPORT', 'report '])('«%s» — не раздел', value => {
         expect(isReportSettingsSection(value)).toBe(false);
+    });
+});
+
+describe('доступные разделы и раздел при входе', () => {
+    it('руководитель группы и выше — все разделы, в т. ч. «Планы»; остальные — только «Моя таблица»', () => {
+        expect(availableReportSettingsSections(true)).toEqual([...REPORT_SETTINGS_SECTIONS]);
+        expect(availableReportSettingsSections(false)).toEqual(['myTable']);
+    });
+
+    it('раздел из адреса (кнопка «Планы» в шапке) — если доступен, иначе первый доступный', () => {
+        const all = availableReportSettingsSections(true);
+        expect(initialReportSettingsSection('plans', all)).toBe('plans');
+        expect(initialReportSettingsSection(null, all)).toBe('report');
+        expect(initialReportSettingsSection('нет', all)).toBe('report');
+        expect(initialReportSettingsSection('plans', ['myTable'])).toBe('myTable');
+    });
+
+    it('«Сохранить» — под разделами настроек портала, не под «Планами» и «Моей таблицей»', () => {
+        expect(isPortalSettingsSection('indicators')).toBe(true);
+        expect(isPortalSettingsSection('plans')).toBe(false);
+        expect(isPortalSettingsSection('myTable')).toBe(false);
     });
 });

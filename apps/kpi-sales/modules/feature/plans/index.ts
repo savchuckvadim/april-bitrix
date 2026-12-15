@@ -6,6 +6,10 @@ export { useLoadedEnabledPlanCodes } from './hooks/use-loaded-enabled-plan-codes
 export { usePlanAchievement } from './hooks/use-plan-achievement';
 export { useHasUserPlans } from './hooks/use-has-user-plans';
 export { PlansSettingsControl } from './ui/PlansSettingsControl';
+// Раздел «Планы» в «Настройках отчёта»: показатели и цели либо нормы и календарь
+export { PlansIndicatorsForm } from './ui/PlansIndicatorsForm';
+export { PlansByDayPanel } from './ui/by-day/PlansByDayPanel';
+export { usePlansSettings } from './hooks/use-plans-settings';
 export { PlansAchievementTable } from './ui/PlansAchievementTable';
 export { PlansAggregateTiles } from './ui/PlansAggregateTiles';
 export { PlanProgressCell } from './ui/PlanProgressCell';
@@ -40,7 +44,7 @@ export type {
 } from './lib/plan-columns.util';
 export type { PlanColumnsTab } from './lib/plan-columns.consts';
 export { usePlansVisibility } from './hooks/use-plans-visibility';
-export { PLANS_BLOCK_ID } from './lib/plans.data';
+export { PLANS_BLOCK_ID, PLANS_SETTINGS_SECTION } from './lib/plans.data';
 export type {
     EnabledPlanIndicator,
     PlanAchievementCell,
@@ -57,3 +61,8 @@ export {
 export { formatPlanPercent, formatPlanValue, planTone } from './lib/plans.data';
 // Пересчёт цели на произвольный диапазон — нужен дневному дайджесту.
 export { planForRange } from './lib/plan-period.util';
+// Планы по дням: готовые числа бэка вместо пересчёта целей
+export { resolvePlanValue, readyPlanValue } from './lib/ready-plans.util';
+export { selectPlansByDayFor } from './model/plans.selectors';
+export { useEnsureReadyPlans } from './hooks/use-ensure-ready-plans';
+export type { ReadyPlansByUser } from './model/plans-by-day.types';

@@ -14,7 +14,11 @@ import {
     type PresFilter,
     type PresInitiativeFilter,
 } from '@/modules/entities/digest';
-import { usePlansData } from '@/modules/feature/plans';
+import {
+    selectPlansByDayFor,
+    useEnsureReadyPlans,
+    usePlansData,
+} from '@/modules/feature/plans';
 import { useDigestData } from '../../lib/digest-data.context';
 import {
     buildPresEmployeeRows,
@@ -49,6 +53,22 @@ export const useDigestPresentations = () => {
                 : { [currentUserId]: targetsByUser[currentUserId] },
         [canViewAll, currentUserId, targetsByUser],
     );
+    // Планы по дням: готовый план дня с бэка; рядовому — только свой
+    const plansByDay = useAppSelector(state =>
+        selectPlansByDayFor(state, date, date),
+    );
+    useEnsureReadyPlans(
+        rows.map(row => row.userId),
+        date,
+        date,
+    );
+    const visiblePlansByDay = useMemo(
+        () =>
+            plansByDay === undefined || canViewAll
+                ? plansByDay
+                : { [currentUserId]: plansByDay[currentUserId] ?? {} },
+        [plansByDay, canViewAll, currentUserId],
+    );
 
     const derived = useMemo(() => {
         const items = filterPresentations(all, filter);
@@ -62,6 +82,7 @@ export const useDigestPresentations = () => {
             indicator,
             visibleTargets,
             date,
+            visiblePlansByDay,
         );
         const scopeRows =
             filter.userId === null
@@ -78,7 +99,7 @@ export const useDigestPresentations = () => {
             hourly,
             hourRange: visibleHourRange([hourly.buckets]),
         };
-    }, [all, filter, rows, names, indicator, visibleTargets, date]);
+    }, [all, filter, rows, names, indicator, visibleTargets, visiblePlansByDay, date]);
 
     const toggleStatus = (status: DigestPresDayStatus) =>
         setFilter(current => {

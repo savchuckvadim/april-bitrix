@@ -10,6 +10,8 @@ import { AUTH_MODE_TITLE, WIDGET_TITLE } from '../../../consts/cabinet-app.const
 interface CabinetAppBlockProps {
     portalId: number;
     app: CabinetAppStatus;
+    /** Блок «Перевод на OAuth» внутри; на вкладке «Подключение» он — отдельный шаг. */
+    showAuthMode?: boolean;
 }
 
 /**
@@ -18,7 +20,7 @@ interface CabinetAppBlockProps {
  * Список виджетов и режим меняются во вкладке «Settings» портала, адреса
  * фронтов — в «Настройках приложения» (раздел «Виджеты»).
  */
-export const CabinetAppBlock = ({ portalId, app }: CabinetAppBlockProps) => {
+export const CabinetAppBlock = ({ portalId, app, showAuthMode = true }: CabinetAppBlockProps) => {
     const refresh = useRefreshCabinetWidgets(portalId);
 
     const reinstall = () => {
@@ -47,7 +49,7 @@ export const CabinetAppBlock = ({ portalId, app }: CabinetAppBlockProps) => {
                     Бэкенд ходит в портал: {AUTH_MODE_TITLE[app.bitrixAuthMode] ?? app.bitrixAuthMode}
                 </span>
             </div>
-            {app.installed && <CabinetAuthModeBlock portalId={portalId} />}
+            {showAuthMode && app.installed && <CabinetAuthModeBlock portalId={portalId} />}
             <p className="text-sm">
                 Виджеты по списку:{' '}
                 {app.widgets.length > 0 ? (

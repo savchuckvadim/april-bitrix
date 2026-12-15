@@ -28,6 +28,8 @@ export interface DeepRoute {
     isPortalVendorSuperUsers: boolean;
     /** Раздел «Кабинет» карточки портала (кабинет клиента, 07.11.2026). */
     isPortalCabinet: boolean;
+    /** Раздел «Подключение» карточки портала: шаги подключения к April. */
+    isPortalConnection: boolean;
     isPortalProvider: boolean;
     portalId: string;
     /** Карточка портала: портал открыт, но ни один его раздел не выбран. */
@@ -126,6 +128,7 @@ export const resolveDeepRoute = (
     const isPortalVendorSuperUsers =
         isPortal && portalSection === 'vendor-super-users';
     const isPortalCabinet = isPortal && portalSection === 'cabinet';
+    const isPortalConnection = isPortal && portalSection === 'connection';
     const isPortalProvider = isPortal && portalSection === 'provider';
     const isPortalStatistics = isPortal && portalSection === 'statistics';
     const isPortalKonstructor = isPortal && portalSection === 'konstructor';
@@ -147,6 +150,7 @@ export const resolveDeepRoute = (
             !isPortalBadges &&
             !isPortalVendorSuperUsers &&
             !isPortalCabinet &&
+            !isPortalConnection &&
             !isPortalProvider &&
             !isPortalKonstructor &&
             !isPortalHooks &&
@@ -180,6 +184,7 @@ export const resolveDeepRoute = (
         isPortalBadges,
         isPortalVendorSuperUsers,
         isPortalCabinet,
+        isPortalConnection,
         isPortalProvider,
         portalId,
         isPortalDetail,

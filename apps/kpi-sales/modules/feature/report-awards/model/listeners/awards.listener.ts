@@ -34,6 +34,10 @@ export const startReportAwardsListener = (
         matcher: isAnyOf(
             reportActions.setFetchedReport,
             callingStatisticsActions.setFetched,
+            // Данные очищены под запрос нового периода/состава: награды
+            // прежнего не должны висеть до ответа.
+            reportActions.clearReportData,
+            callingStatisticsActions.clearData,
             conversionsActions.setWidgetConfig,
             portalViewActions.loaded,
             portalViewActions.saved,

@@ -17,7 +17,9 @@ import { CallingStatisticsHelper } from '@/modules/entities/calling-statistics';
 import { safeSocketId } from '@/modules/entities/airtime';
 import {
     buildReportFlowRequestKey,
+    forgetLoadedKey,
     isCurrentKey,
+    isLoadedKey,
     markLoadedKey,
     schedulePoll,
     setCurrentKey,
@@ -62,6 +64,13 @@ export const getCallingStatistics =
 
         // Ключ — ISO из стейта (совпадает с нормализованным эхом бэка).
         const requestKey = buildReportFlowRequestKey(from, to, users);
+        // Новый ключ: статистика прежнего периода/состава под новым фильтром
+        // не показывается — очищаем до ответа. Тот же, уже загруженный ключ
+        // («Пересчитать», повторное «Применить») данные сохраняет.
+        if (!isLoadedKey('calling', requestKey)) {
+            forgetLoadedKey('calling');
+            dispatch(callingStatisticsActions.clearData());
+        }
         if (
             !options.poll &&
             !options.forceRefresh &&

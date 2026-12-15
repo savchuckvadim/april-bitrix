@@ -23,12 +23,29 @@ const cancelPendingRequest = (): void => {
 };
 
 /**
+ * Запросить данные по действующему фильтру и снять отметку «запрос
+ * запланирован». Порядок важен: запрос синхронно очищает данные прежнего
+ * ключа и включает загрузку, отметка снимается после — иначе между ними
+ * каркас успел бы показать строки прежнего периода.
+ */
+const sendRequest = (dispatch: AppDispatch): void => {
+    dispatch(requestActiveReportData());
+    dispatch(reportActions.setPeriodRequestScheduled(false));
+};
+
+/**
  * Быстрый период из шапки отчёта («День / Неделя / Месяц», стрелки):
  * период сразу переходит в действующий фильтр (подпись меняется сразу), а
  * данные вкладки запрашиваются тем же путём, что «Применить» — сразу или с
  * задержкой. Остальной фильтр не меняется. Открытая панель фильтров
  * получает тот же период в черновик, иначе её «Применить» вернуло бы
  * прежний.
+ *
+ * Пока запрос с задержкой не ушёл, в сторе стоит отметка «запрос периода
+ * запланирован» (report.isPeriodRequestScheduled): данные в это время — от
+ * прежнего периода, и каркас страницы их не показывает. Снимается при
+ * отправке запроса; отмена таймера новым быстрым периодом либо отправляет
+ * запрос сразу, либо ставит новый таймер с той же отметкой.
  */
 export const applyQuickPeriod =
     (period: ReportPeriod, { delayMs = 0 }: ApplyQuickPeriodOptions = {}) =>
@@ -43,11 +60,12 @@ export const applyQuickPeriod =
         }
         cancelPendingRequest();
         if (delayMs <= 0) {
-            dispatch(requestActiveReportData());
+            sendRequest(dispatch);
             return;
         }
+        dispatch(reportActions.setPeriodRequestScheduled(true));
         pendingRequest = setTimeout(() => {
             pendingRequest = null;
-            dispatch(requestActiveReportData());
+            sendRequest(dispatch);
         }, delayMs);
     };

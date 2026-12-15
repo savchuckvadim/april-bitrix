@@ -28,7 +28,9 @@ import { ReportFilterHelper } from '@/modules/entities/report/lib/api/filter-hel
 import { safeSocketId } from '@/modules/entities/airtime';
 import {
     buildReportFlowRequestKey,
+    forgetLoadedKey,
     isCurrentKey,
+    isLoadedKey,
     markLoadedKey,
     schedulePoll,
     setCurrentKey,
@@ -201,6 +203,14 @@ export const getReportData =
 
         // Ключ — ISO из стейта (совпадает с нормализованным эхом бэка).
         const requestKey = buildReportFlowRequestKey(from, to, users);
+        // Новый ключ: строки и расчёт прежнего периода/состава не должны
+        // показываться под новым фильтром — очищаем до ответа. Тот же,
+        // уже загруженный ключ («Пересчитать», повторное «Применить»)
+        // данные сохраняет.
+        if (!isLoadedKey('report', requestKey)) {
+            forgetLoadedKey('report');
+            dispatch(reportActions.clearReportData());
+        }
         // Тот же ключ уже в работе/загружен — не дублируем (poll и
         // forceRefresh проходят всегда).
         if (

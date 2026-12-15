@@ -11,7 +11,10 @@ import {
     useReportFilterPanel,
 } from '@/modules/feature/report-flow';
 import { useReportType } from '@/modules/feature/report-widget-type/hooks/report-type.hook';
-import { resolveReportGate } from '../lib/report-gate.util';
+import {
+    resolveReportFrameView,
+    resolveReportGate,
+} from '../lib/report-gate.util';
 
 /**
  * Кап полноэкранного Processing: счётчик 60с + «почти готово» 3с —
@@ -33,9 +36,13 @@ const PROCESSING_CAP_MS = 63_000;
  * «Звонков» — статистика звонков, у «Дайджеста», «Финансов» и «AI
  * аналитики» — ничего: их содержимое рисуется сразу, без заставки и без
  * «нет данных».
+ *
+ * Что именно рисовать (заставка, тело, «ещё считается», «нет данных»,
+ * ожидание запроса после стрелок) — resolveReportFrameView.
  */
 export const useReportProvider = () => {
-    const { report, isLoading, isFetched } = useReport();
+    const { report, isLoading, isFetched, isPeriodRequestScheduled } =
+        useReport();
     const calling = useCallingStatistics();
     const { current: reportType } = useReportType();
     const { isOpen: isFilterOpen, setOpen: setIsFilterOpen } =
@@ -53,14 +60,18 @@ export const useReportProvider = () => {
     // переживает уход — как раньше, когда открытость жила в состоянии каркаса.
     useEffect(() => () => setIsFilterOpen(false), [setIsFilterOpen]);
 
-    const gate = resolveReportGate(getReportDataNeeds(reportType).blocking, {
-        report: { isLoading, isFetched, hasData: Boolean(report?.length) },
-        calling: {
-            isLoading: calling.isLoading,
-            isFetched: calling.isFetched,
-            hasData: Boolean(calling.data?.length),
+    const gate = resolveReportGate(
+        getReportDataNeeds(reportType).blocking,
+        {
+            report: { isLoading, isFetched, hasData: Boolean(report?.length) },
+            calling: {
+                isLoading: calling.isLoading,
+                isFetched: calling.isFetched,
+                hasData: Boolean(calling.data?.length),
+            },
         },
-    });
+        isPeriodRequestScheduled,
+    );
     const reportPending = gate.isPending;
 
     useEffect(() => {
@@ -80,11 +91,9 @@ export const useReportProvider = () => {
         // Dev-превью Processing-вариантов не зависит от состояния отчёта.
         isDevProcessingPreview:
             pathname?.startsWith('/dev/processing') ?? false,
-        // Полноэкранный Processing — только до капа; дальше страница живёт.
-        isReportLoading: reportPending && !processingCapped,
-        // Блокирующий источник всё ещё считается (после капа блок показывает свой лоадер).
-        isReportPending: reportPending,
-        hasReportData: gate.hasData,
+        // Что рисует каркас: полноэкранный Processing — только до капа,
+        // дальше страница живёт; строк чужого периода не бывает.
+        view: resolveReportFrameView(gate, processingCapped),
         isFilterOpen,
         setIsFilterOpen,
     };

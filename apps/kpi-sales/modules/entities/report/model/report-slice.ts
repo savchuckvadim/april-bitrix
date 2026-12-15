@@ -61,6 +61,13 @@ const initialState = {
     } as ReportDetalization,
     isFetched: false as boolean,
     isLoading: false as boolean,
+    /**
+     * Запрос данных нового периода запланирован (стрелки быстрых периодов:
+     * подпись сменилась сразу, запрос уйдёт после паузы в нажатиях). Данные
+     * в сторе в это время — от прежнего периода, показывать их нельзя.
+     * Отдельно от isLoading: тот служит проверке на дубль в getReportData.
+     */
+    isPeriodRequestScheduled: false as boolean,
     isInitialized: false as boolean,
     currentReportItem: 0 as number,
     currentGroup: 0 as number,
@@ -94,6 +101,17 @@ const reportSlice = createSlice({
 
             state.isFetched = true;
             state.isLoading = false;
+        },
+        /**
+         * Запрошен новый ключ (период/сотрудники): строки и сведения о
+         * расчёте относятся к прежнему и до ответа не показываются. isFetched
+         * и список действий не трогаются: «ответ был» и выбор действий
+         * переживают перезапрос. Уже пустые строки не заменяются — повторная
+         * очистка (поллинг) не перерисовывает потребителей.
+         */
+        clearReportData: (state: ReportState) => {
+            if (state.report.length) state.report = [];
+            state.calculation = null;
         },
         setUserReport: (
             state: ReportState,
@@ -247,6 +265,13 @@ const reportSlice = createSlice({
             action: PayloadAction<boolean>,
         ) => {
             state.isLoading = action.payload;
+        },
+        /** См. isPeriodRequestScheduled. */
+        setPeriodRequestScheduled: (
+            state: ReportState,
+            action: PayloadAction<boolean>,
+        ) => {
+            state.isPeriodRequestScheduled = action.payload;
         },
         setFetchedReportStatus: (
             state: ReportState,

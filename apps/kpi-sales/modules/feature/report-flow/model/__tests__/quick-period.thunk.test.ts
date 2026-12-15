@@ -37,14 +37,17 @@ import { applyQuickPeriod } from '../quick-period.thunk';
  * тот же период.
  */
 
-const { requests } = vi.hoisted(() => ({
+const { requests, scheduledAtRequest } = vi.hoisted(() => ({
     requests: [] as { kind: 'report' | 'calling'; from: string; to: string }[],
+    /** Отметка «запрос периода запланирован» в момент запроса событий. */
+    scheduledAtRequest: [] as boolean[],
 }));
 
 vi.mock('../report-flow-thunks', () => ({
     getReportData: () => (_dispatch: unknown, getState: () => RootState) => {
         const { from, to } = getState().report.date;
         requests.push({ kind: 'report', from, to });
+        scheduledAtRequest.push(getState().report.isPeriodRequestScheduled);
     },
 }));
 vi.mock('../calling-statistics-flow-thunk', () => ({
@@ -98,6 +101,7 @@ const makeStore = (tab: EReportType = EReportType.All): TestStore => {
 
 beforeEach(() => {
     requests.length = 0;
+    scheduledAtRequest.length = 0;
     resetReportFlowMemory();
     resetReportDataDemands();
     vi.useFakeTimers();
@@ -304,5 +308,97 @@ describe('applyQuickPeriod — запрос с задержкой (стрелк�
         ]);
         vi.advanceTimersByTime(1000);
         expect(requests).toHaveLength(2);
+    });
+});
+
+describe('applyQuickPeriod — отметка «запрос периода запланирован» (окно ~400 мс)', () => {
+    const week = (from: string, to: string) => ({
+        mode: EReportDateMode.WEEK,
+        from,
+        to,
+        anchor: from,
+    });
+    const isScheduled = (store: TestStore) =>
+        store.getState().report.isPeriodRequestScheduled;
+
+    it('стрелка: отметка стоит с нажатия до отправки запроса и снимается после неё', () => {
+        const store = makeStore();
+        store.dispatch(
+            applyQuickPeriod(week('2026-12-07', '2026-12-13'), {
+                delayMs: 400,
+            }),
+        );
+        expect(isScheduled(store)).toBe(true);
+        vi.advanceTimersByTime(300);
+        expect(isScheduled(store)).toBe(true);
+        expect(requests).toEqual([]);
+
+        vi.advanceTimersByTime(100);
+        expect(requests).toHaveLength(2);
+        expect(isScheduled(store)).toBe(false);
+        // Запрос ушёл, пока отметка ещё стояла: между ними каркас не мог
+        // показать строки прежнего периода.
+        expect(scheduledAtRequest).toEqual([true]);
+    });
+
+    it('несколько нажатий подряд: отметка держится до единственного запроса', () => {
+        const store = makeStore();
+        store.dispatch(
+            applyQuickPeriod(week('2026-12-07', '2026-12-13'), {
+                delayMs: 400,
+            }),
+        );
+        vi.advanceTimersByTime(300);
+        store.dispatch(
+            applyQuickPeriod(week('2026-11-30', '2026-12-06'), {
+                delayMs: 400,
+            }),
+        );
+        vi.advanceTimersByTime(300);
+        expect(isScheduled(store)).toBe(true);
+
+        vi.advanceTimersByTime(100);
+        expect(isScheduled(store)).toBe(false);
+        expect(requests.map(call => call.from)).toEqual([
+            '2026-11-30',
+            '2026-11-30',
+        ]);
+    });
+
+    it('выбор режима сразу отменяет таймер и снимает отметку', () => {
+        const store = makeStore();
+        store.dispatch(
+            applyQuickPeriod(week('2026-12-07', '2026-12-13'), {
+                delayMs: 400,
+            }),
+        );
+        store.dispatch(
+            applyQuickPeriod({ mode: EReportDateMode.MONTH, from: '', to: '' }),
+        );
+        expect(isScheduled(store)).toBe(false);
+        vi.advanceTimersByTime(1000);
+        expect(isScheduled(store)).toBe(false);
+        expect(requests).toHaveLength(2);
+    });
+
+    it('без задержки отметка не ставится', () => {
+        const store = makeStore();
+        store.dispatch(
+            applyQuickPeriod({ mode: EReportDateMode.MONTH, from: '', to: '' }),
+        );
+        expect(isScheduled(store)).toBe(false);
+        expect(scheduledAtRequest).toEqual([false]);
+    });
+
+    it('вкладка без запросов («Дайджест»): отметка снимается по таймеру', () => {
+        const store = makeStore(EReportType.DIGEST);
+        store.dispatch(
+            applyQuickPeriod(week('2026-12-07', '2026-12-13'), {
+                delayMs: 400,
+            }),
+        );
+        vi.advanceTimersByTime(400);
+        expect(isScheduled(store)).toBe(false);
+        expect(requests).toEqual([]);
     });
 });

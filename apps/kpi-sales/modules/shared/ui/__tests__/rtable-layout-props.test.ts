@@ -119,34 +119,86 @@ describe('columnGroups', () => {
         { key: 'presentation_done', label: null, span: 1 },
     ];
 
-    it('две строки шапки: подпись группы над её колонками', () => {
-        const markup = render({ columnGroups: groups });
-        const head = markup.slice(
-            markup.indexOf('<thead'),
-            markup.indexOf('</thead>'),
-        );
+    const headOf = (markup: string): string =>
+        markup.slice(markup.indexOf('<thead'), markup.indexOf('</thead>'));
+
+    /** Открывающий тег подписи группы (ячейка со scope="colgroup"). */
+    const groupTag = (row: string): string =>
+        row.split('<th').find(tag => tag.includes('scope="colgroup"')) ?? '';
+
+    const rowsOf = (markup: string): [string, string] => {
+        const [first = '', second = ''] = headOf(markup).split('</tr>');
+        return [first, second];
+    };
+
+    it('две строки шапки: подпись группы над её колонками, ячеек на две строки нет', () => {
+        const head = headOf(render({ columnGroups: groups }));
         expect(count(head, '<tr')).toBe(2);
         expect(head).toContain('colSpan="3"');
         expect(head).toContain('>Звонок</th>');
         expect(head).toContain('scope="colgroup"');
-        // «Менеджер» и колонка вне группы — на обе строки
-        expect(count(head, 'rowSpan="2"')).toBe(2);
+        // линия под строкой групп сплошная: ни одна ячейка не тянется вниз
+        expect(head).not.toContain('rowSpan');
         // каждая колонка показателя — ровно одна ячейка шапки
         for (const action of RTABLE_ROWS[0]?.actions ?? []) {
             expect(count(head, `>${action.name}</span>`)).toBe(1);
         }
     });
 
-    it('группа на две строки идёт первой строкой, колонки групп — второй', () => {
-        const markup = render({ columnGroups: groups });
-        const head = markup.slice(
-            markup.indexOf('<thead'),
-            markup.indexOf('</thead>'),
+    it('верхняя строка — только группы; все подписи колонок и «Менеджер» — в нижней', () => {
+        const [first, second] = rowsOf(render({ columnGroups: groups }));
+        expect(first).toContain('>Звонок</th>');
+        expect(first).not.toContain('Менеджер');
+        for (const action of RTABLE_ROWS[0]?.actions ?? []) {
+            expect(first).not.toContain(action.name);
+            expect(second).toContain(`>${action.name}</span>`);
+        }
+        expect(second).toContain('Менеджер');
+        // над первым столбцом и колонкой вне группы — пустые клетки
+        expect(count(first, '<th ')).toBe(3);
+        expect(count(first, 'aria-hidden="true"')).toBe(2);
+    });
+
+    it('нижняя строка — та же, что у однострочной шапки (заливка колонок только в ней)', () => {
+        const filled = RTABLE_ROWS.map(row => ({
+            ...row,
+            actions: row.actions.map((action, index) =>
+                index === 0
+                    ? { ...action, headerClassName: 'bg-info/15' }
+                    : action,
+            ),
+        }));
+        const [first, second] = rowsOf(
+            render({ data: filled, columnGroups: groups }),
         );
-        const [first = '', second = ''] = head.split('</tr>');
-        expect(first).toContain('Презентация проведена');
-        expect(second).toContain('Звонок совершен');
-        expect(second).not.toContain('Презентация проведена');
+        const single = headOf(render({ data: filled }));
+        expect(first).not.toContain('bg-info/15');
+        expect(single).toContain(second);
+    });
+
+    it('одна линия у закреплённого столбца: у группы с первой колонки нет левой границы', () => {
+        const [first] = rowsOf(
+            render({ columnGroups: groups, stickyFirstColumn: true }),
+        );
+        const label = groupTag(first);
+        expect(label).not.toContain('border-l');
+        // справа — разделитель с колонкой вне группы
+        expect(label).toContain('border-r');
+        // над «Менеджером» — закреплённая клетка с той же линией
+        expect(count(first, 'sticky left-0 z-10 bg-popover')).toBe(1);
+    });
+
+    it('группа не с первой колонки — разделитель слева, у правого края — без правого', () => {
+        const [first] = rowsOf(
+            render({
+                columnGroups: [
+                    { key: 'plan', label: null, span: 1 },
+                    { key: 'call', label: 'Звонок', span: 3 },
+                ],
+            }),
+        );
+        expect(groupTag(first)).toContain('border-l');
+        expect(groupTag(first)).not.toContain('border-r');
     });
 
     it('неверные группы (сумма колонок не сходится) — однострочная шапка', () => {
@@ -196,7 +248,8 @@ describe('все пропсы вместе', () => {
             columnGroups: [{ key: 'all', label: 'Все', span: 4 }],
         });
         expect(markup).toContain(RTABLE_STICKY_HEADER_CLASS);
-        expect(count(markup, 'sticky left-0 z-10 bg-popover')).toBe(ROWS + 1);
+        // «Менеджер», клетка над ним в строке групп и имена строк
+        expect(count(markup, 'sticky left-0 z-10 bg-popover')).toBe(ROWS + 2);
         expect(markup).toContain('colSpan="4"');
         expect(markup).toContain(RTABLE_COMPACT_HEADER_TEXT_CLASS);
     });

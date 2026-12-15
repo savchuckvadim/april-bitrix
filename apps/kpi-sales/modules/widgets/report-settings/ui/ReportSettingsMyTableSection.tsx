@@ -31,8 +31,9 @@ interface ReportSettingsMyTableSectionProps {
 }
 
 /**
- * Раздел «Моя таблица» — личные настройки сотрудника: вид шапки таблиц,
- * иконки показателей и заливка колонок. В отличие от остальных разделов
+ * Раздел «Моя таблица» — личные настройки сотрудника: вид шапки таблиц и
+ * группы колонок (пока не выбрал — как у портала), иконки показателей и
+ * заливка колонок. В отличие от остальных разделов
  * не ждёт «Сохранить»: каждое изменение сразу уходит в настройки
  * пользователя и видно только ему.
  */
@@ -40,8 +41,16 @@ export const ReportSettingsMyTableSection = ({
     indicators,
     editorsOnlyNote = false,
 }: ReportSettingsMyTableSectionProps) => {
-    const { settings, setHeaderMode, setColumnIcon, setColumnFilled } =
-        useReportTableSettings();
+    const {
+        settings,
+        portal,
+        ownView,
+        setHeaderMode,
+        setGroups,
+        resetToPortal,
+        setColumnIcon,
+        setColumnFilled,
+    } = useReportTableSettings();
     const labelOf = useIndicatorLabeler();
     const withPlans = portalShowsPlanColumns(usePortalView().view);
     const groups = useMemo(
@@ -65,7 +74,12 @@ export const ReportSettingsMyTableSection = ({
             )}
             <ReportSettingsTableHeaderCard
                 mode={settings.headerMode}
-                onChange={setHeaderMode}
+                groups={settings.groups}
+                portal={portal}
+                ownView={ownView}
+                onModeChange={setHeaderMode}
+                onGroupsChange={setGroups}
+                onReset={resetToPortal}
             />
             <div className="grid items-start gap-4 lg:grid-cols-2">
                 <ReportSettingsColumnIconsCard

@@ -55,7 +55,7 @@ export type RTableDensity = 'default' | 'compact';
 export interface RTableColumnGroup {
     /** Стабильный ключ группы. */
     key: string;
-    /** Подпись над колонками; null — колонки вне группы (их шапка на обе строки). */
+    /** Подпись над колонками; null — колонки вне группы (над ними пустая клетка). */
     label: string | null;
     /** Сколько колонок подряд входит в группу (не меньше 1). */
     span: number;

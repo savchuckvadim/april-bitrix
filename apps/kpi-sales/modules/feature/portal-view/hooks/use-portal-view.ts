@@ -7,6 +7,7 @@ import {
     type IndicatorLabeler,
 } from '@/modules/shared/lib/indicator-labels';
 import {
+    selectCanEditPortalTableView,
     selectCanEditPortalView,
     selectChartsEnabledSetting,
     selectHiddenTabs,
@@ -32,6 +33,10 @@ export const useSupportUrl = (): string | null => useAppSelector(selectSupportUr
 /** Можно менять настройки: бэк разрешил и это не режим «Смотреть как…». */
 export const useCanEditPortalView = (): boolean =>
     useAppSelector(selectCanEditPortalView);
+
+/** Можно менять вид таблиц портала по умолчанию: только суперпользователь. */
+export const useCanEditPortalTableView = (): boolean =>
+    useAppSelector(selectCanEditPortalTableView);
 
 /**
  * Функция названий показателей для показа: своё название портала по ключу

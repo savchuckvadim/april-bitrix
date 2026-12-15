@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { SectionNav } from '@workspace/april-ui';
 import type { PortalViewOptions } from '@/modules/feature/portal-view';
 import { REPORT_SETTINGS_TEXT } from '../consts/report-settings.texts';
@@ -9,6 +9,7 @@ import { lastChangeText } from '../lib/report-settings-format';
 import {
     REPORT_SETTINGS_DEFAULT_SECTION,
     REPORT_SETTINGS_PERSONAL_SECTION,
+    REPORT_SETTINGS_SUPERUSER_SECTION,
     isReportSettingsSection,
     reportSettingsNavItems,
     type ReportSettingsSection,
@@ -19,8 +20,7 @@ import { ReportSettingsFooter } from './ReportSettingsFooter';
 import { ReportSettingsIndicatorsSection } from './ReportSettingsIndicatorsSection';
 import { ReportSettingsMyTableSection } from './ReportSettingsMyTableSection';
 import { ReportSettingsReportSection } from './ReportSettingsReportSection';
-
-const NAV_ITEMS = reportSettingsNavItems();
+import { ReportSettingsTableViewSection } from './ReportSettingsTableViewSection';
 
 interface ReportSettingsFormProps {
     settings: ReturnType<typeof useReportSettingsForm>;
@@ -41,12 +41,16 @@ export const ReportSettingsForm = ({ settings, options }: ReportSettingsFormProp
     const [section, setSection] = useState<ReportSettingsSection>(
         REPORT_SETTINGS_DEFAULT_SECTION,
     );
-    const { portal, form } = settings;
+    const { portal, form, canEditTableView } = settings;
+    const navItems = useMemo(
+        () => reportSettingsNavItems(canEditTableView),
+        [canEditTableView],
+    );
 
     return (
         <div className="flex max-w-[1600px] flex-col gap-4 md:flex-row md:gap-6">
             <SectionNav
-                items={NAV_ITEMS}
+                items={navItems}
                 current={section}
                 onSelect={code => {
                     if (isReportSettingsSection(code)) setSection(code);
@@ -91,6 +95,13 @@ export const ReportSettingsForm = ({ settings, options }: ReportSettingsFormProp
                     <ReportSettingsCallViewSection
                         callView={form.callView}
                         onChange={settings.setCallView}
+                    />
+                )}
+                {section === REPORT_SETTINGS_SUPERUSER_SECTION && canEditTableView && (
+                    <ReportSettingsTableViewSection
+                        form={form}
+                        onModeChange={settings.setTableHeaderMode}
+                        onGroupsChange={settings.setTableGroups}
                     />
                 )}
                 {section === REPORT_SETTINGS_PERSONAL_SECTION && (

@@ -1,42 +1,67 @@
 'use client';
 
-import { ChoiceChips, SectionCard } from '@workspace/april-ui';
-import {
-    REPORT_TABLE_HEADER_MODES,
-    REPORT_TABLE_HEADER_MODE_LABELS,
-    type ReportTableHeaderMode,
+import { SectionCard } from '@workspace/april-ui';
+import { Button } from '@workspace/ui/components/button';
+import type {
+    ReportTableHeaderMode,
+    ReportTablePortalDefaults,
 } from '@/modules/feature/report-table-view';
 import { MY_TABLE_TEXT } from '../consts/report-settings-my-table.texts';
+import { TABLE_VIEW_TEXT } from '../consts/report-settings-table-view.texts';
+import { tableViewSummary } from '../lib/report-settings-table-view';
+import { ReportSettingsTableViewControls } from './ReportSettingsTableViewControls';
 
 const T = MY_TABLE_TEXT.header;
-
-const OPTIONS = REPORT_TABLE_HEADER_MODES.map(mode => ({
-    value: mode,
-    label: REPORT_TABLE_HEADER_MODE_LABELS[mode],
-}));
+const MY = TABLE_VIEW_TEXT.my;
 
 interface ReportSettingsTableHeaderCardProps {
+    /** Действующий вид: свой выбор, а где его нет — вид портала. */
     mode: ReportTableHeaderMode;
-    onChange: (mode: ReportTableHeaderMode) => void;
+    groups: boolean;
+    /** Вид портала по умолчанию — для подписи и «Как у портала». */
+    portal: ReportTablePortalDefaults;
+    /** Сотрудник выбрал свою шапку или группы. */
+    ownView: boolean;
+    onModeChange: (mode: ReportTableHeaderMode) => void;
+    onGroupsChange: (groups: boolean) => void;
+    onReset: () => void;
 }
 
-/** «Шапка таблиц»: полные названия (как раньше), короткие или иконки. */
+/**
+ * «Шапка таблиц» в «Моей таблице»: вид шапки и группы колонок для себя.
+ * Пока сотрудник ничего не выбрал — вид портала (подпись об этом); выбрал
+ * — кнопка «Как у портала» возвращает вид портала.
+ */
 export const ReportSettingsTableHeaderCard = ({
     mode,
-    onChange,
-}: ReportSettingsTableHeaderCardProps) => (
-    <SectionCard title={T.title} density="compact">
-        <ChoiceChips
-            options={OPTIONS}
-            value={mode}
-            onChange={value => {
-                const next = REPORT_TABLE_HEADER_MODES.find(
-                    item => item === value,
-                );
-                if (next) onChange(next);
-            }}
-            ariaLabel={T.choiceLabel}
-        />
-        <p className="text-xs text-muted-foreground">{T.note}</p>
-    </SectionCard>
-);
+    groups,
+    portal,
+    ownView,
+    onModeChange,
+    onGroupsChange,
+    onReset,
+}: ReportSettingsTableHeaderCardProps) => {
+    const summary = tableViewSummary(portal);
+    return (
+        <SectionCard title={T.title} density="compact">
+            <ReportSettingsTableViewControls
+                idPrefix="report-settings-my-table"
+                mode={mode}
+                groups={groups}
+                onModeChange={onModeChange}
+                onGroupsChange={onGroupsChange}
+            />
+            <p className="text-xs text-muted-foreground">{T.note}</p>
+            <div className="flex flex-wrap items-center gap-2">
+                <p className="text-xs text-muted-foreground">
+                    {ownView ? MY.ownView(summary) : MY.portalView(summary)}
+                </p>
+                {ownView && (
+                    <Button variant="outline" size="sm" onClick={onReset}>
+                        {MY.reset}
+                    </Button>
+                )}
+            </div>
+        </SectionCard>
+    );
+};

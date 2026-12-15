@@ -22,10 +22,13 @@ const FULL = {
         tasksOverdueEnabled: true,
         tagColumns: [{ tag: 'taken_to_work', indicators: ['call_done'] }],
         clientTypeSplit: ['call_done__tag__taken_to_work'],
+        tableGroups: true,
+        tableHeaderMode: 'icons',
         updatedBy: 'Иванов Иван',
         updatedAt: '2026-11-20T09:30:00.000Z',
     },
     canEdit: true,
+    canEditTableView: true,
     supportUrl: 'https://t.me/support',
     options: {
         tabs: [
@@ -93,10 +96,13 @@ describe('normalizePortalViewResponse — значения по умолчани
             tasksOverdueEnabled: false,
             tagColumns: [],
             clientTypeSplit: [],
+            tableGroups: false,
+            tableHeaderMode: 'full',
             updatedBy: null,
             updatedAt: null,
         },
         canEdit: false,
+        canEditTableView: false,
         supportUrl: null,
         options: {
             tabs: [],
@@ -168,6 +174,20 @@ describe('normalizePortalViewResponse — значения по умолчани
         });
         expect(result.view.tabsHidden).toEqual(['ai', 'digest']);
         expect(result.view.badgesMain).toEqual([]);
+    });
+
+    it('вид таблиц: старый бэк (полей нет) или мусор — групп нет, полные названия, править нельзя', () => {
+        const old = normalizePortalViewResponse({ view: {}, canEdit: true });
+        expect(old.view.tableGroups).toBe(false);
+        expect(old.view.tableHeaderMode).toBe('full');
+        expect(old.canEditTableView).toBe(false);
+        const junk = normalizePortalViewResponse({
+            view: { tableGroups: 'да', tableHeaderMode: 'tiny' },
+            canEditTableView: 'true',
+        });
+        expect(junk.view.tableGroups).toBe(false);
+        expect(junk.view.tableHeaderMode).toBe('full');
+        expect(junk.canEditTableView).toBe(false);
     });
 
     it('canEdit — только настоящее true', () => {

@@ -14,6 +14,8 @@ export interface PortalViewState {
     view: PortalViewSettings;
     /** Пользователь может менять настройки (по ответу бэка; в «Смотреть как…» его гасит хук). */
     canEdit: boolean;
+    /** Может менять вид таблиц портала по умолчанию (только суперпользователь). */
+    canEditTableView: boolean;
     supportUrl: string | null;
     /** Справочники формы; null — ответа ещё не было. */
     options: PortalViewOptions | null;
@@ -27,6 +29,7 @@ const createInitialState = (): PortalViewState => ({
     loadFailed: false,
     view: defaultPortalViewSettings(),
     canEdit: false,
+    canEditTableView: false,
     supportUrl: null,
     options: null,
     saving: false,
@@ -39,6 +42,7 @@ const applyResponse = (state: PortalViewState, response: PortalViewResponse) => 
     state.loadFailed = false;
     state.view = response.view;
     state.canEdit = response.canEdit;
+    state.canEditTableView = response.canEditTableView;
     state.supportUrl = response.supportUrl;
     state.options = response.options;
 };

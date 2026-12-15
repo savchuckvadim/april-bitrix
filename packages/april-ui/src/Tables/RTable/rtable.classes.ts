@@ -22,9 +22,17 @@ export const RTABLE_COMPACT_HEAD_CLASS =
 /** Ячейка значения и имени в компактной плотности. */
 export const RTABLE_COMPACT_CELL_CLASS = 'px-1.5 py-1';
 
-/** Подпись группы колонок. */
+/**
+ * Клетка верхней строки двухуровневой шапки (подпись группы или пустая над
+ * колонкой вне группы): фон таблицы без заливки колонок — заливка только в
+ * нижней строке шапки и в теле. Разделители групп — groupEdgeClasses.
+ */
 export const RTABLE_GROUP_HEAD_CLASS =
-    'border-l text-center bg-popover text-primary text-xs font-semibold';
+    'text-center bg-popover text-primary text-xs font-semibold';
+
+/** Разделитель группы слева и справа (не у края таблицы и не у «Менеджера»). */
+export const RTABLE_GROUP_EDGE_LEFT_CLASS = 'border-l';
+export const RTABLE_GROUP_EDGE_RIGHT_CLASS = 'border-r';
 
 /** Подпись группы колонок в компактной плотности. */
 export const RTABLE_COMPACT_GROUP_HEAD_CLASS = 'h-auto py-1 whitespace-normal';

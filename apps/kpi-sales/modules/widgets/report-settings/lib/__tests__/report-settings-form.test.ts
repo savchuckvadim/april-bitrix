@@ -47,6 +47,8 @@ const view = (patch: Partial<PortalViewSettings> = {}): PortalViewSettings => ({
     tasksOverdueEnabled: false,
     tagColumns: [],
     clientTypeSplit: [],
+    tableGroups: false,
+    tableHeaderMode: 'full',
     updatedBy: null,
     updatedAt: null,
     ...patch,
@@ -86,6 +88,9 @@ describe('formFromView — начальное состояние формы', ()
             clientTypeCommerceMerge: false,
             // Старый сервер вида разбора не знает — в форме null.
             callView: null,
+            // Вид таблиц портала: по умолчанию — как до 15.12.
+            tableGroups: false,
+            tableHeaderMode: 'full',
         });
         form.hiddenTabs.push('x');
         form.labels['call:30'] = 'Дозвоны';

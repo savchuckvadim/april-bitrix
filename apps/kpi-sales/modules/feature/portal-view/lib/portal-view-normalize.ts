@@ -1,4 +1,5 @@
 import { resolveCallViewSettings } from '@/modules/entities/call-view';
+import { isReportTableHeaderMode } from '@/modules/feature/report-table-view/consts/report-table-view.consts';
 import { defaultPortalViewSettings } from '../consts/portal-view.consts';
 import type {
     PortalViewBadgeOption,
@@ -77,6 +78,11 @@ const normalizeView = (raw: unknown): PortalViewSettings => {
             defaults.decisionCallsEnabled,
         ),
         ...normalizeBreakdownsView(raw),
+        // Вид таблиц по умолчанию: старый бэк полей не знает — как до 15.12.
+        tableGroups: raw.tableGroups === true,
+        tableHeaderMode: isReportTableHeaderMode(raw.tableHeaderMode)
+            ? raw.tableHeaderMode
+            : defaults.tableHeaderMode,
         updatedBy: nonEmptyString(raw.updatedBy),
         updatedAt: nonEmptyString(raw.updatedAt),
     };
@@ -137,6 +143,7 @@ export const normalizePortalViewResponse = (raw: unknown): PortalViewResponse =>
     return {
         view: normalizeView(body.view),
         canEdit: body.canEdit === true,
+        canEditTableView: body.canEditTableView === true,
         supportUrl: safeSupportUrl(body.supportUrl),
         options: normalizeOptions(body.options),
     };

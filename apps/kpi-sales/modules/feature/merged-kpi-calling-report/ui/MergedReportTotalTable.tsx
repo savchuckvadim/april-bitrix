@@ -5,6 +5,7 @@ import {
     ReportTotalTable,
     type RTableProps,
     type TableTotalsDecorator,
+    type TableViewDecorator,
 } from '@/modules/shared';
 import type { IndicatorLabeler } from '@/modules/shared/lib/indicator-labels';
 import { getMergedTotalColumns } from '../lib/merged-labels.util';
@@ -18,6 +19,8 @@ interface MergedReportTotalTableProps {
     labelOf: IndicatorLabeler;
     /** Дополнение итога колонками (итог плана слева от итога факта); нет — как есть. */
     withPlanTotals?: TableTotalsDecorator;
+    /** Вид таблицы (закреплённый столбец, шапка, заливка); нет — как раньше. */
+    withTableView?: TableViewDecorator;
 }
 
 export const MergedReportTotalTable: React.FC<MergedReportTotalTableProps> = ({
@@ -25,6 +28,7 @@ export const MergedReportTotalTable: React.FC<MergedReportTotalTableProps> = ({
     selectedActions,
     labelOf,
     withPlanTotals,
+    withTableView,
 }) => {
     // Общие суммы по каждому показателю (название — выводимое; + итог плана)
     const columns = useMemo(() => {
@@ -39,5 +43,5 @@ export const MergedReportTotalTable: React.FC<MergedReportTotalTableProps> = ({
         return withPlanTotals(totals, userIds);
     }, [data, selectedActions, labelOf, withPlanTotals]);
 
-    return <ReportTotalTable columns={columns} />;
+    return <ReportTotalTable columns={columns} withTableView={withTableView} />;
 };

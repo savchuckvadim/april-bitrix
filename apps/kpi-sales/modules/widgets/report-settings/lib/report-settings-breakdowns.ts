@@ -6,7 +6,7 @@ import type {
     PortalViewTagOption,
 } from '@/modules/feature/portal-view';
 import {
-    KPI_CLIENT_TYPE_BUCKETS,
+    kpiClientTypeBuckets,
     kpiClientTypeColumnCode,
     kpiTagColumnCode,
 } from '@/modules/shared/lib/kpi-breakdown-codes.util';
@@ -24,6 +24,8 @@ export interface ReportSettingsBreakdownsForm {
     tasksOverdueEnabled: boolean;
     tagColumns: PortalViewTagColumn[];
     clientTypeSplit: string[];
+    /** «ИП, физлица и адвокаты — коммерция»: подколонки «бюджет / коммерсы / тип не задан». */
+    clientTypeCommerceMerge: boolean;
 }
 
 const copyColumns = (columns: readonly PortalViewTagColumn[]): PortalViewTagColumn[] =>
@@ -36,12 +38,19 @@ export const breakdownsFormFromView = (
     tasksOverdueEnabled: view.tasksOverdueEnabled,
     tagColumns: copyColumns(view.tagColumns),
     clientTypeSplit: [...view.clientTypeSplit],
+    clientTypeCommerceMerge: view.clientTypeCommerceMerge === true,
 });
 
 export const setTasksOverdueEnabled = <F extends ReportSettingsBreakdownsForm>(
     form: F,
     tasksOverdueEnabled: boolean,
 ): F => ({ ...form, tasksOverdueEnabled });
+
+/** «ИП, физлица и адвокаты — коммерция»: включить или выключить. */
+export const setClientTypeCommerceMerge = <F extends ReportSettingsBreakdownsForm>(
+    form: F,
+    clientTypeCommerceMerge: boolean,
+): F => ({ ...form, clientTypeCommerceMerge });
 
 /** Признаки, которые ещё можно добавить: есть у портала и не выбраны в форме. */
 export const freeTags = (
@@ -164,8 +173,9 @@ export const sameTagColumns = (
  */
 export const breakdownColumnCodes = (form: ReportSettingsBreakdownsForm): Set<string> => {
     const codes = new Set(tagColumnsToSave(form.tagColumns).flatMap(tagSubcolumnCodes));
+    const buckets = kpiClientTypeBuckets(form.clientTypeCommerceMerge);
     form.clientTypeSplit.forEach(code =>
-        KPI_CLIENT_TYPE_BUCKETS.forEach(bucket => codes.add(kpiClientTypeColumnCode(code, bucket))),
+        buckets.forEach(bucket => codes.add(kpiClientTypeColumnCode(code, bucket))),
     );
     return codes;
 };
@@ -184,6 +194,9 @@ export const breakdownsChanges = (
     }
     if (!sameSet(view.clientTypeSplit, form.clientTypeSplit)) {
         body.clientTypeSplit = [...form.clientTypeSplit];
+    }
+    if ((view.clientTypeCommerceMerge === true) !== form.clientTypeCommerceMerge) {
+        body.clientTypeCommerceMerge = form.clientTypeCommerceMerge;
     }
     return body;
 };

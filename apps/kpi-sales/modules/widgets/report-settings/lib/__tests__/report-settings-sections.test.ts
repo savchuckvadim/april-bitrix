@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { REPORT_SETTINGS_TEXT } from '../../consts/report-settings.texts';
 import {
     REPORT_SETTINGS_DEFAULT_SECTION,
+    REPORT_SETTINGS_PERSONAL_SECTION,
     REPORT_SETTINGS_SECTIONS,
     isReportSettingsSection,
     reportSettingsNavItems,
@@ -18,13 +19,19 @@ describe('разделы настроек', () => {
         expect(REPORT_SETTINGS_DEFAULT_SECTION).toBe(REPORT_SETTINGS_SECTIONS[0]);
     });
 
-    it('«Показатели» — третьим, после вкладок и бейджей; «Вид разбора звонка» — последним', () => {
+    it('«Показатели» — третьим, после вкладок и бейджей; «Вид разбора звонка» — перед личным «Моя таблица»', () => {
         expect([...REPORT_SETTINGS_SECTIONS]).toEqual([
             'report',
             'calls',
             'indicators',
             'callView',
+            'myTable',
         ]);
+    });
+
+    it('личный раздел — «Моя таблица», не первый (руководителя встречают разделы портала)', () => {
+        expect(REPORT_SETTINGS_PERSONAL_SECTION).toBe('myTable');
+        expect(REPORT_SETTINGS_DEFAULT_SECTION).not.toBe(REPORT_SETTINGS_PERSONAL_SECTION);
     });
 
     it('разделы не повторяются', () => {

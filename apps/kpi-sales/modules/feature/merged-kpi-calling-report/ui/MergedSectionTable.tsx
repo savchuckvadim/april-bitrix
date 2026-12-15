@@ -10,6 +10,7 @@ import {
     RTableAnnotation,
     type TableRowsDecorator,
     type TableTotalsDecorator,
+    type TableViewDecorator,
 } from '@/modules/shared';
 import { labelTableRows } from '@/modules/shared/lib/indicator-labels';
 import { useIndicatorLabeler } from '@/modules/feature/portal-view';
@@ -30,6 +31,8 @@ interface MergedSectionTableProps {
     withPlanColumns?: TableRowsDecorator;
     /** Итог плана слева от итога факта. */
     withPlanTotals?: TableTotalsDecorator;
+    /** Вид таблиц (закрепления, группы колонок, шапка, заливка); нет — как раньше. */
+    withTableView?: TableViewDecorator;
 }
 
 /**
@@ -44,6 +47,7 @@ export const MergedSectionTable = ({
     planAnnotations,
     withPlanColumns,
     withPlanTotals,
+    withTableView,
 }: MergedSectionTableProps) => {
     const { selectedUsers, selectedActions } = useMergedReport();
     const isPublic = useAppSelector(selectIsPublic);
@@ -74,6 +78,7 @@ export const MergedSectionTable = ({
         const labeled = labelTableRows(filteredData, labelOf);
         return withPlanColumns ? withPlanColumns(labeled) : labeled;
     }, [filteredData, labelOf, withPlanColumns]);
+    const view = useMemo(() => withTableView?.(displayRows), [withTableView, displayRows]);
 
     if (!merged || !filteredData.length) {
         return (
@@ -91,16 +96,18 @@ export const MergedSectionTable = ({
             <RTable
                 code={merged.code}
                 firstCellName={merged.firstCellName}
-                data={displayRows}
+                data={view?.rows ?? displayRows}
                 withLink={!isPublic}
                 annotations={annotations}
                 planAnnotations={planAnnotations}
+                {...view?.layout}
             />
             <MergedReportTotalTable
                 data={filteredData}
                 selectedActions={visibleActions}
                 labelOf={labelOf}
                 withPlanTotals={withPlanTotals}
+                withTableView={withTableView}
             />
         </div>
     );

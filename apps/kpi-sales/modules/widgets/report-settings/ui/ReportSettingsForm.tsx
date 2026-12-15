@@ -8,6 +8,7 @@ import type { useReportSettingsForm } from '../hooks/use-report-settings-form';
 import { lastChangeText } from '../lib/report-settings-format';
 import {
     REPORT_SETTINGS_DEFAULT_SECTION,
+    REPORT_SETTINGS_PERSONAL_SECTION,
     isReportSettingsSection,
     reportSettingsNavItems,
     type ReportSettingsSection,
@@ -16,6 +17,7 @@ import { ReportSettingsBadgesSection } from './ReportSettingsBadgesSection';
 import { ReportSettingsCallViewSection } from './ReportSettingsCallViewSection';
 import { ReportSettingsFooter } from './ReportSettingsFooter';
 import { ReportSettingsIndicatorsSection } from './ReportSettingsIndicatorsSection';
+import { ReportSettingsMyTableSection } from './ReportSettingsMyTableSection';
 import { ReportSettingsReportSection } from './ReportSettingsReportSection';
 
 const NAV_ITEMS = reportSettingsNavItems();
@@ -91,14 +93,22 @@ export const ReportSettingsForm = ({ settings, options }: ReportSettingsFormProp
                         onChange={settings.setCallView}
                     />
                 )}
-                <ReportSettingsFooter
-                    dirty={settings.dirty}
-                    saving={portal.saving}
-                    saved={settings.saved}
-                    error={portal.error}
-                    lastChange={lastChangeText(portal.view)}
-                    onSave={settings.save}
-                />
+                {section === REPORT_SETTINGS_PERSONAL_SECTION && (
+                    <ReportSettingsMyTableSection indicators={options.indicators} />
+                )}
+                {/* Личный раздел сохраняется сразу; строка «Сохранить» — для
+                    настроек портала (видна и тут, если в других разделах
+                    остались несохранённые правки). */}
+                {(section !== REPORT_SETTINGS_PERSONAL_SECTION || settings.dirty) && (
+                    <ReportSettingsFooter
+                        dirty={settings.dirty}
+                        saving={portal.saving}
+                        saved={settings.saved}
+                        error={portal.error}
+                        lastChange={lastChangeText(portal.view)}
+                        onSave={settings.save}
+                    />
+                )}
             </div>
         </div>
     );

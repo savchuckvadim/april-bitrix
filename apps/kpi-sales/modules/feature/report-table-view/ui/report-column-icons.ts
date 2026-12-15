@@ -1,0 +1,52 @@
+import {
+    AlarmClock,
+    Ban,
+    Briefcase,
+    CalendarClock,
+    CircleHelp,
+    CircleX,
+    FileText,
+    Globe,
+    Handshake,
+    Hourglass,
+    Landmark,
+    ListTodo,
+    MessagesSquare,
+    Phone,
+    Presentation,
+    Repeat,
+    Tag,
+    Target,
+    Timer,
+    Truck,
+    Users,
+    type LucideIcon,
+} from 'lucide-react';
+import type { ReportColumnIconCode } from '../consts/report-table-view.consts';
+
+/** Иконки показателей по коду (набор для шапки таблиц и выбора в настройках). */
+export const REPORT_COLUMN_ICONS: Readonly<
+    Record<ReportColumnIconCode, LucideIcon>
+> = {
+    scheduled: CalendarClock,
+    target: Target,
+    call: Phone,
+    presentation: Presentation,
+    document: FileText,
+    sale: Handshake,
+    supply: Truck,
+    due: ListTodo,
+    expired: Hourglass,
+    pound: Repeat,
+    notHeld: CircleX,
+    fail: Ban,
+    site: Globe,
+    communications: MessagesSquare,
+    tasks: AlarmClock,
+    duration: Timer,
+    tag: Tag,
+    budget: Landmark,
+    commerce: Briefcase,
+    other: Users,
+    unset: CircleHelp,
+};

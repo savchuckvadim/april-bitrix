@@ -27,6 +27,7 @@ import { useIndicatorLabeler } from '@/modules/feature/portal-view';
 import { ConversionTableSettings } from '@/modules/feature/report-conversions/ui/ConversionTableSettings';
 import { useTableConversionAnnotations } from '@/modules/feature/report-conversions/hooks/use-conversions.hook';
 import { usePlanAnnotations, usePlanColumns } from '@/modules/feature/plans';
+import { useReportTableView } from '@/modules/feature/report-table-view';
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { ChartsGate, Preloader, labelTableData } from '@/modules/shared';
 import { RatingFooter } from './RatingFooter';
@@ -86,6 +87,9 @@ export const MergedReportBlock = ({
         planColumns?.planCodes,
     );
 
+    // Вид таблиц: закреплённые имя и шапка, группы колонок, личные шапка и заливка
+    const tableView = useReportTableView();
+
     const renderSummary = () => (
         <>
             <ConversionTableSettings scope="merged" />
@@ -96,6 +100,7 @@ export const MergedReportBlock = ({
                 planAnnotations={planAnnotations}
                 withPlanColumns={planColumns?.applyToRows}
                 withPlanTotals={planColumns?.applyToTotals}
+                withTableView={tableView}
             />
             <ChartsGate>
                 <div className="mt-3">
@@ -121,6 +126,7 @@ export const MergedReportBlock = ({
             planAnnotations={planAnnotations}
             withPlanColumns={planColumns?.applyToRows}
             withPlanTotals={planColumns?.applyToTotals}
+            withTableView={tableView}
         />
     );
 

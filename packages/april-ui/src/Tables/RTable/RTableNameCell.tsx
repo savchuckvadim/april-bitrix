@@ -2,6 +2,7 @@
 import { FC } from 'react';
 import Link from 'next/link';
 import { TableCell } from '@workspace/ui/components/table';
+import { cn } from '@workspace/ui/lib/utils';
 import { RTableRow } from './rtable.types';
 
 interface RTableNameCellProps {
@@ -9,6 +10,8 @@ interface RTableNameCellProps {
     /** Имя — ссылка на user-report (выкл. на публичных страницах). */
     withLink?: boolean;
     onClick?: (id: number) => void;
+    /** Класс вида таблицы (закреплённый столбец, компактная плотность). */
+    className?: string;
 }
 
 /** Ячейка имени: ссылка на страницу сотрудника либо onClick-текст. */
@@ -16,8 +19,9 @@ export const RTableNameCell: FC<RTableNameCellProps> = ({
     row,
     withLink,
     onClick,
+    className,
 }) => (
-    <TableCell className="font-medium">
+    <TableCell className={cn('font-medium', className)}>
         {withLink && row?.id ? (
             <Link
                 href={`/report/user?userId=${row.id}`}

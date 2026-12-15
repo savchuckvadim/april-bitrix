@@ -19,6 +19,7 @@ import { useIndicatorLabeler } from '@/modules/feature/portal-view';
 import { ConversionTableSettings } from '@/modules/feature/report-conversions/ui/ConversionTableSettings';
 import { useTableConversionAnnotations } from '@/modules/feature/report-conversions/hooks/use-conversions.hook';
 import { usePlanAnnotations, usePlanColumns } from '@/modules/feature/plans';
+import { useReportTableView } from '@/modules/feature/report-table-view';
 import { ChartsGate, labelTableData } from '@/modules/shared';
 import { RatingFooter } from './RatingFooter';
 
@@ -50,6 +51,9 @@ export const KpiReportBlock = ({ wrapped = false }: { wrapped?: boolean }) => {
         planColumns?.planCodes,
     );
 
+    // Вид таблиц: закреплённые имя и шапка, группы колонок, личные шапка и заливка
+    const tableView = useReportTableView();
+
     const renderSummary = () => (
         <>
             <ConversionTableSettings scope="kpi" />
@@ -59,6 +63,7 @@ export const KpiReportBlock = ({ wrapped = false }: { wrapped?: boolean }) => {
                 planAnnotations={planAnnotations}
                 labelOf={labelOf}
                 withPlanColumns={planColumns?.applyToRows}
+                withTableView={tableView}
             />
             <ChartsGate>
                 <div className="mt-3">
@@ -69,6 +74,7 @@ export const KpiReportBlock = ({ wrapped = false }: { wrapped?: boolean }) => {
                 report={report}
                 labelOf={labelOf}
                 withPlanTotals={planColumns?.applyToTotals}
+                withTableView={tableView}
             />
             <ChartsGate>
                 <KPIReportTotalChart report={report} labelOf={labelOf} />
@@ -91,11 +97,13 @@ export const KpiReportBlock = ({ wrapped = false }: { wrapped?: boolean }) => {
                     planAnnotations={planAnnotations}
                     labelOf={labelOf}
                     withPlanColumns={planColumns?.applyToRows}
+                    withTableView={tableView}
                 />
                 <KPIReportTotalTable
                     report={sectionReport}
                     labelOf={labelOf}
                     withPlanTotals={planColumns?.applyToTotals}
+                    withTableView={tableView}
                 />
             </>
         );

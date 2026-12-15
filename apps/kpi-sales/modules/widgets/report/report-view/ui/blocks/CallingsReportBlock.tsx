@@ -20,6 +20,7 @@ import { labelTableData } from '@/modules/shared';
 import { ConversionTableSettings } from '@/modules/feature/report-conversions/ui/ConversionTableSettings';
 import { useTableConversionAnnotations } from '@/modules/feature/report-conversions/hooks/use-conversions.hook';
 import { usePlanAnnotations, usePlanColumns } from '@/modules/feature/plans';
+import { useReportTableView } from '@/modules/feature/report-table-view';
 import { RatingFooter } from './RatingFooter';
 
 /**
@@ -52,6 +53,10 @@ export const CallingsReportBlock = ({
         planColumns?.planCodes,
     );
 
+    // Вид таблицы: закреплённые имя и шапка, личные шапка и заливка. Все
+    // колонки — бакеты звонков, подпись группы над ними ничего не добавляет.
+    const tableView = useReportTableView({ groups: false });
+
     const renderSummary = () => (
         <>
             <ConversionTableSettings scope="callings" />
@@ -62,6 +67,7 @@ export const CallingsReportBlock = ({
                 planAnnotations={planAnnotations}
                 labelOf={labelOf}
                 withPlanColumns={planColumns?.applyToRows}
+                withTableView={tableView}
             />
         </>
     );
@@ -85,6 +91,7 @@ export const CallingsReportBlock = ({
                 planAnnotations={planAnnotations}
                 labelOf={labelOf}
                 withPlanColumns={planColumns?.applyToRows}
+                withTableView={tableView}
             />
         );
     };

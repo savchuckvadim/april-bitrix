@@ -1,14 +1,4 @@
-import {
-    addDays,
-    endOfMonth,
-    endOfWeek,
-    format,
-    isValid,
-    parse,
-    parseISO,
-    startOfMonth,
-    startOfWeek,
-} from 'date-fns';
+import { addDays, format, isValid, parse, parseISO } from 'date-fns';
 import {
     IFilterResponse,
     EReportDateMode,
@@ -20,39 +10,29 @@ import type { AppDispatch } from '@/modules/app/model/store';
 // Прямой путь до слайса, а не барель `../model`: барель исполняется как
 // side-effect и в цикле отдаёт неинициализированный неймспейс.
 import { reportActions } from '../model/report-slice';
+import {
+    isQuickPeriodMode,
+    parseAnchor,
+    quickPeriodDates,
+    toIsoDay,
+} from './quick-period.util';
 
+/**
+ * Даты периода режима: день, неделя (с понедельника) и месяц — тот, в
+ * который попадает опорная дата (по умолчанию сегодня, см.
+ * quick-period.util); у диапазона по умолчанию — текущая неделя.
+ */
 export const getDatesByMode = (
     mode: EReportDateMode,
+    anchor: Date = new Date(),
 ): {
     from: string;
     to: string;
-} => {
-    const today = new Date();
-    let from: Date = startOfWeek(today, { weekStartsOn: 1 });
-    let to: Date = endOfWeek(today, { weekStartsOn: 1 });
-
-    switch (mode) {
-        case EReportDateMode.TODAY:
-            from = today;
-            to = today;
-            break;
-        case EReportDateMode.WEEK:
-            from = startOfWeek(today, { weekStartsOn: 1 });
-            to = endOfWeek(today, { weekStartsOn: 1 });
-            break;
-        case EReportDateMode.MONTH:
-            from = startOfMonth(today);
-            to = endOfMonth(today);
-            break;
-    }
-    const fromFormated = format(from, 'yyyy-MM-dd') as string;
-    const toFormatted = format(to, 'yyyy-MM-dd') as string;
-
-    return {
-        from: fromFormated,
-        to: toFormatted,
-    };
-};
+} =>
+    quickPeriodDates(
+        isQuickPeriodMode(mode) ? mode : EReportDateMode.WEEK,
+        anchor,
+    );
 
 /**
  * Записать одну дату периода (мутирует `target` — для immer-редьюсеров):
@@ -73,16 +53,25 @@ export const writePeriodDate = (
 
 /**
  * Записать режим периода (мутирует `target` — для immer-редьюсеров): обе
- * даты пересчитываются по режиму (см. getDatesByMode).
+ * даты пересчитываются по режиму (см. getDatesByMode). Опорная дата
+ * быстрого периода (yyyy-MM-dd) — период, в который она попадает, и она
+ * запоминается; не задана или нераспознана — текущий период без неё.
  */
 export const writePeriodMode = (
     target: ReportPeriod,
     mode: EReportDateMode,
+    anchor?: string,
 ): void => {
-    const { from, to } = getDatesByMode(mode);
+    const anchorDate = isQuickPeriodMode(mode) ? parseAnchor(anchor) : null;
+    const { from, to } = getDatesByMode(mode, anchorDate ?? new Date());
     target[ReportDateType.FROM] = from;
     target[ReportDateType.TO] = to;
     target.mode = mode;
+    if (anchorDate) {
+        target.anchor = toIsoDay(anchorDate);
+    } else {
+        delete target.anchor;
+    }
 };
 
 export const getDatesByRememberFilter = (

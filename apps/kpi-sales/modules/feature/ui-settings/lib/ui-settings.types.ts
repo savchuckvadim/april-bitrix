@@ -8,6 +8,7 @@ import type {
 import type { AiCallTypeSelection } from '@/modules/entities/ai-analytics/lib/ai-call-types.data';
 import type { AiByTypeLayout } from '@/modules/entities/ai-analytics/model';
 import type { DigestMetricCode } from '@/modules/entities/digest/lib/digest-catalog';
+import type { ReportTableViewSettings } from '@/modules/feature/report-table-view/consts/report-table-view.consts';
 
 /**
  * Выбор объединённого отчёта в блобе. Форма — как у блобов, уже лежащих на
@@ -59,6 +60,8 @@ export interface UiSettingsBlob {
         /** Скрытые колонки таблицы «По сотрудникам» (коды показателей). */
         hiddenColumns: DigestMetricCode[];
     };
+    /** Таблицы отчёта: вид шапки, свои иконки и подсвеченные колонки. */
+    reportTable?: ReportTableViewSettings;
     /** Настройки страницы «Разборы звонков». */
     callsList?: {
         /** Бейджи и пункты методики, добавленные в панель вручную (id). */

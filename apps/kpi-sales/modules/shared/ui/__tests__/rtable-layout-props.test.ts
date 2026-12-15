@@ -1,0 +1,173 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import {
+    RTABLE_COMPACT_CELL_CLASS,
+    RTABLE_COMPACT_HEADER_TEXT_CLASS,
+    RTABLE_HEADER_TEXT_CLASS,
+    RTABLE_STICKY_FIRST_CELL_CLASS,
+    RTABLE_STICKY_HEADER_CLASS,
+    RTABLE_STICKY_SCROLL_CLASS,
+    RTable,
+    resolveColumnGroups,
+    type RTableProps,
+} from '@workspace/april-ui';
+import { RTABLE_FULL_PROPS, RTABLE_ROWS } from './rtable.fixtures';
+
+/*
+ * Необязательные пропсы вида RTable: каждый включает только своё и
+ * не трогает остальное (разметка без них — rtable-default-markup.test.ts).
+ */
+
+const render = (patch: Partial<RTableProps>): string =>
+    renderToStaticMarkup(
+        createElement(RTable, { ...RTABLE_FULL_PROPS, ...patch }),
+    );
+
+const count = (markup: string, part: string): number =>
+    markup.split(part).length - 1;
+
+/** Атрибут class в разметке — с экранированным `&`. */
+const classAttr = (classes: string): string => classes.replace(/&/g, '&amp;');
+
+const ROWS = RTABLE_ROWS.length;
+
+describe('stickyFirstColumn', () => {
+    it('первая ячейка шапки и имена всех строк закреплены', () => {
+        const markup = render({ stickyFirstColumn: true });
+        expect(count(markup, 'sticky left-0 z-10 bg-popover')).toBe(ROWS + 1);
+        expect(markup).toContain('shadow-[inset_-1px_0_0_var(--border)');
+    });
+
+    it('шапка не закреплена, контейнер не ограничен по высоте', () => {
+        const markup = render({ stickyFirstColumn: true });
+        expect(markup).not.toContain(RTABLE_STICKY_HEADER_CLASS);
+        expect(markup).not.toContain('max-h-[70vh]');
+    });
+});
+
+describe('stickyHeader', () => {
+    it('шапка закреплена, контейнер таблицы прокручивается сам', () => {
+        const markup = render({ stickyHeader: true });
+        expect(markup).toContain(
+            `class="${classAttr(`[&_tr]:border-b ${RTABLE_STICKY_HEADER_CLASS}`)}"`,
+        );
+        expect(markup).toContain(classAttr(RTABLE_STICKY_SCROLL_CLASS));
+    });
+
+    it('первый столбец не закреплён', () => {
+        expect(render({ stickyHeader: true })).not.toContain(
+            RTABLE_STICKY_FIRST_CELL_CLASS,
+        );
+    });
+});
+
+describe('density="compact"', () => {
+    it('шапка переносится в 2–3 строки вместо обрезки одной строкой', () => {
+        const markup = render({ density: 'compact' });
+        expect(markup).toContain(RTABLE_COMPACT_HEADER_TEXT_CLASS);
+        expect(markup).not.toContain(`class="${RTABLE_HEADER_TEXT_CLASS}"`);
+        expect(markup).toContain('h-auto px-1.5 py-1');
+    });
+
+    it('у ячеек значений и имён — меньшие отступы', () => {
+        const markup = render({ density: 'compact' });
+        const columns = RTABLE_ROWS[0]?.actions.length ?? 0;
+        // значения + имена строк
+        expect(count(markup, RTABLE_COMPACT_CELL_CLASS)).toBeGreaterThanOrEqual(
+            ROWS * (columns + 1),
+        );
+    });
+
+    it('density="default" — как без пропса', () => {
+        expect(render({ density: 'default' })).toBe(render({}));
+    });
+});
+
+describe('columnGroups', () => {
+    const groups = [
+        { key: 'call', label: 'Звонок', span: 3 },
+        { key: 'presentation_done', label: null, span: 1 },
+    ];
+
+    it('две строки шапки: подпись группы над её колонками', () => {
+        const markup = render({ columnGroups: groups });
+        const head = markup.slice(
+            markup.indexOf('<thead'),
+            markup.indexOf('</thead>'),
+        );
+        expect(count(head, '<tr')).toBe(2);
+        expect(head).toContain('colSpan="3"');
+        expect(head).toContain('>Звонок</th>');
+        // «Менеджер» и колонка вне группы — на обе строки
+        expect(count(head, 'rowSpan="2"')).toBe(2);
+        // каждая колонка показателя — ровно одна ячейка шапки
+        for (const action of RTABLE_ROWS[0]?.actions ?? []) {
+            expect(count(head, `>${action.name}</span>`)).toBe(1);
+        }
+    });
+
+    it('группа на две строки идёт первой строкой, колонки групп — второй', () => {
+        const markup = render({ columnGroups: groups });
+        const head = markup.slice(
+            markup.indexOf('<thead'),
+            markup.indexOf('</thead>'),
+        );
+        const [first = '', second = ''] = head.split('</tr>');
+        expect(first).toContain('Презентация проведена');
+        expect(second).toContain('Звонок совершен');
+        expect(second).not.toContain('Презентация проведена');
+    });
+
+    it('неверные группы (сумма колонок не сходится) — однострочная шапка', () => {
+        const bad = [{ key: 'call', label: 'Звонок', span: 2 }];
+        expect(render({ columnGroups: bad })).toBe(render({}));
+    });
+
+    it('resolveColumnGroups: нулевой span, все без подписи, пустые колонки — null', () => {
+        expect(
+            resolveColumnGroups([{ key: 'a', label: 'А', span: 0 }], 0),
+        ).toBeNull();
+        expect(
+            resolveColumnGroups(
+                [
+                    { key: 'a', label: 'А', span: 0 },
+                    { key: 'b', label: 'Б', span: 2 },
+                ],
+                2,
+            ),
+        ).toBeNull();
+        expect(
+            resolveColumnGroups([{ key: 'a', label: null, span: 2 }], 2),
+        ).toBeNull();
+        expect(resolveColumnGroups(groups, 4)).toBe(groups);
+    });
+});
+
+describe('renderColumnHeader', () => {
+    it('заменяет видимый текст шапки, ячейки значений не трогает', () => {
+        const markup = render({
+            renderColumnHeader: action => `★${action.code ?? ''}`,
+        });
+        expect(markup).toContain('>★call_done</span>');
+        expect(markup).not.toContain('>Звонок совершен</span>');
+        // подсказка колонки и клик по шапке — как раньше
+        expect(markup).toContain('role="button"');
+        expect(markup).toContain('<span aria-hidden="true">*</span>');
+    });
+});
+
+describe('все пропсы вместе', () => {
+    it('закрепления, плотность и группы не мешают друг другу', () => {
+        const markup = render({
+            stickyFirstColumn: true,
+            stickyHeader: true,
+            density: 'compact',
+            columnGroups: [{ key: 'all', label: 'Все', span: 4 }],
+        });
+        expect(markup).toContain(RTABLE_STICKY_HEADER_CLASS);
+        expect(count(markup, 'sticky left-0 z-10 bg-popover')).toBe(ROWS + 1);
+        expect(markup).toContain('colSpan="4"');
+        expect(markup).toContain(RTABLE_COMPACT_HEADER_TEXT_CLASS);
+    });
+});

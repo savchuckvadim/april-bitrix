@@ -69,6 +69,7 @@ const buildBlob = (state: RootState): UiSettingsBlob => {
         digest: {
             hiddenColumns: state.uiSettings.digestHiddenColumns,
         },
+        reportTable: state.uiSettings.reportTable,
     };
 };
 
@@ -96,6 +97,9 @@ const applyBlob = (blob: UiSettingsBlob, dispatch: AppDispatch): void => {
     }
     if (blob.digest) {
         dispatch(uiSettingsActions.hydrateDigestSettings(blob.digest));
+    }
+    if (blob.reportTable) {
+        dispatch(uiSettingsActions.hydrateReportTableSettings(blob.reportTable));
     }
 };
 
@@ -196,6 +200,9 @@ export const startUiSettingsSyncListeners = (
             aiAnalyticsActions.setTypesLayout,
             uiSettingsActions.setCallsListExtraBadges,
             uiSettingsActions.setDigestHiddenColumns,
+            uiSettingsActions.setReportTableHeaderMode,
+            uiSettingsActions.setReportColumnIcon,
+            uiSettingsActions.setReportColumnFilled,
             uiSettingsActions.touched,
         ),
         effect: async (_action, listenerApi) => {

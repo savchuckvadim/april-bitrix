@@ -14,6 +14,7 @@ import {
     addTagColumn,
     changeTagColumnTag,
     removeTagColumn,
+    setClientTypeCommerceMerge,
     setClientTypeSplit,
     setTagIndicator,
     setTasksOverdueEnabled,
@@ -80,6 +81,7 @@ export const useReportSettingsForm = () => {
         changeTagColumnTag: (from, to) => change(changeTagColumnTag(form, from, to)),
         setTagIndicator: (tag, base, on) => change(setTagIndicator(form, tag, base, on)),
         setClientTypeSplit: (code, on) => change(setClientTypeSplit(form, code, on)),
+        setClientTypeCommerceMerge: on => change(setClientTypeCommerceMerge(form, on)),
     };
 
     const save = async () => {

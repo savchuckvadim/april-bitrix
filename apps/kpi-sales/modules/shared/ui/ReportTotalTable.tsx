@@ -15,8 +15,9 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@workspace/ui/components/tooltip';
-import { RTABLE_HEADER_TEXT_CLASS, type RTableAction } from '@workspace/april-ui';
+import { rtableLayoutClasses, type RTableAction } from '@workspace/april-ui';
 import { cn } from '@workspace/ui/lib/utils';
+import type { TableViewDecorator } from '../lib/table-decorators';
 
 interface ReportTotalTableProps {
     /**
@@ -24,42 +25,71 @@ interface ReportTotalTableProps {
      * шапки и ячейки, подсказка шапки и текст вместо числа («—» или пусто).
      */
     columns: readonly RTableAction[];
+    /**
+     * Вид таблицы — как у основной таблицы: закреплённый столбец и шапка,
+     * компактная шапка, заливка колонок (группы колонок у итога не
+     * выводятся). Нет — как раньше.
+     */
+    withTableView?: TableViewDecorator;
 }
+
+/** Строка-носитель колонок итога для декоратора вида таблицы. */
+const TOTALS_ROW_NAME = 'Итого';
 
 /**
  * Итоговая таблица показателей: одна строка «Итого» с суммами по
  * колонкам. Длинное название в шапке обрезается «…», полное — в подсказке
  * (с пояснением колонки, если оно есть). Нет колонок — ничего.
  */
-export const ReportTotalTable: FC<ReportTotalTableProps> = ({ columns }) => {
+export const ReportTotalTable: FC<ReportTotalTableProps> = ({
+    columns,
+    withTableView,
+}) => {
     if (columns.length === 0) {
         return null;
     }
 
+    const view = withTableView?.([
+        { name: TOTALS_ROW_NAME, actions: [...columns] },
+    ]);
+    const shown = view?.rows[0]?.actions ?? columns;
+    const layout = view?.layout ?? {};
+    const classes = rtableLayoutClasses(layout);
+
     return (
-        <Card className="my-4 p-4 bg-popover text-primary">
+        <Card className={cn('my-4 p-4 bg-popover text-primary', classes.card)}>
             <ShadcnTable className="bg-popover text-primary">
-                <TableHeader>
+                <TableHeader className={classes.header}>
                     <TableRow>
-                        <TableHead className="w-[190px] bg-popover text-primary font-bold">
+                        <TableHead
+                            className={cn(
+                                'w-[190px] bg-popover text-primary font-bold',
+                                classes.firstHead,
+                            )}
+                        >
                             Показатель
                         </TableHead>
-                        {columns.map((column, i) => (
+                        {shown.map((column, i) => (
                             <Tooltip key={`tooltip-total-head-${i}`}>
                                 <TooltipTrigger asChild>
                                     <TableHead
                                         className={cn(
                                             'text-right bg-popover text-primary font-bold',
+                                            classes.head,
                                             column.headerClassName,
                                         )}
                                     >
                                         <span
                                             className={cn(
                                                 'ml-auto',
-                                                RTABLE_HEADER_TEXT_CLASS,
+                                                classes.headerText,
                                             )}
                                         >
-                                            {column.name}
+                                            {layout.renderColumnHeader
+                                                ? layout.renderColumnHeader(
+                                                      column,
+                                                  )
+                                                : column.name}
                                         </span>
                                     </TableHead>
                                 </TooltipTrigger>
@@ -77,14 +107,20 @@ export const ReportTotalTable: FC<ReportTotalTableProps> = ({ columns }) => {
                 </TableHeader>
                 <TableBody>
                     <TableRow className="bg-muted/50">
-                        <TableCell className="font-bold text-lg">
-                            Итого
+                        <TableCell
+                            className={cn(
+                                'font-bold text-lg',
+                                classes.nameCell,
+                            )}
+                        >
+                            {TOTALS_ROW_NAME}
                         </TableCell>
-                        {columns.map((column, index) => (
+                        {shown.map((column, index) => (
                             <TableCell
                                 key={`cell-total-${index}`}
                                 className={cn(
                                     'text-right font-bold text-lg',
+                                    classes.valueCell,
                                     column.cellClassName,
                                 )}
                             >

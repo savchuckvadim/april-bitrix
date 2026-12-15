@@ -4,6 +4,7 @@ import {
     kpiBreakdownBaseCode,
     kpiBreakdownBucketOf,
     kpiBreakdownTagOf,
+    kpiClientTypeBuckets,
     kpiClientTypeColumnCode,
     kpiTagColumnCode,
 } from '../kpi-breakdown-codes.util';
@@ -60,5 +61,19 @@ describe('коды подколонок', () => {
         expect(kpiBreakdownBaseCode(split)).toBe('call_done');
         expect(kpiBreakdownTagOf(split)).toBe('taken_to_work');
         expect(kpiBreakdownBucketOf(split)).toBe('commerc');
+    });
+});
+
+describe('«тип не задан» (ИП, физлица, адвокаты — в коммерцию)', () => {
+    it('подколонка __ct__unset разбирается как корзина, база и признак — как у остальных', () => {
+        expect(kpiBreakdownBucketOf('call_done__ct__unset')).toBe('unset');
+        expect(kpiBreakdownBucketOf('call_done__tag__taken_to_work__ct__unset')).toBe('unset');
+        expect(kpiBreakdownBaseCode('call_done__ct__unset')).toBe('call_done');
+        expect(isKpiBreakdownCode('call_done__ct__unset')).toBe(true);
+    });
+
+    it('корзины разреза по настройке портала, как у бэка', () => {
+        expect(kpiClientTypeBuckets(false)).toEqual(['state', 'commerc', 'other']);
+        expect(kpiClientTypeBuckets(true)).toEqual(['state', 'commerc', 'unset']);
     });
 });

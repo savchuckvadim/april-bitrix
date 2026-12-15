@@ -224,12 +224,20 @@ export interface ReportDate {
     [ReportDateType.TO]: string;
     inProcess: boolean;
     mode: EReportDateMode;
+    /** Опорная дата быстрого периода (см. ReportPeriod.anchor). */
+    anchor?: string;
 }
 /** Период отчёта без служебных полей: режим и обе даты (yyyy-MM-dd). */
 export interface ReportPeriod {
     [ReportDateType.FROM]: string;
     [ReportDateType.TO]: string;
     mode: EReportDateMode;
+    /**
+     * Опорная дата быстрого периода (день / неделя / месяц) yyyy-MM-dd:
+     * период — тот, в который она попадает (стрелки в шапке отчёта). Нет —
+     * текущий период (сегодня), даты пересчитываются при применении.
+     */
+    anchor?: string;
 }
 export enum EReportDateMode {
     TODAY = 'today',

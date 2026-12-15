@@ -5,9 +5,7 @@ import {
     readActiveFilterValues,
     resolveDraftUsers,
 } from '../../lib/filter-draft.util';
-import { getCallingStatistics } from '../calling-statistics-flow-thunk';
-import { activeReportDataNeeds } from '../report-data-demand';
-import { getReportData } from '../report-flow-thunks';
+import { requestActiveReportData } from '../request-active-report-data.thunk';
 import { reportFilterDraftActions } from './report-filter-draft.slice';
 
 /** Открыть панель: черновик — снимок действующего фильтра. */
@@ -66,7 +64,5 @@ export const applyFilterDraft =
             dispatch(reportFilterDraftActions.closed());
         }
 
-        const needs = activeReportDataNeeds(getState().reportType.current);
-        if (needs.events) void dispatch(getReportData());
-        if (needs.callings) void dispatch(getCallingStatistics());
+        dispatch(requestActiveReportData());
     };

@@ -1,6 +1,7 @@
 'use client';
 
 import type { AdminPortalResponseDto } from '@workspace/nest-admin-api';
+import { KpiDayStoreCard } from '@/modules/entities/portal/kpi-day-store';
 import { AutomationCard } from './cards/AutomationCard';
 import { ConnectionCard } from './cards/ConnectionCard';
 import { LinksCard } from './cards/LinksCard';
@@ -13,9 +14,9 @@ import { OverviewTiles } from './OverviewTiles';
 
 /**
  * Сводка портала в админке: шапка со ссылкой на сам портал, показатели,
- * подключение и виджеты, нагрузка и ошибки, поддержка, AI и хуки, полезные
- * ссылки. Каждая карточка грузит свои данные сама — одна упавшая ручка не
- * ломает страницу.
+ * подключение и виджеты, нагрузка и ошибки, поддержка, AI и хуки,
+ * хранилище KPI по дням, полезные ссылки. Каждая карточка грузит свои
+ * данные сама — одна упавшая ручка не ломает страницу.
  */
 export const PortalOverview = ({ portal }: { portal: AdminPortalResponseDto }) => {
     const domain = portal.domain ?? '';
@@ -31,6 +32,7 @@ export const PortalOverview = ({ portal }: { portal: AdminPortalResponseDto }) =
                 {domain && <AutomationCard portalId={portal.id} domain={domain} />}
                 {domain && <TranscriptionSpendCard portalId={portal.id} domain={domain} />}
             </div>
+            {domain && <KpiDayStoreCard portalId={portal.id} domain={domain} />}
             {domain && <LinksCard portalId={portal.id} domain={domain} />}
         </div>
     );

@@ -44,6 +44,8 @@ export const ReportSettingsBreakdownsCards = ({
             <ReportSettingsClientTypeSplitCard
                 choices={view.splitChoices}
                 onChange={actions.setClientTypeSplit}
+                commerceMerge={form.clientTypeCommerceMerge}
+                onCommerceMergeChange={actions.setClientTypeCommerceMerge}
             />
         </>
     );

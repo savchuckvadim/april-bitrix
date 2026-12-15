@@ -52,14 +52,19 @@ export const normalizeTagOptions = (value: unknown): PortalViewTagOption[] => {
 
 type BreakdownsView = Pick<
     PortalViewSettings,
-    'tasksOverdueEnabled' | 'tagColumns' | 'clientTypeSplit'
+    'tasksOverdueEnabled' | 'tagColumns' | 'clientTypeSplit' | 'clientTypeCommerceMerge'
 >;
 
-/** Поля настроек: флаг — только настоящий boolean, наборы — очищены. */
+/**
+ * Поля настроек: флаг — только настоящий boolean, наборы — очищены.
+ * «В коммерцию» — только включённым, как присылает сервер (выключено —
+ * поля нет, вид прежний).
+ */
 export const normalizeBreakdownsView = (raw: UnknownRecord): BreakdownsView => ({
     tasksOverdueEnabled: raw.tasksOverdueEnabled === true,
     tagColumns: normalizeTagColumns(raw.tagColumns),
     clientTypeSplit: uniqueStrings(raw.clientTypeSplit),
+    ...(raw.clientTypeCommerceMerge === true ? { clientTypeCommerceMerge: true } : {}),
 });
 
 type BreakdownsOptions = Pick<PortalViewOptions, 'tags' | 'breakdownBases'>;

@@ -88,10 +88,14 @@ describe('ReportSettingsClientTypeSplitCard', () => {
                     },
                 ],
                 onChange: noop,
+                commerceMerge: false,
+                onCommerceMergeChange: noop,
             }),
         );
         expect(markup).toContain(T.title);
         expect(markup).toContain('бюджет / коммерсы / прочие');
+        expect(markup).toContain(T.commerceMergeLabel);
+        expect(markup).toContain('aria-checked="false"');
         expect(markup).toContain(T.hint);
         expect(markup).toContain('Звонок в т. ч. Взят в работу');
         expect(markup).toContain('aria-pressed="true"');

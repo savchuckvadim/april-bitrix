@@ -43,6 +43,13 @@ describe('breakdownShadeFactor', () => {
         );
         expect(new Set(factors).size).toBe(3);
     });
+
+    it('«тип не задан» — оттенок как у «прочих», на месте которых стоит', () => {
+        expect(breakdownShadeFactor('call_done__ct__unset')).toBe(
+            breakdownShadeFactor('call_done__ct__other'),
+        );
+        expect(breakdownShadeFactor('call_done__ct__unset')).toBeLessThan(1);
+    });
 });
 
 describe('colorOfAction — подколонки и «Просрочено (задачи)»', () => {

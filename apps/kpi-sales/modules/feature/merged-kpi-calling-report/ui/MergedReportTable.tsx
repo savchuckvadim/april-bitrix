@@ -10,6 +10,7 @@ import {
     RTableAnnotation,
     type TableRowsDecorator,
     type TableTotalsDecorator,
+    type TableViewDecorator,
 } from "@/modules/shared";
 import { labelTableRows } from "@/modules/shared/lib/indicator-labels";
 import { useIndicatorLabeler } from "@/modules/feature/portal-view";
@@ -38,6 +39,8 @@ interface MergedReportTableProps {
     withPlanColumns?: TableRowsDecorator;
     /** Итог плана слева от итога факта. */
     withPlanTotals?: TableTotalsDecorator;
+    /** Вид таблиц (закрепления, группы колонок, шапка, заливка); нет — как раньше. */
+    withTableView?: TableViewDecorator;
 }
 
 
@@ -57,6 +60,7 @@ export const MergedReportTable: React.FC<MergedReportTableProps> = ({
     planAnnotations,
     withPlanColumns,
     withPlanTotals,
+    withTableView,
 }) => {
     const { selectedUsers, selectedActions, setSelectedActions } = useMergedReport();
     const isPublic = useAppSelector(selectIsPublic);
@@ -105,6 +109,8 @@ export const MergedReportTable: React.FC<MergedReportTableProps> = ({
         const labeled = labelTableRows(filteredData, labelOf);
         return withPlanColumns ? withPlanColumns(labeled) : labeled;
     }, [filteredData, labelOf, withPlanColumns]);
+    // Вид — последним шагом: группы и заливка видят и колонки планов
+    const view = useMemo(() => withTableView?.(displayRows), [withTableView, displayRows]);
 
     // Ранний return ПОСЛЕ всех хуков
     if (!mergedReportsData) {
@@ -124,10 +130,11 @@ export const MergedReportTable: React.FC<MergedReportTableProps> = ({
                 <RTable
                     code={tableKpiData.code}
                     firstCellName={tableKpiData.firstCellName}
-                    data={displayRows}
+                    data={view?.rows ?? displayRows}
                     withLink={!isPublic}
                     annotations={annotations}
                     planAnnotations={planAnnotations}
+                    {...view?.layout}
                 />
             )}
             <ChartsGate>
@@ -143,6 +150,7 @@ export const MergedReportTable: React.FC<MergedReportTableProps> = ({
                 selectedActions={selectedActions}
                 labelOf={labelOf}
                 withPlanTotals={withPlanTotals}
+                withTableView={withTableView}
             />
 
             <ChartsGate>

@@ -8,6 +8,7 @@ import {
 import {
     ReportTotalTable,
     type TableTotalsDecorator,
+    type TableViewDecorator,
 } from '@/modules/shared';
 import { ReportData } from '../../model/types/report/report-type';
 import { getReportTotalColumns } from '../../lib/report-totals.util';
@@ -18,12 +19,15 @@ interface KPIReportTotalTableProps {
     labelOf?: IndicatorLabeler;
     /** Дополнение итога колонками (итог плана слева от итога факта); нет — как есть. */
     withPlanTotals?: TableTotalsDecorator;
+    /** Вид таблицы (закреплённый столбец, шапка, заливка); нет — как раньше. */
+    withTableView?: TableViewDecorator;
 }
 
 export const KPIReportTotalTable: React.FC<KPIReportTotalTableProps> = ({
     report,
     labelOf = defaultIndicatorLabeler,
     withPlanTotals,
+    withTableView,
 }) => {
     // Общие суммы по каждому показателю (+ итог плана, если включён)
     const columns = useMemo(() => {
@@ -38,5 +42,5 @@ export const KPIReportTotalTable: React.FC<KPIReportTotalTableProps> = ({
         return withPlanTotals(totals, userIds);
     }, [report, labelOf, withPlanTotals]);
 
-    return <ReportTotalTable columns={columns} />;
+    return <ReportTotalTable columns={columns} withTableView={withTableView} />;
 };

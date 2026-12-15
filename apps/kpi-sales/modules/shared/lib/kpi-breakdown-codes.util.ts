@@ -19,10 +19,35 @@ export const KPI_BREAKDOWN_SEPARATORS = {
 export type KpiTagSeparator = typeof KPI_BREAKDOWN_SEPARATORS.tag;
 export type KpiClientTypeSeparator = typeof KPI_BREAKDOWN_SEPARATORS.clientType;
 
-/** Корзины типа клиента: бюджет, коммерсы, прочие. */
-export const KPI_CLIENT_TYPE_BUCKETS = ['state', 'commerc', 'other'] as const;
+/**
+ * Корзины типа клиента (как у бэка: portal-lib `REPORT_CLIENT_TYPE_BUCKET`):
+ * бюджет, коммерсы, прочие (остальные типы и не заданный) и «тип не задан» —
+ * вместо «прочих» при настройке портала «ИП, физлица, адвокаты — в
+ * коммерцию». Здесь все известные корзины — для разбора кода подколонки.
+ */
+export const KPI_CLIENT_TYPE_BUCKETS = ['state', 'commerc', 'other', 'unset'] as const;
 
 export type KpiClientTypeBucket = (typeof KPI_CLIENT_TYPE_BUCKETS)[number];
+
+/** Корзины разреза по умолчанию: бюджет, коммерсы, прочие. */
+export const KPI_CLIENT_TYPE_BUCKETS_DEFAULT = [
+    'state',
+    'commerc',
+    'other',
+] as const satisfies readonly KpiClientTypeBucket[];
+
+/** Корзины при «ИП, физлица, адвокаты — в коммерцию»: бюджет, коммерсы, тип не задан. */
+export const KPI_CLIENT_TYPE_BUCKETS_COMMERCE_MERGED = [
+    'state',
+    'commerc',
+    'unset',
+] as const satisfies readonly KpiClientTypeBucket[];
+
+/** Корзины разреза по настройке портала (как `reportClientTypeBuckets` бэка). */
+export const kpiClientTypeBuckets = (
+    commerceMerged: boolean,
+): readonly KpiClientTypeBucket[] =>
+    commerceMerged ? KPI_CLIENT_TYPE_BUCKETS_COMMERCE_MERGED : KPI_CLIENT_TYPE_BUCKETS_DEFAULT;
 
 const isClientTypeBucket = (value: string): value is KpiClientTypeBucket =>
     (KPI_CLIENT_TYPE_BUCKETS as readonly string[]).includes(value);

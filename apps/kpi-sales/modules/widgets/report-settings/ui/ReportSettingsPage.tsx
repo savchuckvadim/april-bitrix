@@ -3,6 +3,7 @@
 import { useReportSettingsForm } from '../hooks/use-report-settings-form';
 import { ReportSettingsForm } from './ReportSettingsForm';
 import { ReportSettingsFrame } from './ReportSettingsFrame';
+import { ReportSettingsMyTableSection } from './ReportSettingsMyTableSection';
 import { ReportSettingsNotice } from './ReportSettingsNotice';
 import { ReportSettingsSkeleton } from './ReportSettingsSkeleton';
 
@@ -11,8 +12,9 @@ import { ReportSettingsSkeleton } from './ReportSettingsSkeleton';
  * обвязки отчёта: настройки вида отчёта и списка разборов для ВСЕХ сотрудников
  * портала, по разделам (ReportSettingsForm). Сверху облегчённая шапка со
  * стрелкой «назад» и ряд вкладок (ReportSettingsFrame). Менять может
- * руководитель группы и выше; остальным — пояснение вместо формы. Пока
- * настройки грузятся — скелет; не загрузились — сообщение с повтором.
+ * руководитель группы и выше; остальным — только личный раздел «Моя
+ * таблица» (вид таблиц отчёта для себя). Пока настройки грузятся — скелет;
+ * не загрузились — сообщение с повтором.
  */
 export const ReportSettingsPage = () => {
     const settings = useReportSettingsForm();
@@ -24,7 +26,14 @@ export const ReportSettingsPage = () => {
         if (portal.loadFailed || !options) {
             return <ReportSettingsNotice kind="error" onRetry={settings.retryLoad} />;
         }
-        if (!canEdit) return <ReportSettingsNotice kind="forbidden" />;
+        // Без права менять настройки портала — только личный раздел
+        if (!canEdit) {
+            return (
+                <div className="max-w-[1600px]">
+                    <ReportSettingsMyTableSection indicators={options.indicators} editorsOnlyNote />
+                </div>
+            );
+        }
         return <ReportSettingsForm settings={settings} options={options} />;
     })();
 

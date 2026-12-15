@@ -64,4 +64,5 @@ export const NO_BREAKDOWNS = {
     tasksOverdueEnabled: false,
     tagColumns: [],
     clientTypeSplit: [],
+    clientTypeCommerceMerge: false,
 };

@@ -200,23 +200,25 @@ const reportSlice = createSlice({
             writePeriodMode(state.date, action.payload.mode);
         },
         /**
-         * Период целиком одним действием (перенос из черновика фильтра).
-         * Диапазон — обе даты как после setChangedDate; быстрые режимы
-         * (сегодня/неделя/месяц) — даты считаются по режиму, как в
-         * setChangedDateMode, значения from/to из payload игнорируются.
+         * Период целиком одним действием (перенос из черновика фильтра,
+         * быстрые периоды в шапке). Диапазон — обе даты как после
+         * setChangedDate; быстрые режимы (день/неделя/месяц) — даты
+         * считаются по режиму и опорной дате (anchor; нет — сегодня, как в
+         * setChangedDateMode), значения from/to из payload игнорируются.
          */
         setPeriod: (
             state: ReportState,
             action: PayloadAction<ReportPeriod>,
         ) => {
-            const { mode, from, to } = action.payload;
+            const { mode, from, to, anchor } = action.payload;
             if (mode === EReportDateMode.RANGE) {
                 writePeriodDate(state.date, ReportDateType.FROM, from);
                 writePeriodDate(state.date, ReportDateType.TO, to);
                 state.date.mode = mode;
+                delete state.date.anchor;
                 return;
             }
-            writePeriodMode(state.date, mode);
+            writePeriodMode(state.date, mode, anchor);
         },
         setCurrentActions: (
             state: ReportState,

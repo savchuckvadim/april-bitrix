@@ -3,6 +3,7 @@ import {
     EReportDateMode,
     ReportDateType,
     type FilterInnerCode,
+    type ReportPeriod,
 } from '@/modules/entities/report/model/types/report/report-type';
 import {
     writePeriodDate,
@@ -66,6 +67,16 @@ const reportFilterDraftSlice = createSlice({
             action: PayloadAction<{ mode: EReportDateMode }>,
         ) => {
             writePeriodMode(state.date, action.payload.mode);
+        },
+        /**
+         * Период применён мимо панели (быстрые периоды в шапке): черновик
+         * берёт его как есть, чтобы «Применить» не вернуло прежний.
+         */
+        periodReplaced: (
+            state: ReportFilterDraftState,
+            action: PayloadAction<ReportPeriod>,
+        ) => {
+            state.date = { ...action.payload };
         },
         /** Выбранные сотрудники целиком (ID). */
         usersChanged: (

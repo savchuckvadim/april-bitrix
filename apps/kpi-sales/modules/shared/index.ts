@@ -55,6 +55,8 @@ export * from './lib/indicator-labels';
 export type {
     TableRowsDecorator,
     TableTotalsDecorator,
+    TableView,
+    TableViewDecorator,
 } from './lib/table-decorators';
 // Итоговая таблица показателей (сумма по колонкам)
 export { ReportTotalTable } from './ui/ReportTotalTable';

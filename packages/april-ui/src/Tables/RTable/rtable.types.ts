@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 /** Подстрока-аннотация ячейки (например, % конверсии показателя). */
 export interface RTableAnnotation {
     text: string;
@@ -43,7 +45,46 @@ export interface RTableRow {
     className?: string;
 }
 
-export interface RTableProps {
+/** Плотность таблицы: обычная или компактная (меньше отступы, шапка в 2–3 строки). */
+export type RTableDensity = 'default' | 'compact';
+
+/**
+ * Группа колонок двухуровневой шапки: подпись над колонками группы. Группы
+ * идут подряд в порядке колонок первой строки и покрывают их все.
+ */
+export interface RTableColumnGroup {
+    /** Стабильный ключ группы. */
+    key: string;
+    /** Подпись над колонками; null — колонки вне группы (их шапка на обе строки). */
+    label: string | null;
+    /** Сколько колонок подряд входит в группу (не меньше 1). */
+    span: number;
+}
+
+/**
+ * Вид таблицы. Все пропсы необязательны и по умолчанию выключены: без них
+ * разметка та же, что была до них (таблицу используют несколько приложений).
+ */
+export interface RTableLayoutProps {
+    /** Первый столбец (имя) закреплён при горизонтальной прокрутке. */
+    stickyFirstColumn?: boolean;
+    /** Шапка закреплена при вертикальной прокрутке внутри контейнера таблицы. */
+    stickyHeader?: boolean;
+    /** Плотность: compact — меньше отступы, длинный заголовок переносится в 2–3 строки. */
+    density?: RTableDensity;
+    /**
+     * Двухуровневая шапка: подписи групп над их колонками. Сумма span должна
+     * равняться числу колонок, иначе шапка остаётся однострочной.
+     */
+    columnGroups?: readonly RTableColumnGroup[];
+    /**
+     * Содержимое шапки колонки вместо названия (короткое название, иконка).
+     * Полное название и пояснения остаются в подсказке шапки.
+     */
+    renderColumnHeader?: (action: RTableAction) => ReactNode;
+}
+
+export interface RTableProps extends RTableLayoutProps {
     code: string;
     firstCellName: string;
     data: RTableRow[];

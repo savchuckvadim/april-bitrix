@@ -17,6 +17,8 @@ interface RTableValueCellProps {
     annotation: RTableAnnotation | undefined;
     /** План-аннотация «⌖ план · %» (вторая подстрока). */
     planAnnotation: RTableAnnotation | undefined;
+    /** Класс вида таблицы (компактная плотность). */
+    layoutClassName?: string;
 }
 
 /**
@@ -29,6 +31,7 @@ export const RTableValueCell: FC<RTableValueCellProps> = ({
     action,
     annotation,
     planAnnotation,
+    layoutClassName,
 }) => {
     const body = (
         <div className={action.tooltip ? 'cursor-help' : undefined}>
@@ -41,7 +44,9 @@ export const RTableValueCell: FC<RTableValueCellProps> = ({
     );
 
     return (
-        <TableCell className={cn('text-right', action.cellClassName)}>
+        <TableCell
+            className={cn('text-right', layoutClassName, action.cellClassName)}
+        >
             {action.tooltip ? (
                 <Tooltip>
                     <TooltipTrigger asChild>{body}</TooltipTrigger>

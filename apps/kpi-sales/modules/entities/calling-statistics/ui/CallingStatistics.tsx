@@ -4,7 +4,10 @@ import CallingDashboard from './components/CallingDashboard';
 import { ReportCallingData } from '../type/calling-type';
 import type { RTableAnnotation } from '@workspace/april-ui';
 import type { IndicatorLabeler } from '@/modules/shared/lib/indicator-labels';
-import type { TableRowsDecorator } from '@/modules/shared/lib/table-decorators';
+import type {
+    TableRowsDecorator,
+    TableViewDecorator,
+} from '@/modules/shared/lib/table-decorators';
 
 interface CallingStatisticsProps {
     callingsReport: ReportCallingData[] | null | undefined;
@@ -17,6 +20,8 @@ interface CallingStatisticsProps {
     labelOf?: IndicatorLabeler;
     /** Дополнение строк таблицы колонками (колонки планов слева от факта). */
     withPlanColumns?: TableRowsDecorator;
+    /** Вид таблицы (закрепления, шапка, заливка); нет — как раньше. */
+    withTableView?: TableViewDecorator;
 }
 const CallingStatistics: React.FC<CallingStatisticsProps> = ({
     callingsReport,
@@ -25,6 +30,7 @@ const CallingStatistics: React.FC<CallingStatisticsProps> = ({
     planAnnotations,
     labelOf,
     withPlanColumns,
+    withTableView,
 }) => {
     if (isLoading)
         return (
@@ -47,6 +53,7 @@ const CallingStatistics: React.FC<CallingStatisticsProps> = ({
                 planAnnotations={planAnnotations}
                 labelOf={labelOf}
                 withPlanColumns={withPlanColumns}
+                withTableView={withTableView}
             />
             <ChartsGate>
                 <CallingDashboard report={callingsReport} labelOf={labelOf} />

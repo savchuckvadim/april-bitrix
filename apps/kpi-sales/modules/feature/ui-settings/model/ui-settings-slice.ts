@@ -2,6 +2,17 @@ import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import type { DigestMetricCode } from '@/modules/entities/digest/lib/digest-catalog';
 import { sanitizeExtraBadges } from '../lib/ui-settings-calls-list';
 import { sanitizeDigestHiddenColumns } from '../lib/ui-settings-digest';
+import {
+    sanitizeReportTableView,
+    withColumnFilled,
+    withColumnIcon,
+} from '../lib/ui-settings-report-table';
+import {
+    REPORT_TABLE_VIEW_DEFAULTS,
+    type ReportColumnIconCode,
+    type ReportTableHeaderMode,
+    type ReportTableViewSettings,
+} from '@/modules/feature/report-table-view/consts/report-table-view.consts';
 
 export interface UiSettingsState {
     /**
@@ -15,6 +26,8 @@ export interface UiSettingsState {
     callsListExtraBadges: string[];
     /** «Дайджест»: скрытые колонки таблицы «По сотрудникам». */
     digestHiddenColumns: DigestMetricCode[];
+    /** Таблицы отчёта: вид шапки, свои иконки и подсвеченные колонки. */
+    reportTable: ReportTableViewSettings;
 }
 
 const initialState: UiSettingsState = {
@@ -22,6 +35,7 @@ const initialState: UiSettingsState = {
     touchCount: 0,
     callsListExtraBadges: [],
     digestHiddenColumns: [],
+    reportTable: REPORT_TABLE_VIEW_DEFAULTS,
 };
 
 const uiSettingsSlice = createSlice({
@@ -66,6 +80,45 @@ const uiSettingsSlice = createSlice({
             state.digestHiddenColumns = sanitizeDigestHiddenColumns(
                 action.payload.hiddenColumns,
             );
+        },
+        /** Пользователь выбрал вид шапки таблиц отчёта → автосейв. */
+        setReportTableHeaderMode: (
+            state: UiSettingsState,
+            action: PayloadAction<ReportTableHeaderMode>,
+        ) => {
+            state.reportTable = sanitizeReportTableView({
+                ...state.reportTable,
+                headerMode: action.payload,
+            });
+        },
+        /** Своя иконка колонки (null — по типу показателя) → автосейв. */
+        setReportColumnIcon: (
+            state: UiSettingsState,
+            action: PayloadAction<{ key: string; icon: ReportColumnIconCode | null }>,
+        ) => {
+            state.reportTable = withColumnIcon(
+                state.reportTable,
+                action.payload.key,
+                action.payload.icon,
+            );
+        },
+        /** Колонку подсветили или убрали подсветку → автосейв. */
+        setReportColumnFilled: (
+            state: UiSettingsState,
+            action: PayloadAction<{ key: string; filled: boolean }>,
+        ) => {
+            state.reportTable = withColumnFilled(
+                state.reportTable,
+                action.payload.key,
+                action.payload.filled,
+            );
+        },
+        /** Гидратация вида таблиц из блоба (без автосейва; значения могли протухнуть). */
+        hydrateReportTableSettings: (
+            state: UiSettingsState,
+            action: PayloadAction<unknown>,
+        ) => {
+            state.reportTable = sanitizeReportTableView(action.payload);
         },
     },
 });

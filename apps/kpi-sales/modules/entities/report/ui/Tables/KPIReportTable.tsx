@@ -9,7 +9,10 @@ import {
     labelTableData,
     type IndicatorLabeler,
 } from '@/modules/shared/lib/indicator-labels';
-import type { TableRowsDecorator } from '@/modules/shared/lib/table-decorators';
+import type {
+    TableRowsDecorator,
+    TableViewDecorator,
+} from '@/modules/shared/lib/table-decorators';
 
 interface KPIReportTableProps {
     report: ReportData[];
@@ -21,6 +24,8 @@ interface KPIReportTableProps {
     labelOf?: IndicatorLabeler;
     /** Дополнение строк колонками (колонки планов слева от факта); нет — как есть. */
     withPlanColumns?: TableRowsDecorator;
+    /** Вид таблицы (закрепления, группы колонок, шапка, заливка); нет — как раньше. */
+    withTableView?: TableViewDecorator;
 }
 
 const KPIReportTable: React.FC<KPIReportTableProps> = ({
@@ -29,6 +34,7 @@ const KPIReportTable: React.FC<KPIReportTableProps> = ({
     planAnnotations,
     labelOf = defaultIndicatorLabeler,
     withPlanColumns,
+    withTableView,
 }) => {
     // Публичный снимок: имена не ведут ссылками на user-report.
     const isPublic = useAppSelector(selectIsPublic);
@@ -38,15 +44,18 @@ const KPIReportTable: React.FC<KPIReportTableProps> = ({
     // Свои названия, затем колонки планов (их подписи — свои)
     const tableData = labelTableData(getReportTableData(report), labelOf);
     const rows = withPlanColumns ? withPlanColumns(tableData.data) : tableData.data;
+    // Вид — последним шагом: группы и заливка видят и колонки планов
+    const view = withTableView?.(rows);
 
     return (
         <RTable
             code={tableData.code}
             firstCellName={tableData.firstCellName}
-            data={rows}
+            data={view?.rows ?? rows}
             withLink={!isPublic}
             annotations={annotations}
             planAnnotations={planAnnotations}
+            {...view?.layout}
         />
     );
 };

@@ -83,6 +83,7 @@ describe('formFromView — начальное состояние формы', ()
             tasksOverdueEnabled: false,
             tagColumns: [],
             clientTypeSplit: [],
+            clientTypeCommerceMerge: false,
             // Старый сервер вида разбора не знает — в форме null.
             callView: null,
         });

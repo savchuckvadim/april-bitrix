@@ -1,404 +1,372 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { combineReducers, configureStore } from '@reduxjs/toolkit';
-import type { BXUser } from '@workspace/bx';
-import type { AppDispatch, RootState } from '@/modules/app/model/store';
-import reportReducer, {
-    reportActions,
-} from '@/modules/entities/report/model/report-slice';
-import departmentReducer, {
-    departmentActions,
-} from '@/modules/entities/department/model/department-slice';
-import { makeCurrentUser } from '@/modules/entities/department/__tests__/department-fixtures';
-import {
-    EReportDateMode,
-    ReportDateType,
-} from '@/modules/entities/report/model/types/report/report-type';
-import { EReportType } from '@/modules/feature/report-widget-type/consts/report-type.consts';
-import {
-    reportTypeActions,
-    reportTypeReducer,
-} from '@/modules/feature/report-widget-type/model/ReportTypeSlice';
-import { resetReportDataDemands } from '../report-data-demand';
-import { resetReportFlowMemory } from '../report-queue.util';
-import {
-    reportFilterDraftActions as draftActions,
-    reportFilterDraftReducer,
-} from '../filter-draft/report-filter-draft.slice';
+import type { RootState } from '@/modules/app/model/store';
+import { EReportDateMode } from '@/modules/entities/report/model/types/report/report-type';
+import { reportFilterDraftActions as draftActions } from '../filter-draft/report-filter-draft.slice';
 import {
     applyFilterDraft,
     openFilterDraft,
 } from '../filter-draft/report-filter-draft.thunks';
-import { applyQuickPeriod } from '../quick-period.thunk';
+import {
+    returnToFilterPeriod,
+    selectQuickPeriodMode,
+    shiftReportPeriod,
+} from '../quick-period.thunk';
+import {
+    CURRENT,
+    filterOf,
+    makeQuickPeriodStore,
+    NOVEMBER_RANGE,
+    shownOf,
+    TODAY,
+    type TestStore,
+} from './quick-period.fixtures';
 
 /*
- * Быстрые периоды в шапке: применяются сразу тем же путём, что
- * «Применить», — период в действующий фильтр и запросы нужных вкладке
- * данных; сотрудники и действия не меняются, открытый черновик получает
- * тот же период.
+ * Периоды в шапке (решение владельца 15.12): «День / Неделя / Месяц» —
+ * всегда ТЕКУЩИЙ период режима и режим фильтра; стрелки — навигация поверх
+ * фильтра (фильтр и черновик панели не меняются); «К текущему» и
+ * «Применить» листание сбрасывают. Запросы данных замоканы: пишется, по
+ * какому показанному периоду ушёл запрос и стояла ли в этот момент отметка
+ * «запрос периода запланирован».
  */
 
-const { requests, scheduledAtRequest } = vi.hoisted(() => ({
-    requests: [] as { kind: 'report' | 'calling'; from: string; to: string }[],
-    /** Отметка «запрос периода запланирован» в момент запроса событий. */
-    scheduledAtRequest: [] as boolean[],
+const { requests } = vi.hoisted(() => ({
+    requests: [] as {
+        mode: string;
+        from: string;
+        to: string;
+        scheduled: boolean;
+    }[],
 }));
 
-vi.mock('../report-flow-thunks', () => ({
-    getReportData: () => (_dispatch: unknown, getState: () => RootState) => {
-        const { from, to } = getState().report.date;
-        requests.push({ kind: 'report', from, to });
-        scheduledAtRequest.push(getState().report.isPeriodRequestScheduled);
-    },
-}));
-vi.mock('../calling-statistics-flow-thunk', () => ({
-    getCallingStatistics:
+vi.mock('../request-active-report-data.thunk', () => ({
+    requestActiveReportData:
         () => (_dispatch: unknown, getState: () => RootState) => {
-            const { from, to } = getState().report.date;
-            requests.push({ kind: 'calling', from, to });
+            const { report } = getState();
+            requests.push({
+                mode: report.date.mode,
+                from: report.date.from,
+                to: report.date.to,
+                scheduled: report.isPeriodRequestScheduled,
+            });
         },
 }));
 
-interface TestStore {
-    dispatch: AppDispatch;
-    getState: () => RootState;
-}
+const DAY = EReportDateMode.TODAY;
+const WEEK = EReportDateMode.WEEK;
+const MONTH = EReportDateMode.MONTH;
+const RANGE = EReportDateMode.RANGE;
 
-const user = (id: number): BXUser =>
-    ({ ID: id, NAME: `Имя${id}` }) as unknown as BXUser;
-const USERS = [user(1), user(2), user(3)];
+const monthStore = (): TestStore =>
+    makeQuickPeriodStore({ period: { mode: MONTH, from: '', to: '' } });
 
-const makeStore = (tab: EReportType = EReportType.All): TestStore => {
-    const store = configureStore({
-        reducer: combineReducers({
-            report: reportReducer,
-            department: departmentReducer,
-            reportType: reportTypeReducer,
-            reportFilterDraft: reportFilterDraftReducer,
-        }),
-    });
-    store.dispatch(reportTypeActions.setCurrentReportType(tab));
-    store.dispatch(
-        departmentActions.setStructure({
-            isMulti: false,
-            multipleTag: null,
-            departments: [],
-            currentUser: makeCurrentUser(),
-            visibleUsers: USERS,
-            visibleGroups: [],
-            isHeadManager: true,
-            defaultSelected: [USERS[0]!],
-        }),
-    );
-    store.dispatch(
-        reportActions.setPeriod({
-            mode: EReportDateMode.RANGE,
-            [ReportDateType.FROM]: '2026-11-01',
-            [ReportDateType.TO]: '2026-11-20',
-        }),
-    );
-    return store as unknown as TestStore;
+const isScheduled = (store: TestStore): boolean =>
+    store.getState().report.isPeriodRequestScheduled;
+
+/** Нажатия стрелок и пауза — запрос ушёл. */
+const shiftAndSettle = (store: TestStore, ...steps: (1 | -1)[]): void => {
+    steps.forEach(step => store.dispatch(shiftReportPeriod(step)));
+    vi.advanceTimersByTime(400);
 };
 
 beforeEach(() => {
     requests.length = 0;
-    scheduledAtRequest.length = 0;
-    resetReportFlowMemory();
-    resetReportDataDemands();
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 11, 15, 12, 0, 0));
+    vi.setSystemTime(TODAY);
 });
 
 afterEach(() => {
     vi.useRealTimers();
 });
 
-describe('applyQuickPeriod', () => {
-    it('прошлая неделя: период с опорной датой и запросы событий и звонков по нему', () => {
-        const store = makeStore();
-        store.dispatch(
-            applyQuickPeriod({
-                mode: EReportDateMode.WEEK,
-                from: '2026-12-07',
-                to: '2026-12-13',
-                anchor: '2026-12-07',
-            }),
-        );
-        expect(store.getState().report.date).toMatchObject({
-            mode: EReportDateMode.WEEK,
-            from: '2026-12-07',
-            to: '2026-12-13',
-            anchor: '2026-12-07',
-        });
-        expect(requests).toEqual([
-            { kind: 'report', from: '2026-12-07', to: '2026-12-13' },
-            { kind: 'calling', from: '2026-12-07', to: '2026-12-13' },
-        ]);
+describe('главный тест владельца: режимы в шапке — всегда текущий период', () => {
+    it('Декабрь → «Неделя» → «Месяц» → … сколько угодно раз: 14–20.12 и декабрь', () => {
+        const store = monthStore();
+        expect(shownOf(store)).toEqual({ mode: MONTH, ...CURRENT.month });
+
+        for (let round = 0; round < 6; round += 1) {
+            store.dispatch(selectQuickPeriodMode(WEEK));
+            expect(shownOf(store)).toEqual({ mode: WEEK, ...CURRENT.week });
+            expect(store.getState().report.date).not.toHaveProperty('anchor');
+
+            store.dispatch(selectQuickPeriodMode(MONTH));
+            expect(shownOf(store)).toEqual({ mode: MONTH, ...CURRENT.month });
+            expect(store.getState().report.date).not.toHaveProperty('anchor');
+        }
+        // Каждое переключение — запрос по текущему периоду, ни одного прошлого
+        expect(
+            requests.every(
+                call =>
+                    (call.from === CURRENT.week.from && call.to === CURRENT.week.to) ||
+                    (call.from === CURRENT.month.from && call.to === CURRENT.month.to),
+            ),
+        ).toBe(true);
     });
 
-    it('текущий период без опорной даты считается от сегодня', () => {
-        const store = makeStore();
-        store.dispatch(
-            applyQuickPeriod({ mode: EReportDateMode.MONTH, from: '', to: '' }),
-        );
-        expect(store.getState().report.date).toMatchObject({
-            mode: EReportDateMode.MONTH,
-            from: '2026-12-01',
-            to: '2026-12-31',
-        });
-        expect(store.getState().report.date).not.toHaveProperty('anchor');
+    it('после листания стрелками режим — текущий, а не от пролистанного', () => {
+        const store = monthStore();
+        shiftAndSettle(store, -1, -1); // октябрь
+        expect(shownOf(store)).toMatchObject({ from: '2026-10-01' });
+
+        store.dispatch(selectQuickPeriodMode(WEEK));
+        expect(shownOf(store)).toEqual({ mode: WEEK, ...CURRENT.week });
+
+        shiftAndSettle(store, -1); // 7–13 декабря
+        store.dispatch(selectQuickPeriodMode(MONTH));
+        expect(shownOf(store)).toEqual({ mode: MONTH, ...CURRENT.month });
+
+        store.dispatch(selectQuickPeriodMode(DAY));
+        expect(shownOf(store)).toEqual({ mode: DAY, ...CURRENT.day });
     });
 
-    it('сотрудники и действия не меняются', () => {
-        const store = makeStore();
-        const before = store.getState();
-        store.dispatch(
-            applyQuickPeriod({ mode: EReportDateMode.TODAY, from: '', to: '' }),
-        );
-        const after = store.getState();
-        expect(after.department).toBe(before.department);
-        expect(after.report.filter).toBe(before.report.filter);
-        expect(after.report.actions).toBe(before.report.actions);
+    it('режим шапки становится режимом фильтра; даты — текущие', () => {
+        const store = makeQuickPeriodStore();
+        store.dispatch(selectQuickPeriodMode(WEEK));
+        expect(filterOf(store)).toEqual({ mode: WEEK, ...CURRENT.week });
     });
 
-    it('вкладка без событий и звонков («Дайджест») — период меняется, запросов нет', () => {
-        const store = makeStore(EReportType.DIGEST);
-        store.dispatch(
-            applyQuickPeriod({ mode: EReportDateMode.TODAY, from: '', to: '' }),
-        );
-        expect(store.getState().report.date.mode).toBe(EReportDateMode.TODAY);
-        expect(requests).toEqual([]);
-    });
-
-    it('открытая панель: черновик получает тот же период, «Применить» его не откатывает', () => {
-        const store = makeStore();
+    it('открытая панель фильтров получает режим шапки (одно состояние)', () => {
+        const store = makeQuickPeriodStore();
         store.dispatch(openFilterDraft());
         store.dispatch(draftActions.usersChanged([2]));
-        store.dispatch(
-            applyQuickPeriod({
-                mode: EReportDateMode.TODAY,
-                from: '2026-12-10',
-                to: '2026-12-10',
-                anchor: '2026-12-10',
-            }),
-        );
+        store.dispatch(selectQuickPeriodMode(MONTH));
         const draft = store.getState().reportFilterDraft;
-        expect(draft.isOpen).toBe(true);
+        expect(draft.date).toEqual({ mode: MONTH, ...CURRENT.month });
         expect(draft.userIds).toEqual([2]);
-        expect(draft.date).toEqual({
-            mode: EReportDateMode.TODAY,
-            from: '2026-12-10',
-            to: '2026-12-10',
-            anchor: '2026-12-10',
-        });
+    });
 
-        store.dispatch(applyFilterDraft());
-        expect(store.getState().report.date).toMatchObject({
-            mode: EReportDateMode.TODAY,
-            from: '2026-12-10',
-            anchor: '2026-12-10',
-        });
+    it('нажали уже выбранный режим на текущем периоде — ни изменений, ни запроса', () => {
+        const store = monthStore();
+        const before = store.getState().report;
+        store.dispatch(selectQuickPeriodMode(MONTH));
+        expect(store.getState().report).toBe(before);
+        expect(requests).toEqual([]);
     });
 });
 
-describe('опорная дата в фильтре', () => {
-    it('выбор режима в панели и диапазон опорную дату сбрасывают', () => {
-        const store = makeStore();
-        store.dispatch(
-            applyQuickPeriod({
-                mode: EReportDateMode.WEEK,
-                from: '2026-12-07',
-                to: '2026-12-13',
-                anchor: '2026-12-07',
-            }),
-        );
-        store.dispatch(
-            reportActions.setChangedDateMode({ mode: EReportDateMode.WEEK }),
-        );
-        expect(store.getState().report.date).toMatchObject({
-            from: '2026-12-14',
+describe('стрелки: навигация от текущего, фильтр не меняется', () => {
+    it('месяц: назад — ноябрь, октябрь; вперёд — ноябрь, декабрь; дальше — нельзя', () => {
+        const store = monthStore();
+        shiftAndSettle(store, -1);
+        expect(shownOf(store)).toEqual({
+            mode: MONTH,
+            from: '2026-11-01',
+            to: '2026-11-30',
         });
-        expect(store.getState().report.date).not.toHaveProperty('anchor');
+        shiftAndSettle(store, -1);
+        expect(shownOf(store)).toMatchObject({ from: '2026-10-01', to: '2026-10-31' });
+        shiftAndSettle(store, 1, 1);
+        expect(shownOf(store)).toEqual({ mode: MONTH, ...CURRENT.month });
 
-        store.dispatch(
-            applyQuickPeriod({
-                mode: EReportDateMode.WEEK,
-                from: '2026-12-07',
-                to: '2026-12-13',
-                anchor: '2026-12-07',
-            }),
-        );
-        store.dispatch(
-            reportActions.setPeriod({
-                mode: EReportDateMode.RANGE,
-                from: '2026-12-01',
-                to: '2026-12-05',
-            }),
-        );
-        expect(store.getState().report.date).not.toHaveProperty('anchor');
+        const before = store.getState().report;
+        store.dispatch(shiftReportPeriod(1));
+        expect(store.getState().report).toBe(before);
+        expect(isScheduled(store)).toBe(false);
     });
 
-    it('опорная дата не из периода — период, в который она попадает', () => {
-        const store = makeStore();
-        store.dispatch(
-            reportActions.setPeriod({
-                mode: EReportDateMode.MONTH,
-                from: '',
-                to: '',
-                anchor: '2026-10-17',
-            }),
-        );
-        expect(store.getState().report.date).toMatchObject({
-            from: '2026-10-01',
-            to: '2026-10-31',
-            anchor: '2026-10-17',
+    it('неделя: от текущей назад — 7–13 декабря', () => {
+        const store = makeQuickPeriodStore({ period: { mode: WEEK, from: '', to: '' } });
+        shiftAndSettle(store, -1);
+        expect(shownOf(store)).toEqual({
+            mode: WEEK,
+            from: '2026-12-07',
+            to: '2026-12-13',
         });
     });
-});
 
-describe('applyQuickPeriod — запрос с задержкой (стрелки)', () => {
-    const week = (from: string, to: string) => ({
-        mode: EReportDateMode.WEEK,
-        from,
-        to,
-        anchor: from,
+    it('фильтр и черновик открытой панели листанием не меняются', () => {
+        const store = monthStore();
+        store.dispatch(openFilterDraft());
+        shiftAndSettle(store, -1, -1);
+        expect(filterOf(store)).toEqual({ mode: MONTH, ...CURRENT.month });
+        expect(store.getState().reportFilterDraft.date).toEqual({
+            mode: MONTH,
+            ...CURRENT.month,
+        });
     });
 
-    it('период — сразу, запрос — после паузы; три нажатия подряд — один запрос', () => {
-        const store = makeStore();
-        store.dispatch(
-            applyQuickPeriod(week('2026-12-07', '2026-12-13'), {
-                delayMs: 400,
-            }),
-        );
-        expect(store.getState().report.date.from).toBe('2026-12-07');
+    it('подпись сразу, запрос — после паузы; три нажатия — один запрос', () => {
+        const store = monthStore();
+        store.dispatch(shiftReportPeriod(-1));
         vi.advanceTimersByTime(300);
-        store.dispatch(
-            applyQuickPeriod(week('2026-11-30', '2026-12-06'), {
-                delayMs: 400,
-            }),
-        );
+        store.dispatch(shiftReportPeriod(-1));
         vi.advanceTimersByTime(300);
-        store.dispatch(
-            applyQuickPeriod(week('2026-11-23', '2026-11-29'), {
-                delayMs: 400,
-            }),
-        );
-        expect(store.getState().report.date.from).toBe('2026-11-23');
+        store.dispatch(shiftReportPeriod(-1));
+        expect(shownOf(store)).toMatchObject({ from: '2026-09-01' });
         expect(requests).toEqual([]);
         vi.advanceTimersByTime(400);
         expect(requests).toEqual([
-            { kind: 'report', from: '2026-11-23', to: '2026-11-29' },
-            { kind: 'calling', from: '2026-11-23', to: '2026-11-29' },
+            {
+                mode: MONTH,
+                from: '2026-09-01',
+                to: '2026-09-30',
+                scheduled: true,
+            },
         ]);
-    });
-
-    it('выбор режима сразу отменяет отложенный запрос стрелок', () => {
-        const store = makeStore();
-        store.dispatch(
-            applyQuickPeriod(week('2026-12-07', '2026-12-13'), {
-                delayMs: 400,
-            }),
-        );
-        store.dispatch(
-            applyQuickPeriod({ mode: EReportDateMode.MONTH, from: '', to: '' }),
-        );
-        expect(requests.map(call => call.from)).toEqual([
-            '2026-12-01',
-            '2026-12-01',
-        ]);
-        vi.advanceTimersByTime(1000);
-        expect(requests).toHaveLength(2);
     });
 });
 
-describe('applyQuickPeriod — отметка «запрос периода запланирован» (окно ~400 мс)', () => {
-    const week = (from: string, to: string) => ({
-        mode: EReportDateMode.WEEK,
-        from,
-        to,
-        anchor: from,
-    });
-    const isScheduled = (store: TestStore) =>
-        store.getState().report.isPeriodRequestScheduled;
-
-    it('стрелка: отметка стоит с нажатия до отправки запроса и снимается после неё', () => {
-        const store = makeStore();
-        store.dispatch(
-            applyQuickPeriod(week('2026-12-07', '2026-12-13'), {
-                delayMs: 400,
-            }),
-        );
-        expect(isScheduled(store)).toBe(true);
-        vi.advanceTimersByTime(300);
-        expect(isScheduled(store)).toBe(true);
-        expect(requests).toEqual([]);
-
-        vi.advanceTimersByTime(100);
-        expect(requests).toHaveLength(2);
-        expect(isScheduled(store)).toBe(false);
-        // Запрос ушёл, пока отметка ещё стояла: между ними каркас не мог
-        // показать строки прежнего периода.
-        expect(scheduledAtRequest).toEqual([true]);
-    });
-
-    it('несколько нажатий подряд: отметка держится до единственного запроса', () => {
-        const store = makeStore();
-        store.dispatch(
-            applyQuickPeriod(week('2026-12-07', '2026-12-13'), {
-                delayMs: 400,
-            }),
-        );
-        vi.advanceTimersByTime(300);
-        store.dispatch(
-            applyQuickPeriod(week('2026-11-30', '2026-12-06'), {
-                delayMs: 400,
-            }),
-        );
-        vi.advanceTimersByTime(300);
-        expect(isScheduled(store)).toBe(true);
-
-        vi.advanceTimersByTime(100);
-        expect(isScheduled(store)).toBe(false);
-        expect(requests.map(call => call.from)).toEqual([
-            '2026-11-30',
-            '2026-11-30',
+describe('«К текущему»', () => {
+    it('после листания — снова текущий период фильтра, запрос сразу', () => {
+        const store = monthStore();
+        shiftAndSettle(store, -1, -1);
+        requests.length = 0;
+        store.dispatch(returnToFilterPeriod());
+        expect(shownOf(store)).toEqual({ mode: MONTH, ...CURRENT.month });
+        expect(store.getState().report.date).not.toHaveProperty('anchor');
+        expect(requests).toEqual([
+            { mode: MONTH, ...CURRENT.month, scheduled: false },
         ]);
     });
 
-    it('выбор режима сразу отменяет таймер и снимает отметку', () => {
-        const store = makeStore();
-        store.dispatch(
-            applyQuickPeriod(week('2026-12-07', '2026-12-13'), {
-                delayMs: 400,
-            }),
-        );
-        store.dispatch(
-            applyQuickPeriod({ mode: EReportDateMode.MONTH, from: '', to: '' }),
-        );
+    it('у «Диапазона» — даты диапазона из фильтра', () => {
+        const store = makeQuickPeriodStore();
+        shiftAndSettle(store, -1);
+        store.dispatch(returnToFilterPeriod());
+        expect(shownOf(store)).toEqual(NOVEMBER_RANGE);
+    });
+});
+
+describe('«Диапазон» в фильтре: шапка и стрелки', () => {
+    it('стрелки сдвигают диапазон на его длину (20 дней), фильтр прежний', () => {
+        const store = makeQuickPeriodStore();
+        shiftAndSettle(store, -1);
+        expect(shownOf(store)).toEqual({
+            mode: RANGE,
+            from: '2026-10-12',
+            to: '2026-10-31',
+        });
+        shiftAndSettle(store, -1);
+        expect(shownOf(store)).toEqual({
+            mode: RANGE,
+            from: '2026-09-22',
+            to: '2026-10-11',
+        });
+        expect(filterOf(store)).toEqual(NOVEMBER_RANGE);
+        shiftAndSettle(store, 1, 1);
+        expect(shownOf(store)).toEqual(NOVEMBER_RANGE);
+    });
+
+    it('вперёд за сегодня диапазон не уходит', () => {
+        const store = makeQuickPeriodStore({
+            period: { mode: RANGE, from: '2026-12-01', to: '2026-12-15' },
+        });
+        store.dispatch(shiftReportPeriod(1));
+        expect(shownOf(store)).toMatchObject({ from: '2026-12-01', to: '2026-12-15' });
+        expect(isScheduled(store)).toBe(false);
+    });
+
+    it('кнопки режимов переключают с диапазона на текущий день, неделю, месяц', () => {
+        const store = makeQuickPeriodStore();
+        shiftAndSettle(store, -1);
+        store.dispatch(selectQuickPeriodMode(WEEK));
+        expect(shownOf(store)).toEqual({ mode: WEEK, ...CURRENT.week });
+        expect(filterOf(store)).toEqual({ mode: WEEK, ...CURRENT.week });
+    });
+});
+
+describe('«Применить» в фильтре сбрасывает листание', () => {
+    it('панель показывает период фильтра; «Применить» открывает его', () => {
+        const store = monthStore();
+        shiftAndSettle(store, -1); // ноябрь
+        store.dispatch(openFilterDraft());
+        expect(store.getState().reportFilterDraft.date).toEqual({
+            mode: MONTH,
+            ...CURRENT.month,
+        });
+        requests.length = 0;
+
+        store.dispatch(applyFilterDraft());
+        expect(shownOf(store)).toEqual({ mode: MONTH, ...CURRENT.month });
+        expect(requests).toEqual([
+            { mode: MONTH, ...CURRENT.month, scheduled: false },
+        ]);
+    });
+
+    it('«Неделя» в панели после листания — текущая неделя', () => {
+        const store = monthStore();
+        shiftAndSettle(store, -1, -1);
+        store.dispatch(openFilterDraft());
+        store.dispatch(draftActions.dateModeChanged({ mode: WEEK }));
+        store.dispatch(draftActions.dateModeChanged({ mode: MONTH }));
+        store.dispatch(draftActions.dateModeChanged({ mode: WEEK }));
+        store.dispatch(applyFilterDraft());
+        expect(shownOf(store)).toEqual({ mode: WEEK, ...CURRENT.week });
+        expect(filterOf(store)).toEqual({ mode: WEEK, ...CURRENT.week });
+    });
+});
+
+describe('отметка «запрос периода запланирован» (окно ~400 мс) не залипает', () => {
+    it('стрелка: отметка с нажатия до запроса, снимается после него', () => {
+        const store = monthStore();
+        store.dispatch(shiftReportPeriod(-1));
+        expect(isScheduled(store)).toBe(true);
+        vi.advanceTimersByTime(399);
+        expect(isScheduled(store)).toBe(true);
+        expect(requests).toEqual([]);
+        vi.advanceTimersByTime(1);
+        expect(requests).toHaveLength(1);
+        // Запрос ушёл, пока отметка ещё стояла: строки прежнего периода не мелькнули
+        expect(requests[0]?.scheduled).toBe(true);
+        expect(isScheduled(store)).toBe(false);
+    });
+
+    it('стрелка, затем режим: отметка снята сразу, отложенный запрос отменён', () => {
+        const store = monthStore();
+        store.dispatch(shiftReportPeriod(-1));
+        store.dispatch(selectQuickPeriodMode(WEEK));
         expect(isScheduled(store)).toBe(false);
         vi.advanceTimersByTime(1000);
         expect(isScheduled(store)).toBe(false);
-        expect(requests).toHaveLength(2);
+        // Один запрос — по выбранному режиму; ушёл, пока отметка ещё
+        // стояла (снимается сразу после него), прежние строки не мелькнули.
+        expect(requests).toEqual([
+            { mode: WEEK, ...CURRENT.week, scheduled: true },
+        ]);
     });
 
-    it('без задержки отметка не ставится', () => {
-        const store = makeStore();
-        store.dispatch(
-            applyQuickPeriod({ mode: EReportDateMode.MONTH, from: '', to: '' }),
-        );
+    it('стрелка, затем тот же режим: возврат к текущему, отметка снята', () => {
+        const store = monthStore();
+        store.dispatch(shiftReportPeriod(-1));
+        store.dispatch(selectQuickPeriodMode(MONTH));
+        expect(shownOf(store)).toEqual({ mode: MONTH, ...CURRENT.month });
         expect(isScheduled(store)).toBe(false);
-        expect(scheduledAtRequest).toEqual([false]);
+        vi.advanceTimersByTime(1000);
+        expect(requests).toHaveLength(1);
     });
 
-    it('вкладка без запросов («Дайджест»): отметка снимается по таймеру', () => {
-        const store = makeStore(EReportType.DIGEST);
-        store.dispatch(
-            applyQuickPeriod(week('2026-12-07', '2026-12-13'), {
-                delayMs: 400,
-            }),
-        );
-        vi.advanceTimersByTime(400);
+    it('стрелка, затем «К текущему»: отметка снята, лишнего запроса нет', () => {
+        const store = monthStore();
+        store.dispatch(shiftReportPeriod(-1));
+        store.dispatch(returnToFilterPeriod());
         expect(isScheduled(store)).toBe(false);
-        expect(requests).toEqual([]);
+        vi.advanceTimersByTime(1000);
+        expect(isScheduled(store)).toBe(false);
+        expect(requests).toEqual([
+            { mode: MONTH, ...CURRENT.month, scheduled: true },
+        ]);
+    });
+
+    it('стрелка, затем «Применить»: отметка снята после запроса, таймер отменён', () => {
+        const store = monthStore();
+        store.dispatch(openFilterDraft());
+        store.dispatch(shiftReportPeriod(-1));
+        store.dispatch(applyFilterDraft());
+        expect(isScheduled(store)).toBe(false);
+        vi.advanceTimersByTime(1000);
+        expect(isScheduled(store)).toBe(false);
+        expect(requests).toEqual([
+            // запрос «Применить» уходит, пока отметка ещё стоит, — и только он
+            { mode: MONTH, ...CURRENT.month, scheduled: true },
+        ]);
+    });
+
+    it('режим без задержки отметку не ставит', () => {
+        const store = makeQuickPeriodStore();
+        store.dispatch(selectQuickPeriodMode(MONTH));
+        expect(isScheduled(store)).toBe(false);
+        expect(requests).toEqual([
+            { mode: MONTH, ...CURRENT.month, scheduled: false },
+        ]);
     });
 });

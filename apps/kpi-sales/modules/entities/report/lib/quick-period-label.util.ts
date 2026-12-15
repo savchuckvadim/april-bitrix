@@ -43,6 +43,9 @@ export const spanLabel = (from: Date, to: Date): string => {
     return `${fmt(from, DAY_MONTH_YEAR)} – ${fmt(to, DAY_MONTH_YEAR)}`;
 };
 
+const uncapitalize = (text: string): string =>
+    text ? `${text[0]?.toLowerCase() ?? ''}${text.slice(1)}` : text;
+
 /** Подпись периода отчёта; пустые даты — пустая строка. */
 export const quickPeriodLabel = (
     period: Pick<ReportPeriod, 'mode'> & { from: string; to: string },
@@ -60,3 +63,12 @@ export const quickPeriodLabel = (
             return spanLabel(from, to);
     }
 };
+
+/**
+ * Подпись периода внутри фразы («Сейчас открыт: ноябрь 2026»): та же, что
+ * в шапке, но со строчной буквы.
+ */
+export const quickPeriodInlineLabel = (
+    period: Pick<ReportPeriod, 'mode'> & { from: string; to: string },
+    today: Date,
+): string => uncapitalize(quickPeriodLabel(period, today));

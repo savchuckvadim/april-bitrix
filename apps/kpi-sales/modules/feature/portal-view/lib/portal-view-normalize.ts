@@ -49,6 +49,13 @@ export const safeSupportUrl = (value: unknown): string | null => {
 };
 
 /**
+ * «Быстрые периоды в шапке» — только включённым и только настоящим true,
+ * как «в коммерцию»: нет поля (старый сервер) или не true — выключено.
+ */
+const quickPeriodsOf = (raw: unknown): Pick<PortalViewSettings, 'quickPeriods'> =>
+    raw === true ? { quickPeriods: true } : {};
+
+/**
  * Вид разбора звонка: объект — шесть настроек (битые поля — по умолчанию);
  * нет или не объект — поля нет совсем (старый сервер).
  */
@@ -77,6 +84,7 @@ const normalizeView = (raw: unknown): PortalViewSettings => {
             defaults.decisionCallsEnabled,
         ),
         ...normalizeBreakdownsView(raw),
+        ...quickPeriodsOf(raw.quickPeriods),
         updatedBy: nonEmptyString(raw.updatedBy),
         updatedAt: nonEmptyString(raw.updatedAt),
     };

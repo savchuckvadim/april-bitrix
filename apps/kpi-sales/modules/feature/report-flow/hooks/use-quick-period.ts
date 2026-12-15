@@ -2,88 +2,63 @@
 
 import { useCallback } from 'react';
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
-import {
-    canShiftQuickPeriodForward,
-    isQuickPeriodMode,
-    periodAnchor,
-    shiftQuickPeriod,
-    switchPeriodMode,
-    type QuickPeriodMode,
-    type QuickPeriodStep,
+import type {
+    QuickPeriodMode,
+    QuickPeriodStep,
 } from '@/modules/entities/report/lib/quick-period.util';
-import { quickPeriodLabel } from '@/modules/entities/report/lib/quick-period-label.util';
-import { QUICK_PERIOD_REQUEST_DELAY_MS } from '../lib/quick-period.consts';
+// Прямой путь до селектора, не барель фичи: барель тянет её UI.
+import { selectQuickPeriodsEnabled } from '@/modules/feature/portal-view/model/portal-view.selectors';
+import { buildQuickPeriodView } from '../lib/quick-period-view.util';
 import { activeReportDataNeeds } from '../model/report-data-demand';
-import { applyQuickPeriod } from '../model/quick-period.thunk';
+import {
+    returnToFilterPeriod,
+    selectQuickPeriodMode,
+    shiftReportPeriod,
+} from '../model/quick-period.thunk';
 
 /**
- * Быстрые периоды в шапке отчёта: текущий режим (у диапазона — нет),
- * подпись периода, доступность стрелок и действия. Выбор режима — день /
- * неделя / месяц показанного периода, применяется сразу; стрелки — соседний
- * период того же режима: подпись сразу, запрос — после паузы в нажатиях. Видны, только когда период управляет данными вкладки
- * («Дайджест», «Финансы», «AI аналитика» читают свои запросы).
+ * Периоды отчёта для шапки и панели фильтров (решение владельца 15.12):
+ * вид (см. buildQuickPeriodView) и действия.
+ * - selectMode — «День / Неделя / Месяц»: всегда текущий период режима,
+ *   режим становится режимом фильтра;
+ * - shift — стрелки: соседний период показанного, только навигация,
+ *   фильтр не меняется; запрос — после паузы в нажатиях;
+ * - returnToCurrent — «К текущему»: снова период фильтра.
+ * Компонента в шапке — только при включённой настройке портала.
  */
 export const useQuickPeriod = () => {
     const dispatch = useAppDispatch();
-    const date = useAppSelector(state => state.report.date);
+    const shown = useAppSelector(state => state.report.date);
+    const filter = useAppSelector(state => state.report.filterPeriod);
     const tab = useAppSelector(state => state.reportType.current);
-    const needs = activeReportDataNeeds(tab);
-    const today = new Date();
-    const mode: QuickPeriodMode | null = isQuickPeriodMode(date.mode)
-        ? date.mode
-        : null;
-    const anchor = periodAnchor(date, today);
+    const enabled = useAppSelector(selectQuickPeriodsEnabled);
 
-    const anchorDay = date.anchor;
-    const fromDay = date.from;
-    const toDay = date.to;
-    const currentMode = date.mode;
+    const view = buildQuickPeriodView({
+        enabled,
+        needs: activeReportDataNeeds(tab),
+        shown,
+        filter,
+        today: new Date(),
+    });
 
-    // Режим — того периода, что показан (не прыжок на сегодня); сразу.
     const selectMode = useCallback(
-        (next: QuickPeriodMode) => {
-            const shown = {
-                mode: currentMode,
-                from: fromDay,
-                to: toDay,
-                ...(anchorDay ? { anchor: anchorDay } : {}),
-            };
-            dispatch(
-                applyQuickPeriod(switchPeriodMode(shown, next, new Date())),
-            );
+        (mode: QuickPeriodMode) => {
+            dispatch(selectQuickPeriodMode(mode));
         },
-        [dispatch, currentMode, fromDay, toDay, anchorDay],
+        [dispatch],
     );
-
     const shift = useCallback(
         (step: QuickPeriodStep) => {
-            if (!mode) return;
-            const now = new Date();
-            const from = periodAnchor(
-                { anchor: anchorDay, from: fromDay },
-                now,
-            );
-            const next = shiftQuickPeriod(mode, from, step, now);
-            // Подпись — сразу, запрос — когда нажатия прекратились
-            if (next) {
-                dispatch(
-                    applyQuickPeriod(next, {
-                        delayMs: QUICK_PERIOD_REQUEST_DELAY_MS,
-                    }),
-                );
-            }
+            dispatch(shiftReportPeriod(step));
         },
-        [dispatch, mode, anchorDay, fromDay],
+        [dispatch],
     );
+    const returnToCurrent = useCallback(() => {
+        dispatch(returnToFilterPeriod());
+    }, [dispatch]);
 
-    return {
-        isVisible: needs.events || needs.callings,
-        mode,
-        label: quickPeriodLabel(date, today),
-        canShift: mode !== null,
-        canForward:
-            mode !== null && canShiftQuickPeriodForward(mode, anchor, today),
-        selectMode,
-        shift,
-    };
+    return { ...view, selectMode, shift, returnToCurrent };
 };
+
+/** Состояние и действия периодов отчёта (см. useQuickPeriod). */
+export type QuickPeriodControls = ReturnType<typeof useQuickPeriod>;

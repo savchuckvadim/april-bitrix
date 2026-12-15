@@ -10,9 +10,15 @@ export * from './model/report-flow-thunks';
 export * from './model/calling-statistics-flow-thunk';
 export * from './model/ensure-report-data.thunk';
 export * from './model/recalculate-report-data.thunk';
-// Быстрые периоды в шапке («День / Неделя / Месяц», стрелки) — сразу в фильтр
-export { applyQuickPeriod } from './model/quick-period.thunk';
+// Периоды в шапке («День / Неделя / Месяц» — режим фильтра; стрелки —
+// навигация поверх фильтра; «К текущему») и подсказка в панели фильтров
+export {
+    returnToFilterPeriod,
+    selectQuickPeriodMode,
+    shiftReportPeriod,
+} from './model/quick-period.thunk';
 export { useQuickPeriod } from './hooks/use-quick-period';
+export type { QuickPeriodControls } from './hooks/use-quick-period';
 export { getReportDataNeeds } from './lib/report-data-needs.util';
 export type { ReportDataNeeds } from './lib/report-data-needs.util';
 export { isActionsFilterVisibleOnTab } from './lib/report-filter-sections.util';

@@ -1,34 +1,35 @@
 import type { BXUser } from '@workspace/bx';
 import type { ReportState } from '@/modules/entities/report/model/report-slice';
 import type { ReportPeriod } from '@/modules/entities/report/model/types/report/report-type';
+import { resolveFilterPeriod } from '@/modules/entities/report/lib/period-navigation.util';
 import type { ReportFilterValues } from '../model/filter-draft/report-filter-draft.types';
 
 /**
- * Значения действующего фильтра отчёта (то, что читают таблицы и запросы):
- * период и коды действий — из state.report, сотрудники — из
- * state.department.current. Возвращаются копии — состояние не разделяется.
+ * Значения действующего фильтра отчёта: период ФИЛЬТРА (не пролистанный
+ * стрелками в шапке — см. readActivePeriod) и коды действий — из
+ * state.report, сотрудники — из state.department.current. Возвращаются
+ * копии — состояние не разделяется.
  */
 export const readActiveFilterValues = (
-    report: Pick<ReportState, 'date' | 'filter'>,
+    report: Pick<ReportState, 'filterPeriod' | 'filter'>,
     departmentCurrent: readonly BXUser[],
+    today: Date = new Date(),
 ): ReportFilterValues => ({
-    date: readActivePeriod(report),
+    date: readActivePeriod(report, today),
     userIds: departmentCurrent.map(user => Number(user.ID)),
     actionCodes: [...report.filter],
 });
 
 /**
- * Действующий период отчёта копией: режим, обе даты и опорная дата
- * быстрого периода, если она есть (без служебного inProcess).
+ * Период фильтра копией на сегодня: день / неделя / месяц — текущий,
+ * «Диапазон» — его даты; без опорной даты и служебного inProcess.
+ * Пролистанное стрелками в шапке сюда не попадает: панель фильтров
+ * показывает и «Сохранить фильтр» сохраняет период фильтра.
  */
 export const readActivePeriod = (
-    report: Pick<ReportState, 'date'>,
-): ReportPeriod => ({
-    from: report.date.from,
-    to: report.date.to,
-    mode: report.date.mode,
-    ...(report.date.anchor ? { anchor: report.date.anchor } : {}),
-});
+    report: Pick<ReportState, 'filterPeriod'>,
+    today: Date = new Date(),
+): ReportPeriod => resolveFilterPeriod(report.filterPeriod, today);
 
 const hasSameItems = <T>(a: readonly T[], b: readonly T[]): boolean => {
     const setA = new Set(a);

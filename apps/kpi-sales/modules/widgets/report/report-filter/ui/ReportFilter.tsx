@@ -3,7 +3,10 @@ import React from 'react';
 import dynamic from 'next/dynamic';
 import { DatesFilter } from '@/modules/entities/report';
 import { ActionsFilter } from '@/modules/entities/report';
-import { useReportFilterDraft } from '@/modules/feature/report-flow';
+import {
+    useQuickPeriod,
+    useReportFilterDraft,
+} from '@/modules/feature/report-flow';
 import { useIndicatorLabeler } from '@/modules/feature/portal-view';
 // Поставщик выбора сотрудников — прямой путь: он лёгкий и должен стоять в
 // основном чанке выше лениво грузимого дерева отделов (барель потянул бы
@@ -16,6 +19,7 @@ import {
     CardTitle,
 } from '@workspace/ui/components/card';
 import { useIsUserReport } from '../../lib/use-is-user-report';
+import { PeriodShiftHint } from './PeriodShiftHint';
 
 // Дерево отделов тяжёлое — грузим лениво при первом открытии фильтров.
 const CompactDepartmentFilter = dynamic(
@@ -55,6 +59,7 @@ interface ReportFilterProps {
 export const ReportFilter = ({ isOpen }: ReportFilterProps) => {
     const isUserReport = useIsUserReport();
     const draft = useReportFilterDraft();
+    const quick = useQuickPeriod();
     // Подписи плашек «Действия» — свои названия портала (выбор — по коду)
     const labelOf = useIndicatorLabeler();
 
@@ -87,6 +92,15 @@ export const ReportFilter = ({ isOpen }: ReportFilterProps) => {
                                     onDateChange={draft.changeDate}
                                     onModeChange={draft.changeDateMode}
                                 />
+                                {/* Стрелками в шапке открыт не период
+                                    фильтра — панель показывает свой и
+                                    говорит, что открыто сейчас. */}
+                                {quick.isShifted && (
+                                    <PeriodShiftHint
+                                        label={quick.inlineLabel}
+                                        onReturn={quick.returnToCurrent}
+                                    />
+                                )}
                             </div>
 
                             <div className="space-y-4">

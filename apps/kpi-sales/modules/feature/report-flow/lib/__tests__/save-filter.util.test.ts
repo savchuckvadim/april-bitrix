@@ -21,9 +21,10 @@ type SaveState = Pick<RootState, 'report' | 'department' | 'reportFilterDraft'>;
 const ACTION_ITEMS = [{ innerCode: 'call_plan' }, { innerCode: 'call_done' }];
 
 /**
- * Действующий фильтр: 1–20 ноября, сотрудники 1 и 2, одно действие. По
- * умолчанию список действий загружен; `report` позволяет его убрать и
- * задать сохранённый выбор.
+ * Действующий фильтр: 1–20 ноября, сотрудники 1 и 2, одно действие. На
+ * экране — пролистанный стрелками в шапке диапазон 12–31 октября: он не
+ * сохраняется. По умолчанию список действий загружен; `report` позволяет
+ * его убрать и задать сохранённый выбор.
  */
 const makeState = (
     draft: Partial<SaveState['reportFilterDraft']> = {},
@@ -36,9 +37,14 @@ const makeState = (
     ({
         report: {
             date: {
+                from: '2026-10-12',
+                to: '2026-10-31',
+                inProcess: false,
+                mode: EReportDateMode.RANGE,
+            },
+            filterPeriod: {
                 from: '2026-11-01',
                 to: '2026-11-20',
-                inProcess: false,
                 mode: EReportDateMode.RANGE,
             },
             filter: report.filter ?? (['call_plan'] as FilterInnerCode[]),
@@ -80,7 +86,7 @@ describe('toSavedDates', () => {
 });
 
 describe('selectFilterValuesToSave — что сохраняет «Сохранить фильтр»', () => {
-    it('панель закрыта — действующий фильтр', () => {
+    it('панель закрыта — действующий фильтр (период фильтра, не пролистанный)', () => {
         expect(selectFilterValuesToSave(makeState())).toEqual({
             date: {
                 from: '2026-11-01',

@@ -86,27 +86,17 @@ export const loadSavedFilter =
         }
 
         if (saved) {
-            const mode = toReportDateMode(saved.dates.mode);
-            if (mode === EReportDateMode.RANGE) {
-                if (saved.dates.from) {
-                    dispatch(
-                        reportActions.setChangedDate({
-                            typeOfDate: ReportDateType.FROM,
-                            value: saved.dates.from,
-                        }),
-                    );
-                }
-                if (saved.dates.to) {
-                    dispatch(
-                        reportActions.setChangedDate({
-                            typeOfDate: ReportDateType.TO,
-                            value: saved.dates.to,
-                        }),
-                    );
-                }
-            } else {
-                dispatch(reportActions.setChangedDateMode({ mode }));
-            }
+            // Период фильтра при входе: день / неделя / месяц — ТЕКУЩИЙ
+            // период режима (пролистанное стрелками не сохраняется и не
+            // восстанавливается), «Диапазон» — сохранённые даты; пустая
+            // дата диапазона оставляет прежнюю. Листание сбрасывается.
+            dispatch(
+                reportActions.setPeriod({
+                    mode: toReportDateMode(saved.dates.mode),
+                    [ReportDateType.FROM]: saved.dates.from ?? '',
+                    [ReportDateType.TO]: saved.dates.to ?? '',
+                }),
+            );
 
             const savedIds = new Set(
                 resolveSavedSelection(department.departments, saved),

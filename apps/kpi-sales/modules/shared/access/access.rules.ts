@@ -99,6 +99,10 @@ export const ACCESS_RULES: Record<
     [EAccessFeature.REPORT_RECALCULATE]: ctx =>
         ctx.isSuperUser || ctx.headOf !== null,
 
+    // Подпись «рассчитано …» — служебная: реальный суперпользователь, и в
+    // «Смотреть как…» тоже. Руководителю и менеджеру не показывается.
+    [EAccessFeature.REPORT_CALCULATED_AT]: ctx => ctx.isRealSuperUser,
+
     // «Загрузка данных»: видят и пользуются все сотрудники портала (решение
     // владельца 12.12.2026). Публичная часть (/share) отсекается отдельно —
     // useCanOpenDataImport; в «Смотреть как…» кнопки записи выключены.

@@ -28,6 +28,24 @@ const getInitialDate = () => {
     return { first, current };
 };
 
+/** Начальный период: с первого числа месяца по сегодня, «Диапазон». */
+const getInitialPeriod = (): ReportPeriod => ({
+    [ReportDateType.FROM]: getInitialDate().first,
+    [ReportDateType.TO]: getInitialDate().current,
+    mode: EReportDateMode.RANGE,
+});
+
+/**
+ * Показанный период := период фильтра (листание стрелками сброшено).
+ * Опорной даты у периода фильтра нет.
+ */
+const showFilterPeriod = (state: ReportState): void => {
+    state.date[ReportDateType.FROM] = state.filterPeriod[ReportDateType.FROM];
+    state.date[ReportDateType.TO] = state.filterPeriod[ReportDateType.TO];
+    state.date.mode = state.filterPeriod.mode;
+    delete state.date.anchor;
+};
+
 const initialState = {
     data: null,
     filter: [] as Array<FilterInnerCode>,
@@ -43,12 +61,23 @@ const initialState = {
     //     isFetched: false,
     //     isLoading: false as boolean,
     // },
+    /**
+     * ПОКАЗАННЫЙ период — его читают запросы, таблицы, планы, выгрузка:
+     * период фильтра или пролистанный от него стрелками в шапке
+     * (setShownPeriod). Режим — всегда режим фильтра.
+     */
     date: {
-        [ReportDateType.FROM]: getInitialDate().first as string,
-        [ReportDateType.TO]: getInitialDate().current as string,
+        ...getInitialPeriod(),
         inProcess: false as boolean,
-        mode: 'range' as EReportDateMode,
     } as ReportDate,
+    /**
+     * Период ФИЛЬТРА — «что открывать по умолчанию»: режим (день / неделя /
+     * месяц — всегда текущие) или «Диапазон» с датами. Его показывает
+     * панель фильтров и сохраняет «Сохранить фильтр»; пролистанные даты
+     * сюда не попадают. Даты быстрого режима — на момент записи, для
+     * расчётов период берётся на сегодня (resolveFilterPeriod).
+     */
+    filterPeriod: getInitialPeriod(),
     report: [] as Array<ReportData>,
     /**
      * Сведения о расчёте событий (когда рассчитаны, период закрыт). null —
@@ -196,6 +225,7 @@ const reportSlice = createSlice({
         // setReportDetalizationCurrent: (state, action: PayloadAction<ReportData | null>) => {
         //     // state.detalization.report = action.payload;
         // },
+        /** Одна дата периода фильтра; листание сбрасывается. */
         setChangedDate: (
             state: ReportState,
             action: PayloadAction<{
@@ -204,27 +234,50 @@ const reportSlice = createSlice({
             }>,
         ) => {
             writePeriodDate(
-                state.date,
+                state.filterPeriod,
                 action.payload.typeOfDate,
                 action.payload.value,
             );
+            showFilterPeriod(state);
         },
+        /** Режим периода фильтра (быстрый — текущий период); листание сбрасывается. */
         setChangedDateMode: (
             state: ReportState,
             action: PayloadAction<{
                 mode: EReportDateMode;
             }>,
         ) => {
-            writePeriodMode(state.date, action.payload.mode);
+            writePeriodMode(state.filterPeriod, action.payload.mode);
+            showFilterPeriod(state);
         },
         /**
-         * Период целиком одним действием (перенос из черновика фильтра,
-         * быстрые периоды в шапке). Диапазон — обе даты как после
-         * setChangedDate; быстрые режимы (день/неделя/месяц) — даты
-         * считаются по режиму и опорной дате (anchor; нет — сегодня, как в
-         * setChangedDateMode), значения from/to из payload игнорируются.
+         * Период ФИЛЬТРА целиком одним действием («Применить», режим в
+         * шапке, сохранённый фильтр при входе, «К текущему») — показанный
+         * становится тем же, листание сбрасывается. Диапазон — обе даты как
+         * после setChangedDate; быстрые режимы (день/неделя/месяц) — всегда
+         * ТЕКУЩИЙ период, как в setChangedDateMode: from/to и опорная дата
+         * из payload игнорируются (иначе режим «уплывал» бы назад).
          */
         setPeriod: (
+            state: ReportState,
+            action: PayloadAction<ReportPeriod>,
+        ) => {
+            const { mode, from, to } = action.payload;
+            if (mode === EReportDateMode.RANGE) {
+                writePeriodDate(state.filterPeriod, ReportDateType.FROM, from);
+                writePeriodDate(state.filterPeriod, ReportDateType.TO, to);
+                state.filterPeriod.mode = mode;
+            } else {
+                writePeriodMode(state.filterPeriod, mode);
+            }
+            showFilterPeriod(state);
+        },
+        /**
+         * Только ПОКАЗАННЫЙ период (стрелки в шапке): фильтр не меняется.
+         * Быстрый режим — период, в который попадает опорная дата (нет —
+         * начало периода из payload); диапазон — обе даты.
+         */
+        setShownPeriod: (
             state: ReportState,
             action: PayloadAction<ReportPeriod>,
         ) => {
@@ -236,7 +289,7 @@ const reportSlice = createSlice({
                 delete state.date.anchor;
                 return;
             }
-            writePeriodMode(state.date, mode, anchor);
+            writePeriodMode(state.date, mode, anchor || from);
         },
         setCurrentActions: (
             state: ReportState,

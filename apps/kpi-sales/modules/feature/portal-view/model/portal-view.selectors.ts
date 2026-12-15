@@ -32,6 +32,13 @@ export const selectChartsEnabledSetting = (state: RootState): boolean =>
 export const selectSupportUrl = (state: RootState): string | null =>
     state.portalView.supportUrl;
 
+/**
+ * Портал включил «Быстрые периоды в шапке отчёта». До ответа сервера, без
+ * поля (старый сервер) и на публичной странице — выключено.
+ */
+export const selectQuickPeriodsEnabled = (state: RootState): boolean =>
+    state.portalView.view.quickPeriods === true;
+
 /** Свои названия показателей портала (во фрейме — из настроек, на /share — из ссылки). */
 export const selectIndicatorLabels = (state: RootState): Record<string, string> =>
     state.portalView.view.labels;

@@ -3,6 +3,7 @@
  * написаны по контракту бэка (kpi-report `portal-view/get|save`) вручную.
  */
 import type { CallViewSettings } from '@/modules/entities/call-view';
+import type { ReportTableHeaderMode } from '@/modules/feature/report-table-view/consts/report-table-view.consts';
 import type { PORTAL_VIEW_INDICATOR_GROUPS } from '../consts/portal-view.consts';
 
 /** Группа бейджа в списке разборов: общие или из методики портала. */
@@ -88,6 +89,14 @@ export interface PortalViewSettings {
      */
     quickPeriods?: boolean;
     /**
+     * Вид таблиц по умолчанию: группы колонок в шапке — у тех, кто не
+     * выбирал свой вид в «Моей таблице». Старый сервер поля не знает —
+     * выключено (как до 15.12).
+     */
+    tableGroups: boolean;
+    /** Вид шапки таблиц по умолчанию; старый сервер — полные названия. */
+    tableHeaderMode: ReportTableHeaderMode;
+    /**
      * Вид разбора звонка: раскладка страницы звонка и что сервер скрывает.
      * Нет поля — сервер этих настроек ещё не знает (страница настроек
      * показывает пометку вместо переключателей).
@@ -159,6 +168,8 @@ export interface PortalViewResponse {
     view: PortalViewSettings;
     /** Пользователь может менять настройки (руководитель группы и выше, суперпользователь). */
     canEdit: boolean;
+    /** Может менять вид таблиц портала по умолчанию (только суперпользователь). */
+    canEditTableView: boolean;
     /** Ссылка на чат поддержки; null — не настроена. */
     supportUrl: string | null;
     options: PortalViewOptions;
@@ -193,6 +204,10 @@ export interface PortalViewSaveBody {
     clientTypeSplit?: string[];
     /** «ИП, физлица и адвокаты — коммерция» у всех на портале. */
     clientTypeCommerceMerge?: boolean;
+    /** Группы колонок в шапке по умолчанию (только суперпользователь). */
+    tableGroups?: boolean;
+    /** Вид шапки таблиц по умолчанию (только суперпользователь). */
+    tableHeaderMode?: ReportTableHeaderMode;
     /** Вид разбора звонка: меняются только переданные поля. */
     callView?: Partial<CallViewSettings>;
 }

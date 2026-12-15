@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { REPORT_TABLE_VIEW_DEFAULTS } from '@/modules/feature/report-table-view/consts/report-table-view.consts';
+import { REPORT_TABLE_PERSONAL_DEFAULTS } from '@/modules/feature/report-table-view/consts/report-table-view.consts';
 import {
     UI_SETTINGS_EXTRA_BADGES_MAX,
     UI_SETTINGS_EXTRA_BADGE_ID_MAX,
@@ -92,7 +92,7 @@ describe('ui-settings-slice — добавленные бейджи «Разбо
             touchCount: 3,
             callsListExtraBadges: ['ok'],
             digestHiddenColumns: [],
-            reportTable: REPORT_TABLE_VIEW_DEFAULTS,
+            reportTable: REPORT_TABLE_PERSONAL_DEFAULTS,
         });
         expect(
             uiSettingsReducer(state, uiSettingsActions.hydrateCallsListSettings({}))

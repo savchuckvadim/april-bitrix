@@ -4,6 +4,7 @@ import {
     REPORT_SETTINGS_DEFAULT_SECTION,
     REPORT_SETTINGS_PERSONAL_SECTION,
     REPORT_SETTINGS_SECTIONS,
+    REPORT_SETTINGS_SUPERUSER_SECTION,
     isReportSettingsSection,
     reportSettingsNavItems,
 } from '../report-settings-sections';
@@ -19,12 +20,13 @@ describe('разделы настроек', () => {
         expect(REPORT_SETTINGS_DEFAULT_SECTION).toBe(REPORT_SETTINGS_SECTIONS[0]);
     });
 
-    it('«Показатели» — третьим, после вкладок и бейджей; «Вид разбора звонка» — перед личным «Моя таблица»', () => {
+    it('«Показатели» — третьим, после вкладок и бейджей; «Вид разбора звонка» и «Вид таблиц портала» — перед личным «Моя таблица»', () => {
         expect([...REPORT_SETTINGS_SECTIONS]).toEqual([
             'report',
             'calls',
             'indicators',
             'callView',
+            'tableView',
             'myTable',
         ]);
     });
@@ -52,8 +54,17 @@ describe('разделы настроек', () => {
 });
 
 describe('reportSettingsNavItems — пункты списка разделов', () => {
+    it('«Вид таблиц портала» — только суперпользователю', () => {
+        const codes = (withSuperUser: boolean) =>
+            reportSettingsNavItems(withSuperUser).map(item => item.code);
+        expect(REPORT_SETTINGS_SUPERUSER_SECTION).toBe('tableView');
+        expect(codes(false)).not.toContain(REPORT_SETTINGS_SUPERUSER_SECTION);
+        expect(codes(true)).toContain(REPORT_SETTINGS_SUPERUSER_SECTION);
+        expect(codes(false)).toContain(REPORT_SETTINGS_PERSONAL_SECTION);
+    });
+
     it('идут в порядке разделов, с названием и пояснением', () => {
-        expect(reportSettingsNavItems()).toEqual(
+        expect(reportSettingsNavItems(true)).toEqual(
             REPORT_SETTINGS_SECTIONS.map(section => ({
                 code: section,
                 label: REPORT_SETTINGS_TEXT.sections[section].title,
@@ -63,7 +74,7 @@ describe('reportSettingsNavItems — пункты списка разделов'
     });
 
     it('названия разделов разные — по ним ориентируются в списке', () => {
-        const labels = reportSettingsNavItems().map(item => item.label);
+        const labels = reportSettingsNavItems(true).map(item => item.label);
         expect(new Set(labels).size).toBe(labels.length);
     });
 });

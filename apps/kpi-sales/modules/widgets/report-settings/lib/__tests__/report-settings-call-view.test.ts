@@ -41,6 +41,8 @@ const view = (patch: Partial<PortalViewSettings> = {}): PortalViewSettings => ({
     tasksOverdueEnabled: false,
     tagColumns: [],
     clientTypeSplit: [],
+    tableGroups: false,
+    tableHeaderMode: 'full',
     updatedBy: null,
     updatedAt: null,
     ...patch,

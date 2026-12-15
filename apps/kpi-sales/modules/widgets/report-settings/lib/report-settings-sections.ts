@@ -11,6 +11,7 @@ export const REPORT_SETTINGS_SECTIONS = [
     'calls',
     'indicators',
     'callView',
+    'tableView',
     'myTable',
 ] as const;
 export type ReportSettingsSection = (typeof REPORT_SETTINGS_SECTIONS)[number];
@@ -25,14 +26,30 @@ export const REPORT_SETTINGS_DEFAULT_SECTION: ReportSettingsSection =
  */
 export const REPORT_SETTINGS_PERSONAL_SECTION: ReportSettingsSection = 'myTable';
 
+/**
+ * Вид таблиц портала по умолчанию: раздел только для суперпользователя
+ * (остальным в списке его нет, сервер им откажет).
+ */
+export const REPORT_SETTINGS_SUPERUSER_SECTION: ReportSettingsSection =
+    'tableView';
+
 export const isReportSettingsSection = (
     value: string,
 ): value is ReportSettingsSection =>
     (REPORT_SETTINGS_SECTIONS as readonly string[]).includes(value);
 
-/** Пункты списка разделов: название и короткое пояснение под ним. */
-export const reportSettingsNavItems = (): SectionNavItem[] =>
-    REPORT_SETTINGS_SECTIONS.map(section => ({
+/**
+ * Пункты списка разделов: название и короткое пояснение под ним. Раздел
+ * суперпользователя — только при праве на него.
+ */
+export const reportSettingsNavItems = (
+    withSuperUserSection = false,
+): SectionNavItem[] =>
+    REPORT_SETTINGS_SECTIONS.filter(
+        section =>
+            withSuperUserSection ||
+            section !== REPORT_SETTINGS_SUPERUSER_SECTION,
+    ).map(section => ({
         code: section,
         label: REPORT_SETTINGS_TEXT.sections[section].title,
         description: REPORT_SETTINGS_TEXT.sections[section].nav,

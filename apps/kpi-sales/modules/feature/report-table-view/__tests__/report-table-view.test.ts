@@ -278,8 +278,19 @@ describe('applyReportTableView', () => {
         ]),
     ];
 
-    it('без личных настроек: закрепления и группы, плотность прежняя, строки те же', () => {
+    it('по умолчанию (как до 15.12): закрепления без групп, плотность прежняя, строки те же', () => {
         const view = applyReportTableView(rows, settings(), { groups: true });
+        expect(view.layout).toEqual({
+            stickyFirstColumn: true,
+            stickyHeader: true,
+        });
+        expect(view.rows).toEqual(rows);
+    });
+
+    it('группы включены в виде таблиц — двухуровневая шапка', () => {
+        const view = applyReportTableView(rows, settings({ groups: true }), {
+            groups: true,
+        });
         expect(view.layout).toEqual({
             stickyFirstColumn: true,
             stickyHeader: true,
@@ -291,9 +302,11 @@ describe('applyReportTableView', () => {
         expect(view.rows).toEqual(rows);
     });
 
-    it('группы выключены (таблица звонков) — без columnGroups', () => {
+    it('таблице группы не нужны (звонки) — без columnGroups и при включённых', () => {
         expect(
-            applyReportTableView(rows, settings(), { groups: false }).layout,
+            applyReportTableView(rows, settings({ groups: true }), {
+                groups: false,
+            }).layout,
         ).not.toHaveProperty('columnGroups');
     });
 

@@ -1,6 +1,7 @@
 // Вид таблиц KPI-отчёта: закреплённые имя и шапка, группы колонок по кодам,
 // компактная шапка (короткие названия или иконки) и заливка колонок — по
-// личным настройкам сотрудника (блоб UI-настроек). Таблицы получают
+// личным настройкам сотрудника (блоб UI-настроек), а где он не выбирал — по
+// виду портала по умолчанию (настройки портала). Таблицы получают
 // декоратор вида параметром (useReportTableView), страница настроек —
 // чтение и запись настроек (useReportTableSettings).
 export { useReportTableView } from './hooks/use-report-table-view';
@@ -10,10 +11,12 @@ export {
     REPORT_TABLE_HEADER_MODE,
     REPORT_TABLE_HEADER_MODES,
     isReportColumnIconCode,
+    isReportTableHeaderMode,
 } from './consts/report-table-view.consts';
 export type {
     ReportColumnIconCode,
     ReportTableHeaderMode,
+    ReportTablePortalDefaults,
     ReportTableViewSettings,
 } from './consts/report-table-view.consts';
 export {

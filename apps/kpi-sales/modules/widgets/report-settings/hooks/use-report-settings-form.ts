@@ -6,9 +6,11 @@ import {
     loadPortalView,
     portalViewActions,
     savePortalView,
+    useCanEditPortalTableView,
     useCanEditPortalView,
     usePortalView,
 } from '@/modules/feature/portal-view';
+import type { ReportTableHeaderMode } from '@/modules/feature/report-table-view';
 import type { CallViewSettings } from '@/modules/entities/call-view';
 import {
     addTagColumn,
@@ -20,6 +22,10 @@ import {
     setTasksOverdueEnabled,
 } from '../lib/report-settings-breakdowns';
 import { setCallView } from '../lib/report-settings-call-view';
+import {
+    setTableGroups,
+    setTableHeaderMode,
+} from '../lib/report-settings-table-view';
 import {
     buildSaveBody,
     canTurnBadgeOff,
@@ -55,6 +61,7 @@ export const useReportSettingsForm = () => {
     const dispatch = useAppDispatch();
     const portal = usePortalView();
     const canEdit = useCanEditPortalView();
+    const canEditTableView = useCanEditPortalTableView();
     const catalog: ReportSettingsCatalog = portal.options ?? NO_CATALOG;
     const { badges } = catalog;
     const tags = portal.options?.tags ?? [];
@@ -92,6 +99,7 @@ export const useReportSettingsForm = () => {
     return {
         portal,
         canEdit,
+        canEditTableView,
         form,
         saved,
         dirty: isFormDirty(portal.view, form, catalog),
@@ -112,6 +120,9 @@ export const useReportSettingsForm = () => {
             change(setPlanColumnShown(form, code, shown)),
         breakdowns,
         setCallView: (patch: Partial<CallViewSettings>) => change(setCallView(form, patch)),
+        setTableGroups: (groups: boolean) => change(setTableGroups(form, groups)),
+        setTableHeaderMode: (mode: ReportTableHeaderMode) =>
+            change(setTableHeaderMode(form, mode)),
         save,
         retryLoad: () => dispatch(loadPortalView()),
     };

@@ -2,22 +2,21 @@
 
 import React from 'react';
 import { Target } from 'lucide-react';
+import { useAccess } from '@/modules/app';
 import { HeaderAction } from '@/modules/shared';
-// Прямой путь, не index фичи: нужен только признак права (без форм настроек).
-import { useCanEditPortalView } from '@/modules/feature/portal-view/hooks/use-portal-view';
+import { EAccessFeature } from '@/modules/shared/access';
 // Прямой путь, не index фичи: нужен только адрес страницы настроек.
 import { reportSettingsHref } from '@/modules/feature/portal-view/lib/report-settings-nav';
 import { PLANS_SETTINGS_SECTION } from '../lib/plans.data';
 
 /**
- * Кнопка «Планы» в хедере отчёта: ведёт в раздел «Планы» «Настроек
- * отчёта». Видна тому, кто меняет настройки отчёта (руководитель группы и
- * выше, не «Смотреть как…») — он же меняет планы. Кнопка — иконка,
- * название в подсказке.
+ * Кнопка «Планы» в хедере отчёта (только PLANS_CONFIGURE — руководители
+ * ОП/ЦУП и суперпользователь, как на проде): ведёт в раздел «Планы»
+ * «Настроек отчёта». Кнопка — иконка, название в подсказке.
  */
 export const PlansSettingsControl: React.FC = () => {
-    const canEdit = useCanEditPortalView();
-    if (!canEdit) return null;
+    const canConfigure = useAccess(EAccessFeature.PLANS_CONFIGURE);
+    if (!canConfigure) return null;
 
     return (
         <HeaderAction

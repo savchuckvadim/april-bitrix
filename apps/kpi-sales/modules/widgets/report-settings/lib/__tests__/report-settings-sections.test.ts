@@ -83,17 +83,39 @@ describe('isReportSettingsSection — код раздела из списка', 
 });
 
 describe('доступные разделы и раздел при входе', () => {
-    it('руководитель группы и выше — все разделы, в т. ч. «Планы»; остальные — только «Моя таблица»', () => {
-        expect(availableReportSettingsSections(true)).toEqual([...REPORT_SETTINGS_SECTIONS]);
-        expect(availableReportSettingsSections(false)).toEqual(['myTable']);
+    it('«Планы» — только с правом настройки планов (PLANS_CONFIGURE), как на проде', () => {
+        expect(
+            availableReportSettingsSections({ canEditPortal: true, canConfigurePlans: true }),
+        ).toEqual([...REPORT_SETTINGS_SECTIONS]);
+        // руководитель группы без права на планы — без «Планов»
+        expect(
+            availableReportSettingsSections({ canEditPortal: true, canConfigurePlans: false }),
+        ).toEqual(['report', 'calls', 'indicators', 'callView', 'myTable']);
+        // право на планы без настроек портала — «Планы» и «Моя таблица»
+        expect(
+            availableReportSettingsSections({ canEditPortal: false, canConfigurePlans: true }),
+        ).toEqual(['plans', 'myTable']);
+        expect(
+            availableReportSettingsSections({ canEditPortal: false, canConfigurePlans: false }),
+        ).toEqual(['myTable']);
     });
 
     it('раздел из адреса (кнопка «Планы» в шапке) — если доступен, иначе первый доступный', () => {
-        const all = availableReportSettingsSections(true);
+        const all = availableReportSettingsSections({
+            canEditPortal: true,
+            canConfigurePlans: true,
+        });
         expect(initialReportSettingsSection('plans', all)).toBe('plans');
         expect(initialReportSettingsSection(null, all)).toBe('report');
         expect(initialReportSettingsSection('нет', all)).toBe('report');
         expect(initialReportSettingsSection('plans', ['myTable'])).toBe('myTable');
+        // без права на планы ссылка из шапки открывает первый доступный раздел
+        expect(
+            initialReportSettingsSection(
+                'plans',
+                availableReportSettingsSections({ canEditPortal: true, canConfigurePlans: false }),
+            ),
+        ).toBe('report');
     });
 
     it('«Сохранить» — под разделами настроек портала, не под «Планами» и «Моей таблицей»', () => {

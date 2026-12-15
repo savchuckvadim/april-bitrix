@@ -29,8 +29,8 @@ export const REPORT_SETTINGS_DEFAULT_SECTION: ReportSettingsSection =
     REPORT_SETTINGS_SECTIONS[0];
 
 /**
- * Раздел «Планы»: плановые показатели сотрудников — тем же, кто меняет
- * настройки отчёта (руководитель группы и выше); сохраняется своей кнопкой.
+ * Раздел «Планы»: плановые показатели сотрудников — только с правом
+ * настройки планов (PLANS_CONFIGURE); сохраняется своей кнопкой.
  */
 export const REPORT_SETTINGS_PLANS_SECTION: ReportSettingsSection = 'plans';
 
@@ -52,18 +52,31 @@ export const isPortalSettingsSection = (
 ): boolean =>
     (REPORT_SETTINGS_PORTAL_SECTIONS as readonly string[]).includes(section);
 
+/** Кто что может на странице настроек. */
+export interface ReportSettingsAccess {
+    /** Менять настройки портала (руководитель группы и выше). */
+    canEditPortal: boolean;
+    /**
+     * Настраивать планы — PLANS_CONFIGURE (руководители ОП/ЦУП и
+     * суперпользователь), как кнопка «Планы» в шапке отчёта; бэк
+     * проверяет то же.
+     */
+    canConfigurePlans: boolean;
+}
+
 /**
- * Доступные разделы: настройки портала и «Планы» — тем, кто меняет
- * настройки отчёта (руководитель группы и выше; планы меняет он же);
- * «Моя таблица» — всем.
+ * Доступные разделы: настройки портала — тем, кто их меняет; «Планы» —
+ * только с правом настройки планов; «Моя таблица» — всем.
  */
-export const availableReportSettingsSections = (
-    canEditPortal: boolean,
-): ReportSettingsSection[] =>
-    REPORT_SETTINGS_SECTIONS.filter(
-        section =>
-            section === REPORT_SETTINGS_PERSONAL_SECTION || canEditPortal,
-    );
+export const availableReportSettingsSections = ({
+    canEditPortal,
+    canConfigurePlans,
+}: ReportSettingsAccess): ReportSettingsSection[] =>
+    REPORT_SETTINGS_SECTIONS.filter(section => {
+        if (section === REPORT_SETTINGS_PLANS_SECTION) return canConfigurePlans;
+        if (section === REPORT_SETTINGS_PERSONAL_SECTION) return true;
+        return canEditPortal;
+    });
 
 /** Раздел при входе: из адреса (`section=plans`), если доступен, иначе первый доступный. */
 export const initialReportSettingsSection = (

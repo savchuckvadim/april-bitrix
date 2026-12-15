@@ -2,7 +2,8 @@
 
 import { useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { selectIsViewAs, useAppSelector } from '@/modules/app';
+import { selectIsViewAs, useAccess, useAppSelector } from '@/modules/app';
+import { EAccessFeature } from '@/modules/shared/access';
 // Прямой путь, не index фичи: нужен только параметр адреса.
 import { REPORT_SETTINGS_SECTION_PARAM } from '@/modules/feature/portal-view/lib/report-settings-nav';
 import {
@@ -21,10 +22,11 @@ import { ReportSettingsSkeleton } from './ReportSettingsSkeleton';
  * обвязки отчёта: настройки вида отчёта и списка разборов для ВСЕХ сотрудников
  * портала, по разделам (ReportSettingsForm). Сверху облегчённая шапка со
  * стрелкой «назад» и ряд вкладок (ReportSettingsFrame). Менять может
- * руководитель группы и выше, он же — «Планы» (кнопка «Планы» в шапке
- * отчёта ведёт сюда с разделом в адресе); остальным —
- * только личный раздел «Моя таблица» (вид таблиц отчёта для себя). Пока настройки грузятся — скелет;
- * не загрузились — сообщение с повтором.
+ * руководитель группы и выше; «Планы» — только с правом настройки планов
+ * (PLANS_CONFIGURE, как кнопка «Планы» в шапке отчёта — она ведёт сюда с
+ * разделом в адресе); остальным — только личный раздел «Моя таблица» (вид
+ * таблиц отчёта для себя). Пока настройки грузятся — скелет; не
+ * загрузились — сообщение с повтором.
  */
 export const ReportSettingsPage = () => {
     const settings = useReportSettingsForm();
@@ -32,9 +34,14 @@ export const ReportSettingsPage = () => {
     const { options } = portal;
     const isViewAs = useAppSelector(selectIsViewAs);
     const requested = useSearchParams().get(REPORT_SETTINGS_SECTION_PARAM);
+    const canConfigurePlans = useAccess(EAccessFeature.PLANS_CONFIGURE);
     const sections = useMemo(
-        () => availableReportSettingsSections(canEdit),
-        [canEdit],
+        () =>
+            availableReportSettingsSections({
+                canEditPortal: canEdit,
+                canConfigurePlans,
+            }),
+        [canEdit, canConfigurePlans],
     );
 
     const body = (() => {
@@ -45,7 +52,7 @@ export const ReportSettingsPage = () => {
         // «Смотреть как…»: личные настройки чужие — прежнее уведомление
         if (isViewAs) return <ReportSettingsNotice kind="forbidden" />;
         // Без права менять настройки отчёта (и планы) — только личный раздел
-        if (!canEdit) {
+        if (!canEdit && !canConfigurePlans) {
             return (
                 <div className="max-w-[1600px]">
                     <ReportSettingsMyTableSection indicators={options.indicators} editorsOnlyNote />

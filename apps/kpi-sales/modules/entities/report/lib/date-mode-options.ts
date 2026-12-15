@@ -6,7 +6,7 @@ export const DATE_MODE_OPTIONS: ReadonlyArray<{
     label: string;
 }> = [
     { mode: EReportDateMode.RANGE, label: 'Диапазон' },
-    { mode: EReportDateMode.TODAY, label: 'Сегодня' },
+    { mode: EReportDateMode.TODAY, label: 'День' },
     { mode: EReportDateMode.WEEK, label: 'Неделя' },
     { mode: EReportDateMode.MONTH, label: 'Месяц' },
 ];

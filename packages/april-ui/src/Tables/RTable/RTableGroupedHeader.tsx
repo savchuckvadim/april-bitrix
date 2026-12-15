@@ -61,6 +61,7 @@ export const RTableGroupedHeader: FC<RTableGroupedHeaderProps> = ({
                         <TableHead
                             key={`rtable-group-${code}-${group.key}-${start}`}
                             colSpan={group.span}
+                            scope="colgroup"
                             className={cellProps.layout.groupHead}
                         >
                             {group.label}

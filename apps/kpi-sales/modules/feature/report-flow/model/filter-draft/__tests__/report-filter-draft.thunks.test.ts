@@ -224,15 +224,16 @@ describe('applyFilterDraft — «Применить»', () => {
         ]);
     });
 
-    it('быстрый режим: период считается по режиму', () => {
+    it('быстрый режим: период того, что показан (конец диапазона), с опорной датой', () => {
         const store = makeStore();
         store.dispatch(openFilterDraft());
         store.dispatch(draftActions.dateModeChanged({ mode: EReportDateMode.TODAY }));
         store.dispatch(applyFilterDraft());
         expect(store.getState().report.date).toMatchObject({
             mode: 'today',
-            from: '2026-11-25',
-            to: '2026-11-25',
+            from: '2026-11-20',
+            to: '2026-11-20',
+            anchor: '2026-11-20',
         });
     });
 

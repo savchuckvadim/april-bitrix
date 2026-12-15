@@ -8,13 +8,15 @@ import {
     type ReportTableViewSettings,
 } from '../consts/report-table-view.consts';
 import { buildReportColumnGroups } from './report-column-groups.util';
+import type { CustomLabelKeys } from './report-column-header.util';
 import { reportColumnKey } from './report-column-spec.util';
 
 /**
  * Вид таблицы отчёта по личным настройкам: закреплённые первый столбец и
  * шапка — всегда; группы колонок — где таблице они нужны; компактная
  * плотность — при коротких названиях или иконках; заливка — у отмеченных
- * колонок (класс ячейки и шапки поверх своего, например планового).
+ * колонок: её класс ячейки и шапки заменяет фон колонки (у колонки плана
+ * заливка вместо голубого планового фона).
  * Содержимое шапки (короткое название, иконка) добавляет хук — ему нужен
  * компонент.
  */
@@ -22,6 +24,8 @@ import { reportColumnKey } from './report-column-spec.util';
 export interface ReportTableViewOptions {
     /** Двухуровневая шапка с группами колонок. */
     groups: boolean;
+    /** Ключи колонок со своими названиями портала: их группа без подписи. */
+    customKeys?: CustomLabelKeys;
 }
 
 const fillAction = (action: RTableAction): RTableAction => ({
@@ -56,7 +60,7 @@ export const applyReportTableView = (
     options: ReportTableViewOptions,
 ): TableView => {
     const columnGroups = options.groups
-        ? buildReportColumnGroups(rows[0]?.actions ?? [])
+        ? buildReportColumnGroups(rows[0]?.actions ?? [], options.customKeys)
         : [];
     const compact = settings.headerMode !== REPORT_TABLE_HEADER_MODE.full;
     return {

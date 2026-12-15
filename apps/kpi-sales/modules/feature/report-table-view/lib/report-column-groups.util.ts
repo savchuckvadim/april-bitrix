@@ -1,20 +1,28 @@
 import type { RTableAction, RTableColumnGroup } from '@workspace/april-ui';
 import type { ReportColumnGroup } from '../consts/report-columns.consts';
 import { REPORT_COLUMN_GROUP_LABELS } from '../consts/report-table-view.texts';
-import { reportColumnView } from './report-column-spec.util';
+import {
+    NO_CUSTOM_LABELS,
+    type CustomLabelKeys,
+} from './report-column-header.util';
+import { reportColumnKey, reportColumnView } from './report-column-spec.util';
 
 /**
  * Группы колонок двухуровневой шапки по кодам колонок (каталог
  * report-columns.consts): соседние колонки одной группы — под одной
  * подписью. Колонка плана стоит слева от своего факта и уходит в его
  * группу; подколонки — в группу своей базы; колонки вне групп — под
- * подписью группы не стоят. Группы нет ни у одной колонки — пусто
- * (шапка однострочная).
+ * подписью группы не стоят. Если у колонки группы есть своё название
+ * портала, подпись группы не выводится: наша подпись могла бы спорить с
+ * названием портала. Группы нет ни у одной колонки — пусто (шапка
+ * однострочная).
  */
+
+type GroupedAction = Pick<RTableAction, 'code'>;
 
 /** Группа каждой колонки по порядку (план — по ближайшей колонке справа не-плану). */
 export const reportColumnGroupKeys = (
-    actions: readonly Pick<RTableAction, 'code'>[],
+    actions: readonly GroupedAction[],
 ): (ReportColumnGroup | null)[] => {
     const views = actions.map(action => reportColumnView(action.code));
     return views.map((view, index) => {
@@ -24,10 +32,33 @@ export const reportColumnGroupKeys = (
     });
 };
 
+/** Группы, в которых есть колонка со своим названием портала. */
+const groupsWithCustomLabels = (
+    actions: readonly GroupedAction[],
+    keys: readonly (ReportColumnGroup | null)[],
+    customKeys: CustomLabelKeys,
+): Set<ReportColumnGroup> => {
+    const result = new Set<ReportColumnGroup>();
+    actions.forEach((action, index) => {
+        const group = keys[index];
+        if (
+            group &&
+            action.code !== undefined &&
+            customKeys.has(reportColumnKey(action.code))
+        ) {
+            result.add(group);
+        }
+    });
+    return result;
+};
+
 export const buildReportColumnGroups = (
-    actions: readonly Pick<RTableAction, 'code'>[],
+    actions: readonly GroupedAction[],
+    customKeys: CustomLabelKeys = NO_CUSTOM_LABELS,
 ): RTableColumnGroup[] => {
-    const keys = reportColumnGroupKeys(actions);
+    const grouped = reportColumnGroupKeys(actions);
+    const suppressed = groupsWithCustomLabels(actions, grouped, customKeys);
+    const keys = grouped.map(key => (key && suppressed.has(key) ? null : key));
     if (!keys.some(key => key !== null)) return [];
     const groups: RTableColumnGroup[] = [];
     keys.forEach((key, index) => {

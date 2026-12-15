@@ -61,3 +61,9 @@ export const RTABLE_FULL_PROPS: RTableProps = {
     columnHints: new Map([['call_done', 'Совершённые звонки']]),
     onColumnClick: () => undefined,
 };
+
+/** Много строк сотрудников — для проверки прокрутки длинной таблицы. */
+export const rtableManyRows = (count: number): RTableRow[] =>
+    Array.from({ length: count }, (_, index) =>
+        row(100 + index, `Сотрудник ${index + 1}`, [1, 2, 3, 4]),
+    );

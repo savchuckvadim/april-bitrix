@@ -7,12 +7,18 @@ import {
     RTABLE_HEADER_TEXT_CLASS,
     RTABLE_STICKY_FIRST_CELL_CLASS,
     RTABLE_STICKY_HEADER_CLASS,
+    RTABLE_STICKY_ROW_HOVER_CLASS,
     RTABLE_STICKY_SCROLL_CLASS,
+    RTABLE_STICKY_SCROLL_MIN_ROWS,
     RTable,
     resolveColumnGroups,
     type RTableProps,
 } from '@workspace/april-ui';
-import { RTABLE_FULL_PROPS, RTABLE_ROWS } from './rtable.fixtures';
+import {
+    RTABLE_FULL_PROPS,
+    RTABLE_ROWS,
+    rtableManyRows,
+} from './rtable.fixtures';
 
 /*
  * Необязательные пропсы вида RTable: каждый включает только своё и
@@ -27,8 +33,9 @@ const render = (patch: Partial<RTableProps>): string =>
 const count = (markup: string, part: string): number =>
     markup.split(part).length - 1;
 
-/** Атрибут class в разметке — с экранированным `&`. */
-const classAttr = (classes: string): string => classes.replace(/&/g, '&amp;');
+/** Атрибут class в разметке — с экранированными `&` и `>`. */
+const classAttr = (classes: string): string =>
+    classes.replace(/&/g, '&amp;').replace(/>/g, '&gt;');
 
 const ROWS = RTABLE_ROWS.length;
 
@@ -39,6 +46,14 @@ describe('stickyFirstColumn', () => {
         expect(markup).toContain('shadow-[inset_-1px_0_0_var(--border)');
     });
 
+    it('подсветка строки при наведении — у закреплённых имён, не у шапки', () => {
+        const markup = render({ stickyFirstColumn: true });
+        const hover = classAttr(RTABLE_STICKY_ROW_HOVER_CLASS);
+        expect(count(markup, hover)).toBe(ROWS);
+        const head = markup.slice(0, markup.indexOf('</thead>'));
+        expect(head).not.toContain(hover);
+    });
+
     it('шапка не закреплена, контейнер не ограничен по высоте', () => {
         const markup = render({ stickyFirstColumn: true });
         expect(markup).not.toContain(RTABLE_STICKY_HEADER_CLASS);
@@ -47,12 +62,26 @@ describe('stickyFirstColumn', () => {
 });
 
 describe('stickyHeader', () => {
-    it('шапка закреплена, контейнер таблицы прокручивается сам', () => {
+    it('шапка закреплена; короткая таблица высотой не ограничена', () => {
         const markup = render({ stickyHeader: true });
         expect(markup).toContain(
             `class="${classAttr(`[&_tr]:border-b ${RTABLE_STICKY_HEADER_CLASS}`)}"`,
         );
-        expect(markup).toContain(classAttr(RTABLE_STICKY_SCROLL_CLASS));
+        expect(markup).not.toContain('max-h-[70vh]');
+    });
+
+    it('длинная таблица прокручивается сама, колесо у края листает страницу', () => {
+        const many = render({
+            stickyHeader: true,
+            data: rtableManyRows(RTABLE_STICKY_SCROLL_MIN_ROWS + 1),
+        });
+        expect(many).toContain(classAttr(RTABLE_STICKY_SCROLL_CLASS));
+        expect(many).not.toContain('overscroll');
+        const border = render({
+            stickyHeader: true,
+            data: rtableManyRows(RTABLE_STICKY_SCROLL_MIN_ROWS),
+        });
+        expect(border).not.toContain('max-h-[70vh]');
     });
 
     it('первый столбец не закреплён', () => {
@@ -99,6 +128,7 @@ describe('columnGroups', () => {
         expect(count(head, '<tr')).toBe(2);
         expect(head).toContain('colSpan="3"');
         expect(head).toContain('>Звонок</th>');
+        expect(head).toContain('scope="colgroup"');
         // «Менеджер» и колонка вне группы — на обе строки
         expect(count(head, 'rowSpan="2"')).toBe(2);
         // каждая колонка показателя — ровно одна ячейка шапки

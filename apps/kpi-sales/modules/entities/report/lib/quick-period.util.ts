@@ -169,3 +169,34 @@ export const shiftQuickPeriod = (
     const start = quickPeriodRange(mode, anchor).from;
     return quickPeriodOf(mode, shiftDate(mode, start, step), today);
 };
+
+/** Опорная дата показанного периода: у диапазона — его конец, не позже сегодня. */
+const shownAnchor = (
+    period: Pick<ReportPeriod, 'mode' | 'anchor'> & {
+        from: string;
+        to: string;
+    },
+    today: Date,
+): Date => {
+    if (isQuickPeriodMode(period.mode)) return periodAnchor(period, today);
+    const day = startOfDay(today);
+    const end = parseAnchor(period.to);
+    return end && !isAfter(end, day) ? end : day;
+};
+
+/**
+ * Смена режима с сохранением показанного периода (а не прыжком на
+ * сегодня): день / неделя / месяц — тот, в который попадает опорная дата
+ * показанного периода; «Диапазон» — те же даты, что на экране.
+ */
+export const switchPeriodMode = (
+    period: Pick<ReportPeriod, 'mode' | 'anchor'> & {
+        from: string;
+        to: string;
+    },
+    mode: EReportDateMode,
+    today: Date,
+): ReportPeriod =>
+    isQuickPeriodMode(mode)
+        ? quickPeriodOf(mode, shownAnchor(period, today), today)
+        : { mode, from: period.from, to: period.to };

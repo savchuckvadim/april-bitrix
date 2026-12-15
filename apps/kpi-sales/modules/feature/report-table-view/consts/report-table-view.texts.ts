@@ -26,8 +26,8 @@ export const REPORT_COLUMN_GROUP_LABELS: Readonly<
 export const REPORT_COLUMN_ICON_LABELS: Readonly<
     Record<ReportColumnIconCode, string>
 > = {
-    scheduled: 'Запланировано',
-    target: 'Цель',
+    scheduled: 'Назначено',
+    target: 'План',
     call: 'Звонок',
     presentation: 'Презентация',
     document: 'Документ',

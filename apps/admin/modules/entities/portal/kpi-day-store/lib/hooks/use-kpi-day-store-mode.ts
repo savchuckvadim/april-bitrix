@@ -18,7 +18,7 @@ const KPI_SALES = PORTAL_APP_CODE['kpi-sales'];
  * (сохранение сразу, тем же запросом, что «Настройки приложений»).
  */
 export const useKpiDayStoreMode = (portalId: number) => {
-    const { data, isLoading } = usePortalAppSettings(portalId);
+    const { data, isLoading, isError } = usePortalAppSettings(portalId);
     const save = useSavePortalAppSettings();
     const descriptor = data?.apps
         .find(block => block.appCode === KPI_SALES)
@@ -39,6 +39,8 @@ export const useKpiDayStoreMode = (portalId: number) => {
         /** Настройка есть у бэка (старый бэк её не знает — переключатель не показываем). */
         available: descriptor !== undefined,
         isLoading,
+        /** Настройки приложения портала не загрузились (это не «настройка неизвестна»). */
+        loadFailed: isError,
         isSaving: save.isPending,
         setMode,
     };

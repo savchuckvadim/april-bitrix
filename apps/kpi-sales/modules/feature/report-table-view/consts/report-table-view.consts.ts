@@ -80,10 +80,13 @@ export const REPORT_TABLE_COLUMN_KEY_PATTERN =
 
 /**
  * Заливка колонки — лёгкий тёплый тон (токен темы warning), отличный от
- * голубой подсветки колонок планов; в тёмной теме текст читается.
+ * голубой подсветки колонок планов; в тёмной теме текст читается. У шапки
+ * фон непрозрачный — смесь тона с фоном таблицы: под закреплённой шапкой
+ * проходят строки. Заливка заменяет плановый фон колонки плана.
  */
 export const REPORT_COLUMN_FILL_CELL_CLASS = 'bg-warning/10';
-export const REPORT_COLUMN_FILL_HEADER_CLASS = 'bg-warning/15';
+export const REPORT_COLUMN_FILL_HEADER_CLASS =
+    'bg-[color-mix(in_srgb,var(--warning)_15%,var(--popover))]';
 
 /** Размер иконки в шапке таблицы. */
 export const REPORT_COLUMN_ICON_CLASS = 'inline-block size-4 align-middle';

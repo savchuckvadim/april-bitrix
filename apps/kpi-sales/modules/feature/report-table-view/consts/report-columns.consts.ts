@@ -49,7 +49,7 @@ const eventActions = (
     group: ReportColumnGroup,
     fact: ReportColumnIconCode,
 ) => ({
-    plan: spec(group, 'План', 'scheduled'),
+    plan: spec(group, 'Назначено', 'scheduled'),
     expired: spec(group, 'Просрочен', 'expired'),
     done: spec(group, 'Факт', fact),
     pound: spec(group, 'Перенос', 'pound'),
@@ -62,7 +62,7 @@ const PRESENTATION_UNIQ = eventActions(G.presentationUniq, 'presentation');
 
 /** Колонки событий отчёта по innerCode. */
 export const REPORT_EVENT_COLUMNS = {
-    result_communication_plan: spec(G.communications, 'План', 'scheduled'),
+    result_communication_plan: spec(G.communications, 'Назначено', 'scheduled'),
     result_communication_done: spec(G.communications, 'Факт', 'communications'),
     result_communication_due: spec(G.due, 'Всего', 'due'),
     call_due: spec(G.due, 'Звонки', 'call'),
@@ -73,9 +73,9 @@ export const REPORT_EVENT_COLUMNS = {
     call_done: CALL.done,
     call_pound: CALL.pound,
     call_act_noresult_fail: CALL.fail,
-    call_in_progress_plan: spec(G.call, 'План по решению', 'scheduled'),
+    call_in_progress_plan: spec(G.call, 'Назначено по решению', 'scheduled'),
     call_in_progress_done: spec(G.call, 'По решению', 'call'),
-    site_plan: spec(G.site, 'План', 'scheduled'),
+    site_plan: spec(G.site, 'Назначено', 'scheduled'),
     site_done: spec(G.site, 'Факт', 'site'),
     presentation_plan: PRESENTATION.plan,
     presentation_expired: PRESENTATION.expired,
@@ -84,7 +84,7 @@ export const REPORT_EVENT_COLUMNS = {
     presentation_act_noresult_fail: PRESENTATION.fail,
     presentation_contact_uniq_plan: spec(
         G.presentationContactUniq,
-        'План',
+        'Назначено',
         'scheduled',
     ),
     presentation_contact_uniq_done: spec(
@@ -129,9 +129,9 @@ export const REPORT_BUCKET_COLUMNS = {
     { short: string; icon: ReportColumnIconCode }
 >;
 
-/** Колонка плана (`plan:<код>`, блок «Планы») — цель к показателю справа от неё. */
+/** Колонка плана (`plan:<код>`, блок «Планы») — план к показателю справа от неё. */
 export const REPORT_PLAN_COLUMN = {
-    short: 'Цель',
+    short: 'План',
     icon: 'target',
 } as const satisfies {
     short: string;

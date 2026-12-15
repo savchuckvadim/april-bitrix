@@ -7,7 +7,7 @@ import {
 } from '@/modules/entities/report/model/types/report/report-type';
 import {
     writePeriodDate,
-    writePeriodMode,
+    writeSwitchedPeriodMode,
 } from '@/modules/entities/report/lib/date-util';
 import type {
     ReportFilterDraftState,
@@ -61,12 +61,15 @@ const reportFilterDraftSlice = createSlice({
                 action.payload.value,
             );
         },
-        /** Выбран режим периода: даты считаются по режиму. */
+        /**
+         * Выбран режим периода: день / неделя / месяц — того периода, что
+         * показан (не прыжок на сегодня), «Диапазон» — показанные даты.
+         */
         dateModeChanged: (
             state: ReportFilterDraftState,
             action: PayloadAction<{ mode: EReportDateMode }>,
         ) => {
-            writePeriodMode(state.date, action.payload.mode);
+            writeSwitchedPeriodMode(state.date, action.payload.mode);
         },
         /**
          * Период применён мимо панели (быстрые периоды в шапке): черновик

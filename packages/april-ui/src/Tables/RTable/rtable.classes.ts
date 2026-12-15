@@ -33,11 +33,12 @@ export const RTABLE_COMPACT_GROUP_HEAD_CLASS = 'h-auto py-1 whitespace-normal';
 export const RTABLE_STICKY_HEADER_CLASS = 'sticky top-0 z-20';
 
 /**
- * Контейнер таблицы с закреплённой шапкой прокручивается сам: без
+ * Контейнер длинной таблицы с закреплённой шапкой прокручивается сам: без
  * ограничения высоты прокручивается страница, и шапке не к чему прилипать.
+ * У края таблицы колесо листает страницу дальше (без overscroll-contain).
  */
 export const RTABLE_STICKY_SCROLL_CLASS =
-    '[&_[data-slot=table-container]]:max-h-[70vh] [&_[data-slot=table-container]]:overscroll-contain';
+    '[&_[data-slot=table-container]]:max-h-[70vh]';
 
 /**
  * Закреплённый первый столбец: непрозрачный фон (значения не просвечивают
@@ -45,3 +46,10 @@ export const RTABLE_STICKY_SCROLL_CLASS =
  */
 export const RTABLE_STICKY_FIRST_CELL_CLASS =
     'sticky left-0 z-10 bg-popover shadow-[inset_-1px_0_0_var(--border),6px_0_6px_-6px_rgb(0_0_0/0.25)]';
+
+/**
+ * Подсветка строки при наведении у закреплённой ячейки имени: тот же тон,
+ * что у строки (hover:bg-muted/50), но непрозрачный — смесь с фоном таблицы.
+ */
+export const RTABLE_STICKY_ROW_HOVER_CLASS =
+    '[tr:hover>&]:bg-[color-mix(in_srgb,var(--muted)_50%,var(--popover))]';

@@ -3,16 +3,14 @@ import { FC } from 'react';
 import {
     Table as ShadcnTable,
     TableBody,
-    TableHeader,
     TableRow,
 } from '@workspace/ui/components/table';
 import { Card } from '@workspace/ui/components/card';
 import { cn } from '@workspace/ui/lib/utils';
-import { RTableGroupedHeader } from './RTableGroupedHeader';
-import { RTableHeaderRow } from './RTableHeaderRow';
+import { RTableHead } from './RTableHead';
 import { RTableNameCell } from './RTableNameCell';
 import { RTableValueCell } from './RTableValueCell';
-import { resolveColumnGroups, rtableLayoutClasses } from './rtable-layout.util';
+import { rtableLayoutClasses } from './rtable-layout.util';
 import { RTableProps } from './rtable.types';
 
 /**
@@ -40,36 +38,24 @@ export const RTable: FC<RTableProps> = ({
     columnGroups,
     renderColumnHeader,
 }) => {
-    const layout = rtableLayoutClasses({
-        stickyFirstColumn,
-        stickyHeader,
-        density,
-    });
-    const templateRow = data?.[0];
-    const groups = resolveColumnGroups(
-        columnGroups,
-        templateRow?.actions.length ?? 0,
+    const layout = rtableLayoutClasses(
+        { stickyFirstColumn, stickyHeader, density },
+        data.length,
     );
-    const headerProps = {
-        code,
-        firstCellName,
-        templateRow,
-        columnHints,
-        onColumnClick,
-        layout,
-        renderColumnHeader,
-    };
 
     return (
         <Card className={cn('my-4 p-4 bg-popover text-primary', layout.card)}>
             <ShadcnTable className="bg-popover text-primary">
-                <TableHeader className={layout.header}>
-                    {groups ? (
-                        <RTableGroupedHeader {...headerProps} groups={groups} />
-                    ) : (
-                        <RTableHeaderRow {...headerProps} />
-                    )}
-                </TableHeader>
+                <RTableHead
+                    code={code}
+                    firstCellName={firstCellName}
+                    templateRow={data?.[0]}
+                    columnHints={columnHints}
+                    onColumnClick={onColumnClick}
+                    layout={layout}
+                    renderColumnHeader={renderColumnHeader}
+                    columnGroups={columnGroups}
+                />
                 <TableBody>
                     {data.map((row, rowIndex) => (
                         <TableRow

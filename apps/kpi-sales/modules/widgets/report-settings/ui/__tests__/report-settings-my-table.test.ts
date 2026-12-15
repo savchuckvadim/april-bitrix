@@ -5,7 +5,10 @@ import type { PortalViewIndicator } from '@/modules/feature/portal-view';
 import { REPORT_TABLE_VIEW_DEFAULTS } from '@/modules/feature/report-table-view/consts/report-table-view.consts';
 import { defaultIndicatorLabeler } from '@/modules/shared/lib/indicator-labels';
 import { MY_TABLE_TEXT } from '../../consts/report-settings-my-table.texts';
-import { myTableGroupViews } from '../../lib/report-settings-my-table';
+import {
+    myTableGroupViews,
+    portalShowsPlanColumns,
+} from '../../lib/report-settings-my-table';
 import { ReportSettingsColumnFillCard } from '../ReportSettingsColumnFillCard';
 import { ReportSettingsColumnIconsCard } from '../ReportSettingsColumnIconsCard';
 import { ReportSettingsTableHeaderCard } from '../ReportSettingsTableHeaderCard';
@@ -69,6 +72,7 @@ describe('myTableGroupViews', () => {
                 filled: ['call:30'],
             },
             defaultIndicatorLabeler,
+            true,
         );
         expect(groups.map(group => group.group)).toEqual([
             'events',
@@ -85,6 +89,31 @@ describe('myTableGroupViews', () => {
         expect(groups[1]?.columns[0]?.filled).toBe(true);
         expect(groups[2]?.columns[0]?.defaultIcon).toBe('target');
     });
+
+    it('портал не выводит колонки планов — группы «Колонки планов» нет', () => {
+        const groups = myTableGroupViews(
+            INDICATORS,
+            REPORT_TABLE_VIEW_DEFAULTS,
+            defaultIndicatorLabeler,
+            false,
+        );
+        expect(groups.map(group => group.group)).toEqual([
+            'events',
+            'callings',
+        ]);
+    });
+
+    it('план портала выводит хотя бы одна вкладка', () => {
+        const off = {
+            plansEvents: false,
+            plansMerged: false,
+            plansCallings: false,
+        };
+        expect(portalShowsPlanColumns(off)).toBe(false);
+        expect(portalShowsPlanColumns({ ...off, plansMerged: true })).toBe(
+            true,
+        );
+    });
 });
 
 describe('карточки раздела', () => {
@@ -92,6 +121,7 @@ describe('карточки раздела', () => {
         INDICATORS,
         REPORT_TABLE_VIEW_DEFAULTS,
         defaultIndicatorLabeler,
+        true,
     );
 
     it('шапка: три варианта словами, выбран текущий', () => {

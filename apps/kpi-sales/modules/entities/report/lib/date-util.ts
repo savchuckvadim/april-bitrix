@@ -14,6 +14,7 @@ import {
     isQuickPeriodMode,
     parseAnchor,
     quickPeriodDates,
+    switchPeriodMode,
     toIsoDay,
 } from './quick-period.util';
 
@@ -72,6 +73,29 @@ export const writePeriodMode = (
     } else {
         delete target.anchor;
     }
+};
+
+/**
+ * Сменить режим периода, сохранив показанный период (мутирует `target`):
+ * день / неделя / месяц — тот, куда попадает опорная дата показанного
+ * (см. switchPeriodMode); «Диапазон» — те же даты. Диапазон без дат —
+ * как writePeriodMode (текущая неделя).
+ */
+export const writeSwitchedPeriodMode = (
+    target: ReportPeriod,
+    mode: EReportDateMode,
+): void => {
+    const next = switchPeriodMode(target, mode, new Date());
+    if (isQuickPeriodMode(mode)) {
+        writePeriodMode(target, mode, next.anchor);
+        return;
+    }
+    if (!next[ReportDateType.FROM] || !next[ReportDateType.TO]) {
+        writePeriodMode(target, mode);
+        return;
+    }
+    target.mode = mode;
+    delete target.anchor;
 };
 
 export const getDatesByRememberFilter = (

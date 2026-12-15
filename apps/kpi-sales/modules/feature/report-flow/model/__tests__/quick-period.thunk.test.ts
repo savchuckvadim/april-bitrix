@@ -250,3 +250,59 @@ describe('опорная дата в фильтре', () => {
         });
     });
 });
+
+describe('applyQuickPeriod — запрос с задержкой (стрелки)', () => {
+    const week = (from: string, to: string) => ({
+        mode: EReportDateMode.WEEK,
+        from,
+        to,
+        anchor: from,
+    });
+
+    it('период — сразу, запрос — после паузы; три нажатия подряд — один запрос', () => {
+        const store = makeStore();
+        store.dispatch(
+            applyQuickPeriod(week('2026-12-07', '2026-12-13'), {
+                delayMs: 400,
+            }),
+        );
+        expect(store.getState().report.date.from).toBe('2026-12-07');
+        vi.advanceTimersByTime(300);
+        store.dispatch(
+            applyQuickPeriod(week('2026-11-30', '2026-12-06'), {
+                delayMs: 400,
+            }),
+        );
+        vi.advanceTimersByTime(300);
+        store.dispatch(
+            applyQuickPeriod(week('2026-11-23', '2026-11-29'), {
+                delayMs: 400,
+            }),
+        );
+        expect(store.getState().report.date.from).toBe('2026-11-23');
+        expect(requests).toEqual([]);
+        vi.advanceTimersByTime(400);
+        expect(requests).toEqual([
+            { kind: 'report', from: '2026-11-23', to: '2026-11-29' },
+            { kind: 'calling', from: '2026-11-23', to: '2026-11-29' },
+        ]);
+    });
+
+    it('выбор режима сразу отменяет отложенный запрос стрелок', () => {
+        const store = makeStore();
+        store.dispatch(
+            applyQuickPeriod(week('2026-12-07', '2026-12-13'), {
+                delayMs: 400,
+            }),
+        );
+        store.dispatch(
+            applyQuickPeriod({ mode: EReportDateMode.MONTH, from: '', to: '' }),
+        );
+        expect(requests.map(call => call.from)).toEqual([
+            '2026-12-01',
+            '2026-12-01',
+        ]);
+        vi.advanceTimersByTime(1000);
+        expect(requests).toHaveLength(2);
+    });
+});

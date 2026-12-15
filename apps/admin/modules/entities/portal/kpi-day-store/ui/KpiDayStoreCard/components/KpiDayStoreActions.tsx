@@ -7,11 +7,16 @@ import {
     KPI_DAY_STORE_TEXT,
 } from '../../../consts/kpi-day-store.const';
 import { useKpiDayStoreJobs } from '../../../lib/hooks/use-kpi-day-store';
+import { kpiDayStoreErrorText } from '../../../lib/kpi-day-store-error';
 import {
     historyPeriod,
     jobsResultText,
     monthPeriod,
 } from '../../../lib/kpi-day-store-view';
+import {
+    KPI_DAY_STORE_JOBS_STATUS,
+    type KpiDayStoreJobsResult,
+} from '../../../model';
 
 const T = KPI_DAY_STORE_TEXT;
 
@@ -20,16 +25,29 @@ const DEPTH_OPTIONS = KPI_DAY_STORE_DEPTHS.map(depth => ({
     label: T.depthOption(depth),
 }));
 
+/** Ответ последней операции: текст и тон строки. */
+interface LastOutcome {
+    text: string;
+    tone: 'ok' | 'warning' | 'error';
+}
+
+const OUTCOME_CLASS: Record<LastOutcome['tone'], string> = {
+    ok: 'text-sm',
+    warning: 'text-sm text-warning',
+    error: 'text-sm text-destructive',
+};
+
 interface KpiDayStoreActionsProps {
     domain: string;
-    /** Выбранный месяц (yyyy-MM). */
+    /** Выбранный месяц (yyyy-MM); при смене месяца блок рисуется заново. */
     month: string;
 }
 
 /**
  * «Загрузить историю» (выбранный месяц и, по выбору, месяцы до него) и
- * «Перечитать период» (выбранный месяц, флажок «записать, даже если пусто»).
- * Ответ сервера — словами под кнопками, «уже идёт» — тоже.
+ * «Перечитать период» (выбранный месяц, флажок «записать, даже если
+ * пусто» — сбрасывается после перечитки). Под кнопками — ответ последней
+ * операции словами, в т. ч. «уже идёт» и ошибка.
  */
 export const KpiDayStoreActions = ({
     domain,
@@ -37,9 +55,22 @@ export const KpiDayStoreActions = ({
 }: KpiDayStoreActionsProps) => {
     const [depth, setDepth] = useState<number>(KPI_DAY_STORE_DEPTHS[0]);
     const [force, setForce] = useState(false);
+    const [last, setLast] = useState<LastOutcome | null>(null);
     const { backfill, resync } = useKpiDayStoreJobs();
     const busy = backfill.isPending || resync.isPending;
-    const last = resync.data ?? backfill.data;
+
+    const callbacks = {
+        onSuccess: (result: KpiDayStoreJobsResult) =>
+            setLast({
+                text: jobsResultText(result),
+                tone:
+                    result.status === KPI_DAY_STORE_JOBS_STATUS.alreadyRunning
+                        ? 'warning'
+                        : 'ok',
+            }),
+        onError: (error: unknown) =>
+            setLast({ text: kpiDayStoreErrorText(error), tone: 'error' }),
+    };
 
     return (
         <div className="space-y-2 border-t pt-3">
@@ -59,10 +90,13 @@ export const KpiDayStoreActions = ({
                         size="small"
                         isActive={!busy}
                         clickHendler={() =>
-                            backfill.mutate({
-                                domain,
-                                ...historyPeriod(month, depth, new Date()),
-                            })
+                            backfill.mutate(
+                                {
+                                    domain,
+                                    ...historyPeriod(month, depth, new Date()),
+                                },
+                                callbacks,
+                            )
                         }
                     />
                 </span>
@@ -73,11 +107,17 @@ export const KpiDayStoreActions = ({
                         color="warning"
                         isActive={!busy}
                         clickHendler={() =>
-                            resync.mutate({
-                                domain,
-                                ...monthPeriod(month, new Date()),
-                                force,
-                            })
+                            resync.mutate(
+                                {
+                                    domain,
+                                    ...monthPeriod(month, new Date()),
+                                    force,
+                                },
+                                {
+                                    ...callbacks,
+                                    onSettled: () => setForce(false),
+                                },
+                            )
                         }
                     />
                 </span>
@@ -89,7 +129,7 @@ export const KpiDayStoreActions = ({
                 checked={force}
                 onChange={setForce}
             />
-            {last && <p className="text-sm">{jobsResultText(last)}</p>}
+            {last && <p className={OUTCOME_CLASS[last.tone]}>{last.text}</p>}
         </div>
     );
 };

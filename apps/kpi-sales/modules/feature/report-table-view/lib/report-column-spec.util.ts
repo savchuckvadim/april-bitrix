@@ -36,6 +36,11 @@ export interface ReportColumnView {
     isPlan: boolean;
     short: string | null;
     icon: ReportColumnIconCode | null;
+    /**
+     * В режиме «Иконки» рядом с иконкой — короткий текст: у бакетов
+     * длительности звонков иконка одна, различает их только текст.
+     */
+    iconWithText: boolean;
 }
 
 const UNKNOWN: ReportColumnView = {
@@ -43,6 +48,7 @@ const UNKNOWN: ReportColumnView = {
     isPlan: false,
     short: null,
     icon: null,
+    iconWithText: false,
 };
 
 const hasOwn = <T extends object>(
@@ -64,7 +70,7 @@ export const reportColumnKey = (code: string): string =>
 const eventView = (code: string): ReportColumnView => {
     if (!hasOwn(REPORT_EVENT_COLUMNS, code)) return UNKNOWN;
     const { group, short, icon } = REPORT_EVENT_COLUMNS[code];
-    return { group, isPlan: false, short, icon };
+    return { group, isPlan: false, short, icon, iconWithText: false };
 };
 
 /** Подколонка: группа базы; корзина — своё название и иконка, признак — иконка признака. */
@@ -73,11 +79,11 @@ const breakdownView = (code: string): ReportColumnView => {
     const bucket = kpiBreakdownBucketOf(code);
     if (bucket !== null) {
         const { short, icon } = REPORT_BUCKET_COLUMNS[bucket];
-        return { group: base.group, isPlan: false, short, icon };
+        return { ...base, short, icon };
     }
     const icon =
         kpiBreakdownTagOf(code) === null ? null : REPORT_TAG_COLUMN_ICON;
-    return { group: base.group, isPlan: false, short: null, icon };
+    return { ...base, short: null, icon };
 };
 
 export const reportColumnView = (
@@ -85,11 +91,16 @@ export const reportColumnView = (
 ): ReportColumnView => {
     if (code === undefined) return UNKNOWN;
     if (isPlanCode(code)) {
-        return { group: null, isPlan: true, ...REPORT_PLAN_COLUMN };
+        return {
+            group: null,
+            isPlan: true,
+            ...REPORT_PLAN_COLUMN,
+            iconWithText: false,
+        };
     }
     if (isCallingBucketId(code)) {
         const { group, short, icon } = REPORT_CALLING_COLUMNS[code];
-        return { group, isPlan: false, short, icon };
+        return { group, isPlan: false, short, icon, iconWithText: true };
     }
     return isKpiBreakdownCode(code) ? breakdownView(code) : eventView(code);
 };

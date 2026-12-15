@@ -13,6 +13,7 @@ import {
     reportColumnKey,
     reportColumnShortLabel,
 } from '../lib/report-column-spec.util';
+import { customLabelKeys } from '../lib/report-custom-labels.util';
 import { applyReportTableView } from '../lib/report-table-view.util';
 
 /*
@@ -93,12 +94,43 @@ describe('группы колонок', () => {
         ).toEqual(['Звонки по длительности', 'Презентация', 'Итоги сделки']);
     });
 
-    it('группа — по коду, а не по названию: переименованная колонка остаётся в группе', () => {
+    it('группа — по коду, а не по названию в данных', () => {
         const groups = buildReportColumnGroups([
-            col('call_plan', 'Дозвоны'),
-            col('call_done', 'Встречи'),
+            col('call_plan', 'Звонок назначен'),
+            col('call_done', 'Звонок состоялся'),
         ]);
         expect(groups).toEqual([{ key: 'call-0', label: 'Звонок', span: 2 }]);
+    });
+
+    it('своё название портала у колонки группы — подписи группы нет, у других групп есть', () => {
+        const actions = [
+            col('call_plan', 'Дозвоны'),
+            col('call_done', 'Встречи'),
+            col('presentation_done'),
+        ];
+        const groups = buildReportColumnGroups(
+            actions,
+            new Set(['ev:call_done']),
+        );
+        expect(groups.map(({ label, span }) => [label, span])).toEqual([
+            [null, 2],
+            ['Презентация', 1],
+        ]);
+        // своё название только у колонки звонка — групп с подписью не осталось
+        expect(
+            buildReportColumnGroups(
+                actions.slice(0, 2),
+                new Set(['ev:call_done']),
+            ),
+        ).toEqual([]);
+    });
+
+    it('своё название у колонки плана — без подписи и группа её факта', () => {
+        const groups = buildReportColumnGroups(
+            [col('plan:calls_done', 'Цель звонков'), col('call_done')],
+            new Set(['plan:calls_done']),
+        );
+        expect(groups).toEqual([]);
     });
 
     it('ни одной известной колонки — групп нет (шапка однострочная)', () => {
@@ -115,7 +147,11 @@ describe('короткие названия и иконки', () => {
         ).toBe('Факт');
         expect(
             reportColumnShortLabel(col('plan:calls_done', 'План: Звонок')),
-        ).toBe('Цель');
+        ).toBe('План');
+        expect(reportColumnShortLabel(col('call_plan'))).toBe('Назначено');
+        expect(reportColumnShortLabel(col('result_communication_plan'))).toBe(
+            'Назначено',
+        );
         expect(reportColumnShortLabel(col('presentation_due'))).toBe(
             'Презентации',
         );
@@ -155,25 +191,20 @@ describe('короткие названия и иконки', () => {
 
     it('шапка: полные названия — как раньше; короткие — текст; иконки — своя или по типу', () => {
         const action = col('call_done', 'Звонок совершен');
+        const full = { label: 'Факт', fullName: 'Звонок совершен' };
         expect(reportColumnHeaderContent(action, settings())).toBeNull();
         expect(
             reportColumnHeaderContent(
                 action,
                 settings({ headerMode: 'short' }),
             ),
-        ).toEqual({
-            label: 'Факт',
-            icon: null,
-        });
+        ).toEqual({ ...full, icon: null, withText: false });
         expect(
             reportColumnHeaderContent(
                 action,
                 settings({ headerMode: 'icons' }),
             ),
-        ).toEqual({
-            label: 'Факт',
-            icon: 'call',
-        });
+        ).toEqual({ ...full, icon: 'call', withText: false });
         expect(
             reportColumnHeaderContent(
                 action,
@@ -182,14 +213,55 @@ describe('короткие названия и иконки', () => {
                     icons: { 'ev:call_done': 'target' },
                 }),
             ),
-        ).toEqual({ label: 'Факт', icon: 'target' });
+        ).toEqual({ ...full, icon: 'target', withText: false });
         // неизвестная колонка в режиме иконок — текстом
         expect(
             reportColumnHeaderContent(
                 col('нечто', 'Своё'),
                 settings({ headerMode: 'icons' }),
             ),
-        ).toEqual({ label: 'Своё', icon: null });
+        ).toEqual({
+            label: 'Своё',
+            fullName: 'Своё',
+            icon: null,
+            withText: false,
+        });
+    });
+
+    it('бакеты звонков в режиме «Иконки» — иконка и короткий текст', () => {
+        expect(
+            reportColumnHeaderContent(
+                col('30', 'Звонки > 30 сек'),
+                settings({ headerMode: 'icons' }),
+            ),
+        ).toEqual({
+            label: '> 30 с',
+            fullName: 'Звонки > 30 сек',
+            icon: 'duration',
+            withText: true,
+        });
+    });
+
+    it('своё название портала — видимым текстом вместо короткого', () => {
+        const custom = new Set(['ev:call_done']);
+        expect(
+            reportColumnHeaderContent(
+                col('call_done', 'Встречи'),
+                settings({ headerMode: 'short' }),
+                custom,
+            ),
+        ).toEqual({
+            label: 'Встречи',
+            fullName: 'Встречи',
+            icon: null,
+            withText: false,
+        });
+        expect(
+            customLabelKeys({
+                'ev:call_done': ' Встречи ',
+                'ev:call_plan': '  ',
+            }),
+        ).toEqual(new Set(['ev:call_done']));
     });
 });
 

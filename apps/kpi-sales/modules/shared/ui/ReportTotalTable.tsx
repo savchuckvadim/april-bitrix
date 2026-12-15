@@ -5,19 +5,24 @@ import {
     Table as ShadcnTable,
     TableBody,
     TableCell,
-    TableHead,
-    TableHeader,
     TableRow,
 } from '@workspace/ui/components/table';
 import { Card } from '@workspace/ui/components/card';
 import {
-    Tooltip,
-    TooltipContent,
-    TooltipTrigger,
-} from '@workspace/ui/components/tooltip';
-import { rtableLayoutClasses, type RTableAction } from '@workspace/april-ui';
+    RTableHead,
+    rtableLayoutClasses,
+    type RTableAction,
+} from '@workspace/april-ui';
 import { cn } from '@workspace/ui/lib/utils';
 import type { TableViewDecorator } from '../lib/table-decorators';
+import { ReportTotalLegacyHeader } from './ReportTotalLegacyHeader';
+import {
+    TOTAL_FIRST_CELL_NAME,
+    TOTAL_HEAD_CLASS,
+    TOTAL_ROW_CLASS,
+    TOTAL_ROW_NAME,
+    TOTAL_STICKY_NAME_CELL_CLASS,
+} from './report-total-table.classes';
 
 interface ReportTotalTableProps {
     /**
@@ -27,19 +32,18 @@ interface ReportTotalTableProps {
     columns: readonly RTableAction[];
     /**
      * Вид таблицы — как у основной таблицы: закреплённый столбец и шапка,
-     * компактная шапка, заливка колонок (группы колонок у итога не
-     * выводятся). Нет — как раньше.
+     * группы колонок, короткие названия или иконки, заливка колонок. Нет —
+     * прежняя шапка.
      */
     withTableView?: TableViewDecorator;
 }
 
-/** Строка-носитель колонок итога для декоратора вида таблицы. */
-const TOTALS_ROW_NAME = 'Итого';
-
 /**
  * Итоговая таблица показателей: одна строка «Итого» с суммами по
- * колонкам. Длинное название в шапке обрезается «…», полное — в подсказке
- * (с пояснением колонки, если оно есть). Нет колонок — ничего.
+ * колонкам. Без вида таблицы — прежняя шапка (длинное название обрезается
+ * «…», полное — в подсказке); с видом — та же шапка, что у основной таблицы
+ * (RTableHead): группы колонок над короткими названиями и иконками.
+ * Нет колонок — ничего.
  */
 export const ReportTotalTable: FC<ReportTotalTableProps> = ({
     columns,
@@ -50,70 +54,45 @@ export const ReportTotalTable: FC<ReportTotalTableProps> = ({
     }
 
     const view = withTableView?.([
-        { name: TOTALS_ROW_NAME, actions: [...columns] },
+        { name: TOTAL_ROW_NAME, actions: [...columns] },
     ]);
     const shown = view?.rows[0]?.actions ?? columns;
     const layout = view?.layout ?? {};
-    const classes = rtableLayoutClasses(layout);
+    const classes = rtableLayoutClasses(layout, 1);
 
     return (
         <Card className={cn('my-4 p-4 bg-popover text-primary', classes.card)}>
             <ShadcnTable className="bg-popover text-primary">
-                <TableHeader className={classes.header}>
-                    <TableRow>
-                        <TableHead
-                            className={cn(
-                                'w-[190px] bg-popover text-primary font-bold',
-                                classes.firstHead,
-                            )}
-                        >
-                            Показатель
-                        </TableHead>
-                        {shown.map((column, i) => (
-                            <Tooltip key={`tooltip-total-head-${i}`}>
-                                <TooltipTrigger asChild>
-                                    <TableHead
-                                        className={cn(
-                                            'text-right bg-popover text-primary font-bold',
-                                            classes.head,
-                                            column.headerClassName,
-                                        )}
-                                    >
-                                        <span
-                                            className={cn(
-                                                'ml-auto',
-                                                classes.headerText,
-                                            )}
-                                        >
-                                            {layout.renderColumnHeader
-                                                ? layout.renderColumnHeader(
-                                                      column,
-                                                  )
-                                                : column.name}
-                                        </span>
-                                    </TableHead>
-                                </TooltipTrigger>
-                                <TooltipContent className="max-w-[320px] whitespace-pre-line text-xs">
-                                    <div>{column.name}</div>
-                                    {column.headerHint && (
-                                        <div className="opacity-80">
-                                            {column.headerHint}
-                                        </div>
-                                    )}
-                                </TooltipContent>
-                            </Tooltip>
-                        ))}
-                    </TableRow>
-                </TableHeader>
+                {view ? (
+                    <RTableHead
+                        code="report-total"
+                        firstCellName={TOTAL_FIRST_CELL_NAME}
+                        templateRow={{
+                            name: TOTAL_ROW_NAME,
+                            actions: [...shown],
+                        }}
+                        layout={{
+                            ...classes,
+                            firstHead: cn(TOTAL_HEAD_CLASS, classes.firstHead),
+                            head: cn(TOTAL_HEAD_CLASS, classes.head),
+                        }}
+                        renderColumnHeader={layout.renderColumnHeader}
+                        columnGroups={layout.columnGroups}
+                    />
+                ) : (
+                    <ReportTotalLegacyHeader columns={columns} />
+                )}
                 <TableBody>
-                    <TableRow className="bg-muted/50">
+                    <TableRow className={TOTAL_ROW_CLASS}>
                         <TableCell
                             className={cn(
                                 'font-bold text-lg',
                                 classes.nameCell,
+                                layout.stickyFirstColumn &&
+                                    TOTAL_STICKY_NAME_CELL_CLASS,
                             )}
                         >
-                            {TOTALS_ROW_NAME}
+                            {TOTAL_ROW_NAME}
                         </TableCell>
                         {shown.map((column, index) => (
                             <TableCell

@@ -58,6 +58,9 @@ export const PLAN_COLUMN_EMPTY_TEXT = '—';
 /**
  * Плановая подсветка колонки — светло-голубая (токен темы info), как
  * строки планов в Excel; в тёмной теме — лёгкий голубой тон, текст читается.
+ * У шапки фон непрозрачный — смесь тона с фоном таблицы (тот же цвет, что
+ * у bg-info/15 поверх него): под закреплённой шапкой проходят строки.
  */
-export const PLAN_COLUMN_HEADER_CLASS = 'bg-info/15';
+export const PLAN_COLUMN_HEADER_CLASS =
+    'bg-[color-mix(in_srgb,var(--info)_15%,var(--popover))]';
 export const PLAN_COLUMN_CELL_CLASS = 'bg-info/10';

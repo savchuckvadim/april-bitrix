@@ -55,6 +55,7 @@ export const RTableHeaderCell: FC<RTableHeaderCellProps> = ({
                         action.headerClassName,
                     )}
                     rowSpan={rowSpan}
+                    scope="col"
                     role={onColumnClick ? 'button' : undefined}
                     onClick={
                         onColumnClick ? () => onColumnClick(key) : undefined

@@ -8,6 +8,7 @@ import {
     quickPeriodDates,
     quickPeriodOf,
     shiftQuickPeriod,
+    switchPeriodMode,
 } from '../lib/quick-period.util';
 import { quickPeriodLabel, spanLabel } from '../lib/quick-period-label.util';
 import { EReportDateMode } from '../model/types/report/report-type';
@@ -221,5 +222,80 @@ describe('подпись периода', () => {
         expect(quickPeriodLabel({ mode: MONTH, from: '', to: '' }, TODAY)).toBe(
             '',
         );
+    });
+});
+
+describe('switchPeriodMode — смена режима без прыжка на сегодня', () => {
+    it('прошлая неделя → «Месяц»: месяц этой недели; → «День»: её первый день', () => {
+        const week = {
+            mode: WEEK,
+            from: '2026-11-23',
+            to: '2026-11-29',
+            anchor: '2026-11-23',
+        };
+        expect(switchPeriodMode(week, MONTH, TODAY)).toEqual({
+            mode: MONTH,
+            from: '2026-11-01',
+            to: '2026-11-30',
+            anchor: '2026-11-01',
+        });
+        expect(switchPeriodMode(week, DAY, TODAY)).toMatchObject({
+            from: '2026-11-23',
+            anchor: '2026-11-23',
+        });
+    });
+
+    it('сегодняшний день → «Неделя»: текущая неделя без опорной даты', () => {
+        expect(
+            switchPeriodMode(
+                { mode: DAY, from: '2026-12-15', to: '2026-12-15' },
+                WEEK,
+                TODAY,
+            ),
+        ).toEqual({ mode: WEEK, from: '2026-12-14', to: '2026-12-20' });
+    });
+
+    it('из диапазона — по его концу, но не позже сегодня', () => {
+        expect(
+            switchPeriodMode(
+                {
+                    mode: EReportDateMode.RANGE,
+                    from: '2026-10-01',
+                    to: '2026-10-20',
+                },
+                DAY,
+                TODAY,
+            ),
+        ).toMatchObject({ from: '2026-10-20' });
+        expect(
+            switchPeriodMode(
+                {
+                    mode: EReportDateMode.RANGE,
+                    from: '2026-12-01',
+                    to: '2027-01-10',
+                },
+                DAY,
+                TODAY,
+            ),
+        ).toEqual({ mode: DAY, from: '2026-12-15', to: '2026-12-15' });
+    });
+
+    it('«Диапазон» — показанные даты', () => {
+        expect(
+            switchPeriodMode(
+                {
+                    mode: MONTH,
+                    from: '2026-11-01',
+                    to: '2026-11-30',
+                    anchor: '2026-11-01',
+                },
+                EReportDateMode.RANGE,
+                TODAY,
+            ),
+        ).toEqual({
+            mode: EReportDateMode.RANGE,
+            from: '2026-11-01',
+            to: '2026-11-30',
+        });
     });
 });

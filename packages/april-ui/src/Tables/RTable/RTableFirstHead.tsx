@@ -19,6 +19,7 @@ export const RTableFirstHead: FC<RTableFirstHeadProps> = ({
     <TableHead
         className={cn('w-[190px] bg-popover text-primary', className)}
         rowSpan={rowSpan}
+        scope="col"
     >
         {name}
     </TableHead>

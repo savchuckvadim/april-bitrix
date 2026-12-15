@@ -8,8 +8,10 @@ import {
     RTABLE_HEADER_TEXT_CLASS,
     RTABLE_STICKY_FIRST_CELL_CLASS,
     RTABLE_STICKY_HEADER_CLASS,
+    RTABLE_STICKY_ROW_HOVER_CLASS,
     RTABLE_STICKY_SCROLL_CLASS,
 } from './rtable.classes';
+import { RTABLE_STICKY_SCROLL_MIN_ROWS } from './rtable.consts';
 import type { RTableColumnGroup, RTableLayoutProps } from './rtable.types';
 
 /**
@@ -36,14 +38,22 @@ export interface RTableLayoutClasses {
 const join = (...classes: (string | false | undefined)[]): string | undefined =>
     cn(...classes) || undefined;
 
-export const rtableLayoutClasses = ({
-    stickyFirstColumn = false,
-    stickyHeader = false,
-    density = 'default',
-}: RTableLayoutProps): RTableLayoutClasses => {
+/**
+ * rowCount — строк в таблице: высоту контейнера с закреплённой шапкой
+ * ограничиваем, только когда строк много (иначе прокручивать нечего).
+ */
+export const rtableLayoutClasses = (
+    {
+        stickyFirstColumn = false,
+        stickyHeader = false,
+        density = 'default',
+    }: RTableLayoutProps,
+    rowCount = 0,
+): RTableLayoutClasses => {
     const compact = density === 'compact';
+    const scrolls = stickyHeader && rowCount > RTABLE_STICKY_SCROLL_MIN_ROWS;
     return {
-        card: join(stickyHeader && RTABLE_STICKY_SCROLL_CLASS),
+        card: join(scrolls && RTABLE_STICKY_SCROLL_CLASS),
         header: join(stickyHeader && RTABLE_STICKY_HEADER_CLASS),
         firstHead: join(
             stickyFirstColumn && RTABLE_STICKY_FIRST_CELL_CLASS,
@@ -59,6 +69,7 @@ export const rtableLayoutClasses = ({
         ),
         nameCell: join(
             stickyFirstColumn && RTABLE_STICKY_FIRST_CELL_CLASS,
+            stickyFirstColumn && RTABLE_STICKY_ROW_HOVER_CLASS,
             compact && RTABLE_COMPACT_CELL_CLASS,
         ),
         valueCell: join(compact && RTABLE_COMPACT_CELL_CLASS),

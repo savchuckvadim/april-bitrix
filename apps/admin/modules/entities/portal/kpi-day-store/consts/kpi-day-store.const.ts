@@ -97,4 +97,46 @@ export const KPI_DAY_STORE_TEXT = {
     alreadyRunning: 'Загрузка уже идёт — новая не поставлена',
     actionError: 'Не удалось поставить загрузку',
     modeSaveHint: 'Меняется сразу, через настройки приложения портала.',
+    modeLoadFailed:
+        'Настройки приложения портала не загрузились — режим не показан.',
+    modeUnknown:
+        'Сервер не знает настройку режима хранилища — нужен бэк с хранилищем KPI.',
+} as const;
+
+/** Подтверждение перехода хранилища в «включено». */
+export const KPI_DAY_STORE_ENABLE_TEXT = {
+    title: 'Включить отчёт из хранилища?',
+    lead: 'Отчёт портала начнёт брать числа из хранилища, когда дни готовы; иначе — из Битрикса.',
+    // month — выбранный месяц «2026-12».
+    monthTitle: (month: string) => `Сверка за ${month}`,
+    // days/matched/nonZero/mismatched/skipped — суммы по дням месяца.
+    checkLine: (
+        days: number,
+        matched: number,
+        nonZero: number,
+        mismatched: number,
+        skipped: number,
+    ) =>
+        `дней со сверкой ${days}: совпало ${matched} (ненулевых ${nonZero}), разошлось ${mismatched}, пропущено ${skipped}`,
+    noCheck: 'За этот месяц сверки ещё не было.',
+    mismatchWarning:
+        'Есть расхождения отчёта из Битрикса и счёта из хранилища — сначала разберите их.',
+    // source — «Записи» или «Звонки», missing/error — число дней.
+    daysWarning: (source: string, missing: number, error: number) =>
+        `${source}: дней без загрузки — ${missing}, с ошибкой — ${error}. Такие дни отчёт возьмёт из Битрикса.`,
+    noWarnings: 'Все дни месяца загружены без ошибок.',
+    confirm: 'Включить',
+    cancel: 'Отмена',
+} as const;
+
+/** Ошибки ручек хранилища — по-русски, без кодов. */
+export const KPI_DAY_STORE_ERROR_TEXT = {
+    forbidden: 'Нет прав: хранилище KPI доступно только суперпользователю.',
+    unauthorized: 'Сессия админки истекла — войдите заново.',
+    notFound: 'Портал с таким доменом не найден.',
+    badRequest: 'Сервер не принял период — проверьте месяц.',
+    network: 'Сервер админки не отвечает — попробуйте позже.',
+    // status — код ответа сервера.
+    other: (status: number) => `Сервер ответил ошибкой (код ${status}).`,
+    unknown: 'Не удалось выполнить запрос.',
 } as const;

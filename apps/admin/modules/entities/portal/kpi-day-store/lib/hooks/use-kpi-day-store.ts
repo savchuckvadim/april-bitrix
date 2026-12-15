@@ -2,10 +2,10 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { getApiErrorMessage } from '@/modules/entities/pbx/lib/api-error';
 import { KPI_DAY_STORE_TEXT } from '../../consts/kpi-day-store.const';
 import { KPI_DAY_STORE_JOBS_STATUS, type KpiDayStorePeriod } from '../../model';
 import { KpiDayStoreHelper } from '../api/kpi-day-store-helper';
+import { kpiDayStoreErrorText } from '../kpi-day-store-error';
 import { jobsResultText } from '../kpi-day-store-view';
 
 const helper = new KpiDayStoreHelper();
@@ -37,7 +37,7 @@ export const useKpiDayStoreJobs = () => {
     };
     const onError = (error: unknown) =>
         toast.error(KPI_DAY_STORE_TEXT.actionError, {
-            description: getApiErrorMessage(error),
+            description: kpiDayStoreErrorText(error),
         });
 
     const backfill = useMutation({

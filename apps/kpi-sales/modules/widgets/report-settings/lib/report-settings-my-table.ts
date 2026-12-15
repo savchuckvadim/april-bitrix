@@ -1,6 +1,7 @@
 import type {
     PortalViewIndicator,
     PortalViewIndicatorGroup,
+    PortalViewSettings,
 } from '@/modules/feature/portal-view';
 import {
     defaultIconOfKey,
@@ -33,14 +34,22 @@ export interface MyTableGroupView {
     columns: MyTableColumnView[];
 }
 
-/** Группы показателей с их колонками; пустая группа не показывается. */
+/**
+ * Группы показателей с их колонками; пустая группа не показывается.
+ * «Колонки планов» — только когда портал выводит колонки планов (иначе
+ * настраивать нечего).
+ */
 export const myTableGroupViews = (
     indicators: readonly PortalViewIndicator[],
     settings: ReportTableViewSettings,
     labelOf: IndicatorLabeler,
+    withPlans: boolean,
 ): MyTableGroupView[] => {
     const filled = new Set(settings.filled);
-    return MY_TABLE_GROUPS.flatMap(group => {
+    const groups = MY_TABLE_GROUPS.filter(
+        group => withPlans || group !== 'plans',
+    );
+    return groups.flatMap(group => {
         const columns = indicators
             .filter(indicator => indicator.group === group)
             .map(indicator => ({
@@ -53,3 +62,11 @@ export const myTableGroupViews = (
         return columns.length > 0 ? [{ group, columns }] : [];
     });
 };
+
+/** Портал выводит колонки планов хотя бы на одной вкладке. */
+export const portalShowsPlanColumns = (
+    view: Pick<
+        PortalViewSettings,
+        'plansEvents' | 'plansMerged' | 'plansCallings'
+    >,
+): boolean => view.plansEvents || view.plansMerged || view.plansCallings;

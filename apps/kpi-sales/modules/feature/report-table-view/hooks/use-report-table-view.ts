@@ -4,10 +4,12 @@ import { createElement, useCallback, useMemo, type ReactNode } from 'react';
 import type { RTableAction, RTableLayoutProps } from '@workspace/april-ui';
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
 import type { TableViewDecorator } from '@/modules/shared/lib/table-decorators';
-// Прямой путь к селектору, не барель ui-settings: тот тянет слушатели синка.
+// Прямые пути к селекторам, не барели фич: те тянут слушатели и thunks.
 import { selectReportTableView } from '@/modules/feature/ui-settings/model/ui-settings.selectors';
+import { selectIndicatorLabels } from '@/modules/feature/portal-view/model/portal-view.selectors';
 import { REPORT_TABLE_HEADER_MODE } from '../consts/report-table-view.consts';
 import { reportColumnHeaderContent } from '../lib/report-column-header.util';
+import { customLabelKeys } from '../lib/report-custom-labels.util';
 import { applyReportTableView } from '../lib/report-table-view.util';
 import { ReportColumnHeaderLabel } from '../ui/ReportColumnHeaderLabel';
 
@@ -22,13 +24,16 @@ interface UseReportTableViewOptions {
 /**
  * Вид таблиц отчёта для сущностей (декоратор параметром): закреплённые имя
  * и шапка, группы колонок, компактная шапка с короткими названиями или
- * иконками и заливка колонок — по личным настройкам сотрудника. Новый
- * декоратор — только когда поменялись настройки.
+ * иконками и заливка колонок — по личным настройкам сотрудника; свои
+ * названия портала главнее коротких названий и подписей групп. Новый
+ * декоратор — только когда поменялись настройки или свои названия.
  */
 export const useReportTableView = ({
     groups = true,
 }: UseReportTableViewOptions = {}): TableViewDecorator => {
     const settings = useAppSelector(selectReportTableView);
+    const labels = useAppSelector(selectIndicatorLabels);
+    const customKeys = useMemo(() => customLabelKeys(labels), [labels]);
 
     const renderColumnHeader = useMemo<
         RTableLayoutProps['renderColumnHeader']
@@ -37,21 +42,28 @@ export const useReportTableView = ({
             return undefined;
         // Именованная функция: это не компонент, а содержимое шапки колонки.
         function columnHeader(action: RTableAction): ReactNode {
-            const content = reportColumnHeaderContent(action, settings);
+            const content = reportColumnHeaderContent(
+                action,
+                settings,
+                customKeys,
+            );
             return content
                 ? createElement(ReportColumnHeaderLabel, content)
                 : action.name;
         }
         return columnHeader;
-    }, [settings]);
+    }, [settings, customKeys]);
 
     return useCallback(
         rows => {
-            const view = applyReportTableView(rows, settings, { groups });
+            const view = applyReportTableView(rows, settings, {
+                groups,
+                customKeys,
+            });
             return renderColumnHeader
                 ? { ...view, layout: { ...view.layout, renderColumnHeader } }
                 : view;
         },
-        [settings, groups, renderColumnHeader],
+        [settings, groups, customKeys, renderColumnHeader],
     );
 };

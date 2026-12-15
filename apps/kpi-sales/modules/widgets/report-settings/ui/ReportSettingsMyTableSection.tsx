@@ -2,14 +2,20 @@
 
 import { useMemo } from 'react';
 import type { PortalViewIndicator } from '@/modules/feature/portal-view';
-import { useIndicatorLabeler } from '@/modules/feature/portal-view';
+import {
+    useIndicatorLabeler,
+    usePortalView,
+} from '@/modules/feature/portal-view';
 import {
     REPORT_TABLE_HEADER_MODE,
     useReportTableSettings,
 } from '@/modules/feature/report-table-view';
 import { REPORT_SETTINGS_TEXT } from '../consts/report-settings.texts';
 import { MY_TABLE_TEXT } from '../consts/report-settings-my-table.texts';
-import { myTableGroupViews } from '../lib/report-settings-my-table';
+import {
+    myTableGroupViews,
+    portalShowsPlanColumns,
+} from '../lib/report-settings-my-table';
 import { ReportSettingsColumnFillCard } from './ReportSettingsColumnFillCard';
 import { ReportSettingsColumnIconsCard } from './ReportSettingsColumnIconsCard';
 import { ReportSettingsSectionHead } from './ReportSettingsSectionHead';
@@ -37,9 +43,10 @@ export const ReportSettingsMyTableSection = ({
     const { settings, setHeaderMode, setColumnIcon, setColumnFilled } =
         useReportTableSettings();
     const labelOf = useIndicatorLabeler();
+    const withPlans = portalShowsPlanColumns(usePortalView().view);
     const groups = useMemo(
-        () => myTableGroupViews(indicators, settings, labelOf),
-        [indicators, settings, labelOf],
+        () => myTableGroupViews(indicators, settings, labelOf, withPlans),
+        [indicators, settings, labelOf, withPlans],
     );
 
     return (

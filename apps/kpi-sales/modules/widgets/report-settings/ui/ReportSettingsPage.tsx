@@ -1,5 +1,6 @@
 'use client';
 
+import { selectIsViewAs, useAppSelector } from '@/modules/app';
 import { useReportSettingsForm } from '../hooks/use-report-settings-form';
 import { ReportSettingsForm } from './ReportSettingsForm';
 import { ReportSettingsFrame } from './ReportSettingsFrame';
@@ -20,12 +21,15 @@ export const ReportSettingsPage = () => {
     const settings = useReportSettingsForm();
     const { portal, canEdit } = settings;
     const { options } = portal;
+    const isViewAs = useAppSelector(selectIsViewAs);
 
     const body = (() => {
         if (!portal.loaded) return <ReportSettingsSkeleton />;
         if (portal.loadFailed || !options) {
             return <ReportSettingsNotice kind="error" onRetry={settings.retryLoad} />;
         }
+        // «Смотреть как…»: личные настройки чужие — прежнее уведомление
+        if (isViewAs) return <ReportSettingsNotice kind="forbidden" />;
         // Без права менять настройки портала — только личный раздел
         if (!canEdit) {
             return (

@@ -2,6 +2,7 @@
 
 import { useParams } from 'next/navigation';
 import { CabinetPanel } from '@/modules/entities/portal/cabinet';
+import { ConnectionFlowNotice } from '@/modules/entities/portal/connection';
 
 /**
  * Кабинет клиента-портала: организация, участники и владелец, ссылки на
@@ -19,5 +20,10 @@ export default function PortalCabinetPage() {
         );
     }
 
-    return <CabinetPanel portalId={portalId} />;
+    return (
+        <div className="flex flex-col gap-4">
+            <ConnectionFlowNotice portalId={portalId} />
+            <CabinetPanel portalId={portalId} />
+        </div>
+    );
 }

@@ -5,6 +5,7 @@ import { useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { EV_REPORT_PROP } from '@/modules/entities/EventReport';
 import { EventItemResultType } from '../../model/EventItemSlice';
 import { usePresentationDone } from './use-presentation-done';
+import { shouldShowPresentationChip } from '../presentation-chip';
 
 export interface ReportPultView {
     /** Отмечать нечего — карточка схлопнута в пилюлю статуса. */
@@ -58,11 +59,12 @@ export const useReportPult = (
         isFail,
         isNotCa,
         isPresentationDone,
-        // Чип — запасной вход к той же отметке: там, где полноценной кнопки
-        // в карточке комментария нет (нерезультативное событие, ТМЦ, лид).
-        // Иначе два одинаковых контрола стояли бы в одной колонке подряд.
-        withPresentationChip:
-            !withPresentationButton && (isPresTask || isPresentationDone),
+        withPresentationChip: shouldShowPresentationChip({
+            withPresentationButton,
+            isPresTask,
+            isPresentationDone,
+            resultType,
+        }),
         withNoresult,
         hasRequired: withFail || withNoresult || isNotCa,
     };

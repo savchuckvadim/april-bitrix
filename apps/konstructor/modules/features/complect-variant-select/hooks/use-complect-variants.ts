@@ -2,9 +2,8 @@
 
 import { useState } from 'react';
 import { useAppDispatch, useAppSelector } from '@/modules/app';
-import type { RootState } from '@/modules/app/model/store';
-import { getComplectVariantPbxSmartEntityId } from '@/modules/entities/portal';
 import {
+    buildFallbackVariantTitle,
     canRejectVariant,
     canRestoreVariant,
     closeComplectVariant,
@@ -19,19 +18,19 @@ import {
     type ComplectVariantRecordDto,
     type ComplectVariantStage,
 } from '@/modules/entities/complect-variant';
+import { selectVariantsAvailable } from '../model/variants-availability.selectors';
 
 /**
  * Данные и действия вариантов комплекта: открыть, создать, закрыть, удалить,
  * отклонить и вернуть. Список грузит слушатель на входе (start-store-listeners);
- * смарт на портале не установлен — `hasSmart: false`, варианты не показываются,
+ * смарт на портале не установлен или сделки нет — `hasSmart: false`, варианты не показываются,
  * конструктор работает как раньше. Какие варианты идут в договор и отчёт, решает
  * режим сделки на этих экранах (feature complect-mode-select).
  */
 export const useComplectVariants = () => {
     const dispatch = useAppDispatch();
-    const hasSmart = useAppSelector((state: RootState) =>
-        Boolean(getComplectVariantPbxSmartEntityId(state.portal.current)),
-    );
+    // смарт вариантов есть и открыта сделка: из компании без сделки варианты не показываются
+    const hasSmart = useAppSelector(selectVariantsAvailable);
     const variantState = useAppSelector(selectComplectVariantState);
     const isBusy = useAppSelector(selectVariantsBusy);
     const stageOf = useAppSelector(selectVariantStageOf);
@@ -78,7 +77,11 @@ export const useComplectVariants = () => {
         setNewTitle,
         create: () => {
             const title =
-                newTitle.trim() || `Вариант ${variantState.records.length + 1}`;
+                newTitle.trim() ||
+                buildFallbackVariantTitle(
+                    variantState.items.map(item => item.title),
+                    Math.max(variantState.items.length, variantState.records.length),
+                );
             setNewTitle('');
             return dispatch(createComplectVariant(title));
         },

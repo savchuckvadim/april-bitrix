@@ -1,8 +1,17 @@
 'use client';
 
-import { House, Landmark, RefreshCcw, Settings, UsersRound } from 'lucide-react';
+import {
+    FilePlus,
+    Files,
+    House,
+    Landmark,
+    RefreshCcw,
+    Settings,
+    UsersRound,
+} from 'lucide-react';
 import { IconAction } from '@workspace/april-ui/actions';
 import { ThemeTogglePanel } from '@workspace/theme';
+import { NewVariantConfirmDialog } from '@/modules/features/complect-variant-select';
 import { useAppShell } from '../hooks/use-app-shell';
 
 /**
@@ -22,6 +31,31 @@ export const ShellActions = () => {
                 size="md"
                 side="bottom"
             />
+            {shell.hasVariantList ? (
+                <IconAction
+                    icon={Files}
+                    label="Варианты"
+                    hint="Выбрать другой вариант КП сделки"
+                    pressed={shell.isVariants}
+                    onClick={shell.toVariants}
+                    size="md"
+                    side="bottom"
+                />
+            ) : null}
+            {shell.newVariant.isAvailable ? (
+                <>
+                    <IconAction
+                        icon={FilePlus}
+                        label="Новый вариант"
+                        hint="Начать новый вариант КП: сборка сбрасывается, регион и налог остаются"
+                        disabled={shell.newVariant.isBusy || !shell.newVariant.isReady}
+                        onClick={shell.newVariant.request}
+                        size="md"
+                        side="bottom"
+                    />
+                    <NewVariantConfirmDialog newVariant={shell.newVariant} />
+                </>
+            ) : null}
             <IconAction
                 icon={Landmark}
                 label="Реквизиты"

@@ -1,3 +1,7 @@
+import {
+    isBlockingFailure,
+    type ReportLoadFailure,
+} from '@/modules/shared/lib/report-load-failure/report-load-failure';
 import type { ReportDataNeeds } from './report-data-needs.util';
 import type { ReportFlowKind } from '../model/report-queue.util';
 
@@ -8,6 +12,8 @@ import type { ReportFlowKind } from '../model/report-queue.util';
  * - pending — запрос идёт, запланирован (стрелки периода, пауза ~400 мс)
  *   или ещё не уходил: цифр пока нет, показывать «0» нельзя;
  * - failed — запрос по действующему фильтру упал: цифр нет до «Повторить».
+ *   Упал «Пересчитать» уже загруженного периода — не failed, а ready: данные
+ *   того же периода валидны, ошибка видна только плашкой.
  */
 export type ReportSourceStatus = 'ready' | 'pending' | 'failed';
 
@@ -15,7 +21,7 @@ export type ReportSourceStatus = 'ready' | 'pending' | 'failed';
 export interface ReportSourceLoadState {
     isLoading: boolean;
     isFetched: boolean;
-    isFailed: boolean;
+    failure: ReportLoadFailure | null;
 }
 
 /** Готовность одного источника; isPeriodRequestScheduled — общий для обоих. */
@@ -24,7 +30,7 @@ export const reportSourceStatus = (
     isPeriodRequestScheduled: boolean,
 ): ReportSourceStatus => {
     if (isPeriodRequestScheduled || source.isLoading) return 'pending';
-    if (source.isFailed) return 'failed';
+    if (isBlockingFailure(source.failure)) return 'failed';
     return source.isFetched ? 'ready' : 'pending';
 };
 
@@ -41,15 +47,35 @@ export const combineReportSourceStatuses = (
     return 'ready';
 };
 
+/** Упавший источник для плашки: какой и остались ли его данные на экране. */
+export interface FailedReportSource {
+    source: ReportFlowKind;
+    /** Упал «Пересчитать» показанного периода — прежний расчёт на экране. */
+    keepsData: boolean;
+}
+
 /**
  * Упавшие источники из нужных сейчас (нужды вкладки и заявки вне неё) — для
- * плашки «Не удалось загрузить: …» и кнопки «Повторить». Порядок: события,
- * потом звонки.
+ * плашки «Не удалось загрузить: …» и кнопки «Повторить». Источник, который
+ * сейчас не нужен, плашку не показывает: «Повторить» его бы не запросил.
+ * Пока запрос нового периода после стрелок запланирован — пусто: ошибка
+ * относится к прежнему периоду. Порядок: события, потом звонки.
  */
 export const failedReportSources = (
     needs: Pick<ReportDataNeeds, 'events' | 'callings'>,
-    failed: Readonly<Record<ReportFlowKind, boolean>>,
-): ReportFlowKind[] => [
-    ...(needs.events && failed.report ? (['report'] as const) : []),
-    ...(needs.callings && failed.calling ? (['calling'] as const) : []),
-];
+    failures: Readonly<Record<ReportFlowKind, ReportLoadFailure | null>>,
+    isPeriodRequestScheduled = false,
+): FailedReportSource[] => {
+    const failed: FailedReportSource[] = [];
+    if (isPeriodRequestScheduled) return failed;
+    if (needs.events && failures.report) {
+        failed.push({ source: 'report', keepsData: failures.report.keepsData });
+    }
+    if (needs.callings && failures.calling) {
+        failed.push({
+            source: 'calling',
+            keepsData: failures.calling.keepsData,
+        });
+    }
+    return failed;
+};

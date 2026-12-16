@@ -11,9 +11,11 @@ import type { PlanPeriodType, PlanUnit } from '../model';
  */
 export const PLANS_BLOCK_ID = 'plans';
 
-/** Подсказка ячейки плана без факта: данные источника ещё не пришли. */
-export const PLAN_FACT_PENDING_HINT =
-    'Факт появится, когда загрузятся данные за период';
+/** Подсказки ячейки плана без факта: данные грузятся / не загрузились. */
+export const PLAN_FACT_GAP_HINT = {
+    pending: 'Факт появится, когда загрузятся данные за период',
+    failed: 'Данные за период не загрузились — нажмите «Повторить» над отчётом',
+} as const;
 
 /** Подписи период-типов задания плана. */
 export const PLAN_PERIOD_LABELS: Record<PlanPeriodType, string> = {

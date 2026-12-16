@@ -66,9 +66,12 @@ describe('память «загружено»', () => {
 });
 
 describe('needsRequest', () => {
-    const IDLE = { isLoading: false, isFailed: false };
-    const LOADING = { isLoading: true, isFailed: false };
-    const FAILED = { isLoading: false, isFailed: true };
+    const IDLE = { isLoading: false, failure: null };
+    const LOADING = { isLoading: true, failure: null };
+    const FAILED = {
+        isLoading: false,
+        failure: { kind: 'transport', keepsData: false },
+    } as const;
 
     it('ничего не загружено и не запрашивается — нужно', () => {
         expect(needsRequest('report', 'A', IDLE)).toBe(true);

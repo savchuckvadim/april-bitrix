@@ -1,5 +1,6 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import type { CalculationInfo } from '@/modules/shared/lib/calculation-info/calculation-info';
+import type { ReportLoadFailure } from '@/modules/shared/lib/report-load-failure/report-load-failure';
 import { ReportCallingData } from '../type/calling-type';
 
 export type CallingStatisticsState = typeof initialState;
@@ -13,8 +14,9 @@ const initialState = {
      * сбой запроса). Пока отметка стоит, загрузка «по необходимости» этот
      * ключ не повторяет — только явное действие («Повторить», «Применить»,
      * «Пересчитать», смена фильтра). Снимается новым запросом и данными.
+     * null — не падал; вид и keepsData — см. ReportLoadFailure.
      */
-    isFailed: false as boolean,
+    failure: null as ReportLoadFailure | null,
     /**
      * Сведения о расчёте статистики (когда рассчитана, период закрыт).
      * null — сервер их не прислал: период открытый или сервер старый.
@@ -37,12 +39,19 @@ const callingStatisticsSlice = createSlice({
             action: PayloadAction<boolean>,
         ) => {
             state.isLoading = action.payload;
-            if (action.payload) state.isFailed = false;
+            if (action.payload) state.failure = null;
         },
-        /** Запрос по действующему ключу не удался — см. isFailed. */
-        setFailed: (state: CallingStatisticsState) => {
+        /**
+         * Запрос по действующему ключу не удался — см. failure. Данные не
+         * трогаются: у нового ключа они уже очищены, а у загруженного
+         * (упал «Пересчитать») остаются валидными для периода.
+         */
+        setFailed: (
+            state: CallingStatisticsState,
+            action: PayloadAction<ReportLoadFailure>,
+        ) => {
             state.isLoading = false;
-            state.isFailed = true;
+            state.failure = action.payload;
         },
         /**
          * Запрошен новый ключ (период/сотрудники): статистика и сведения о
@@ -53,14 +62,14 @@ const callingStatisticsSlice = createSlice({
         clearData: (state: CallingStatisticsState) => {
             state.items = null;
             state.calculation = null;
-            state.isFailed = false;
+            state.failure = null;
         },
         /**
          * Данные статистики вместе со сведениями о расчёте. Без сведений
-         * (ответ без полей, сбой запроса, снимок публичной ссылки) прежние
-         * сведения очищаются: они относились к другим данным. Ответ пришёл —
-         * загрузка закончена, как у событий (setFetchedReport): кто читает
-         * стор по этому действию (награды), уже видит статистику готовой.
+         * (ответ без полей, снимок публичной ссылки) прежние сведения
+         * очищаются: они относились к другим данным. Ответ пришёл — загрузка
+         * закончена, как у событий (setFetchedReport): кто читает стор по
+         * этому действию (награды), уже видит статистику готовой.
          */
         setFetched: {
             reducer: (
@@ -71,7 +80,7 @@ const callingStatisticsSlice = createSlice({
                 state.calculation = action.payload.calculation;
                 state.isFetched = true;
                 state.isLoading = false;
-                state.isFailed = false;
+                state.failure = null;
             },
             prepare: (
                 items: ReportCallingData[] | null,

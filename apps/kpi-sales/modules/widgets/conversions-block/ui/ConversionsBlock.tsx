@@ -51,8 +51,8 @@ export const ConversionsBlock: React.FC<ConversionsBlockProps> = ({
     const dispatch = useAppDispatch();
     const config = useAppSelector(state => state.conversions.widget[scope]);
     const isPublic = useAppSelector(selectIsPublic);
-    const status = useConversionSourcesStatus(scope);
-    const dataset = useConversionDataset(scope);
+    const status = useConversionSourcesStatus(scope, config.codes);
+    const dataset = useConversionDataset(scope, config.codes);
     const { result } = useConversionsComputation(
         dataset,
         config.codes,

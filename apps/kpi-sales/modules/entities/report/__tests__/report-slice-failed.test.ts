@@ -4,6 +4,8 @@ import reportReducer, {
     type ReportState,
 } from '../model/report-slice';
 
+const CALCULATION_ERROR = { kind: 'calculation', keepsData: false } as const;
+
 /*
  * Отметка «запрос событий по текущему ключу упал»: ставится ошибкой,
  * снимается новым запросом, данными и очисткой под новый ключ.
@@ -14,14 +16,14 @@ const failed = (): ReportState => {
         undefined,
         reportActions.setLoadingReportStatus(true),
     );
-    return reportReducer(loading, reportActions.setReportFailed());
+    return reportReducer(loading, reportActions.setReportFailed(CALCULATION_ERROR));
 };
 
 describe('reportActions.setReportFailed', () => {
     it('загрузка снята, отметка ошибки стоит', () => {
         const state = failed();
         expect(state.isLoading).toBe(false);
-        expect(state.isFailed).toBe(true);
+        expect(state.failure).toEqual(CALCULATION_ERROR);
     });
 
     it('новый запрос снимает отметку', () => {
@@ -29,7 +31,7 @@ describe('reportActions.setReportFailed', () => {
             failed(),
             reportActions.setLoadingReportStatus(true),
         );
-        expect(state.isFailed).toBe(false);
+        expect(state.failure).toBeNull();
         expect(state.isLoading).toBe(true);
     });
 
@@ -38,7 +40,7 @@ describe('reportActions.setReportFailed', () => {
             failed(),
             reportActions.setLoadingReportStatus(false),
         );
-        expect(state.isFailed).toBe(true);
+        expect(state.failure).toEqual(CALCULATION_ERROR);
     });
 
     it('данные пришли — отметки нет', () => {
@@ -50,11 +52,11 @@ describe('reportActions.setReportFailed', () => {
                 actionFieldId: '',
             }),
         );
-        expect(state.isFailed).toBe(false);
+        expect(state.failure).toBeNull();
     });
 
     it('очистка под новый ключ снимает отметку прежнего', () => {
         const state = reportReducer(failed(), reportActions.clearReportData());
-        expect(state.isFailed).toBe(false);
+        expect(state.failure).toBeNull();
     });
 });

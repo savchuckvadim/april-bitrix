@@ -11,7 +11,12 @@ import type {
 } from '../model';
 import type { PlansLoadStatus } from '../model/plans-slice';
 import { expectedShare, planForRange } from './plan-period.util';
-import { PlanFactSources, planFact } from './plan-fact.util';
+import {
+    PlanFactSources,
+    planFact,
+    planFactGap,
+    type PlanFactGap,
+} from './plan-fact.util';
 
 /** Включённый показатель с готовым отображаемым именем. */
 export interface EnabledPlanIndicator extends PlanIndicatorMeta {
@@ -26,6 +31,8 @@ export interface PlanAchievementCell {
     plan: number | null;
     /** Факт; null — источник ещё не готов (грузится или не загрузился): «—», не 0. */
     fact: number | null;
+    /** Почему факта нет (только при fact === null): грузится или не загрузился. */
+    factGap?: PlanFactGap;
     /** Достижение в долях (0.84); null — план не задан/нулевой или факта нет. */
     percent: number | null;
 }
@@ -90,13 +97,20 @@ export const buildUserAchievementCells = (
                       toISO,
                   );
         const fact = planFact(sources, indicator, userId);
+        const factGap = planFactGap(sources, indicator);
         return {
             code: indicator.code,
             plan,
             fact,
             percent: plan && fact !== null ? fact / plan : null,
+            ...(factGap ? { factGap } : {}),
         };
     });
+
+/** Причина отсутствия факта у агрегата: «грузится» важнее «не загрузился». */
+const aggregateGap = (
+    gaps: readonly (PlanFactGap | undefined)[],
+): PlanFactGap => (gaps.includes('pending') ? 'pending' : 'failed');
 
 /**
  * Агрегат ячеек (секция/итого): Σ планов (заданных) и Σ фактов. Нет факта
@@ -111,11 +125,11 @@ export const aggregateCells = (
         let planSum = 0;
         let hasPlan = false;
         let factSum = 0;
-        let isFactPending = false;
+        const gaps: (PlanFactGap | undefined)[] = [];
         rows.forEach(row => {
             const cell = row.cells[index];
             if (!cell) return;
-            if (cell.fact === null) isFactPending = true;
+            if (cell.fact === null) gaps.push(cell.factGap);
             else factSum += cell.fact;
             if (cell.plan !== null) {
                 planSum += cell.plan;
@@ -123,8 +137,14 @@ export const aggregateCells = (
             }
         });
         const plan = hasPlan ? Math.round(planSum * 100) / 100 : null;
-        if (isFactPending) {
-            return { code: indicator.code, plan, fact: null, percent: null };
+        if (gaps.length) {
+            return {
+                code: indicator.code,
+                plan,
+                fact: null,
+                percent: null,
+                factGap: aggregateGap(gaps),
+            };
         }
         return {
             code: indicator.code,

@@ -1,22 +1,61 @@
+import {
+    failureNeedsForceRefresh,
+    REPORT_LOAD_FAILURE_KIND,
+    type ReportLoadFailure,
+} from '@/modules/shared/lib/report-load-failure/report-load-failure';
+
 /** Параметры запроса событий или звонков отчёта. */
 export interface ReportFlowFetchOptions {
     /** Повторный POST поллинга/WS: без прелоадера и дедуп-гейта. */
     poll?: boolean;
     /** Пересчитать, игнорируя кэш бэка. */
     forceRefresh?: boolean;
+    /**
+     * Автоматический повтор после сбоя транспорта (5xx, таймаут, сеть): без
+     * прелоадера и дедуп-гейта, с теми же poll / forceRefresh, что у
+     * упавшего запроса. Его собственный сбой — уже ошибка ключа.
+     */
+    transportRetry?: boolean;
 }
+
+/** Повтор запроса или поллинга — не дублирует уже идущий запрос. */
+export const isRepeatRequest = (options: ReportFlowFetchOptions): boolean =>
+    Boolean(options.poll || options.transportRetry);
 
 /**
  * forceRefresh запроса. Поллинг — без флага (он лишь читает конверт из
- * кэша). Явный повтор ключа, запрос по которому упал («Применить»,
+ * кэша). Явный повтор ключа, расчёт которого упал на сервере («Применить»,
  * «Повторить»), — с флагом: бэк держит конверт ошибки в кэше (~2 мин), и
- * без флага вернул бы ту же ошибку, не пересчитывая.
+ * без флага вернул бы ту же ошибку, не пересчитывая. После сбоя транспорта
+ * флаг не ставится: расчёт мог быть цел, а forceRefresh выбросил бы готовый
+ * кэш закрытых месяцев и поставил тяжёлый пересчёт.
  */
 export const resolveForceRefresh = (
     options: ReportFlowFetchOptions,
-    isFailedKey: boolean,
-): boolean | undefined => {
+    currentKeyFailure: ReportLoadFailure | null,
+): true | undefined => {
     if (options.poll) return undefined;
-    if (options.forceRefresh || isFailedKey) return true;
-    return options.forceRefresh;
+    if (options.forceRefresh) return true;
+    return failureNeedsForceRefresh(currentKeyFailure) ? true : undefined;
 };
+
+/**
+ * Что делать при сбое транспорта: первый сбой — один автоматический повтор
+ * без флага (загрузка продолжается, поллинг не обрывается), сбой самого
+ * повтора — ошибка ключа.
+ */
+export const transportFailureStep = (
+    options: ReportFlowFetchOptions,
+): 'retry' | 'fail' => (options.transportRetry ? 'fail' : 'retry');
+
+/** Сбой транспорта повтора — ошибка ключа вида transport. */
+export const transportFailure = (keepsData: boolean): ReportLoadFailure => ({
+    kind: REPORT_LOAD_FAILURE_KIND.transport,
+    keepsData,
+});
+
+/** Ошибка расчёта на сервере (конверт error, WS-событие ошибки). */
+export const calculationFailure = (keepsData: boolean): ReportLoadFailure => ({
+    kind: REPORT_LOAD_FAILURE_KIND.calculation,
+    keepsData,
+});

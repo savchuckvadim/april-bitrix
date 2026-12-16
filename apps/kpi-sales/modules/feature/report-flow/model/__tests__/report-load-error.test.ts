@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppDispatch, RootState } from '@/modules/app/model/store';
 import { departmentActions } from '@/modules/entities/department/model/department-slice';
+import { reportActions } from '@/modules/entities/report/model/report-slice';
 import { EReportType } from '@/modules/feature/report-widget-type/consts/report-type.consts';
 import { ensureReportData } from '../ensure-report-data.thunk';
 import { recalculateReportData } from '../recalculate-report-data.thunk';
 import { requestActiveReportData } from '../request-active-report-data.thunk';
 import { retryFailedReportData } from '../retry-failed-report-data.thunk';
+import { selectEventsSourceStatus } from '../report-source-status.selectors';
 import {
     markSavedFilterApplied,
     resetReportFlowMemory,
@@ -102,18 +104,8 @@ describe('ошибка расчёта событий — без повтора �
         await mountHeader(store);
 
         expect(getReport).toHaveBeenCalledTimes(1);
-        expect(store.getState().report.isFailed).toBe(true);
+        expect(store.getState().report.failure?.kind).toBe('calculation');
         expect(store.getState().report.isLoading).toBe(false);
-    });
-
-    it('сбой запроса (сеть) — тоже один запрос', async () => {
-        getReport.mockRejectedValue(new Error('сеть'));
-        const store = makeReportFlowStore();
-        await mountHeader(store);
-        await mountHeader(store);
-
-        expect(getReport).toHaveBeenCalledTimes(1);
-        expect(store.getState().report.isFailed).toBe(true);
     });
 
     it('«Повторить» — второй запрос, с forceRefresh; потом снова только по кнопке', async () => {
@@ -136,7 +128,7 @@ describe('ошибка расчёта событий — без повтора �
         await mountHeader(store);
         await run(store, retryFailedReportData());
 
-        expect(store.getState().report.isFailed).toBe(false);
+        expect(store.getState().report.failure).toBeNull();
         expect(store.getState().report.isFetched).toBe(true);
         await mountHeader(store);
         expect(getReport).toHaveBeenCalledTimes(2);
@@ -182,10 +174,10 @@ describe('ошибка расчёта событий — без повтора �
         expect(getReport).toHaveBeenCalledTimes(2);
         expect(requestOf(getReport, 1)?.forceRefresh).toBeFalsy();
         expect(requestOf(getReport, 1)?.filters.userIds).toEqual(['3']);
-        expect(store.getState().report.isFailed).toBe(false);
+        expect(store.getState().report.failure).toBeNull();
     });
 
-    it('упал пересчёт загруженного ключа — прежние строки того же периода остаются, повтора нет', async () => {
+    it('упал пересчёт загруженного ключа — прежние строки остаются, источник готов (ошибка только плашкой), повтора нет', async () => {
         getReport.mockResolvedValueOnce({
             status: 'ready',
             data: [{ user: { ID: '1' }, kpi: [] }],
@@ -197,8 +189,13 @@ describe('ошибка расчёта событий — без повтора �
         await mountHeader(store);
 
         expect(getReport).toHaveBeenCalledTimes(2);
-        expect(store.getState().report.isFailed).toBe(true);
+        expect(store.getState().report.failure).toEqual({
+            kind: 'calculation',
+            keepsData: true,
+        });
         expect(store.getState().report.report).toHaveLength(1);
+        // Планы, конверсии и Excel видят данные того же периода.
+        expect(selectEventsSourceStatus(store.getState())).toBe('ready');
     });
 });
 
@@ -210,24 +207,28 @@ describe('ошибка расчёта звонков — без повтора �
         await mountHeader(store);
 
         expect(getStatistics).toHaveBeenCalledTimes(1);
-        expect(store.getState().callingStatistics.isFailed).toBe(true);
+        expect(store.getState().callingStatistics.failure?.kind).toBe(
+            'calculation',
+        );
 
         await run(store, retryFailedReportData());
         expect(getStatistics).toHaveBeenCalledTimes(2);
         expect(requestOf(getStatistics, 1)?.forceRefresh).toBe(true);
         expect(getReport).toHaveBeenCalledTimes(1);
-        expect(store.getState().callingStatistics.isFailed).toBe(false);
+        expect(store.getState().callingStatistics.failure).toBeNull();
     });
+});
 
-    it('сбой запроса звонков — один запрос, отметка ошибки', async () => {
-        getStatistics.mockRejectedValue(new Error('сеть'));
+describe('«Повторить» в окне ~400 мс после стрелок', () => {
+    it('запрос нового периода запланирован — повтор не уходит (ошибка от прежнего периода)', async () => {
+        getStatistics.mockResolvedValueOnce(FAILED);
         const store = makeReportFlowStore();
         await mountHeader(store);
-        await mountHeader(store);
+        store.dispatch(reportActions.setPeriodRequestScheduled(true));
+
+        await run(store, retryFailedReportData());
 
         expect(getStatistics).toHaveBeenCalledTimes(1);
-        expect(store.getState().callingStatistics.isFailed).toBe(true);
-        expect(store.getState().callingStatistics.isLoading).toBe(false);
     });
 });
 

@@ -12,8 +12,10 @@
  * загружен» (loadedKeys): по ней запросы «по необходимости»
  * (ensureReportData) не просят то, что уже есть. Отметку ставит успешный
  * ответ — и запроса, и WS-события готовности; ошибка расчёта не ставит
- * (её отмечает isFailed слайса — см. needsRequest).
+ * (её отмечает failure слайса — см. needsRequest).
  */
+import type { ReportLoadFailure } from '@/modules/shared/lib/report-load-failure/report-load-failure';
+
 export type ReportFlowKind = 'report' | 'calling';
 
 export const REPORT_FLOW_POLL_INTERVAL_MS = 7_000;
@@ -97,8 +99,8 @@ export const forgetLoadedKey = (kind: ReportFlowKind): void => {
 /** Состояние запроса источника в сторе (report / callingStatistics). */
 export interface ReportFlowRequestState {
     isLoading: boolean;
-    /** Запрос по текущему ключу не удался (isFailed слайса). */
-    isFailed: boolean;
+    /** Запрос по текущему ключу не удался (failure слайса); null — нет. */
+    failure: ReportLoadFailure | null;
 }
 
 /**
@@ -115,10 +117,10 @@ export interface ReportFlowRequestState {
 export const needsRequest = (
     kind: ReportFlowKind,
     key: string,
-    { isLoading, isFailed }: ReportFlowRequestState,
+    { isLoading, failure }: ReportFlowRequestState,
 ): boolean =>
     !isLoadedKey(kind, key) &&
-    !(isCurrentKey(kind, key) && (isLoading || isFailed));
+    !(isCurrentKey(kind, key) && (isLoading || failure !== null));
 
 /** Сохранённый фильтр применён — запросы «по необходимости» разрешены. */
 export const markSavedFilterApplied = (): void => {

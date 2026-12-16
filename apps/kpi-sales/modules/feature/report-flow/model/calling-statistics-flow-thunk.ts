@@ -25,7 +25,11 @@ import {
     setCurrentKey,
 } from './report-queue.util';
 import {
+    calculationFailure,
+    isRepeatRequest,
     resolveForceRefresh,
+    transportFailure,
+    transportFailureStep,
     type ReportFlowFetchOptions,
 } from './report-flow-fetch-options';
 
@@ -42,9 +46,12 @@ const callingStatisticsHelper = new CallingStatisticsHelper();
  * числа чужого периода. Теперь смена фильтра устаревает предыдущий ключ,
  * его ответы отбрасываются.
  *
- * Ошибка расчёта и сбой запроса помечают ключ упавшим (isFailed): сам он
- * больше не запрашивается (ensureReportData), а явный повтор уходит с
- * forceRefresh (resolveForceRefresh).
+ * Ошибка расчёта (конверт error) помечает ключ упавшим: сам он больше не
+ * запрашивается (ensureReportData), явный повтор уходит с forceRefresh.
+ * Сбой транспорта (5xx, таймаут, сеть — и на POST поллинга) — не ошибка
+ * расчёта: один автоматический повтор без флага, и только его сбой
+ * помечает ключ (повтор тоже без флага) — см. report-flow-fetch-options.
+ * Статистика при сбое не подменяется пустой: награды по ней не считаются.
  */
 export const getCallingStatistics =
     (options: ReportFlowFetchOptions = {}) =>
@@ -67,12 +74,14 @@ export const getCallingStatistics =
         const requestKey = buildReportFlowRequestKey(from, to, users);
         const forceRefresh = resolveForceRefresh(
             options,
-            isCurrentKey('calling', requestKey) && callingStatistics.isFailed,
+            isCurrentKey('calling', requestKey)
+                ? callingStatistics.failure
+                : null,
         );
         // Тот же ключ уже в работе — не дублируем (poll и forceRefresh
         // проходят всегда). Его данные очищены, когда он ушёл.
         if (
-            !options.poll &&
+            !isRepeatRequest(options) &&
             !options.forceRefresh &&
             isCurrentKey('calling', requestKey) &&
             callingStatistics.isLoading
@@ -82,7 +91,7 @@ export const getCallingStatistics =
         setCurrentKey('calling', requestKey);
         // Загрузка — раньше очистки: кто читает стор по действию очистки
         // (награды), видит «грузится», а не «готово, но пусто».
-        if (!options.poll) {
+        if (!isRepeatRequest(options)) {
             dispatch(callingStatisticsActions.setLoading(true));
         }
         // Новый ключ: статистика прежнего периода/состава под новым фильтром
@@ -129,7 +138,11 @@ export const getCallingStatistics =
                     envelope.message ?? 'расчёт упал',
                 );
                 // Ключ помечен упавшим: сам он больше не запросится.
-                dispatch(callingStatisticsActions.setFailed());
+                dispatch(
+                    callingStatisticsActions.setFailed(
+                        calculationFailure(isLoadedKey('calling', requestKey)),
+                    ),
+                );
                 return;
             }
 
@@ -145,7 +158,24 @@ export const getCallingStatistics =
         } catch (error) {
             if (!isCurrentKey('calling', requestKey)) return;
             console.error('calling statistics error:', error);
-            dispatch(callingStatisticsActions.setFetched(null));
-            dispatch(callingStatisticsActions.setFailed());
+            if (transportFailureStep(options) === 'retry') {
+                // Тот же запрос ещё раз (с тем же forceRefresh), загрузка
+                // продолжается: бэк мог перезапускаться.
+                schedulePoll('calling', requestKey, () =>
+                    void dispatch(
+                        getCallingStatistics({
+                            ...options,
+                            forceRefresh,
+                            transportRetry: true,
+                        }),
+                    ),
+                );
+                return;
+            }
+            dispatch(
+                callingStatisticsActions.setFailed(
+                    transportFailure(isLoadedKey('calling', requestKey)),
+                ),
+            );
         }
     };

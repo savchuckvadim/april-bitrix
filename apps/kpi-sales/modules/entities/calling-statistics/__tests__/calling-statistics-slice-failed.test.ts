@@ -3,6 +3,9 @@ import callingStatisticsReducer, {
     callingStatisticsActions,
     type CallingStatisticsState,
 } from '../model/callingStatisticsSlice';
+import type { ReportCallingData } from '../type/calling-type';
+
+const TRANSPORT_ERROR = { kind: 'transport', keepsData: false } as const;
 
 /*
  * Отметка «запрос статистики по текущему ключу упал»: ставится ошибкой,
@@ -15,14 +18,14 @@ const failed = (): CallingStatisticsState => {
         undefined,
         callingStatisticsActions.setLoading(true),
     );
-    return callingStatisticsReducer(loading, callingStatisticsActions.setFailed());
+    return callingStatisticsReducer(loading, callingStatisticsActions.setFailed(TRANSPORT_ERROR));
 };
 
 describe('callingStatisticsActions.setFailed', () => {
     it('загрузка снята, отметка ошибки стоит', () => {
         const state = failed();
         expect(state.isLoading).toBe(false);
-        expect(state.isFailed).toBe(true);
+        expect(state.failure).toEqual(TRANSPORT_ERROR);
     });
 
     it('новый запрос снимает отметку', () => {
@@ -30,7 +33,7 @@ describe('callingStatisticsActions.setFailed', () => {
             failed(),
             callingStatisticsActions.setLoading(true),
         );
-        expect(state.isFailed).toBe(false);
+        expect(state.failure).toBeNull();
     });
 
     it('данные пришли — отметки нет, загрузка закончена', () => {
@@ -42,7 +45,7 @@ describe('callingStatisticsActions.setFailed', () => {
             loading,
             callingStatisticsActions.setFetched([]),
         );
-        expect(state.isFailed).toBe(false);
+        expect(state.failure).toBeNull();
         expect(state.isLoading).toBe(false);
     });
 
@@ -51,6 +54,25 @@ describe('callingStatisticsActions.setFailed', () => {
             failed(),
             callingStatisticsActions.clearData(),
         );
-        expect(state.isFailed).toBe(false);
+        expect(state.failure).toBeNull();
+    });
+});
+
+describe('callingStatisticsActions.setFailed — данные не трогает', () => {
+    it('упал пересчёт загруженного ключа: статистика того же периода остаётся', () => {
+        const ROW = { user: { ID: '1' }, callings: [] } as unknown as ReportCallingData;
+        const loaded = callingStatisticsReducer(
+            undefined,
+            callingStatisticsActions.setFetched([ROW]),
+        );
+        const state = callingStatisticsReducer(
+            loaded,
+            callingStatisticsActions.setFailed({
+                kind: 'calculation',
+                keepsData: true,
+            }),
+        );
+        expect(state.items).toEqual([ROW]);
+        expect(state.failure?.keepsData).toBe(true);
     });
 });

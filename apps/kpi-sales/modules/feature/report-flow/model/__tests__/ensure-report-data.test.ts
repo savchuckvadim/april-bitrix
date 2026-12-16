@@ -222,7 +222,7 @@ describe('ensureReportData — ошибки расчёта', () => {
 
         expect(isLoadedKey('report', DEFAULT_KEY)).toBe(false);
         expect(store.getState().report.isLoading).toBe(false);
-        expect(store.getState().report.isFailed).toBe(true);
+        expect(store.getState().report.failure?.kind).toBe('calculation');
 
         await ensure(store);
         expect(getReport).toHaveBeenCalledTimes(1);
@@ -234,12 +234,14 @@ describe('ensureReportData — ошибки расчёта', () => {
         await ensure(store);
 
         expect(isLoadedKey('calling', DEFAULT_KEY)).toBe(false);
-        expect(store.getState().callingStatistics.isFailed).toBe(true);
+        expect(store.getState().callingStatistics.failure?.kind).toBe(
+            'calculation',
+        );
         await ensure(store);
         expect(getStatistics).toHaveBeenCalledTimes(1);
     });
 
-    it('сбой запроса (сеть) отметку не ставит', async () => {
+    it('сбой запроса (сеть) отметку «загружено» не ставит', async () => {
         getReport.mockRejectedValueOnce(new Error('сеть'));
         getStatistics.mockRejectedValueOnce(new Error('сеть'));
         const store = makeReportFlowStore();

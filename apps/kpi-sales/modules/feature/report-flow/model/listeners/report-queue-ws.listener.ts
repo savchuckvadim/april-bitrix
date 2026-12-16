@@ -16,7 +16,13 @@ import type { ReportCallingData } from '@/modules/entities/calling-statistics';
 import { reportActions } from '@/modules/entities/report/model/report-slice';
 import type { ReportData } from '@/modules/entities/report/model/types/report/report-type';
 import { applyReportData } from '../report-flow-thunks';
-import { clearPoll, isCurrentKey, markLoadedKey } from '../report-queue.util';
+import {
+    clearPoll,
+    isCurrentKey,
+    isLoadedKey,
+    markLoadedKey,
+} from '../report-queue.util';
+import { calculationFailure } from '../report-flow-fetch-options';
 
 /** WS-события queue-флоу отчёта (зеркало KPI_REPORT_WS_EVENTS бэка). */
 export const REPORT_QUEUE_WS_EVENTS = {
@@ -89,7 +95,13 @@ export const startReportQueueWsListener = (
                     if (!isCurrentKey('report', payload.requestKey)) return;
                     clearPoll('report');
                     // Ключ помечен упавшим: сам он больше не запросится.
-                    dispatch(reportActions.setReportFailed());
+                    dispatch(
+                        reportActions.setReportFailed(
+                            calculationFailure(
+                                isLoadedKey('report', payload.requestKey),
+                            ),
+                        ),
+                    );
                     console.error(
                         'kpi-report error:',
                         payload.message ?? 'расчёт упал',
@@ -117,7 +129,14 @@ export const startReportQueueWsListener = (
                     if (!payload?.requestKey) return;
                     if (!isCurrentKey('calling', payload.requestKey)) return;
                     clearPoll('calling');
-                    dispatch(callingStatisticsActions.setFailed());
+                    // Ошибка расчёта: явный повтор — с forceRefresh.
+                    dispatch(
+                        callingStatisticsActions.setFailed(
+                            calculationFailure(
+                                isLoadedKey('calling', payload.requestKey),
+                            ),
+                        ),
+                    );
                     console.error(
                         'calling-statistic error:',
                         payload.message ?? 'расчёт упал',

@@ -3,7 +3,7 @@ import { AlertTriangle } from 'lucide-react';
 import { Button } from '@workspace/ui/components/button';
 import { useReportLoadErrors } from '@/modules/feature/report-flow';
 import {
-    formatFailedSources,
+    formatReportLoadNotice,
     REPORT_LOAD_ERROR_TEXT,
 } from '../lib/report-load-error.texts';
 
@@ -21,10 +21,7 @@ export const ReportLoadErrorNotice = () => {
     return (
         <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
             <AlertTriangle className="h-4 w-4 shrink-0 text-warning" />
-            <span>
-                {REPORT_LOAD_ERROR_TEXT.noticePrefix}{' '}
-                {formatFailedSources(failed)}.
-            </span>
+            <span>{formatReportLoadNotice(failed)}</span>
             <Button
                 variant="outline"
                 size="sm"

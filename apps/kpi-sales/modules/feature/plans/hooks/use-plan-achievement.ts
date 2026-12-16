@@ -17,10 +17,7 @@ import {
     PlanAchievementRow,
     planExpectedShare,
 } from '../lib/plan-achievement.util';
-import {
-    pendingPlanFactSources,
-    type PlanFactSources,
-} from '../lib/plan-fact.util';
+import { planFactGaps, type PlanFactSources } from '../lib/plan-fact.util';
 
 export interface UsePlanAchievementResult {
     rows: PlanAchievementRow[];
@@ -44,8 +41,8 @@ export interface UsePlanAchievementResult {
  * Факты событий и звонков — только когда их данные пришли по действующему
  * фильтру (selectEventsSourceStatus / selectCallingsSourceStatus). Пока
  * источник грузится, запрос запланирован или упал, факт его показателей —
- * null («—»), а не 0: после смены ключа звонки очищены, и «0 %» висел бы на
- * месте загрузки.
+ * null («—», с причиной factGap: грузится / не загрузился), а не 0: после
+ * смены ключа звонки очищены, и «0 %» висел бы на месте загрузки.
  */
 export const usePlanAchievement = (
     indicators: EnabledPlanIndicator[],
@@ -68,17 +65,11 @@ export const usePlanAchievement = (
     );
     const targetsByUser = useAppSelector(state => state.plans.targetsByUser);
     const departmentItems = useAppSelector(state => state.department.items);
-    const isEventsReady =
-        useAppSelector(selectEventsSourceStatus) === 'ready';
-    const isCallingsReady =
-        useAppSelector(selectCallingsSourceStatus) === 'ready';
-    const pending = useMemo(
-        () =>
-            pendingPlanFactSources({
-                kpi: isEventsReady,
-                calling: isCallingsReady,
-            }),
-        [isEventsReady, isCallingsReady],
+    const eventsStatus = useAppSelector(selectEventsSourceStatus);
+    const callingsStatus = useAppSelector(selectCallingsSourceStatus);
+    const gaps = useMemo(
+        () => planFactGaps({ kpi: eventsStatus, calling: callingsStatus }),
+        [eventsStatus, callingsStatus],
     );
 
     return useMemo(() => {
@@ -89,7 +80,7 @@ export const usePlanAchievement = (
             callings: callings ?? [],
             airtime: airtime ?? null,
             financeEmployees,
-            pending,
+            gaps,
         };
         const nameOf = (userId: number): string => {
             const fromReport = report.find(
@@ -127,6 +118,6 @@ export const usePlanAchievement = (
         departmentItems,
         from,
         to,
-        pending,
+        gaps,
     ]);
 };

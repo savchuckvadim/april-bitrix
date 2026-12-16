@@ -9,7 +9,7 @@ import type {
 // Прямой путь до селектора, не барель фичи: барель тянет её UI.
 import { selectQuickPeriodsEnabled } from '@/modules/feature/portal-view/model/portal-view.selectors';
 import { buildQuickPeriodView } from '../lib/quick-period-view.util';
-import { activeReportDataNeeds } from '../model/report-data-demand';
+import { useActiveReportDataNeeds } from './use-active-report-data-needs';
 import {
     returnToFilterPeriod,
     selectQuickPeriodMode,
@@ -30,12 +30,12 @@ export const useQuickPeriod = () => {
     const dispatch = useAppDispatch();
     const shown = useAppSelector(state => state.report.date);
     const filter = useAppSelector(state => state.report.filterPeriod);
-    const tab = useAppSelector(state => state.reportType.current);
+    const needs = useActiveReportDataNeeds();
     const enabled = useAppSelector(selectQuickPeriodsEnabled);
 
     const view = buildQuickPeriodView({
         enabled,
-        needs: activeReportDataNeeds(tab),
+        needs,
         shown,
         filter,
         today: new Date(),

@@ -11,7 +11,8 @@ import {
 import { buildPlanAnnotations } from '../plan-annotations.util';
 import { buildPlansExcelPayload } from '../plan-excel.util';
 import {
-    pendingPlanFactSources,
+    planFactGaps,
+    type PlanFactGaps,
     type PlanFactSources,
 } from '../plan-fact.util';
 
@@ -51,49 +52,49 @@ const CALLINGS = [
     { user: { ID: '1' }, callings: [{ id: 30, count: 12 }] },
 ] as unknown as ReportCallingData[];
 
-const sources = (pending?: PlanFactSources['pending']): PlanFactSources => ({
+/** Звонки грузятся (после смены ключа очищены). */
+const CALLS_PENDING: PlanFactGaps = { calling: 'pending' };
+/** Звонки не загрузились. */
+const CALLS_FAILED: PlanFactGaps = { calling: 'failed' };
+
+const sources = (gaps?: PlanFactGaps): PlanFactSources => ({
     report: REPORT,
-    callings: pending?.has('calling') ? [] : CALLINGS,
+    callings: gaps?.calling ? [] : CALLINGS,
     airtime: null,
     financeEmployees: [],
-    pending,
+    gaps,
 });
 
-const cellsOf = (pending?: PlanFactSources['pending']) =>
-    buildUserAchievementCells(INDICATORS, TARGETS, sources(pending), 1, FROM, TO);
+const cellsOf = (gaps?: PlanFactGaps) =>
+    buildUserAchievementCells(INDICATORS, TARGETS, sources(gaps), 1, FROM, TO);
 
-const rowOf = (
-    userId: number,
-    pending?: PlanFactSources['pending'],
-): PlanAchievementRow => ({
+const rowOf = (userId: number, gaps?: PlanFactGaps): PlanAchievementRow => ({
     userId,
     userName: `Сотрудник ${userId}`,
-    cells: cellsOf(pending),
+    cells: cellsOf(gaps),
 });
 
-describe('pendingPlanFactSources', () => {
-    it('оба источника готовы — ожидающих нет', () => {
-        expect([...pendingPlanFactSources({ kpi: true, calling: true })]).toEqual(
-            [],
-        );
+describe('planFactGaps', () => {
+    it('оба источника готовы — пробелов нет', () => {
+        expect(planFactGaps({ kpi: 'ready', calling: 'ready' })).toEqual({});
     });
 
-    it('звонки не готовы — ожидают звонки', () => {
-        expect([
-            ...pendingPlanFactSources({ kpi: true, calling: false }),
-        ]).toEqual(['calling']);
+    it('звонки грузятся — пробел «грузится» у звонков', () => {
+        expect(planFactGaps({ kpi: 'ready', calling: 'pending' })).toEqual({
+            calling: 'pending',
+        });
     });
 
-    it('события не готовы (вкладка «Звонки») — ожидают события', () => {
-        expect([
-            ...pendingPlanFactSources({ kpi: false, calling: true }),
-        ]).toEqual(['kpi']);
+    it('события не загрузились (вкладка «Звонки») — пробел «не загрузился» у событий', () => {
+        expect(planFactGaps({ kpi: 'failed', calling: 'ready' })).toEqual({
+            kpi: 'failed',
+        });
     });
 });
 
 describe('buildUserAchievementCells — источник не готов', () => {
     it('звонки грузятся: у звонкового показателя факт и процент пустые, план есть', () => {
-        const [calls, over30] = cellsOf(new Set(['calling']));
+        const [calls, over30] = cellsOf(CALLS_PENDING);
         expect(over30?.fact).toBeNull();
         expect(over30?.percent).toBeNull();
         expect(over30?.plan).not.toBeNull();
@@ -102,7 +103,7 @@ describe('buildUserAchievementCells — источник не готов', () =>
     });
 
     it('звонки пришли — факт из данных, как раньше', () => {
-        const [, over30] = cellsOf(new Set());
+        const [, over30] = cellsOf({});
         expect(over30?.fact).toBe(12);
         expect(over30?.percent).not.toBeNull();
     });
@@ -124,7 +125,7 @@ describe('aggregateCells — источник не готов', () => {
     it('хоть у одного сотрудника нет факта — нет и суммы, план суммируется', () => {
         const [, over30] = aggregateCells(INDICATORS, [
             rowOf(1),
-            rowOf(2, new Set(['calling'])),
+            rowOf(2, CALLS_PENDING),
         ]);
         expect(over30?.fact).toBeNull();
         expect(over30?.percent).toBeNull();
@@ -140,7 +141,7 @@ describe('aggregateCells — источник не готов', () => {
 describe('buildPlanRatingDataset — источник не готов', () => {
     it('показатель без факта в рейтинг не идёт (никаких «0 %»)', () => {
         const dataset = buildPlanRatingDataset(INDICATORS, [
-            rowOf(1, new Set(['calling'])),
+            rowOf(1, CALLS_PENDING),
         ]);
         expect(dataset.actions.map(action => action.code)).toEqual([
             'calls_done',
@@ -164,7 +165,7 @@ describe('buildPlanAnnotations — источник не готов', () => {
         const annotations = buildPlanAnnotations(
             'calling',
             INDICATORS,
-            [rowOf(1, new Set(['calling']))],
+            [rowOf(1, CALLS_PENDING)],
             0.5,
         );
         expect(annotations.size).toBe(0);
@@ -185,12 +186,46 @@ describe('buildPlansExcelPayload — ячейка без факта', () => {
     it('процент пустой, факт — число по контракту бэка', () => {
         const payload = buildPlansExcelPayload(
             INDICATORS,
-            [rowOf(1, new Set(['calling']))],
+            [rowOf(1, CALLS_PENDING)],
             [],
             false,
         );
         const cell = payload?.rows[0]?.cells[1];
         expect(cell?.percent).toBeNull();
         expect(typeof cell?.fact).toBe('number');
+    });
+});
+
+describe('«грузится» и «не загрузился» различаются', () => {
+    it('звонки грузятся — у ячейки причина pending', () => {
+        expect(cellsOf(CALLS_PENDING)[1]?.factGap).toBe('pending');
+    });
+
+    it('звонки не загрузились — у ячейки причина failed, факта нет', () => {
+        const [calls, over30] = cellsOf(CALLS_FAILED);
+        expect(over30?.fact).toBeNull();
+        expect(over30?.factGap).toBe('failed');
+        expect(calls?.factGap).toBeUndefined();
+    });
+
+    it('итог: хоть у кого-то грузится — «грузится», иначе «не загрузился»', () => {
+        expect(
+            aggregateCells(INDICATORS, [
+                rowOf(1, CALLS_FAILED),
+                rowOf(2, CALLS_PENDING),
+            ])[1]?.factGap,
+        ).toBe('pending');
+        expect(
+            aggregateCells(INDICATORS, [rowOf(1, CALLS_FAILED)])[1]?.factGap,
+        ).toBe('failed');
+    });
+
+    it('не загрузились — в рейтинг показатель тоже не идёт', () => {
+        const dataset = buildPlanRatingDataset(INDICATORS, [
+            rowOf(1, CALLS_FAILED),
+        ]);
+        expect(dataset.actions.map(action => action.code)).toEqual([
+            'calls_done',
+        ]);
     });
 });

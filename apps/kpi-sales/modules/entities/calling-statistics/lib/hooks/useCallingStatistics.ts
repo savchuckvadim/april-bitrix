@@ -11,9 +11,7 @@ export const useCallingStatistics = () => {
     );
     const data = useAppSelector(state => state.callingStatistics.items);
     // Запрос по действующему фильтру упал (сам не повторяется).
-    const isFailed = useAppSelector(
-        state => state.callingStatistics.isFailed,
-    );
+    const failure = useAppSelector(state => state.callingStatistics.failure);
 
-    return { data, isLoading, isFetched, isFailed };
+    return { data, isLoading, isFetched, failure };
 };

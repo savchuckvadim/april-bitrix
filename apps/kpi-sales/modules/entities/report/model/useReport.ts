@@ -46,7 +46,7 @@ export const useReport = () => {
         isLoading: reportState.isLoading,
         isFetched: reportState.isFetched,
         /** Запрос событий по действующему фильтру упал (сам не повторяется). */
-        isFailed: reportState.isFailed,
+        failure: reportState.failure,
         /** Запрос нового периода запланирован (стрелки) — данные ещё прежние. */
         isPeriodRequestScheduled: reportState.isPeriodRequestScheduled,
         isNoReportData,

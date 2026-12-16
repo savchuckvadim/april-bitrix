@@ -205,6 +205,11 @@ describe('WS-событие готовности отчёта', () => {
 
         expect(isLoadedKey('report', KEY)).toBe(false);
         expect(store.getState().report.isLoading).toBe(false);
+        // Ошибка расчёта: явный повтор уйдёт с forceRefresh.
+        expect(store.getState().report.failure).toEqual({
+            kind: 'calculation',
+            keepsData: false,
+        });
     });
 });
 
@@ -290,5 +295,8 @@ describe('WS-событие готовности статистики звонк
         });
 
         expect(isLoadedKey('calling', KEY)).toBe(false);
+        expect(store.getState().callingStatistics.failure?.kind).toBe(
+            'calculation',
+        );
     });
 });

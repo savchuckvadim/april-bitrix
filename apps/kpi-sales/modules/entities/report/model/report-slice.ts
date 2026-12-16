@@ -12,6 +12,7 @@ import {
     ReportPeriod,
 } from './types/report/report-type';
 import type { CalculationInfo } from '@/modules/shared/lib/calculation-info/calculation-info';
+import type { ReportLoadFailure } from '@/modules/shared/lib/report-load-failure/report-load-failure';
 import { writePeriodDate, writePeriodMode } from '../lib/date-util';
 
 export type ReportState = typeof initialState;
@@ -95,8 +96,11 @@ const initialState = {
      * сбой запроса). Пока отметка стоит, загрузка «по необходимости» этот
      * ключ не повторяет — только явное действие («Повторить», «Применить»,
      * «Пересчитать», смена фильтра). Снимается новым запросом и данными.
+     * null — не падал. Вид ошибки решает, нужен ли повтору forceRefresh, а
+     * keepsData — остались ли на экране данные этого же ключа (см.
+     * ReportLoadFailure).
      */
-    isFailed: false as boolean,
+    failure: null as ReportLoadFailure | null,
     /**
      * Запрос данных нового периода запланирован (стрелки быстрых периодов:
      * подпись сменилась сразу, запрос уйдёт после паузы в нажатиях). Данные
@@ -137,7 +141,7 @@ const reportSlice = createSlice({
 
             state.isFetched = true;
             state.isLoading = false;
-            state.isFailed = false;
+            state.failure = null;
         },
         /**
          * Запрошен новый ключ (период/сотрудники): строки и сведения о
@@ -150,7 +154,7 @@ const reportSlice = createSlice({
         clearReportData: (state: ReportState) => {
             if (state.report.length) state.report = [];
             state.calculation = null;
-            state.isFailed = false;
+            state.failure = null;
         },
         setUserReport: (
             state: ReportState,
@@ -329,12 +333,15 @@ const reportSlice = createSlice({
             action: PayloadAction<boolean>,
         ) => {
             state.isLoading = action.payload;
-            if (action.payload) state.isFailed = false;
+            if (action.payload) state.failure = null;
         },
-        /** Запрос по действующему ключу не удался — см. isFailed. */
-        setReportFailed: (state: ReportState) => {
+        /** Запрос по действующему ключу не удался — см. failure. */
+        setReportFailed: (
+            state: ReportState,
+            action: PayloadAction<ReportLoadFailure>,
+        ) => {
             state.isLoading = false;
-            state.isFailed = true;
+            state.failure = action.payload;
         },
         /** См. isPeriodRequestScheduled. */
         setPeriodRequestScheduled: (

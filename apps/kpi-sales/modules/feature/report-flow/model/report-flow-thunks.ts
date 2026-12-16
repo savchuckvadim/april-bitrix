@@ -36,7 +36,11 @@ import {
     setCurrentKey,
 } from './report-queue.util';
 import {
+    calculationFailure,
+    isRepeatRequest,
     resolveForceRefresh,
+    transportFailure,
+    transportFailureStep,
     type ReportFlowFetchOptions,
 } from './report-flow-fetch-options';
 import {
@@ -170,9 +174,11 @@ export const applyReportData =
  * проглатывал перезапрос, пока висел долгий sync-запрос): новый ключ
  * просто устаревает предыдущий, его ответы отбрасываются.
  *
- * Ошибка расчёта и сбой запроса помечают ключ упавшим (isFailed): сам он
- * больше не запрашивается (ensureReportData), а явный повтор уходит с
- * forceRefresh (resolveForceRefresh).
+ * Ошибка расчёта (конверт error) помечает ключ упавшим: сам он больше не
+ * запрашивается (ensureReportData), явный повтор уходит с forceRefresh.
+ * Сбой транспорта (5xx, таймаут, сеть — и на POST поллинга) — не ошибка
+ * расчёта: один автоматический повтор без флага, и только его сбой
+ * помечает ключ (повтор тоже без флага) — см. report-flow-fetch-options.
  */
 export const getReportData =
     (options: ReportFlowFetchOptions = {}) =>
@@ -196,12 +202,12 @@ export const getReportData =
         const requestKey = buildReportFlowRequestKey(from, to, users);
         const forceRefresh = resolveForceRefresh(
             options,
-            isCurrentKey('report', requestKey) && report.isFailed,
+            isCurrentKey('report', requestKey) ? report.failure : null,
         );
-        // Тот же ключ уже в работе — не дублируем (poll и forceRefresh
-        // проходят всегда). Его данные очищены, когда он ушёл.
+        // Тот же ключ уже в работе — не дублируем (poll, повтор после сбоя
+        // и forceRefresh проходят всегда). Его данные очищены, когда он ушёл.
         if (
-            !options.poll &&
+            !isRepeatRequest(options) &&
             !options.forceRefresh &&
             isCurrentKey('report', requestKey) &&
             report.isLoading
@@ -211,7 +217,7 @@ export const getReportData =
         setCurrentKey('report', requestKey);
         // Загрузка — раньше очистки: кто читает стор по действию очистки
         // (награды), видит «грузится», а не «готово, но пусто».
-        if (!options.poll) {
+        if (!isRepeatRequest(options)) {
             dispatch(reportActions.setLoadingReportStatus(true));
         }
         // Новый ключ: строки и расчёт прежнего периода/состава не должны
@@ -261,7 +267,11 @@ export const getReportData =
             }
             if (envelope.status === 'error') {
                 // Ключ помечен упавшим: сам он больше не запросится.
-                dispatch(reportActions.setReportFailed());
+                dispatch(
+                    reportActions.setReportFailed(
+                        calculationFailure(isLoadedKey('report', requestKey)),
+                    ),
+                );
                 logClient(
                     {
                         title: 'get report data: расчёт упал',
@@ -287,7 +297,25 @@ export const getReportData =
             markLoadedKey('report', requestKey);
         } catch (error) {
             if (isCurrentKey('report', requestKey)) {
-                dispatch(reportActions.setReportFailed());
+                if (transportFailureStep(options) === 'retry') {
+                    // Тот же запрос ещё раз (с тем же forceRefresh), загрузка
+                    // продолжается: бэк мог перезапускаться.
+                    schedulePoll('report', requestKey, () =>
+                        void dispatch(
+                            getReportData({
+                                ...options,
+                                forceRefresh,
+                                transportRetry: true,
+                            }),
+                        ),
+                    );
+                } else {
+                    dispatch(
+                        reportActions.setReportFailed(
+                            transportFailure(isLoadedKey('report', requestKey)),
+                        ),
+                    );
+                }
             }
             logClient(
                 {

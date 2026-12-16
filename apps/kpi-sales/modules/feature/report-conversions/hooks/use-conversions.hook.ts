@@ -37,16 +37,17 @@ export interface ConversionsComputation {
 }
 
 /**
- * Готовность данных конверсий scope (события, звонки или оба — см.
- * conversionSourcesStatus): ready — данные пришли по действующему фильтру;
- * pending — грузятся; failed — не загрузились.
+ * Готовность данных конверсий scope для цепочки codes (события, звонки или
+ * оба — см. conversionSourcesStatus): ready — данные пришли по действующему
+ * фильтру; pending — грузятся; failed — не загрузились.
  */
 export const useConversionSourcesStatus = (
     scope: ConversionScope,
+    codes: readonly string[],
 ): ReportSourceStatus => {
     const events = useAppSelector(selectEventsSourceStatus);
     const callings = useAppSelector(selectCallingsSourceStatus);
-    return conversionSourcesStatus(scope, { events, callings });
+    return conversionSourcesStatus(scope, { events, callings }, codes);
 };
 
 /**
@@ -54,18 +55,19 @@ export const useConversionSourcesStatus = (
  * merged учитывает выбор показателей объединённого отчёта (и сотрудников из снимка ссылки).
  * Названия показателей — свои названия портала (после отбора по исходным).
  *
- * Пока данные scope не готовы (useConversionSourcesStatus), датасет пуст:
- * объединённая цепочка без звонков посчитала бы шаги между оставшимися
- * показателями, а звонковые — нулями.
+ * Пока данные scope для цепочки codes не готовы (useConversionSourcesStatus),
+ * датасет пуст: объединённая цепочка со звонковыми шагами без звонков
+ * посчитала бы шаги между оставшимися показателями.
  */
 export const useConversionDataset = (
     scope: ConversionScope,
+    codes: readonly string[],
 ): RatingDataset => {
     const report = useAppSelector(state => state.report.report);
     const callings = useAppSelector(state => state.callingStatistics.items);
     const mergedSelection = useAppSelector(state => state.mergedReport);
     const labelOf = useIndicatorLabeler();
-    const isReady = useConversionSourcesStatus(scope) === 'ready';
+    const isReady = useConversionSourcesStatus(scope, codes) === 'ready';
 
     return useMemo(
         () =>
@@ -93,7 +95,7 @@ export const useTableConversionAnnotations = (
     scope: ConversionScope,
 ): Map<string, RTableAnnotation> | undefined => {
     const config = useAppSelector(state => state.conversions.table[scope]);
-    const dataset = useConversionDataset(scope);
+    const dataset = useConversionDataset(scope, config.codes);
 
     return useMemo(() => {
         if (!config.enabled) return undefined;

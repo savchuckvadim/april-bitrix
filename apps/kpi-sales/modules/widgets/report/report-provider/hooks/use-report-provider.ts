@@ -11,6 +11,7 @@ import {
     useReportFilterPanel,
 } from '@/modules/feature/report-flow';
 import { useReportType } from '@/modules/feature/report-widget-type/hooks/report-type.hook';
+import { isBlockingFailure } from '@/modules/shared/lib/report-load-failure/report-load-failure';
 import {
     resolveReportFrameView,
     resolveReportGate,
@@ -46,7 +47,7 @@ export const useReportProvider = () => {
         report,
         isLoading,
         isFetched,
-        isFailed,
+        failure,
         isPeriodRequestScheduled,
     } = useReport();
     const calling = useCallingStatistics();
@@ -73,13 +74,15 @@ export const useReportProvider = () => {
                 isLoading,
                 isFetched,
                 hasData: Boolean(report?.length),
-                isFailed,
+                // Упал пересчёт показанного ключа — данные валидны, ошибка
+                // только плашкой (keepsData).
+                isFailed: isBlockingFailure(failure),
             },
             calling: {
                 isLoading: calling.isLoading,
                 isFetched: calling.isFetched,
                 hasData: Boolean(calling.data?.length),
-                isFailed: calling.isFailed,
+                isFailed: isBlockingFailure(calling.failure),
             },
         },
         isPeriodRequestScheduled,

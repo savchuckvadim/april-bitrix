@@ -4,7 +4,11 @@ import reportReducer, {
     type ReportState,
 } from '../model/report-slice';
 
-const CALCULATION_ERROR = { kind: 'calculation', keepsData: false } as const;
+const CALCULATION_ERROR = {
+    kind: 'calculation',
+    keepsData: false,
+    forceRefresh: false,
+} as const;
 
 /*
  * Отметка «запрос событий по текущему ключу упал»: ставится ошибкой,

@@ -192,6 +192,7 @@ describe('ошибка расчёта событий — без повтора �
         expect(store.getState().report.failure).toEqual({
             kind: 'calculation',
             keepsData: true,
+            forceRefresh: true,
         });
         expect(store.getState().report.report).toHaveLength(1);
         // Планы, конверсии и Excel видят данные того же периода.

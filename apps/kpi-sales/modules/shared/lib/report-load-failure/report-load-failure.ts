@@ -26,13 +26,28 @@ export interface ReportLoadFailure {
      * готовым, ошибка видна только плашкой «Не удалось пересчитать».
      */
     keepsData: boolean;
+    /**
+     * Упавший запрос шёл с forceRefresh — это был пересчёт («Пересчитать»
+     * или его автоповтор). Явный повтор после него тоже с forceRefresh,
+     * даже после сбоя транспорта: иначе бэк отдал бы прежний расчёт из
+     * кэша, плашка исчезла бы, а пересчёта не было.
+     */
+    forceRefresh: boolean;
 }
 
 /** Ошибка, после которой показать нечего (данных этого ключа нет). */
 export const isBlockingFailure = (failure: ReportLoadFailure | null): boolean =>
     failure !== null && !failure.keepsData;
 
-/** Явный повтор ключа нужен с forceRefresh (только после ошибки расчёта). */
+/**
+ * Явный повтор ключа нужен с forceRefresh: после ошибки расчёта (иначе бэк
+ * вернёт тот же конверт ошибки из кэша) и после упавшего пересчёта (иначе
+ * вместо пересчёта придёт прежний расчёт). Обычная загрузка, упавшая на
+ * транспорте, повторяется без флага.
+ */
 export const failureNeedsForceRefresh = (
     failure: ReportLoadFailure | null,
-): boolean => failure?.kind === REPORT_LOAD_FAILURE_KIND.calculation;
+): boolean =>
+    failure !== null &&
+    (failure.kind === REPORT_LOAD_FAILURE_KIND.calculation ||
+        failure.forceRefresh);

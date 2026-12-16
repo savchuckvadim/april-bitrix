@@ -29,7 +29,10 @@ import { useTableConversionAnnotations } from '@/modules/feature/report-conversi
 import { usePlanAnnotations, usePlanColumns } from '@/modules/feature/plans';
 import { useReportTableView } from '@/modules/feature/report-table-view';
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
-import { ChartsGate, Preloader, labelTableData } from '@/modules/shared';
+import { ChartsGate, SourceStatusNote, labelTableData } from '@/modules/shared';
+// Прямой путь до селектора, не барель фичи.
+import { selectCallingsSourceStatus } from '@/modules/feature/report-flow/model/report-source-status.selectors';
+import { REPORT_BLOCKS_TEXT } from '../../lib/report-blocks.texts';
 import { RatingFooter } from './RatingFooter';
 
 /**
@@ -39,7 +42,10 @@ import { RatingFooter } from './RatingFooter';
  *
  * Пока статистика звонков загружается, объединять не с чем (страницу
  * блокируют события, звонки идут следом) — вместо пустого блока
- * показывается индикатор загрузки.
+ * показывается индикатор загрузки. Не загрузилась — короткий текст про
+ * «Повторить» без спиннера: упавший запрос сам не повторяется, и вечная
+ * «загрузка» противоречила бы плашке ошибки над отчётом (состояние — по
+ * selectCallingsSourceStatus, а не по isFetched: ошибка его не ставит).
  *
  * Свои названия показателей — только в выводе (рейтинги, CSV): состав и
  * выбор колонок объединённого отчёта — по исходным названиям.
@@ -50,12 +56,8 @@ export const MergedReportBlock = ({
     wrapped?: boolean;
 }) => {
     const { report } = useReport();
-    const {
-        data: callingsReport,
-        isLoading: isCallingsLoading,
-        isFetched: isCallingsFetched,
-    } = useCallingStatistics();
-    const isCallingsPending = isCallingsLoading || !isCallingsFetched;
+    const { data: callingsReport } = useCallingStatistics();
+    const callingsStatus = useAppSelector(selectCallingsSourceStatus);
     const mergedSelection = useAppSelector(state => state.mergedReport);
     const annotations = useTableConversionAnnotations('merged');
     const labelOf = useIndicatorLabeler();
@@ -150,15 +152,17 @@ export const MergedReportBlock = ({
         />
     );
 
-    const callingsLoading = (
-        <div className="flex flex-col items-center gap-3 py-10 text-muted-foreground">
-            <Preloader />
-            <p className="text-sm">Загружаем статистику звонков…</p>
-        </div>
-    );
+    const callingsNote =
+        callingsStatus === 'ready' ? null : (
+            <SourceStatusNote
+                status={callingsStatus}
+                pendingText={REPORT_BLOCKS_TEXT.callingsPending}
+                failedText={REPORT_BLOCKS_TEXT.callingsFailed}
+            />
+        );
 
     if (!wrapped) {
-        if (isCallingsPending) return callingsLoading;
+        if (callingsNote) return callingsNote;
         // Отдельная вкладка «Объединённый» ждёт оба датасета.
         if (!report || !callingsReport) return null;
         return tabs;
@@ -181,7 +185,7 @@ export const MergedReportBlock = ({
                 }
             }}
         >
-            {isCallingsPending ? callingsLoading : tabs}
+            {callingsNote ?? tabs}
         </ReportBlockWrapper>
     );
 };

@@ -76,7 +76,11 @@ const makeStore = (codes: string[] = CHAIN_WITH_CALLS): TestStore => {
     return store as unknown as TestStore;
 };
 
-const CALLINGS_FAILED = { kind: 'transport', keepsData: false } as const;
+const CALLINGS_FAILED = {
+    kind: 'transport',
+    keepsData: false,
+    forceRefresh: false,
+} as const;
 
 const REPORT = [
     { user: { ID: '1' }, userName: 'Иванов', kpi: [] },

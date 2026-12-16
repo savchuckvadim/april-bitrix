@@ -70,7 +70,7 @@ describe('needsRequest', () => {
     const LOADING = { isLoading: true, failure: null };
     const FAILED = {
         isLoading: false,
-        failure: { kind: 'transport', keepsData: false },
+        failure: { kind: 'transport', keepsData: false, forceRefresh: false },
     } as const;
 
     it('ничего не загружено и не запрашивается — нужно', () => {

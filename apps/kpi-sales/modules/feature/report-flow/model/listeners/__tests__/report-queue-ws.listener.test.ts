@@ -206,7 +206,7 @@ describe('WS-событие готовности отчёта', () => {
         expect(isLoadedKey('report', KEY)).toBe(false);
         expect(store.getState().report.isLoading).toBe(false);
         // Ошибка расчёта: явный повтор уйдёт с forceRefresh.
-        expect(store.getState().report.failure).toEqual({
+        expect(store.getState().report.failure).toMatchObject({
             kind: 'calculation',
             keepsData: false,
         });

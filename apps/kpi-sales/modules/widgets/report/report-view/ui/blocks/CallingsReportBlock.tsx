@@ -16,7 +16,11 @@ import {
     labelRatingDataset,
 } from '@/modules/feature/report-rating';
 import { useIndicatorLabeler } from '@/modules/feature/portal-view';
-import { labelTableData } from '@/modules/shared';
+import { labelTableData, SourceStatusNote } from '@/modules/shared';
+import { useAppSelector } from '@/modules/app/lib/hooks/redux';
+// Прямой путь до селектора, не барель фичи.
+import { selectCallingsSourceStatus } from '@/modules/feature/report-flow/model/report-source-status.selectors';
+import { REPORT_BLOCKS_TEXT } from '../../lib/report-blocks.texts';
 import { ConversionTableSettings } from '@/modules/feature/report-conversions/ui/ConversionTableSettings';
 import { useTableConversionAnnotations } from '@/modules/feature/report-conversions/hooks/use-conversions.hook';
 import { usePlanAnnotations, usePlanColumns } from '@/modules/feature/plans';
@@ -27,6 +31,9 @@ import { RatingFooter } from './RatingFooter';
  * Статистика фактических звонков: вкладки разбивки с рейтингами.
  * wrapped — в сворачиваемом блоке с CSV-экспортом (режим «Все отчеты»).
  * Свои названия бакетов — в таблице, графике, рейтингах и CSV.
+ *
+ * Пока статистики нет (selectCallingsSourceStatus): грузится — спиннер,
+ * не загрузилась — текст про «Повторить» над отчётом, а не пустой блок.
  */
 export const CallingsReportBlock = ({
     wrapped = false,
@@ -34,6 +41,7 @@ export const CallingsReportBlock = ({
     wrapped?: boolean;
 }) => {
     const { isLoading, data: callingsReport } = useCallingStatistics();
+    const callingsStatus = useAppSelector(selectCallingsSourceStatus);
     const annotations = useTableConversionAnnotations('callings');
     const labelOf = useIndicatorLabeler();
     const ratingDataset = labelRatingDataset(
@@ -116,7 +124,16 @@ export const CallingsReportBlock = ({
         />
     );
 
-    if (!wrapped) return tabs;
+    const callingsNote =
+        callingsStatus === 'ready' ? null : (
+            <SourceStatusNote
+                status={callingsStatus}
+                pendingText={REPORT_BLOCKS_TEXT.callingsPending}
+                failedText={REPORT_BLOCKS_TEXT.callingsFailed}
+            />
+        );
+
+    if (!wrapped) return callingsNote ?? tabs;
 
     return (
         <ReportBlockWrapper
@@ -134,7 +151,7 @@ export const CallingsReportBlock = ({
                 }
             }}
         >
-            {tabs}
+            {callingsNote ?? tabs}
         </ReportBlockWrapper>
     );
 };

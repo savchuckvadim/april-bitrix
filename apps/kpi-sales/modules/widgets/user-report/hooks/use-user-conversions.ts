@@ -3,12 +3,12 @@
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
 import {
     analyzeUserConversions,
-    EMPTY_CONVERSION_DATASET,
     useConversionDataset,
     useConversionSourcesStatus,
     useConversionsComputation,
     UserConversionInsight,
 } from '@/modules/feature/report-conversions';
+import { pickUserConversionDataset } from '../lib/user-conversion-dataset.util';
 
 /**
  * Инсайт конверсий менеджера на фоне команды (цепочка merged-блока;
@@ -24,13 +24,12 @@ export const useUserConversions = (
 
     const mergedDataset = useConversionDataset('merged', config.codes);
     const kpiDataset = useConversionDataset('kpi', config.codes);
-    const isMergedReady =
-        useConversionSourcesStatus('merged', config.codes) === 'ready';
-    const dataset = !isMergedReady
-        ? EMPTY_CONVERSION_DATASET
-        : mergedDataset.rows.length
-          ? mergedDataset
-          : kpiDataset;
+    const mergedStatus = useConversionSourcesStatus('merged', config.codes);
+    const dataset = pickUserConversionDataset(
+        mergedStatus,
+        mergedDataset,
+        kpiDataset,
+    );
 
     const { result } = useConversionsComputation(
         dataset,

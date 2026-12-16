@@ -26,9 +26,10 @@ export const isRepeatRequest = (options: ReportFlowFetchOptions): boolean =>
  * forceRefresh запроса. Поллинг — без флага (он лишь читает конверт из
  * кэша). Явный повтор ключа, расчёт которого упал на сервере («Применить»,
  * «Повторить»), — с флагом: бэк держит конверт ошибки в кэше (~2 мин), и
- * без флага вернул бы ту же ошибку, не пересчитывая. После сбоя транспорта
- * флаг не ставится: расчёт мог быть цел, а forceRefresh выбросил бы готовый
- * кэш закрытых месяцев и поставил тяжёлый пересчёт.
+ * без флага вернул бы ту же ошибку, не пересчитывая. Повтор упавшего
+ * пересчёта — тоже с флагом. После сбоя транспорта обычной загрузки флаг
+ * не ставится: расчёт мог быть цел, а forceRefresh выбросил бы готовый кэш
+ * закрытых месяцев и поставил тяжёлый пересчёт.
  */
 export const resolveForceRefresh = (
     options: ReportFlowFetchOptions,
@@ -48,14 +49,24 @@ export const transportFailureStep = (
     options: ReportFlowFetchOptions,
 ): 'retry' | 'fail' => (options.transportRetry ? 'fail' : 'retry');
 
+/** Обстоятельства упавшего запроса для отметки ошибки ключа. */
+export interface FailedRequest {
+    /** В сторе остались данные этого же ключа (см. ReportLoadFailure). */
+    keepsData: boolean;
+    /** Запрос шёл с forceRefresh (пересчёт). */
+    forceRefresh: boolean;
+}
+
 /** Сбой транспорта повтора — ошибка ключа вида transport. */
-export const transportFailure = (keepsData: boolean): ReportLoadFailure => ({
+export const transportFailure = (request: FailedRequest): ReportLoadFailure => ({
     kind: REPORT_LOAD_FAILURE_KIND.transport,
-    keepsData,
+    ...request,
 });
 
 /** Ошибка расчёта на сервере (конверт error, WS-событие ошибки). */
-export const calculationFailure = (keepsData: boolean): ReportLoadFailure => ({
+export const calculationFailure = (
+    request: FailedRequest,
+): ReportLoadFailure => ({
     kind: REPORT_LOAD_FAILURE_KIND.calculation,
-    keepsData,
+    ...request,
 });

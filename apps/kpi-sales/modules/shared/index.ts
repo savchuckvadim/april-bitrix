@@ -19,6 +19,9 @@ export {
 } from './ui/CompanyColorBadge';
 export type { CompanyPerspectiveColor } from './ui/CompanyColorBadge';
 export { GlassActionStatus } from './ui/GlassActionStatus';
+// Место блока отчёта, пока данных нет: «грузится» или «не загрузились»
+export { SourceStatusNote } from './ui/SourceStatusNote';
+export type { SourceStatusNoteStatus } from './ui/SourceStatusNote';
 export type { GlassActionStatusKind } from './ui/GlassActionStatus';
 // Кнопка шапки отчёта: иконка в рамке, название — в подсказке
 export { HeaderAction } from './ui/HeaderAction';

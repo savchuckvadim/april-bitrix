@@ -30,6 +30,7 @@ import {
     resolveForceRefresh,
     transportFailure,
     transportFailureStep,
+    type FailedRequest,
     type ReportFlowFetchOptions,
 } from './report-flow-fetch-options';
 
@@ -78,6 +79,11 @@ export const getCallingStatistics =
                 ? callingStatistics.failure
                 : null,
         );
+        /** Обстоятельства запроса для отметки ошибки (данные — на момент ошибки). */
+        const failedRequest = (): FailedRequest => ({
+            keepsData: isLoadedKey('calling', requestKey),
+            forceRefresh: forceRefresh === true,
+        });
         // Тот же ключ уже в работе — не дублируем (poll и forceRefresh
         // проходят всегда). Его данные очищены, когда он ушёл.
         if (
@@ -140,7 +146,7 @@ export const getCallingStatistics =
                 // Ключ помечен упавшим: сам он больше не запросится.
                 dispatch(
                     callingStatisticsActions.setFailed(
-                        calculationFailure(isLoadedKey('calling', requestKey)),
+                        calculationFailure(failedRequest()),
                     ),
                 );
                 return;
@@ -174,7 +180,7 @@ export const getCallingStatistics =
             }
             dispatch(
                 callingStatisticsActions.setFailed(
-                    transportFailure(isLoadedKey('calling', requestKey)),
+                    transportFailure(failedRequest()),
                 ),
             );
         }

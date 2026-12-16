@@ -97,9 +97,14 @@ export const startReportQueueWsListener = (
                     // Ключ помечен упавшим: сам он больше не запросится.
                     dispatch(
                         reportActions.setReportFailed(
-                            calculationFailure(
-                                isLoadedKey('report', payload.requestKey),
-                            ),
+                            calculationFailure({
+                                keepsData: isLoadedKey(
+                                    'report',
+                                    payload.requestKey,
+                                ),
+                                // Ошибка расчёта и так повторяется с флагом.
+                                forceRefresh: false,
+                            }),
                         ),
                     );
                     console.error(
@@ -132,9 +137,14 @@ export const startReportQueueWsListener = (
                     // Ошибка расчёта: явный повтор — с forceRefresh.
                     dispatch(
                         callingStatisticsActions.setFailed(
-                            calculationFailure(
-                                isLoadedKey('calling', payload.requestKey),
-                            ),
+                            calculationFailure({
+                                keepsData: isLoadedKey(
+                                    'calling',
+                                    payload.requestKey,
+                                ),
+                                // Ошибка расчёта и так повторяется с флагом.
+                                forceRefresh: false,
+                            }),
                         ),
                     );
                     console.error(

@@ -5,7 +5,11 @@ import callingStatisticsReducer, {
 } from '../model/callingStatisticsSlice';
 import type { ReportCallingData } from '../type/calling-type';
 
-const TRANSPORT_ERROR = { kind: 'transport', keepsData: false } as const;
+const TRANSPORT_ERROR = {
+    kind: 'transport',
+    keepsData: false,
+    forceRefresh: false,
+} as const;
 
 /*
  * Отметка «запрос статистики по текущему ключу упал»: ставится ошибкой,
@@ -70,6 +74,7 @@ describe('callingStatisticsActions.setFailed — данные не трогае�
             callingStatisticsActions.setFailed({
                 kind: 'calculation',
                 keepsData: true,
+                forceRefresh: true,
             }),
         );
         expect(state.items).toEqual([ROW]);

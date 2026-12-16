@@ -41,6 +41,7 @@ import {
     resolveForceRefresh,
     transportFailure,
     transportFailureStep,
+    type FailedRequest,
     type ReportFlowFetchOptions,
 } from './report-flow-fetch-options';
 import {
@@ -204,6 +205,11 @@ export const getReportData =
             options,
             isCurrentKey('report', requestKey) ? report.failure : null,
         );
+        /** Обстоятельства запроса для отметки ошибки (данные — на момент ошибки). */
+        const failedRequest = (): FailedRequest => ({
+            keepsData: isLoadedKey('report', requestKey),
+            forceRefresh: forceRefresh === true,
+        });
         // Тот же ключ уже в работе — не дублируем (poll, повтор после сбоя
         // и forceRefresh проходят всегда). Его данные очищены, когда он ушёл.
         if (
@@ -269,7 +275,7 @@ export const getReportData =
                 // Ключ помечен упавшим: сам он больше не запросится.
                 dispatch(
                     reportActions.setReportFailed(
-                        calculationFailure(isLoadedKey('report', requestKey)),
+                        calculationFailure(failedRequest()),
                     ),
                 );
                 logClient(
@@ -312,7 +318,7 @@ export const getReportData =
                 } else {
                     dispatch(
                         reportActions.setReportFailed(
-                            transportFailure(isLoadedKey('report', requestKey)),
+                            transportFailure(failedRequest()),
                         ),
                     );
                 }

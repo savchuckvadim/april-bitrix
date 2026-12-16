@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppDispatch, RootState } from '@/modules/app/model/store';
 import { ensureReportData } from '../ensure-report-data.thunk';
+import { getCallingStatistics } from '../calling-statistics-flow-thunk';
+import { recalculateReportData } from '../recalculate-report-data.thunk';
 import { getReportData } from '../report-flow-thunks';
+import { selectCallingsSourceStatus } from '../report-source-status.selectors';
 import { requestActiveReportData } from '../request-active-report-data.thunk';
 import { retryFailedReportData } from '../retry-failed-report-data.thunk';
 import {
@@ -117,6 +120,7 @@ describe('сбой транспорта — один автоматически�
         expect(store.getState().report.failure).toEqual({
             kind: 'transport',
             keepsData: false,
+            forceRefresh: false,
         });
 
         await run(store, ensureReportData());
@@ -178,6 +182,7 @@ describe('сбой транспорта — один автоматически�
         expect(store.getState().report.failure).toEqual({
             kind: 'transport',
             keepsData: true,
+            forceRefresh: true,
         });
     });
 });
@@ -241,5 +246,107 @@ describe('сбой транспорта звонков', () => {
         await run(store, retryFailedReportData());
         expect(requestOf(getStatistics, 2)?.forceRefresh).toBeUndefined();
         expect(store.getState().callingStatistics.failure).toBeNull();
+    });
+});
+
+describe('упавший пересчёт — повтор тоже пересчитывает', () => {
+    /** Загружен закрытый месяц, затем «Пересчитать»: POST и автоповтор — 502. */
+    const failRecalculation = async (): Promise<TestStore> => {
+        const store = makeReportFlowStore();
+        await run(store, ensureReportData());
+        getReport.mockRejectedValueOnce(BAD_GATEWAY);
+        getReport.mockRejectedValueOnce(BAD_GATEWAY);
+        getStatistics.mockRejectedValueOnce(BAD_GATEWAY);
+        getStatistics.mockRejectedValueOnce(BAD_GATEWAY);
+        await run(store, recalculateReportData());
+        await waitPollInterval();
+        return store;
+    };
+
+    it('«Пересчитать» → два сбоя транспорта → отметка помнит пересчёт', async () => {
+        const store = await failRecalculation();
+
+        expect(store.getState().report.failure).toEqual({
+            kind: 'transport',
+            keepsData: true,
+            forceRefresh: true,
+        });
+        expect(store.getState().callingStatistics.failure?.forceRefresh).toBe(
+            true,
+        );
+    });
+
+    it('«Повторить» после этого уходит с forceRefresh — события и звонки (не прежний расчёт из кэша)', async () => {
+        const store = await failRecalculation();
+        await run(store, retryFailedReportData());
+
+        expect(getReport).toHaveBeenCalledTimes(4);
+        expect(requestOf(getReport, 3)?.forceRefresh).toBe(true);
+        expect(getStatistics).toHaveBeenCalledTimes(4);
+        expect(requestOf(getStatistics, 3)?.forceRefresh).toBe(true);
+    });
+
+    it('«Применить» с тем же фильтром после упавшего пересчёта — тоже с forceRefresh', async () => {
+        const store = await failRecalculation();
+        await run(store, requestActiveReportData());
+
+        expect(requestOf(getReport, 3)?.forceRefresh).toBe(true);
+    });
+
+    it('упал POST поллинга пересчёта (запрос до бэка дошёл) — повтор без флага: подхватит идущий расчёт', async () => {
+        const store = makeReportFlowStore();
+        await run(store, getReportData());
+        getReport
+            .mockResolvedValueOnce(QUEUED)
+            .mockRejectedValueOnce(BAD_GATEWAY)
+            .mockRejectedValueOnce(BAD_GATEWAY);
+        await run(store, getReportData({ forceRefresh: true }));
+        await waitPollInterval();
+        await waitPollInterval();
+
+        expect(store.getState().report.failure).toMatchObject({
+            kind: 'transport',
+            forceRefresh: false,
+        });
+        await run(store, retryFailedReportData());
+        expect(requestOf(getReport, 4)?.forceRefresh).toBeUndefined();
+    });
+
+    it('звонки: «Пересчитать» звонков упал на транспорте — «Повторить» с forceRefresh', async () => {
+        const store = makeReportFlowStore();
+        await run(store, getCallingStatistics());
+        getStatistics.mockRejectedValueOnce(BAD_GATEWAY);
+        getStatistics.mockRejectedValueOnce(BAD_GATEWAY);
+        await run(store, getCallingStatistics({ forceRefresh: true }));
+        await waitPollInterval();
+
+        await run(store, retryFailedReportData());
+        expect(requestOf(getStatistics, 3)?.forceRefresh).toBe(true);
+    });
+});
+
+describe('первый в сессии запрос звонков упал — «не загрузились», а не вечная загрузка', () => {
+    it('сбой транспорта и его повтора: ответа не было (isFetched false), статус — failed', async () => {
+        getStatistics.mockRejectedValue(BAD_GATEWAY);
+        const store = makeReportFlowStore();
+        await run(store, ensureReportData());
+        expect(selectCallingsSourceStatus(store.getState())).toBe('pending');
+
+        await waitPollInterval();
+
+        expect(store.getState().callingStatistics.isFetched).toBe(false);
+        expect(selectCallingsSourceStatus(store.getState())).toBe('failed');
+    });
+
+    it('ошибка расчёта звонков при первой загрузке — тоже failed', async () => {
+        getStatistics.mockResolvedValue({
+            status: 'error',
+            message: 'расчёт упал',
+        });
+        const store = makeReportFlowStore();
+        await run(store, ensureReportData());
+
+        expect(store.getState().callingStatistics.isFetched).toBe(false);
+        expect(selectCallingsSourceStatus(store.getState())).toBe('failed');
     });
 });

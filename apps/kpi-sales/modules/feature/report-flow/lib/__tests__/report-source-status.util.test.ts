@@ -21,11 +21,16 @@ const state = (
     ...overrides,
 });
 
-const FAILED: ReportLoadFailure = { kind: 'calculation', keepsData: false };
+const FAILED: ReportLoadFailure = {
+    kind: 'calculation',
+    keepsData: false,
+    forceRefresh: false,
+};
 /** Упал «Пересчитать» загруженного ключа: данные того же периода на месте. */
 const RECALC_FAILED: ReportLoadFailure = {
     kind: 'calculation',
     keepsData: true,
+    forceRefresh: true,
 };
 
 describe('reportSourceStatus', () => {

@@ -37,7 +37,7 @@ export const UserReport = ({ userId }: { userId: number }) => {
     const { getUserReport, report, isFetched } = useUserReport();
     const { department } = useDepartment();
     // Командные события и звонки для планов и конверсий — одной заявкой.
-    useUserReportDataDemands();
+    useUserReportDataDemands(userId);
     // Гейты секций: пустые заголовки «Планы»/«Конверсии» не показываем.
     const hasPlans = useHasUserPlans(userId);
     const hasConversions = useUserConversions(userId) !== null;

@@ -1,10 +1,11 @@
 'use client';
 
+import { useMemo } from 'react';
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
-import { usePlansData } from '@/modules/feature/plans';
-import { chainUsesCallings } from '@/modules/feature/report-conversions/lib/conversion-sources.util';
+import { usePlansData, userPlanFactSources } from '@/modules/feature/plans';
 // Прямой путь (не барель фичи): нужен один хук.
 import { useReportDataDemand } from '@/modules/feature/report-flow/hooks/use-report-data-demand';
+import { userReportNeedsCallings } from '../lib/user-report-demands.util';
 
 /**
  * Командные данные отчёта для страницы сотрудника — заявляются один раз,
@@ -12,23 +13,28 @@ import { useReportDataDemand } from '@/modules/feature/report-flow/hooks/use-rep
  * грузились («Дайджест», «AI аналитика», «Финансы»):
  * - события — всегда: их читают конверсии менеджера и плановые показатели
  *   событий (заглавный показатель заявляет их сам, useUserReportStats);
- * - звонки — только когда они реально нужны: в merged-цепочке конверсий
- *   есть звонковые показатели или у портала включены звонковые плановые
- *   показатели. Иначе лишний тяжёлый расчёт статистики по всей команде.
+ * - звонки — только когда они реально нужны (userReportNeedsCallings):
+ *   сотруднику задан звонковый план или в merged-цепочке конверсий есть
+ *   звонковые показатели. Иначе лишний тяжёлый расчёт по всей команде.
  */
-export const useUserReportDataDemands = (): void => {
+export const useUserReportDataDemands = (userId: number): void => {
     const mergedCodes = useAppSelector(
         state => state.conversions.widget.merged.codes,
     );
+    const targets = useAppSelector(state => state.plans.targetsByUser[userId]);
     const plans = usePlansData();
-    const plansNeedCallings =
-        plans.canView &&
-        plans.isConfigured &&
-        plans.indicators.some(item => item.factSource === 'calling');
+    const planSources = useMemo(
+        () => userPlanFactSources(plans.indicators, targets),
+        [plans.indicators, targets],
+    );
 
     useReportDataDemand('report');
     useReportDataDemand(
         'calling',
-        plansNeedCallings || chainUsesCallings(mergedCodes),
+        userReportNeedsCallings({
+            plansVisible: plans.canView && plans.isConfigured,
+            planSources,
+            mergedCodes,
+        }),
     );
 };

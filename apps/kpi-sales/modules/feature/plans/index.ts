@@ -57,3 +57,5 @@ export {
 export { formatPlanPercent, formatPlanValue, planTone } from './lib/plans.data';
 // Пересчёт цели на произвольный диапазон — нужен дневному дайджесту.
 export { planForRange } from './lib/plan-period.util';
+// Источники фактов, которые читают планы сотрудника (заявки страницы сотрудника)
+export { userPlanFactSources } from './lib/user-plan-sources.util';

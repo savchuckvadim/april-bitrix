@@ -18,7 +18,13 @@ import type { ReportData } from '@/modules/entities/report/model/types/report/re
 import { applyReportData } from '../report-flow-thunks';
 // Прямой путь, не барель фичи: нужен один thunk (без UI и хуков планов).
 import { receiveReportPlans } from '@/modules/feature/plans/model/ready-plans.thunks';
-import { clearPoll, isCurrentKey, markLoadedKey } from '../report-queue.util';
+import {
+    clearPoll,
+    isCurrentKey,
+    isLoadedKey,
+    markLoadedKey,
+} from '../report-queue.util';
+import { calculationFailure } from '../report-flow-fetch-options';
 
 /** WS-события queue-флоу отчёта (зеркало KPI_REPORT_WS_EVENTS бэка). */
 export const REPORT_QUEUE_WS_EVENTS = {
@@ -92,7 +98,19 @@ export const startReportQueueWsListener = (
                     if (!payload?.requestKey) return;
                     if (!isCurrentKey('report', payload.requestKey)) return;
                     clearPoll('report');
-                    dispatch(reportActions.setLoadingReportStatus(false));
+                    // Ключ помечен упавшим: сам он больше не запросится.
+                    dispatch(
+                        reportActions.setReportFailed(
+                            calculationFailure({
+                                keepsData: isLoadedKey(
+                                    'report',
+                                    payload.requestKey,
+                                ),
+                                // Ошибка расчёта и так повторяется с флагом.
+                                forceRefresh: false,
+                            }),
+                        ),
+                    );
                     console.error(
                         'kpi-report error:',
                         payload.message ?? 'расчёт упал',
@@ -111,7 +129,6 @@ export const startReportQueueWsListener = (
                             pickCalculationInfo(payload),
                         ),
                     );
-                    dispatch(callingStatisticsActions.setLoading(false));
                     markLoadedKey('calling', payload.requestKey);
                 },
             );
@@ -121,7 +138,19 @@ export const startReportQueueWsListener = (
                     if (!payload?.requestKey) return;
                     if (!isCurrentKey('calling', payload.requestKey)) return;
                     clearPoll('calling');
-                    dispatch(callingStatisticsActions.setLoading(false));
+                    // Ошибка расчёта: явный повтор — с forceRefresh.
+                    dispatch(
+                        callingStatisticsActions.setFailed(
+                            calculationFailure({
+                                keepsData: isLoadedKey(
+                                    'calling',
+                                    payload.requestKey,
+                                ),
+                                // Ошибка расчёта и так повторяется с флагом.
+                                forceRefresh: false,
+                            }),
+                        ),
+                    );
                     console.error(
                         'calling-statistic error:',
                         payload.message ?? 'расчёт упал',

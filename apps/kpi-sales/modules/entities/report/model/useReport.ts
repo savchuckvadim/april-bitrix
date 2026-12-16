@@ -45,6 +45,10 @@ export const useReport = () => {
         mediumKPI,
         isLoading: reportState.isLoading,
         isFetched: reportState.isFetched,
+        /** Запрос событий по действующему фильтру упал (сам не повторяется). */
+        failure: reportState.failure,
+        /** Запрос нового периода запланирован (стрелки) — данные ещё прежние. */
+        isPeriodRequestScheduled: reportState.isPeriodRequestScheduled,
         isNoReportData,
         date: reportState.date,
         actions: reportState.actions,

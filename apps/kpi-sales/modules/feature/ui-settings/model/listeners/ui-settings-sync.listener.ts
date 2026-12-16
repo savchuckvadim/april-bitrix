@@ -201,6 +201,8 @@ export const startUiSettingsSyncListeners = (
             uiSettingsActions.setCallsListExtraBadges,
             uiSettingsActions.setDigestHiddenColumns,
             uiSettingsActions.setReportTableHeaderMode,
+            uiSettingsActions.setReportTableGroups,
+            uiSettingsActions.resetReportTableToPortal,
             uiSettingsActions.setReportColumnIcon,
             uiSettingsActions.setReportColumnFilled,
             uiSettingsActions.touched,

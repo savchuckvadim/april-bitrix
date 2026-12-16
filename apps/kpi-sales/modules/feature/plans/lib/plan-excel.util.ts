@@ -10,6 +10,7 @@
 import {
     aggregateCells,
     EnabledPlanIndicator,
+    PlanAchievementCell,
     PlanAchievementRow,
 } from './plan-achievement.util';
 
@@ -38,12 +39,21 @@ export interface PlansExcelSectionSource {
     userIds: number[];
 }
 
+/**
+ * Ячейка Excel. Факт без значения (источник не готов) в Excel не попадает:
+ * выгрузка доступна только с загруженными событиями и звонками
+ * (resolveDownloadAvailability), а Excel собирает факты без «ожидающих»
+ * источников. Контракт бэка требует число — null выгружается нулём,
+ * процент при этом пустой.
+ */
+const toExcelCell = (cell: PlanAchievementCell): PlansExcelCellPayload => ({
+    plan: cell.plan,
+    fact: cell.fact ?? 0,
+    percent: cell.fact === null ? null : cell.percent,
+});
+
 const toCells = (row: PlanAchievementRow): PlansExcelCellPayload[] =>
-    row.cells.map(cell => ({
-        plan: cell.plan,
-        fact: cell.fact,
-        percent: cell.percent,
-    }));
+    row.cells.map(toExcelCell);
 
 /** Полный payload листа «Планы» (+ mainRows при видимом блоке). */
 export const buildPlansExcelPayload = (
@@ -65,11 +75,7 @@ export const buildPlansExcelPayload = (
                     userName: row.userName,
                     cells: toCells(row),
                 })),
-                total: aggregateCells(indicators, sectionRows).map(cell => ({
-                    plan: cell.plan,
-                    fact: cell.fact,
-                    percent: cell.percent,
-                })),
+                total: aggregateCells(indicators, sectionRows).map(toExcelCell),
             };
         })
         .filter(section => section.rows.length > 0);
@@ -98,11 +104,7 @@ export const buildPlansExcelPayload = (
             userName: row.userName,
             cells: toCells(row),
         })),
-        total: aggregateCells(indicators, rows).map(cell => ({
-            plan: cell.plan,
-            fact: cell.fact,
-            percent: cell.percent,
-        })),
+        total: aggregateCells(indicators, rows).map(toExcelCell),
         sections: sectionPayloads.length ? sectionPayloads : undefined,
         mainRows: mainRows?.length ? mainRows : undefined,
     };

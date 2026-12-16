@@ -1,4 +1,5 @@
 import { resolveCallViewSettings } from '@/modules/entities/call-view';
+import { isReportTableHeaderMode } from '@/modules/feature/report-table-view/consts/report-table-view.consts';
 import { defaultPortalViewSettings } from '../consts/portal-view.consts';
 import type {
     PortalViewBadgeOption,
@@ -49,6 +50,13 @@ export const safeSupportUrl = (value: unknown): string | null => {
 };
 
 /**
+ * «Быстрые периоды в шапке» — только включённым и только настоящим true,
+ * как «в коммерцию»: нет поля (старый сервер) или не true — выключено.
+ */
+const quickPeriodsOf = (raw: unknown): Pick<PortalViewSettings, 'quickPeriods'> =>
+    raw === true ? { quickPeriods: true } : {};
+
+/**
  * Вид разбора звонка: объект — шесть настроек (битые поля — по умолчанию);
  * нет или не объект — поля нет совсем (старый сервер).
  */
@@ -77,6 +85,12 @@ const normalizeView = (raw: unknown): PortalViewSettings => {
             defaults.decisionCallsEnabled,
         ),
         ...normalizeBreakdownsView(raw),
+        ...quickPeriodsOf(raw.quickPeriods),
+        // Вид таблиц по умолчанию: старый бэк полей не знает — как до 15.12.
+        tableGroups: raw.tableGroups === true,
+        tableHeaderMode: isReportTableHeaderMode(raw.tableHeaderMode)
+            ? raw.tableHeaderMode
+            : defaults.tableHeaderMode,
         updatedBy: nonEmptyString(raw.updatedBy),
         updatedAt: nonEmptyString(raw.updatedAt),
     };
@@ -137,6 +151,7 @@ export const normalizePortalViewResponse = (raw: unknown): PortalViewResponse =>
     return {
         view: normalizeView(body.view),
         canEdit: body.canEdit === true,
+        canEditTableView: body.canEditTableView === true,
         supportUrl: safeSupportUrl(body.supportUrl),
         options: normalizeOptions(body.options),
     };

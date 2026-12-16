@@ -49,10 +49,13 @@ const RESPONSE: PortalViewResponse = {
         tasksOverdueEnabled: false,
         tagColumns: [],
         clientTypeSplit: [],
+        tableGroups: false,
+        tableHeaderMode: 'full',
         updatedBy: 'Иванов Иван',
         updatedAt: '2026-11-20T09:30:00.000Z',
     },
     canEdit: true,
+    canEditTableView: false,
     supportUrl: 'https://t.me/support',
     options: {
         tabs: [{ code: 'digest', name: 'Дайджест', common: true }],

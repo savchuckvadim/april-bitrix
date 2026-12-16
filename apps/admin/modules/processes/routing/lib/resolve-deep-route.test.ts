@@ -181,6 +181,14 @@ describe('resolveDeepRoute: карточка портала и её раздел
         expect(route.isPortalVendorSuperUsers).toBe(false);
     });
 
+    it('«Подключение» поднимает свой флаг и не считается карточкой портала', () => {
+        const route = resolveDeepRoute(`/portal/${PORTAL_ID}/connection`, PORTAL_ID);
+
+        expect(route.isPortalConnection).toBe(true);
+        expect(route.isPortalDetail).toBe(false);
+        expect(route.isPortalCabinet).toBe(false);
+    });
+
     it('вложенные экраны раздела остаются в своём разделе', () => {
         const route = resolveDeepRoute(
             `/portal/${PORTAL_ID}/questionnaires/some-id`,

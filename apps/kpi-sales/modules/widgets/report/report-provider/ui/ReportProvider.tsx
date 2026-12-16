@@ -2,11 +2,9 @@
 import { Suspense, type ReactNode } from 'react';
 import { GlassAmbient } from '@workspace/april-ui';
 import { cn } from '@workspace/ui/lib/utils';
-import { NoreportData } from '@/modules/entities/report';
 import {
     PAGE_BODY_CLASS,
     PAGE_HEADER_PAD_CLASS,
-    Preloader,
     Processing,
 } from '@/modules/shared';
 import { ViewAsBanner } from '@/modules/feature/view-as';
@@ -15,6 +13,8 @@ import { ReportTypeUrlSync } from '@/modules/feature/report-widget-type/ui/Repor
 import { ReportHeader } from '../../report-header';
 import { ReportFilter, ReportFilterBackdrop } from '../../report-filter';
 import { useReportProvider } from '../hooks/use-report-provider';
+import { ReportFrameState } from './ReportFrameState';
+import { ReportLoadErrorNotice } from './ReportLoadErrorNotice';
 
 /**
  * Каркас страниц отчёта: sticky-хедер (не перекрывает контент, в отличие
@@ -34,6 +34,13 @@ import { useReportProvider } from '../hooks/use-report-provider';
  * Полноэкранный Processing ограничен капом (~50с): дальше страница
  * оживает — фильтры доступны (можно сузить период и переотправить),
  * а незавершённая загрузка показывается компактным лоадером в контенте.
+ * Строки прежнего периода под новой шапкой не рисуются: данные очищаются
+ * при запросе нового ключа, а пока запрос после стрелок периода ещё не
+ * ушёл — под шапкой лоадер (шапка со стрелками остаётся доступной).
+ *
+ * Запрос, упавший по текущему фильтру, сам не повторяется: главный
+ * источник вкладки — ошибка с «Повторить» вместо тела, второй источник или
+ * упавший пересчёт — плашка с «Повторить» над телом.
  *
  * Страницу держит под заставкой только главный источник текущей вкладки
  * (см. useReportProvider): у вкладок без событий и звонков («Дайджест»,
@@ -49,9 +56,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
     const {
         mounted,
         isDevProcessingPreview,
-        isReportLoading,
-        isReportPending,
-        hasReportData,
+        view,
         isFilterOpen,
         setIsFilterOpen,
     } = useReportProvider();
@@ -72,7 +77,7 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
         </Suspense>
     );
 
-    if (isReportLoading) {
+    if (view === 'processing') {
         return (
             <>
                 {urlSync}
@@ -115,24 +120,14 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
                 />
 
                 <div className={cn('isolate', PAGE_BODY_CLASS)}>
-                    {hasReportData ? (
-                        <div>{children}</div>
-                    ) : isReportPending ? (
-                        // Кап процессинга истёк, отчёт ещё считается: страница
-                        // живая — можно изменить фильтр и переотправить запрос.
-                        <div className="flex flex-col items-center gap-3 py-16 text-muted-foreground">
-                            <Preloader />
-                            <p className="text-sm">
-                                Отчёт ещё считается — большой период может
-                                занимать время.
-                            </p>
-                            <p className="text-xs">
-                                Можно изменить фильтр и отправить запрос заново —
-                                например, сузить период.
-                            </p>
+                    {view === 'content' ? (
+                        <div>
+                            {/* Не загрузился второй источник или пересчёт — плашка с «Повторить» */}
+                            <ReportLoadErrorNotice />
+                            {children}
                         </div>
                     ) : (
-                        <NoreportData />
+                        <ReportFrameState view={view} />
                     )}
                 </div>
             </div>

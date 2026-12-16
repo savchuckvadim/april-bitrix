@@ -13,15 +13,18 @@ import {
 
 const user = (id: number): BXUser => ({ ID: id }) as unknown as BXUser;
 
+/** Действующий фильтр: период ФИЛЬТРА (не пролистанный в шапке) и действия. */
 const REPORT = {
-    date: {
+    filterPeriod: {
         from: '2026-11-02',
         to: '2026-11-20',
-        inProcess: false,
         mode: EReportDateMode.RANGE,
     },
     filter: ['call_plan', 'call_done'] as FilterInnerCode[],
 };
+
+/** Вторник, 15 декабря 2026. */
+const TODAY = new Date(2026, 11, 15, 12, 0, 0);
 
 const values = (overrides: Partial<ReportFilterValues> = {}): ReportFilterValues => ({
     date: { from: '2026-11-02', to: '2026-11-20', mode: EReportDateMode.RANGE },
@@ -50,9 +53,30 @@ describe('readActiveFilterValues — снимок действующего фи�
         expect(snapshot.userIds).toEqual([7]);
     });
 
-    it('служебное поле inProcess в снимок не попадает', () => {
+    it('в снимке только режим и даты', () => {
         const snapshot = readActiveFilterValues(REPORT, []);
         expect(Object.keys(snapshot.date).sort()).toEqual(['from', 'mode', 'to']);
+    });
+
+    it('быстрый режим — текущий период на сегодня, без опорной даты', () => {
+        const snapshot = readActiveFilterValues(
+            {
+                ...REPORT,
+                filterPeriod: {
+                    mode: EReportDateMode.WEEK,
+                    from: '2026-11-30',
+                    to: '2026-12-06',
+                    anchor: '2026-11-30',
+                },
+            },
+            [],
+            TODAY,
+        );
+        expect(snapshot.date).toEqual({
+            mode: EReportDateMode.WEEK,
+            from: '2026-12-14',
+            to: '2026-12-20',
+        });
     });
 
     it('снимок — копия: правка не задевает действующее состояние', () => {
@@ -60,7 +84,7 @@ describe('readActiveFilterValues — снимок действующего фи�
         snapshot.actionCodes.push('call_pound');
         snapshot.date.from = '2000-01-01';
         expect(REPORT.filter).toEqual(['call_plan', 'call_done']);
-        expect(REPORT.date.from).toBe('2026-11-02');
+        expect(REPORT.filterPeriod.from).toBe('2026-11-02');
     });
 });
 

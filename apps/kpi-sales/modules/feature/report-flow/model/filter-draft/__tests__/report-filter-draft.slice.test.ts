@@ -113,40 +113,66 @@ describe('черновик фильтра: период', () => {
     });
 
     it.each([
-        // показан диапазон 2–20 ноября: опорная дата — его конец, 20 ноября
-        [EReportDateMode.TODAY, '2026-11-20', '2026-11-20', '2026-11-20'],
-        [EReportDateMode.WEEK, '2026-11-16', '2026-11-22', '2026-11-16'],
-        // месяц с сегодняшним днём — текущий, без опорной даты
-        [EReportDateMode.MONTH, '2026-11-01', '2026-11-30', undefined],
+        // показан диапазон 2–20 ноября — режим от него не зависит
+        [EReportDateMode.TODAY, '2026-11-25', '2026-11-25'],
+        [EReportDateMode.WEEK, '2026-11-23', '2026-11-29'],
+        [EReportDateMode.MONTH, '2026-11-01', '2026-11-30'],
     ])(
-        'режим %s — период, куда попадает показанный (не прыжок на сегодня)',
-        (mode, from, to, anchor) => {
+        'режим %s — всегда текущий период, без опорной даты',
+        (mode, from, to) => {
             const state = reducer(opened(), actions.dateModeChanged({ mode }));
-            expect(state.date).toEqual({
-                from,
-                to,
-                mode,
-                ...(anchor ? { anchor } : {}),
-            });
+            expect(state.date).toEqual({ from, to, mode });
         },
     );
 
-    it('быстрый режим сменили на другой — опорная дата показанного периода', () => {
-        let state = reducer(
-            opened(),
-            actions.dateModeChanged({ mode: EReportDateMode.TODAY }),
-        );
-        state = reducer(
-            state,
+    it('цепочка владельца: «Неделя» / «Месяц» по кругу — период не уплывает назад', () => {
+        let state = opened();
+        for (let round = 0; round < 4; round += 1) {
+            state = reducer(
+                state,
+                actions.dateModeChanged({ mode: EReportDateMode.WEEK }),
+            );
+            expect(state.date).toEqual({
+                from: '2026-11-23',
+                to: '2026-11-29',
+                mode: EReportDateMode.WEEK,
+            });
+            state = reducer(
+                state,
+                actions.dateModeChanged({ mode: EReportDateMode.MONTH }),
+            );
+            expect(state.date).toEqual({
+                from: '2026-11-01',
+                to: '2026-11-30',
+                mode: EReportDateMode.MONTH,
+            });
+        }
+    });
+
+    it('опорная дата в черновике (пролистанный период) режим не сдвигает', () => {
+        const state = reducer(
+            reducer(
+                initial(),
+                actions.opened({
+                    ...SNAPSHOT,
+                    date: {
+                        mode: EReportDateMode.MONTH,
+                        from: '2026-09-01',
+                        to: '2026-09-30',
+                        anchor: '2026-09-01',
+                    },
+                }),
+            ),
             actions.dateModeChanged({ mode: EReportDateMode.WEEK }),
         );
-        expect(state.date).toMatchObject({
-            from: '2026-11-16',
-            to: '2026-11-22',
+        expect(state.date).toEqual({
+            from: '2026-11-23',
+            to: '2026-11-29',
+            mode: EReportDateMode.WEEK,
         });
     });
 
-    it('«Диапазон» из быстрого режима — с показанного периода', () => {
+    it('«Диапазон» из быстрого режима — даты этого (текущего) периода', () => {
         let state = reducer(
             opened(),
             actions.dateModeChanged({ mode: EReportDateMode.WEEK }),
@@ -156,8 +182,8 @@ describe('черновик фильтра: период', () => {
             actions.dateModeChanged({ mode: EReportDateMode.RANGE }),
         );
         expect(state.date).toEqual({
-            from: '2026-11-16',
-            to: '2026-11-22',
+            from: '2026-11-23',
+            to: '2026-11-29',
             mode: EReportDateMode.RANGE,
         });
     });

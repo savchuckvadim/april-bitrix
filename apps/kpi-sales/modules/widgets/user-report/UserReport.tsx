@@ -17,6 +17,7 @@ import { UserFinanceSummary } from "./UserFinanceSummary";
 import { UserFinanceTab } from "./UserFinanceTab";
 import { useHasUserPlans, UserPlansProgress } from "@/modules/feature/plans";
 import { useUserConversions } from "./hooks/use-user-conversions";
+import { useUserReportDataDemands } from "./hooks/use-user-report-data-demands";
 import { AirtimeUserCard } from "@/modules/entities/airtime";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui/components/tabs";
 import { UserReportEventTable } from "./UserReportEventTable";
@@ -35,6 +36,8 @@ export const UserReport = ({ userId }: { userId: number }) => {
     const { initialized, domain } = useApp()
     const { getUserReport, report, isFetched } = useUserReport();
     const { department } = useDepartment();
+    // Командные события и звонки для планов и конверсий — одной заявкой.
+    useUserReportDataDemands(userId);
     // Гейты секций: пустые заголовки «Планы»/«Конверсии» не показываем.
     const hasPlans = useHasUserPlans(userId);
     const hasConversions = useUserConversions(userId) !== null;

@@ -4,6 +4,8 @@ import {
     RTABLE_COMPACT_GROUP_HEAD_CLASS,
     RTABLE_COMPACT_HEAD_CLASS,
     RTABLE_COMPACT_HEADER_TEXT_CLASS,
+    RTABLE_GROUP_EDGE_LEFT_CLASS,
+    RTABLE_GROUP_EDGE_RIGHT_CLASS,
     RTABLE_GROUP_HEAD_CLASS,
     RTABLE_HEADER_TEXT_CLASS,
     RTABLE_STICKY_FIRST_CELL_CLASS,
@@ -111,3 +113,18 @@ export const placeColumnGroups = (
         return placed;
     });
 };
+
+/**
+ * Разделители подписи группы в верхней строке шапки: слева — если группа
+ * не с первой колонки (у первой колонки уже линия закреплённого «Менеджера»,
+ * вторая дала бы двойную), справа — если группа не у правого края таблицы.
+ * У соседних групп линии сливаются в одну (border-collapse).
+ */
+export const groupEdgeClasses = (
+    { group, start }: PlacedColumnGroup,
+    columnCount: number,
+): string | undefined =>
+    join(
+        start > 0 && RTABLE_GROUP_EDGE_LEFT_CLASS,
+        start + group.span < columnCount && RTABLE_GROUP_EDGE_RIGHT_CLASS,
+    );

@@ -30,7 +30,7 @@ import { ReportSettingsSkeleton } from './ReportSettingsSkeleton';
  */
 export const ReportSettingsPage = () => {
     const settings = useReportSettingsForm();
-    const { portal, canEdit } = settings;
+    const { portal, canEdit, canEditTableView } = settings;
     const { options } = portal;
     const isViewAs = useAppSelector(selectIsViewAs);
     const requested = useSearchParams().get(REPORT_SETTINGS_SECTION_PARAM);
@@ -40,8 +40,9 @@ export const ReportSettingsPage = () => {
             availableReportSettingsSections({
                 canEditPortal: canEdit,
                 canConfigurePlans,
+                canEditTableView,
             }),
-        [canEdit, canConfigurePlans],
+        [canEdit, canConfigurePlans, canEditTableView],
     );
 
     const body = (() => {

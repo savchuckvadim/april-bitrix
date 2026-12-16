@@ -5,18 +5,19 @@ import type { RTableAction, RTableLayoutProps } from '@workspace/april-ui';
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
 import type { TableViewDecorator } from '@/modules/shared/lib/table-decorators';
 // Прямые пути к селекторам, не барели фич: те тянут слушатели и thunks.
-import { selectReportTableView } from '@/modules/feature/ui-settings/model/ui-settings.selectors';
 import { selectIndicatorLabels } from '@/modules/feature/portal-view/model/portal-view.selectors';
 import { REPORT_TABLE_HEADER_MODE } from '../consts/report-table-view.consts';
 import { reportColumnHeaderContent } from '../lib/report-column-header.util';
 import { customLabelKeys } from '../lib/report-custom-labels.util';
 import { applyReportTableView } from '../lib/report-table-view.util';
+import { selectReportTableView } from '../model/report-table-view.selectors';
 import { ReportColumnHeaderLabel } from '../ui/ReportColumnHeaderLabel';
 
 interface UseReportTableViewOptions {
     /**
-     * Двухуровневая шапка с группами колонок (по умолчанию — да). У таблицы
-     * звонков все колонки — одна группа, подпись над ними ничего не даёт.
+     * Таблице нужны группы колонок (по умолчанию — да), если они включены
+     * в виде таблиц. У таблицы звонков все колонки — одна группа, подпись
+     * над ними ничего не даёт.
      */
     groups?: boolean;
 }
@@ -24,7 +25,8 @@ interface UseReportTableViewOptions {
 /**
  * Вид таблиц отчёта для сущностей (декоратор параметром): закреплённые имя
  * и шапка, группы колонок, компактная шапка с короткими названиями или
- * иконками и заливка колонок — по личным настройкам сотрудника; свои
+ * иконками и заливка колонок — по личным настройкам сотрудника, а где он
+ * не выбирал — по виду портала по умолчанию; свои
  * названия портала главнее коротких названий и подписей групп. Новый
  * декоратор — только когда поменялись настройки или свои названия.
  */

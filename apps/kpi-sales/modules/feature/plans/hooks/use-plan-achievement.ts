@@ -6,13 +6,18 @@ import {
     financeEmployeeName,
     type FinanceClosedEmployee,
 } from '@/modules/entities/finance';
+// Прямой путь до селекторов, не барель фичи: барель тянет её UI.
+import {
+    selectCallingsSourceStatus,
+    selectEventsSourceStatus,
+} from '@/modules/feature/report-flow/model/report-source-status.selectors';
 import {
     buildUserAchievementCells,
     EnabledPlanIndicator,
     PlanAchievementRow,
     planExpectedShare,
 } from '../lib/plan-achievement.util';
-import type { PlanFactSources } from '../lib/plan-fact.util';
+import { planFactGaps, type PlanFactSources } from '../lib/plan-fact.util';
 import { selectPlansByDayFor } from '../model/plans.selectors';
 import { useEnsureReadyPlans } from './use-ensure-ready-plans';
 
@@ -34,6 +39,12 @@ export interface UsePlanAchievementResult {
  * питает плитку «Сделок»: иначе на одной странице выходило «Сделок 2» при
  * «Продажи (шт) 0», когда командный отчёт не грузили или он устарел.
  * Для командного вида — командный отчёт (state.finance.closed).
+ *
+ * Факты событий и звонков — только когда их данные пришли по действующему
+ * фильтру (selectEventsSourceStatus / selectCallingsSourceStatus). Пока
+ * источник грузится, запрос запланирован или упал, факт его показателей —
+ * null («—», с причиной factGap: грузится / не загрузился), а не 0: после
+ * смены ключа звонки очищены, и «0 %» висел бы на месте загрузки.
  */
 export const usePlanAchievement = (
     indicators: EnabledPlanIndicator[],
@@ -61,6 +72,12 @@ export const usePlanAchievement = (
     );
     useEnsureReadyPlans(userIds, from, to);
     const departmentItems = useAppSelector(state => state.department.items);
+    const eventsStatus = useAppSelector(selectEventsSourceStatus);
+    const callingsStatus = useAppSelector(selectCallingsSourceStatus);
+    const gaps = useMemo(
+        () => planFactGaps({ kpi: eventsStatus, calling: callingsStatus }),
+        [eventsStatus, callingsStatus],
+    );
 
     return useMemo(() => {
         const financeEmployees: FinanceClosedEmployee[] =
@@ -70,6 +87,7 @@ export const usePlanAchievement = (
             callings: callings ?? [],
             airtime: airtime ?? null,
             financeEmployees,
+            gaps,
         };
         const nameOf = (userId: number): string => {
             const fromReport = report.find(
@@ -109,5 +127,6 @@ export const usePlanAchievement = (
         departmentItems,
         from,
         to,
+        gaps,
     ]);
 };

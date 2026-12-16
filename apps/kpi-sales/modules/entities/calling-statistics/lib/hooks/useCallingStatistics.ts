@@ -10,6 +10,8 @@ export const useCallingStatistics = () => {
         state => state.callingStatistics.isFetched,
     );
     const data = useAppSelector(state => state.callingStatistics.items);
+    // Запрос по действующему фильтру упал (сам не повторяется).
+    const failure = useAppSelector(state => state.callingStatistics.failure);
 
-    return { data, isLoading, isFetched };
+    return { data, isLoading, isFetched, failure };
 };

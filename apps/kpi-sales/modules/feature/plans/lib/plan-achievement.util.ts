@@ -13,7 +13,12 @@ import type { PlansLoadStatus } from '../model/plans-slice';
 import type { ReadyPlansByUser } from '../model/plans-by-day.types';
 import { expectedShare } from './plan-period.util';
 import { resolvePlanValue } from './ready-plans.util';
-import { PlanFactSources, planFact } from './plan-fact.util';
+import {
+    PlanFactSources,
+    planFact,
+    planFactGap,
+    type PlanFactGap,
+} from './plan-fact.util';
 
 /** Включённый показатель с готовым отображаемым именем. */
 export interface EnabledPlanIndicator extends PlanIndicatorMeta {
@@ -26,8 +31,11 @@ export interface PlanAchievementCell {
     code: string;
     /** План на выбранный период; null — не задан. */
     plan: number | null;
-    fact: number;
-    /** Достижение в долях (0.84); null — план не задан/нулевой. */
+    /** Факт; null — источник ещё не готов (грузится или не загрузился): «—», не 0. */
+    fact: number | null;
+    /** Почему факта нет (только при fact === null): грузится или не загрузился. */
+    factGap?: PlanFactGap;
+    /** Достижение в долях (0.84); null — план не задан/нулевой или факта нет. */
     percent: number | null;
 }
 
@@ -94,15 +102,26 @@ export const buildUserAchievementCells = (
             toISO,
         );
         const fact = planFact(sources, indicator, userId);
+        const factGap = planFactGap(sources, indicator);
         return {
             code: indicator.code,
             plan,
             fact,
-            percent: plan ? fact / plan : null,
+            percent: plan && fact !== null ? fact / plan : null,
+            ...(factGap ? { factGap } : {}),
         };
     });
 
-/** Агрегат ячеек (секция/итого): Σ планов (заданных) и Σ фактов. */
+/** Причина отсутствия факта у агрегата: «грузится» важнее «не загрузился». */
+const aggregateGap = (
+    gaps: readonly (PlanFactGap | undefined)[],
+): PlanFactGap => (gaps.includes('pending') ? 'pending' : 'failed');
+
+/**
+ * Агрегат ячеек (секция/итого): Σ планов (заданных) и Σ фактов. Нет факта
+ * хоть у одного сотрудника (источник не готов) — нет и суммы: неполная
+ * сумма выглядела бы настоящей.
+ */
 export const aggregateCells = (
     indicators: EnabledPlanIndicator[],
     rows: PlanAchievementRow[],
@@ -111,16 +130,27 @@ export const aggregateCells = (
         let planSum = 0;
         let hasPlan = false;
         let factSum = 0;
+        const gaps: (PlanFactGap | undefined)[] = [];
         rows.forEach(row => {
             const cell = row.cells[index];
             if (!cell) return;
-            factSum += cell.fact;
+            if (cell.fact === null) gaps.push(cell.factGap);
+            else factSum += cell.fact;
             if (cell.plan !== null) {
                 planSum += cell.plan;
                 hasPlan = true;
             }
         });
         const plan = hasPlan ? Math.round(planSum * 100) / 100 : null;
+        if (gaps.length) {
+            return {
+                code: indicator.code,
+                plan,
+                fact: null,
+                percent: null,
+                factGap: aggregateGap(gaps),
+            };
+        }
         return {
             code: indicator.code,
             plan,
@@ -156,8 +186,26 @@ export const rowsWithAnyPlan = (
     rows.filter(row => row.cells.some(cell => cell.plan !== null));
 
 /**
+ * Показатели, у которых хоть у одного сотрудника нет факта (источник не
+ * готов): в рейтинг они не идут — «0 %» на месте загрузки читался бы как
+ * провал плана.
+ */
+const pendingIndicatorCodes = (
+    indicators: EnabledPlanIndicator[],
+    rows: PlanAchievementRow[],
+): ReadonlySet<string> =>
+    new Set(
+        indicators
+            .filter((_indicator, index) =>
+                rows.some(row => row.cells[index]?.fact === null),
+            )
+            .map(indicator => indicator.code),
+    );
+
+/**
  * Датасет «победители по % достижения» для EntityRatingChart
  * (values = проценты выполнения; без плана — строка не участвует).
+ * Показатели без факта (источник не готов) в рейтинг не идут.
  */
 export const buildPlanRatingDataset = (
     indicators: EnabledPlanIndicator[],
@@ -169,23 +217,30 @@ export const buildPlanRatingDataset = (
         name: string;
         values: Record<string, number>;
     }[];
-} => ({
-    actions: indicators.map(indicator => ({
-        code: indicator.code,
-        name: indicator.displayName,
-    })),
-    rows: rows
-        .filter(row => row.cells.some(cell => cell.percent !== null))
-        .map(row => ({
-            userId: row.userId,
-            name: row.userName,
-            values: Object.fromEntries(
-                row.cells.map(cell => [
-                    cell.code,
-                    cell.percent === null
-                        ? 0
-                        : Math.round(cell.percent * 1000) / 10,
-                ]),
-            ),
-        })),
-});
+} => {
+    const pending = pendingIndicatorCodes(indicators, rows);
+    return {
+        actions: indicators
+            .filter(indicator => !pending.has(indicator.code))
+            .map(indicator => ({
+                code: indicator.code,
+                name: indicator.displayName,
+            })),
+        rows: rows
+            .filter(row => row.cells.some(cell => cell.percent !== null))
+            .map(row => ({
+                userId: row.userId,
+                name: row.userName,
+                values: Object.fromEntries(
+                    row.cells
+                        .filter(cell => !pending.has(cell.code))
+                        .map(cell => [
+                            cell.code,
+                            cell.percent === null
+                                ? 0
+                                : Math.round(cell.percent * 1000) / 10,
+                        ]),
+                ),
+            })),
+    };
+};

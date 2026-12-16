@@ -12,7 +12,8 @@ import {
 /**
  * Загрузка «по необходимости»: по текущей вкладке и действующему фильтру
  * запрашивает только те источники (события, звонки), которые вкладке нужны,
- * ещё не загружены для текущего ключа и не запрашиваются прямо сейчас.
+ * ещё не загружены для текущего ключа, не запрашиваются прямо сейчас и не
+ * упали по нему (упавший ключ повторяют только явно — см. needsRequest).
  * Вкладке без нужд («Дайджест», «Финансы», «AI аналитика») не запрашивает
  * ничего — если источник не заявлен потребителем вне вкладки (страница
  * сотрудника, см. report-data-demand.ts).
@@ -43,13 +44,10 @@ export const ensureReportData =
         );
         if (!key) return;
 
-        if (needs.events && needsRequest('report', key, report.isLoading)) {
+        if (needs.events && needsRequest('report', key, report)) {
             void dispatch(getReportData());
         }
-        if (
-            needs.callings &&
-            needsRequest('calling', key, callingStatistics.isLoading)
-        ) {
+        if (needs.callings && needsRequest('calling', key, callingStatistics)) {
             void dispatch(getCallingStatistics());
         }
     };

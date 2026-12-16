@@ -6,12 +6,15 @@ import {
     sanitizeReportTableView,
     withColumnFilled,
     withColumnIcon,
+    withGroups,
+    withHeaderMode,
+    withPortalTableView,
 } from '../lib/ui-settings-report-table';
 import {
-    REPORT_TABLE_VIEW_DEFAULTS,
+    REPORT_TABLE_PERSONAL_DEFAULTS,
     type ReportColumnIconCode,
     type ReportTableHeaderMode,
-    type ReportTableViewSettings,
+    type ReportTablePersonalSettings,
 } from '@/modules/feature/report-table-view/consts/report-table-view.consts';
 
 export interface UiSettingsState {
@@ -26,8 +29,11 @@ export interface UiSettingsState {
     callsListExtraBadges: string[];
     /** «Дайджест»: скрытые колонки таблицы «По сотрудникам». */
     digestHiddenColumns: DigestMetricCode[];
-    /** Таблицы отчёта: вид шапки, свои иконки и подсвеченные колонки. */
-    reportTable: ReportTableViewSettings;
+    /**
+     * Таблицы отчёта: вид шапки и группы колонок (null — как у портала),
+     * свои иконки и подсвеченные колонки.
+     */
+    reportTable: ReportTablePersonalSettings;
 }
 
 const initialState: UiSettingsState = {
@@ -35,7 +41,7 @@ const initialState: UiSettingsState = {
     touchCount: 0,
     callsListExtraBadges: [],
     digestHiddenColumns: [],
-    reportTable: REPORT_TABLE_VIEW_DEFAULTS,
+    reportTable: REPORT_TABLE_PERSONAL_DEFAULTS,
 };
 
 const uiSettingsSlice = createSlice({
@@ -86,10 +92,18 @@ const uiSettingsSlice = createSlice({
             state: UiSettingsState,
             action: PayloadAction<ReportTableHeaderMode>,
         ) => {
-            state.reportTable = sanitizeReportTableView({
-                ...state.reportTable,
-                headerMode: action.payload,
-            });
+            state.reportTable = withHeaderMode(state.reportTable, action.payload);
+        },
+        /** Пользователь включил или выключил группы колонок → автосейв. */
+        setReportTableGroups: (
+            state: UiSettingsState,
+            action: PayloadAction<boolean>,
+        ) => {
+            state.reportTable = withGroups(state.reportTable, action.payload);
+        },
+        /** «Как у портала»: шапка и группы — снова вид портала → автосейв. */
+        resetReportTableToPortal: (state: UiSettingsState) => {
+            state.reportTable = withPortalTableView(state.reportTable);
         },
         /** Своя иконка колонки (null — по типу показателя) → автосейв. */
         setReportColumnIcon: (

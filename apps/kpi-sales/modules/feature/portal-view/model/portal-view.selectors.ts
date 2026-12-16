@@ -1,4 +1,6 @@
+import { createSelector } from '@reduxjs/toolkit';
 import type { RootState } from '@/modules/app/model/store';
+import type { ReportTablePortalDefaults } from '@/modules/feature/report-table-view/consts/report-table-view.consts';
 import {
     createIndicatorLabeler,
     type IndicatorLabeler,
@@ -32,6 +34,13 @@ export const selectChartsEnabledSetting = (state: RootState): boolean =>
 export const selectSupportUrl = (state: RootState): string | null =>
     state.portalView.supportUrl;
 
+/**
+ * Портал включил «Быстрые периоды в шапке отчёта». До ответа сервера, без
+ * поля (старый сервер) и на публичной странице — выключено.
+ */
+export const selectQuickPeriodsEnabled = (state: RootState): boolean =>
+    state.portalView.view.quickPeriods === true;
+
 /** Свои названия показателей портала (во фрейме — из настроек, на /share — из ссылки). */
 export const selectIndicatorLabels = (state: RootState): Record<string, string> =>
     state.portalView.view.labels;
@@ -46,3 +55,22 @@ export const selectIndicatorLabeler = (state: RootState): IndicatorLabeler =>
 /** Менять настройки может тот, кому бэк разрешил, и не в режиме «Смотреть как…». */
 export const selectCanEditPortalView = (state: RootState): boolean =>
     state.portalView.canEdit && !selectIsViewAs(state);
+
+/**
+ * Вид таблиц портала по умолчанию меняет только суперпользователь (по
+ * ответу бэка) и не в режиме «Смотреть как…».
+ */
+export const selectCanEditPortalTableView = (state: RootState): boolean =>
+    state.portalView.canEditTableView && !selectIsViewAs(state);
+
+/**
+ * Вид таблиц портала по умолчанию: группы колонок и шапка — для тех, кто
+ * не выбирал свой. Тот же объект, пока поля не поменялись.
+ */
+export const selectPortalTableDefaults = createSelector(
+    [
+        (state: RootState) => state.portalView.view.tableHeaderMode,
+        (state: RootState) => state.portalView.view.tableGroups,
+    ],
+    (headerMode, groups): ReportTablePortalDefaults => ({ headerMode, groups }),
+);

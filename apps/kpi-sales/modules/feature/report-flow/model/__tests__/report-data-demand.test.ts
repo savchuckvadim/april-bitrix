@@ -1,10 +1,13 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EReportType } from '@/modules/feature/report-widget-type/consts/report-type.consts';
 import { getReportDataNeeds } from '../../lib/report-data-needs.util';
 import {
     activeReportDataNeeds,
     addReportDataDemand,
+    getReportDataDemands,
+    reportDataNeedsWith,
     resetReportDataDemands,
+    subscribeReportDataDemands,
 } from '../report-data-demand';
 
 /*
@@ -74,5 +77,40 @@ describe('addReportDataDemand', () => {
         releaseFirst();
         releaseFirst();
         expect(activeReportDataNeeds(EReportType.AI).events).toBe(true);
+    });
+});
+
+describe('заявки реактивны (плашка ошибки над отчётом)', () => {
+    it('заявка и её снятие оповещают подписчиков — плашка перерисуется после эффекта страницы', () => {
+        const listener = vi.fn();
+        const unsubscribe = subscribeReportDataDemands(listener);
+        const release = addReportDataDemand('calling');
+        release();
+        unsubscribe();
+        addReportDataDemand('calling');
+
+        expect(listener).toHaveBeenCalledTimes(2);
+    });
+
+    it('снимок меняется на каждое изменение и неизменен между ними', () => {
+        const before = getReportDataDemands();
+        expect(getReportDataDemands()).toBe(before);
+        const release = addReportDataDemand('calling');
+        const during = getReportDataDemands();
+        expect(during).not.toBe(before);
+        expect(during.calling).toBe(1);
+        release();
+        expect(getReportDataDemands().calling).toBe(0);
+    });
+
+    it('нужды по снимку: «Дайджест» с заявкой звонков — звонки нужны, без заявки — нет', () => {
+        expect(
+            reportDataNeedsWith(EReportType.DIGEST, { report: 0, calling: 1 })
+                .callings,
+        ).toBe(true);
+        expect(
+            reportDataNeedsWith(EReportType.DIGEST, { report: 0, calling: 0 })
+                .callings,
+        ).toBe(false);
     });
 });

@@ -12,8 +12,9 @@ import type { CustomLabelKeys } from './report-column-header.util';
 import { reportColumnKey } from './report-column-spec.util';
 
 /**
- * Вид таблицы отчёта по личным настройкам: закреплённые первый столбец и
- * шапка — всегда; группы колонок — где таблице они нужны; компактная
+ * Вид таблицы отчёта по действующим настройкам (личный выбор поверх вида
+ * портала): закреплённые первый столбец и шапка — всегда; группы колонок —
+ * если включены и таблице они нужны; компактная
  * плотность — при коротких названиях или иконках; заливка — у отмеченных
  * колонок: её класс ячейки и шапки заменяет фон колонки (у колонки плана
  * заливка вместо голубого планового фона).
@@ -22,7 +23,7 @@ import { reportColumnKey } from './report-column-spec.util';
  */
 
 export interface ReportTableViewOptions {
-    /** Двухуровневая шапка с группами колонок. */
+    /** Таблице нужны группы колонок (у таблицы звонков — нет). */
     groups: boolean;
     /** Ключи колонок со своими названиями портала: их группа без подписи. */
     customKeys?: CustomLabelKeys;
@@ -59,9 +60,10 @@ export const applyReportTableView = (
     settings: ReportTableViewSettings,
     options: ReportTableViewOptions,
 ): TableView => {
-    const columnGroups = options.groups
-        ? buildReportColumnGroups(rows[0]?.actions ?? [], options.customKeys)
-        : [];
+    const columnGroups =
+        options.groups && settings.groups
+            ? buildReportColumnGroups(rows[0]?.actions ?? [], options.customKeys)
+            : [];
     const compact = settings.headerMode !== REPORT_TABLE_HEADER_MODE.full;
     return {
         rows: withFilledColumns(rows, settings.filled),

@@ -3,6 +3,7 @@ import { useAppDispatch } from '@/modules/app/lib/hooks/redux';
 import { getDownload, EDownloadType } from './download-thunk';
 import { useReport } from '@/modules/entities/report/model/useReport';
 import { resolveDownloadAvailability } from '../lib/download-availability.util';
+import { isBlockingFailure } from '@/modules/shared/lib/report-load-failure/report-load-failure';
 
 export default function useDownload() {
     const dispatch = useAppDispatch();
@@ -15,7 +16,16 @@ export default function useDownload() {
     const isCallingsFetched = useAppSelector(
         state => state.callingStatistics.isFetched,
     );
-    const { report, isLoading, isFetched } = useReport();
+    const callingsFailure = useAppSelector(
+        state => state.callingStatistics.failure,
+    );
+    const {
+        report,
+        isLoading,
+        isFetched,
+        failure,
+        isPeriodRequestScheduled,
+    } = useReport();
     const handleDownload = (type: EDownloadType) => {
         dispatch(getDownload(type, report));
     };
@@ -23,12 +33,22 @@ export default function useDownload() {
         isDownloading,
         downloadType,
         handleDownload,
-        /** Есть ли что выгружать на текущей вкладке и загружены ли данные. */
+        /**
+         * Есть ли что выгружать на текущей вкладке и загружены ли данные.
+         * Запрос нового периода после стрелок ещё не ушёл — данные прежнего
+         * периода, выгрузка ждёт так же, как при загрузке. Запрос упал —
+         * выгружать нечего.
+         */
         availability: resolveDownloadAvailability(reportType, {
-            events: { isLoading, isFetched },
+            events: {
+                isLoading: isLoading || isPeriodRequestScheduled,
+                isFetched,
+                isFailed: isBlockingFailure(failure),
+            },
             callings: {
-                isLoading: isCallingsLoading,
+                isLoading: isCallingsLoading || isPeriodRequestScheduled,
                 isFetched: isCallingsFetched,
+                isFailed: isBlockingFailure(callingsFailure),
             },
         }),
     };

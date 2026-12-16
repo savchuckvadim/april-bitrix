@@ -12,6 +12,7 @@ export const REPORT_SETTINGS_SECTIONS = [
     'indicators',
     'callView',
     'plans',
+    'tableView',
     'myTable',
 ] as const;
 export type ReportSettingsSection = (typeof REPORT_SETTINGS_SECTIONS)[number];
@@ -22,6 +23,7 @@ export const REPORT_SETTINGS_PORTAL_SECTIONS = [
     'calls',
     'indicators',
     'callView',
+    'tableView',
 ] as const satisfies readonly ReportSettingsSection[];
 
 /** Раздел, открытый при входе на страницу. */
@@ -40,6 +42,13 @@ export const REPORT_SETTINGS_PLANS_SECTION: ReportSettingsSection = 'plans';
  */
 export const REPORT_SETTINGS_PERSONAL_SECTION: ReportSettingsSection =
     'myTable';
+
+/**
+ * Вид таблиц портала по умолчанию: раздел только для суперпользователя
+ * (остальным в списке его нет, сервер им откажет).
+ */
+export const REPORT_SETTINGS_SUPERUSER_SECTION: ReportSettingsSection =
+    'tableView';
 
 export const isReportSettingsSection = (
     value: string,
@@ -62,18 +71,25 @@ export interface ReportSettingsAccess {
      * проверяет то же.
      */
     canConfigurePlans: boolean;
+    /** Менять вид таблиц портала по умолчанию — только суперпользователь. */
+    canEditTableView: boolean;
 }
 
 /**
  * Доступные разделы: настройки портала — тем, кто их меняет; «Планы» —
- * только с правом настройки планов; «Моя таблица» — всем.
+ * только с правом настройки планов; «Вид таблиц портала» — только
+ * суперпользователю; «Моя таблица» — всем.
  */
 export const availableReportSettingsSections = ({
     canEditPortal,
     canConfigurePlans,
+    canEditTableView,
 }: ReportSettingsAccess): ReportSettingsSection[] =>
     REPORT_SETTINGS_SECTIONS.filter(section => {
         if (section === REPORT_SETTINGS_PLANS_SECTION) return canConfigurePlans;
+        if (section === REPORT_SETTINGS_SUPERUSER_SECTION) {
+            return canEditPortal && canEditTableView;
+        }
         if (section === REPORT_SETTINGS_PERSONAL_SECTION) return true;
         return canEditPortal;
     });

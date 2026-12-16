@@ -5,6 +5,7 @@ import type { PortalViewIndicator } from '@/modules/feature/portal-view';
 import { REPORT_TABLE_VIEW_DEFAULTS } from '@/modules/feature/report-table-view/consts/report-table-view.consts';
 import { defaultIndicatorLabeler } from '@/modules/shared/lib/indicator-labels';
 import { MY_TABLE_TEXT } from '../../consts/report-settings-my-table.texts';
+import { TABLE_VIEW_TEXT } from '../../consts/report-settings-table-view.texts';
 import {
     myTableGroupViews,
     portalShowsPlanColumns,
@@ -124,18 +125,44 @@ describe('карточки раздела', () => {
         true,
     );
 
-    it('шапка: три варианта словами, выбран текущий', () => {
-        const markup = renderToStaticMarkup(
+    const headerCard = (ownView: boolean): string =>
+        renderToStaticMarkup(
             createElement(ReportSettingsTableHeaderCard, {
                 mode: 'full',
-                onChange: noop,
+                groups: false,
+                portal: { headerMode: 'icons', groups: true },
+                ownView,
+                onModeChange: noop,
+                onGroupsChange: noop,
+                onReset: noop,
             }),
         );
+
+    it('шапка: три варианта словами и выключатель «Группы колонок»', () => {
+        const markup = headerCard(false);
         expect(markup).toContain('Полные названия');
         expect(markup).toContain('Короткие названия');
         expect(markup).toContain('Иконки');
+        expect(markup).toContain(TABLE_VIEW_TEXT.groupsLabel);
+        expect(markup).toContain('role="switch"');
         for (const code of CODES)
             expect(visibleText(markup)).not.toContain(code);
+    });
+
+    it('свой вид не выбран — подпись «вид портала» словами, без кнопки сброса', () => {
+        const markup = headerCard(false);
+        expect(markup).toContain(
+            TABLE_VIEW_TEXT.my.portalView('Иконки, с группами колонок'),
+        );
+        expect(markup).not.toContain(TABLE_VIEW_TEXT.my.reset);
+    });
+
+    it('свой вид выбран — кнопка «Как у портала»', () => {
+        const markup = headerCard(true);
+        expect(markup).toContain(TABLE_VIEW_TEXT.my.reset);
+        expect(markup).toContain(
+            TABLE_VIEW_TEXT.my.ownView('Иконки, с группами колонок'),
+        );
     });
 
     it('иконки: названия показателей и «по типу», пометка, что иконки видны в режиме «Иконки»', () => {

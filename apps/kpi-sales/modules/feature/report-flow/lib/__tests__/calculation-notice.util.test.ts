@@ -179,3 +179,25 @@ describe('resolveCalculatedAt — когда строка есть', () => {
         ).toBe(LATE);
     });
 });
+
+describe('resolveCalculatedAt — окно ~400 мс после стрелок', () => {
+    it('запрос нового периода запланирован — строки нет: сведения ещё от прежнего периода', () => {
+        expect(
+            resolveCalculatedAt(
+                { events: closed(EARLY), callings: closed(LATE) },
+                BOTH,
+                true,
+            ),
+        ).toBeNull();
+    });
+
+    it('запрос ушёл (окно закрыто) — строка как раньше', () => {
+        expect(
+            resolveCalculatedAt(
+                { events: closed(EARLY), callings: null },
+                BOTH,
+                false,
+            ),
+        ).toBe(EARLY);
+    });
+});

@@ -30,11 +30,26 @@ import { safeSocketId } from '@/modules/entities/airtime';
 import { receiveReportPlans } from '@/modules/feature/plans/model/ready-plans.thunks';
 import {
     buildReportFlowRequestKey,
+    forgetLoadedKey,
     isCurrentKey,
+    isLoadedKey,
     markLoadedKey,
+    abandonCurrentKey,
     schedulePoll,
     setCurrentKey,
 } from './report-queue.util';
+import {
+    calculationFailure,
+    isRepeatRequest,
+    isStaleRepeat,
+    resolveForceRefresh,
+    shouldDeferStaleRepeat,
+    transportFailure,
+    transportFailureStep,
+    type FailedRequest,
+    type ReportFlowFetchOptions,
+} from './report-flow-fetch-options';
+import { QUICK_PERIOD_REQUEST_DELAY_MS } from '../lib/quick-period.consts';
 import {
     buildSaveFilterDto,
     selectFilterValuesToSave,
@@ -42,13 +57,6 @@ import {
 
 const reportHelper = new ReportHelper();
 const filterHelper = new ReportFilterHelper();
-
-interface ReportFetchOptions {
-    /** Повторный POST поллинга/WS: без прелоадера и дедуп-гейта. */
-    poll?: boolean;
-    /** Пересчитать, игнорируя кэш бэка. */
-    forceRefresh?: boolean;
-}
 
 /** v2-режим дат ↔ фронтовый EReportDateMode (custom ↔ range). */
 const toReportDateMode = (mode: string): EReportDateMode =>
@@ -86,27 +94,17 @@ export const loadSavedFilter =
         }
 
         if (saved) {
-            const mode = toReportDateMode(saved.dates.mode);
-            if (mode === EReportDateMode.RANGE) {
-                if (saved.dates.from) {
-                    dispatch(
-                        reportActions.setChangedDate({
-                            typeOfDate: ReportDateType.FROM,
-                            value: saved.dates.from,
-                        }),
-                    );
-                }
-                if (saved.dates.to) {
-                    dispatch(
-                        reportActions.setChangedDate({
-                            typeOfDate: ReportDateType.TO,
-                            value: saved.dates.to,
-                        }),
-                    );
-                }
-            } else {
-                dispatch(reportActions.setChangedDateMode({ mode }));
-            }
+            // Период фильтра при входе: день / неделя / месяц — ТЕКУЩИЙ
+            // период режима (пролистанное стрелками не сохраняется и не
+            // восстанавливается), «Диапазон» — сохранённые даты; пустая
+            // дата диапазона оставляет прежнюю. Листание сбрасывается.
+            dispatch(
+                reportActions.setPeriod({
+                    mode: toReportDateMode(saved.dates.mode),
+                    [ReportDateType.FROM]: saved.dates.from ?? '',
+                    [ReportDateType.TO]: saved.dates.to ?? '',
+                }),
+            );
 
             const savedIds = new Set(
                 resolveSavedSelection(department.departments, saved),
@@ -182,9 +180,15 @@ export const applyReportData =
  * блокируется активной загрузкой (раньше guard по isLoading молча
  * проглатывал перезапрос, пока висел долгий sync-запрос): новый ключ
  * просто устаревает предыдущий, его ответы отбрасываются.
+ *
+ * Ошибка расчёта (конверт error) помечает ключ упавшим: сам он больше не
+ * запрашивается (ensureReportData), явный повтор уходит с forceRefresh.
+ * Сбой транспорта (5xx, таймаут, сеть — и на POST поллинга) — не ошибка
+ * расчёта: один автоматический повтор без флага, и только его сбой
+ * помечает ключ (повтор тоже без флага) — см. report-flow-fetch-options.
  */
 export const getReportData =
-    (options: ReportFetchOptions = {}) =>
+    (options: ReportFlowFetchOptions = {}) =>
     async (dispatch: AppDispatch, getState: () => RootState) => {
         const state = getState();
         const { app, department, report } = state;
@@ -203,10 +207,41 @@ export const getReportData =
 
         // Ключ — ISO из стейта (совпадает с нормализованным эхом бэка).
         const requestKey = buildReportFlowRequestKey(from, to, users);
-        // Тот же ключ уже в работе/загружен — не дублируем (poll и
-        // forceRefresh проходят всегда).
+        // Повтор по таймеру по устаревшему ключу (фильтр сменился без
+        // запроса или ждёт стрелок) не уходит — и его forceRefresh тоже;
+        // пересчёт того же ключа в окне стрелок откладывается до его конца.
         if (
-            !options.poll &&
+            isStaleRepeat(options, requestKey, report.isPeriodRequestScheduled)
+        ) {
+            if (shouldDeferStaleRepeat(options, requestKey)) {
+                // Пересчёт того же периода — после окна стрелок; ключ не
+                // бросается, и запрос стрелок по нему гасится как дубль.
+                schedulePoll(
+                    'report',
+                    requestKey,
+                    () => void dispatch(getReportData(options)),
+                    QUICK_PERIOD_REQUEST_DELAY_MS,
+                );
+                return;
+            }
+            if (options.expectedKey) {
+                abandonCurrentKey('report', options.expectedKey);
+            }
+            return;
+        }
+        const forceRefresh = resolveForceRefresh(
+            options,
+            isCurrentKey('report', requestKey) ? report.failure : null,
+        );
+        /** Обстоятельства запроса для отметки ошибки (данные — на момент ошибки). */
+        const failedRequest = (): FailedRequest => ({
+            keepsData: isLoadedKey('report', requestKey),
+            forceRefresh: forceRefresh === true,
+        });
+        // Тот же ключ уже в работе — не дублируем (poll, повтор после сбоя
+        // и forceRefresh проходят всегда). Его данные очищены, когда он ушёл.
+        if (
+            !isRepeatRequest(options) &&
             !options.forceRefresh &&
             isCurrentKey('report', requestKey) &&
             report.isLoading
@@ -214,8 +249,18 @@ export const getReportData =
             return;
         }
         setCurrentKey('report', requestKey);
-        if (!options.poll) {
+        // Загрузка — раньше очистки: кто читает стор по действию очистки
+        // (награды), видит «грузится», а не «готово, но пусто».
+        if (!isRepeatRequest(options)) {
             dispatch(reportActions.setLoadingReportStatus(true));
+        }
+        // Новый ключ: строки и расчёт прежнего периода/состава не должны
+        // показываться под новым фильтром — очищаем до ответа. Тот же,
+        // уже загруженный ключ («Пересчитать», повторное «Применить»)
+        // данные сохраняет.
+        if (!isLoadedKey('report', requestKey)) {
+            forgetLoadedKey('report');
+            dispatch(reportActions.clearReportData());
         }
 
         // В Битрикс — исторически проверенный формат dd.MM.yyyy c
@@ -238,7 +283,7 @@ export const getReportData =
             },
             mode: 'queue',
             socketId: safeSocketId(),
-            forceRefresh: options.poll ? undefined : options.forceRefresh,
+            forceRefresh,
         } as unknown as ReportGetRequestDto;
 
         try {
@@ -250,12 +295,19 @@ export const getReportData =
 
             if (envelope.status === 'queued') {
                 schedulePoll('report', requestKey, () =>
-                    void dispatch(getReportData({ poll: true })),
+                    void dispatch(
+                        getReportData({ poll: true, expectedKey: requestKey }),
+                    ),
                 );
                 return;
             }
             if (envelope.status === 'error') {
-                dispatch(reportActions.setLoadingReportStatus(false));
+                // Ключ помечен упавшим: сам он больше не запросится.
+                dispatch(
+                    reportActions.setReportFailed(
+                        calculationFailure(failedRequest()),
+                    ),
+                );
                 logClient(
                     {
                         title: 'get report data: расчёт упал',
@@ -283,7 +335,26 @@ export const getReportData =
             markLoadedKey('report', requestKey);
         } catch (error) {
             if (isCurrentKey('report', requestKey)) {
-                dispatch(reportActions.setLoadingReportStatus(false));
+                if (transportFailureStep(options) === 'retry') {
+                    // Тот же запрос ещё раз (с тем же forceRefresh), загрузка
+                    // продолжается: бэк мог перезапускаться.
+                    schedulePoll('report', requestKey, () =>
+                        void dispatch(
+                            getReportData({
+                                ...options,
+                                forceRefresh,
+                                transportRetry: true,
+                                expectedKey: requestKey,
+                            }),
+                        ),
+                    );
+                } else {
+                    dispatch(
+                        reportActions.setReportFailed(
+                            transportFailure(failedRequest()),
+                        ),
+                    );
+                }
             }
             logClient(
                 {

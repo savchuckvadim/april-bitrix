@@ -10,6 +10,12 @@ const LOADING: DownloadSourceState = { isLoading: true, isFetched: false };
 const NEVER: DownloadSourceState = { isLoading: false, isFetched: false };
 /** Данные есть, но идёт перезапрос по новому фильтру. */
 const RELOADING: DownloadSourceState = { isLoading: true, isFetched: true };
+/** Запрос по действующему фильтру упал (ответ раньше бывал). */
+const FAILED: DownloadSourceState = {
+    isLoading: false,
+    isFetched: true,
+    isFailed: true,
+};
 
 const REPORT_TABS = [
     EReportType.All,
@@ -37,6 +43,8 @@ describe('resolveDownloadAvailability', () => {
         ['события ещё не запрашивались', NEVER, LOADED],
         ['звонки ещё не запрашивались', LOADED, NEVER],
         ['события перезапрашиваются', RELOADING, LOADED],
+        ['события не загрузились', FAILED, LOADED],
+        ['звонки не загрузились', LOADED, FAILED],
     ])(
         'вкладка отчёта: %s — кнопка видна, но неактивна',
         (_name, events, callings) => {

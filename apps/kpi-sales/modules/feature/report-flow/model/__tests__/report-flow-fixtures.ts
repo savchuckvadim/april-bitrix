@@ -3,6 +3,7 @@ import {
     configureStore,
     createListenerMiddleware,
     type ListenerMiddlewareInstance,
+    type Reducer,
 } from '@reduxjs/toolkit';
 import type { BXUser } from '@workspace/bx';
 import { appActions, appReducer } from '@/modules/app/model/AppSlice';
@@ -74,6 +75,8 @@ interface StoreOptions {
     tab?: EReportType;
     /** Подключить listeners к стору. */
     startListeners?: (listener: TestListener) => void;
+    /** Доп. слайсы стора (награды, конверсии, вид портала…). */
+    reducers?: Record<string, Reducer>;
 }
 
 /**
@@ -89,6 +92,7 @@ export const makeReportFlowStore = (options: StoreOptions = {}): TestStore => {
             department: departmentReducer,
             callingStatistics: callingStatisticsReducer,
             reportType: reportTypeReducer,
+            ...options.reducers,
         }),
         middleware: getDefault =>
             getDefault().prepend(listener.middleware),

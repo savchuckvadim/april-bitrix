@@ -194,7 +194,7 @@ describe('сведения о расчёте звонков (ответ запр
         expect(store.getState().callingStatistics.calculation).toBeNull();
     });
 
-    it('сбой запроса очищает данные вместе со сведениями', async () => {
+    it('сбой транспорта при пересчёте того же ключа: данные и сведения периода остаются, идёт автоповтор', async () => {
         getStatistics
             .mockResolvedValueOnce(CLOSED)
             .mockRejectedValueOnce(new Error('сеть'));
@@ -205,8 +205,13 @@ describe('сведения о расчёте звонков (ответ запр
         await flush();
 
         const state = store.getState().callingStatistics;
-        expect(state.items).toBeNull();
-        expect(state.calculation).toBeNull();
+        expect(state.items).toEqual([]);
+        expect(state.calculation).toEqual({
+            generatedAt: GENERATED_AT,
+            closedPeriod: true,
+        });
+        expect(state.isLoading).toBe(true);
+        expect(state.failure).toBeNull();
     });
 
     it('данные без сведений (setFetched одним аргументом) очищают прежние сведения', () => {

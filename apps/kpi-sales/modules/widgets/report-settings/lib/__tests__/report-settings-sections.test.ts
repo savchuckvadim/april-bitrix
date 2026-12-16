@@ -4,11 +4,13 @@ import {
     REPORT_SETTINGS_DEFAULT_SECTION,
     REPORT_SETTINGS_PERSONAL_SECTION,
     REPORT_SETTINGS_SECTIONS,
+    REPORT_SETTINGS_SUPERUSER_SECTION,
     availableReportSettingsSections,
     initialReportSettingsSection,
     isPortalSettingsSection,
     isReportSettingsSection,
     reportSettingsNavItems,
+    type ReportSettingsAccess,
 } from '../report-settings-sections';
 
 /*
@@ -17,18 +19,25 @@ import {
  * над содержимым.
  */
 
+const access = (
+    canEditPortal: boolean,
+    canConfigurePlans: boolean,
+    canEditTableView = false,
+): ReportSettingsAccess => ({ canEditPortal, canConfigurePlans, canEditTableView });
+
 describe('разделы настроек', () => {
     it('при входе открыт первый раздел списка', () => {
         expect(REPORT_SETTINGS_DEFAULT_SECTION).toBe(REPORT_SETTINGS_SECTIONS[0]);
     });
 
-    it('«Показатели» — третьим, после вкладок и бейджей; «Вид разбора звонка» — перед личным «Моя таблица»', () => {
+    it('«Показатели» — третьим, после вкладок и бейджей; «Вид разбора звонка», «Планы» и «Вид таблиц портала» — перед личным «Моя таблица»', () => {
         expect([...REPORT_SETTINGS_SECTIONS]).toEqual([
             'report',
             'calls',
             'indicators',
             'callView',
             'plans',
+            'tableView',
             'myTable',
         ]);
     });
@@ -66,6 +75,12 @@ describe('reportSettingsNavItems — пункты списка разделов'
         );
     });
 
+    it('только переданные разделы', () => {
+        expect(
+            reportSettingsNavItems(['plans', 'myTable']).map(item => item.code),
+        ).toEqual(['plans', 'myTable']);
+    });
+
     it('названия разделов разные — по ним ориентируются в списке', () => {
         const labels = reportSettingsNavItems().map(item => item.label);
         expect(new Set(labels).size).toBe(labels.length);
@@ -84,27 +99,48 @@ describe('isReportSettingsSection — код раздела из списка', 
 
 describe('доступные разделы и раздел при входе', () => {
     it('«Планы» — только с правом настройки планов (PLANS_CONFIGURE), как на проде', () => {
-        expect(
-            availableReportSettingsSections({ canEditPortal: true, canConfigurePlans: true }),
-        ).toEqual([...REPORT_SETTINGS_SECTIONS]);
+        expect(availableReportSettingsSections(access(true, true))).toEqual([
+            'report',
+            'calls',
+            'indicators',
+            'callView',
+            'plans',
+            'myTable',
+        ]);
         // руководитель группы без права на планы — без «Планов»
-        expect(
-            availableReportSettingsSections({ canEditPortal: true, canConfigurePlans: false }),
-        ).toEqual(['report', 'calls', 'indicators', 'callView', 'myTable']);
+        expect(availableReportSettingsSections(access(true, false))).toEqual([
+            'report',
+            'calls',
+            'indicators',
+            'callView',
+            'myTable',
+        ]);
         // право на планы без настроек портала — «Планы» и «Моя таблица»
+        expect(availableReportSettingsSections(access(false, true))).toEqual([
+            'plans',
+            'myTable',
+        ]);
+        expect(availableReportSettingsSections(access(false, false))).toEqual([
+            'myTable',
+        ]);
+    });
+
+    it('«Вид таблиц портала» — только суперпользователю', () => {
+        expect(REPORT_SETTINGS_SUPERUSER_SECTION).toBe('tableView');
+        expect(availableReportSettingsSections(access(true, true, true))).toEqual([
+            ...REPORT_SETTINGS_SECTIONS,
+        ]);
         expect(
-            availableReportSettingsSections({ canEditPortal: false, canConfigurePlans: true }),
-        ).toEqual(['plans', 'myTable']);
+            availableReportSettingsSections(access(true, true, false)),
+        ).not.toContain(REPORT_SETTINGS_SUPERUSER_SECTION);
+        // без права на настройки портала раздела нет и при флаге
         expect(
-            availableReportSettingsSections({ canEditPortal: false, canConfigurePlans: false }),
+            availableReportSettingsSections(access(false, false, true)),
         ).toEqual(['myTable']);
     });
 
     it('раздел из адреса (кнопка «Планы» в шапке) — если доступен, иначе первый доступный', () => {
-        const all = availableReportSettingsSections({
-            canEditPortal: true,
-            canConfigurePlans: true,
-        });
+        const all = availableReportSettingsSections(access(true, true));
         expect(initialReportSettingsSection('plans', all)).toBe('plans');
         expect(initialReportSettingsSection(null, all)).toBe('report');
         expect(initialReportSettingsSection('нет', all)).toBe('report');
@@ -113,13 +149,14 @@ describe('доступные разделы и раздел при входе', 
         expect(
             initialReportSettingsSection(
                 'plans',
-                availableReportSettingsSections({ canEditPortal: true, canConfigurePlans: false }),
+                availableReportSettingsSections(access(true, false)),
             ),
         ).toBe('report');
     });
 
-    it('«Сохранить» — под разделами настроек портала, не под «Планами» и «Моей таблицей»', () => {
+    it('«Сохранить» — под разделами настроек портала (и «Видом таблиц портала»), не под «Планами» и «Моей таблицей»', () => {
         expect(isPortalSettingsSection('indicators')).toBe(true);
+        expect(isPortalSettingsSection('tableView')).toBe(true);
         expect(isPortalSettingsSection('plans')).toBe(false);
         expect(isPortalSettingsSection('myTable')).toBe(false);
     });

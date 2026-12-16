@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EReportType } from '@/modules/feature/report-widget-type/consts/report-type.consts';
+import { reportActions } from '@/modules/entities/report/model/report-slice';
 import { ensureReportData } from '../ensure-report-data.thunk';
 import { recalculateReportData } from '../recalculate-report-data.thunk';
 import {
@@ -206,5 +207,30 @@ describe('recalculateReportData — поведение запроса', () => {
 
         expect(store.getState().report.isLoading).toBe(true);
         expect(store.getState().callingStatistics.isLoading).toBe(true);
+    });
+});
+
+describe('recalculateReportData — окно ~400 мс после стрелок', () => {
+    it('запрос нового периода запланирован — пересчёт не уходит (сведения ещё от прежнего периода)', async () => {
+        const store = makeReportFlowStore();
+        store.dispatch(ensureReportData());
+        await flush();
+        store.dispatch(reportActions.setPeriodRequestScheduled(true));
+
+        await recalculate(store);
+
+        expect(getReport).toHaveBeenCalledTimes(1);
+        expect(getStatistics).toHaveBeenCalledTimes(1);
+    });
+
+    it('окно закрылось — пересчёт уходит', async () => {
+        const store = makeReportFlowStore();
+        store.dispatch(reportActions.setPeriodRequestScheduled(true));
+        store.dispatch(reportActions.setPeriodRequestScheduled(false));
+
+        await recalculate(store);
+
+        expect(getReport).toHaveBeenCalledTimes(1);
+        expect(requestOf(getReport, 0)?.forceRefresh).toBe(true);
     });
 });

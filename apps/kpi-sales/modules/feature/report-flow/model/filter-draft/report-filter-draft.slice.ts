@@ -6,8 +6,8 @@ import {
     type ReportPeriod,
 } from '@/modules/entities/report/model/types/report/report-type';
 import {
+    writeFilterPeriodMode,
     writePeriodDate,
-    writeSwitchedPeriodMode,
 } from '@/modules/entities/report/lib/date-util';
 import type {
     ReportFilterDraftState,
@@ -62,18 +62,20 @@ const reportFilterDraftSlice = createSlice({
             );
         },
         /**
-         * Выбран режим периода: день / неделя / месяц — того периода, что
-         * показан (не прыжок на сегодня), «Диапазон» — показанные даты.
+         * Выбран режим периода: день / неделя / месяц — всегда ТЕКУЩИЙ
+         * период режима (сколько ни переключай — не уплывает назад),
+         * «Диапазон» — те же даты, что были в черновике.
          */
         dateModeChanged: (
             state: ReportFilterDraftState,
             action: PayloadAction<{ mode: EReportDateMode }>,
         ) => {
-            writeSwitchedPeriodMode(state.date, action.payload.mode);
+            writeFilterPeriodMode(state.date, action.payload.mode);
         },
         /**
-         * Период применён мимо панели (быстрые периоды в шапке): черновик
-         * берёт его как есть, чтобы «Применить» не вернуло прежний.
+         * Период фильтра сменён мимо панели (режим в шапке отчёта): черновик
+         * берёт его как есть, чтобы «Применить» не вернуло прежний. Стрелки
+         * шапки черновик не трогают — он показывает период фильтра.
          */
         periodReplaced: (
             state: ReportFilterDraftState,

@@ -6,9 +6,14 @@ import {
     resolveDraftUsers,
 } from '../../lib/filter-draft.util';
 import { requestActiveReportData } from '../request-active-report-data.thunk';
+import { cancelScheduledPeriodRequest } from '../quick-period.thunk';
 import { reportFilterDraftActions } from './report-filter-draft.slice';
 
-/** Открыть панель: черновик — снимок действующего фильтра. */
+/**
+ * Открыть панель: черновик — снимок действующего фильтра. Период — период
+ * ФИЛЬТРА (день / неделя / месяц — текущий), а не пролистанный стрелками в
+ * шапке: о пролистанном панель говорит подсказкой «Сейчас открыт: …».
+ */
 export const openFilterDraft =
     () => (dispatch: AppDispatch, getState: () => RootState) => {
         const { report, department } = getState();
@@ -42,6 +47,9 @@ export const closeFilterDraft = () => (dispatch: AppDispatch) => {
  * закрытие панели → запросы. Если панель не открыта, черновика нет —
  * перезапрашиваются данные по действующему фильтру.
  *
+ * Период черновика становится периодом фильтра и показанным: листание
+ * стрелками в шапке сбрасывается, открывается период фильтра.
+ *
  * Действия переносятся, только когда их список загружен. Список приходит с
  * событиями: на вкладке без событий его ещё нет, панель действий не
  * показывает, и черновик о них ничего не знает — переносить пустой набор
@@ -65,4 +73,7 @@ export const applyFilterDraft =
         }
 
         dispatch(requestActiveReportData());
+        // Отложенный запрос стрелок шапки устарел: период выбран здесь.
+        // После своего запроса — иначе каркас мелькнул бы прежними строками.
+        dispatch(cancelScheduledPeriodRequest());
     };

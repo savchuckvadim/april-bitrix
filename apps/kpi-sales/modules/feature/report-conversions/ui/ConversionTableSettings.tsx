@@ -25,7 +25,7 @@ export const ConversionTableSettings: React.FC<
 > = ({ scope }) => {
     const dispatch = useAppDispatch();
     const config = useAppSelector(state => state.conversions.table[scope]);
-    const dataset = useConversionDataset(scope);
+    const dataset = useConversionDataset(scope, config.codes);
 
     if (!dataset.rows.length) return null;
 

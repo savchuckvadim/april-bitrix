@@ -4,3 +4,8 @@ export * from './lib/hooks/use-cabinet-bitrix-app';
 export * from './lib/hooks/use-cabinet-auth-mode';
 export { AUTH_MODE_TITLE, WIDGET_TITLE } from './consts/cabinet-app.const';
 export { CabinetPanel } from './ui/CabinetPanel/CabinetPanel';
+export { CabinetClientBlock } from './ui/CabinetPanel/components/CabinetClientBlock';
+export { CabinetMembersBlock } from './ui/CabinetPanel/components/CabinetMembersBlock';
+export { CabinetAppBlock } from './ui/CabinetPanel/components/CabinetAppBlock';
+export { CabinetBitrixAppBlock } from './ui/CabinetPanel/components/CabinetBitrixAppBlock';
+export { CabinetAuthModeBlock } from './ui/CabinetPanel/components/CabinetAuthModeBlock';

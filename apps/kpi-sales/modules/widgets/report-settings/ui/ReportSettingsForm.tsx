@@ -9,6 +9,7 @@ import { lastChangeText } from '../lib/report-settings-format';
 import {
     REPORT_SETTINGS_PERSONAL_SECTION,
     REPORT_SETTINGS_PLANS_SECTION,
+    REPORT_SETTINGS_SUPERUSER_SECTION,
     isPortalSettingsSection,
     isReportSettingsSection,
     reportSettingsNavItems,
@@ -21,6 +22,7 @@ import { ReportSettingsIndicatorsSection } from './ReportSettingsIndicatorsSecti
 import { ReportSettingsMyTableSection } from './ReportSettingsMyTableSection';
 import { ReportSettingsPlansSection } from './ReportSettingsPlansSection';
 import { ReportSettingsReportSection } from './ReportSettingsReportSection';
+import { ReportSettingsTableViewSection } from './ReportSettingsTableViewSection';
 
 interface ReportSettingsFormProps {
     settings: ReturnType<typeof useReportSettingsForm>;
@@ -49,7 +51,7 @@ export const ReportSettingsForm = ({
 }: ReportSettingsFormProps) => {
     const [section, setSection] = useState<ReportSettingsSection>(initialSection);
     const navItems = useMemo(() => reportSettingsNavItems(sections), [sections]);
-    const { portal, form } = settings;
+    const { portal, form, canEditTableView } = settings;
 
     return (
         <div className="flex max-w-[1600px] flex-col gap-4 md:flex-row md:gap-6">
@@ -102,6 +104,13 @@ export const ReportSettingsForm = ({
                     />
                 )}
                 {section === REPORT_SETTINGS_PLANS_SECTION && <ReportSettingsPlansSection />}
+                {section === REPORT_SETTINGS_SUPERUSER_SECTION && canEditTableView && (
+                    <ReportSettingsTableViewSection
+                        form={form}
+                        onModeChange={settings.setTableHeaderMode}
+                        onGroupsChange={settings.setTableGroups}
+                    />
+                )}
                 {section === REPORT_SETTINGS_PERSONAL_SECTION && (
                     <ReportSettingsMyTableSection
                         indicators={options.indicators}

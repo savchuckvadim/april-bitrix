@@ -36,6 +36,7 @@ export {
 } from './lib/report-settings-nav';
 export type { ReportSettingsFrom } from './lib/report-settings-nav';
 export {
+    useCanEditPortalTableView,
     useCanEditPortalView,
     useChartsEnabledSetting,
     useHiddenTabs,

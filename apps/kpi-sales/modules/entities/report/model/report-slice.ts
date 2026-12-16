@@ -12,6 +12,7 @@ import {
     ReportPeriod,
 } from './types/report/report-type';
 import type { CalculationInfo } from '@/modules/shared/lib/calculation-info/calculation-info';
+import type { ReportLoadFailure } from '@/modules/shared/lib/report-load-failure/report-load-failure';
 import { writePeriodDate, writePeriodMode } from '../lib/date-util';
 
 export type ReportState = typeof initialState;
@@ -26,6 +27,24 @@ const getInitialDate = () => {
     const first = format(firstDayOfMonthDate, 'yyyy-MM-dd') as string;
     const current = format(currentDate, 'yyyy-MM-dd') as string;
     return { first, current };
+};
+
+/** Начальный период: с первого числа месяца по сегодня, «Диапазон». */
+const getInitialPeriod = (): ReportPeriod => ({
+    [ReportDateType.FROM]: getInitialDate().first,
+    [ReportDateType.TO]: getInitialDate().current,
+    mode: EReportDateMode.RANGE,
+});
+
+/**
+ * Показанный период := период фильтра (листание стрелками сброшено).
+ * Опорной даты у периода фильтра нет.
+ */
+const showFilterPeriod = (state: ReportState): void => {
+    state.date[ReportDateType.FROM] = state.filterPeriod[ReportDateType.FROM];
+    state.date[ReportDateType.TO] = state.filterPeriod[ReportDateType.TO];
+    state.date.mode = state.filterPeriod.mode;
+    delete state.date.anchor;
 };
 
 const initialState = {
@@ -43,12 +62,23 @@ const initialState = {
     //     isFetched: false,
     //     isLoading: false as boolean,
     // },
+    /**
+     * ПОКАЗАННЫЙ период — его читают запросы, таблицы, планы, выгрузка:
+     * период фильтра или пролистанный от него стрелками в шапке
+     * (setShownPeriod). Режим — всегда режим фильтра.
+     */
     date: {
-        [ReportDateType.FROM]: getInitialDate().first as string,
-        [ReportDateType.TO]: getInitialDate().current as string,
+        ...getInitialPeriod(),
         inProcess: false as boolean,
-        mode: 'range' as EReportDateMode,
     } as ReportDate,
+    /**
+     * Период ФИЛЬТРА — «что открывать по умолчанию»: режим (день / неделя /
+     * месяц — всегда текущие) или «Диапазон» с датами. Его показывает
+     * панель фильтров и сохраняет «Сохранить фильтр»; пролистанные даты
+     * сюда не попадают. Даты быстрого режима — на момент записи, для
+     * расчётов период берётся на сегодня (resolveFilterPeriod).
+     */
+    filterPeriod: getInitialPeriod(),
     report: [] as Array<ReportData>,
     /**
      * Сведения о расчёте событий (когда рассчитаны, период закрыт). null —
@@ -61,6 +91,23 @@ const initialState = {
     } as ReportDetalization,
     isFetched: false as boolean,
     isLoading: false as boolean,
+    /**
+     * Запрос событий по действующему ключу не удался (ошибка расчёта или
+     * сбой запроса). Пока отметка стоит, загрузка «по необходимости» этот
+     * ключ не повторяет — только явное действие («Повторить», «Применить»,
+     * «Пересчитать», смена фильтра). Снимается новым запросом и данными.
+     * null — не падал. Вид ошибки решает, нужен ли повтору forceRefresh, а
+     * keepsData — остались ли на экране данные этого же ключа (см.
+     * ReportLoadFailure).
+     */
+    failure: null as ReportLoadFailure | null,
+    /**
+     * Запрос данных нового периода запланирован (стрелки быстрых периодов:
+     * подпись сменилась сразу, запрос уйдёт после паузы в нажатиях). Данные
+     * в сторе в это время — от прежнего периода, показывать их нельзя.
+     * Отдельно от isLoading: тот служит проверке на дубль в getReportData.
+     */
+    isPeriodRequestScheduled: false as boolean,
     isInitialized: false as boolean,
     currentReportItem: 0 as number,
     currentGroup: 0 as number,
@@ -94,6 +141,20 @@ const reportSlice = createSlice({
 
             state.isFetched = true;
             state.isLoading = false;
+            state.failure = null;
+        },
+        /**
+         * Запрошен новый ключ (период/сотрудники): строки и сведения о
+         * расчёте относятся к прежнему и до ответа не показываются. isFetched
+         * и список действий не трогаются: «ответ был» и выбор действий
+         * переживают перезапрос. Уже пустые строки не заменяются — повторная
+         * очистка (поллинг) не перерисовывает потребителей. Отметка ошибки
+         * относилась к прежнему запросу и тоже снимается.
+         */
+        clearReportData: (state: ReportState) => {
+            if (state.report.length) state.report = [];
+            state.calculation = null;
+            state.failure = null;
         },
         setUserReport: (
             state: ReportState,
@@ -178,6 +239,7 @@ const reportSlice = createSlice({
         // setReportDetalizationCurrent: (state, action: PayloadAction<ReportData | null>) => {
         //     // state.detalization.report = action.payload;
         // },
+        /** Одна дата периода фильтра; листание сбрасывается. */
         setChangedDate: (
             state: ReportState,
             action: PayloadAction<{
@@ -186,27 +248,50 @@ const reportSlice = createSlice({
             }>,
         ) => {
             writePeriodDate(
-                state.date,
+                state.filterPeriod,
                 action.payload.typeOfDate,
                 action.payload.value,
             );
+            showFilterPeriod(state);
         },
+        /** Режим периода фильтра (быстрый — текущий период); листание сбрасывается. */
         setChangedDateMode: (
             state: ReportState,
             action: PayloadAction<{
                 mode: EReportDateMode;
             }>,
         ) => {
-            writePeriodMode(state.date, action.payload.mode);
+            writePeriodMode(state.filterPeriod, action.payload.mode);
+            showFilterPeriod(state);
         },
         /**
-         * Период целиком одним действием (перенос из черновика фильтра,
-         * быстрые периоды в шапке). Диапазон — обе даты как после
-         * setChangedDate; быстрые режимы (день/неделя/месяц) — даты
-         * считаются по режиму и опорной дате (anchor; нет — сегодня, как в
-         * setChangedDateMode), значения from/to из payload игнорируются.
+         * Период ФИЛЬТРА целиком одним действием («Применить», режим в
+         * шапке, сохранённый фильтр при входе, «К текущему») — показанный
+         * становится тем же, листание сбрасывается. Диапазон — обе даты как
+         * после setChangedDate; быстрые режимы (день/неделя/месяц) — всегда
+         * ТЕКУЩИЙ период, как в setChangedDateMode: from/to и опорная дата
+         * из payload игнорируются (иначе режим «уплывал» бы назад).
          */
         setPeriod: (
+            state: ReportState,
+            action: PayloadAction<ReportPeriod>,
+        ) => {
+            const { mode, from, to } = action.payload;
+            if (mode === EReportDateMode.RANGE) {
+                writePeriodDate(state.filterPeriod, ReportDateType.FROM, from);
+                writePeriodDate(state.filterPeriod, ReportDateType.TO, to);
+                state.filterPeriod.mode = mode;
+            } else {
+                writePeriodMode(state.filterPeriod, mode);
+            }
+            showFilterPeriod(state);
+        },
+        /**
+         * Только ПОКАЗАННЫЙ период (стрелки в шапке): фильтр не меняется.
+         * Быстрый режим — период, в который попадает опорная дата (нет —
+         * начало периода из payload); диапазон — обе даты.
+         */
+        setShownPeriod: (
             state: ReportState,
             action: PayloadAction<ReportPeriod>,
         ) => {
@@ -218,7 +303,7 @@ const reportSlice = createSlice({
                 delete state.date.anchor;
                 return;
             }
-            writePeriodMode(state.date, mode, anchor);
+            writePeriodMode(state.date, mode, anchor || from);
         },
         setCurrentActions: (
             state: ReportState,
@@ -242,11 +327,28 @@ const reportSlice = createSlice({
                 state.actions.items.filter(item => item.innerCode === code),
             );
         },
+        /** Загрузка событий; начало нового запроса снимает отметку ошибки. */
         setLoadingReportStatus: (
             state: ReportState,
             action: PayloadAction<boolean>,
         ) => {
             state.isLoading = action.payload;
+            if (action.payload) state.failure = null;
+        },
+        /** Запрос по действующему ключу не удался — см. failure. */
+        setReportFailed: (
+            state: ReportState,
+            action: PayloadAction<ReportLoadFailure>,
+        ) => {
+            state.isLoading = false;
+            state.failure = action.payload;
+        },
+        /** См. isPeriodRequestScheduled. */
+        setPeriodRequestScheduled: (
+            state: ReportState,
+            action: PayloadAction<boolean>,
+        ) => {
+            state.isPeriodRequestScheduled = action.payload;
         },
         setFetchedReportStatus: (
             state: ReportState,

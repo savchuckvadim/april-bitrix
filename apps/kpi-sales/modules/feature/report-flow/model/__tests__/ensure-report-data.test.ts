@@ -8,7 +8,12 @@ import {
     ReportDateType,
 } from '@/modules/entities/report/model/types/report/report-type';
 import { EReportType } from '@/modules/feature/report-widget-type/consts/report-type.consts';
+import { reportTypeActions } from '@/modules/feature/report-widget-type/model/ReportTypeSlice';
 import { ensureReportData } from '../ensure-report-data.thunk';
+import {
+    addReportDataDemand,
+    resetReportDataDemands,
+} from '../report-data-demand';
 import {
     isLoadedKey,
     markSavedFilterApplied,
@@ -93,6 +98,7 @@ beforeEach(() => {
 afterEach(() => {
     // Сброс гасит и таймер поллинга, оставленный ответом «в очереди».
     resetReportFlowMemory();
+    resetReportDataDemands();
     vi.restoreAllMocks();
 });
 
@@ -192,41 +198,50 @@ describe('ensureReportData — память «загружено»', () => {
     });
 
     it('запрашивается только недостающий источник', async () => {
-        getStatistics.mockResolvedValueOnce(FAILED);
-        const store = makeReportFlowStore();
+        // «Дайджест» с заявкой на события: загружены только они.
+        const release = addReportDataDemand('report');
+        const store = makeReportFlowStore({ tab: EReportType.DIGEST });
         await ensure(store);
+        release();
+        expect(getReport).toHaveBeenCalledTimes(1);
+        expect(getStatistics).not.toHaveBeenCalled();
+
+        store.dispatch(reportTypeActions.setCurrentReportType(EReportType.All));
         await ensure(store);
 
         expect(getReport).toHaveBeenCalledTimes(1);
-        expect(getStatistics).toHaveBeenCalledTimes(2);
+        expect(getStatistics).toHaveBeenCalledTimes(1);
     });
 });
 
 describe('ensureReportData — ошибки расчёта', () => {
-    it('ошибка расчёта событий отметку «загружено» не ставит, повторный вызов запрашивает снова', async () => {
+    it('ошибка расчёта событий отметку «загружено» не ставит, ключ помечен упавшим и сам не повторяется', async () => {
         getReport.mockResolvedValueOnce(FAILED);
         const store = makeReportFlowStore();
         await ensure(store);
 
         expect(isLoadedKey('report', DEFAULT_KEY)).toBe(false);
         expect(store.getState().report.isLoading).toBe(false);
+        expect(store.getState().report.failure?.kind).toBe('calculation');
 
         await ensure(store);
-        expect(getReport).toHaveBeenCalledTimes(2);
-        expect(isLoadedKey('report', DEFAULT_KEY)).toBe(true);
+        expect(getReport).toHaveBeenCalledTimes(1);
     });
 
-    it('ошибка расчёта звонков отметку не ставит', async () => {
+    it('ошибка расчёта звонков отметку не ставит, ключ сам не повторяется', async () => {
         getStatistics.mockResolvedValueOnce(FAILED);
         const store = makeReportFlowStore();
         await ensure(store);
 
         expect(isLoadedKey('calling', DEFAULT_KEY)).toBe(false);
+        expect(store.getState().callingStatistics.failure?.kind).toBe(
+            'calculation',
+        );
         await ensure(store);
-        expect(getStatistics).toHaveBeenCalledTimes(2);
+        expect(getStatistics).toHaveBeenCalledTimes(1);
     });
 
-    it('сбой запроса (сеть) отметку не ставит', async () => {
+    it('сбой запроса (сеть) отметку «загружено» не ставит', async () => {
         getReport.mockRejectedValueOnce(new Error('сеть'));
         getStatistics.mockRejectedValueOnce(new Error('сеть'));
         const store = makeReportFlowStore();

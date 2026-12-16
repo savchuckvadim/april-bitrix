@@ -19,8 +19,6 @@ interface RTableHeaderCellProps {
     onColumnClick?: (code: string) => void;
     layout: RTableLayoutClasses;
     renderColumnHeader?: RTableLayoutProps['renderColumnHeader'];
-    /** Шапка колонки на две строки (колонка вне группы двухуровневой шапки). */
-    rowSpan?: number;
 }
 
 /** Знак у колонки с подсказкой. */
@@ -40,7 +38,6 @@ export const RTableHeaderCell: FC<RTableHeaderCellProps> = ({
     onColumnClick,
     layout,
     renderColumnHeader,
-    rowSpan,
 }) => {
     const key = action.code ?? action.name;
     const hint = columnHints?.get(key);
@@ -54,7 +51,6 @@ export const RTableHeaderCell: FC<RTableHeaderCellProps> = ({
                         layout.head,
                         action.headerClassName,
                     )}
-                    rowSpan={rowSpan}
                     scope="col"
                     role={onColumnClick ? 'button' : undefined}
                     onClick={

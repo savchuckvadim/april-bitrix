@@ -19,11 +19,13 @@ import {
     conversionResultToTableData,
     conversionsActions,
     useConversionDataset,
+    useConversionSourcesStatus,
     useConversionsComputation,
 } from '@/modules/feature/report-conversions';
 import type { ConversionScope } from '@/modules/feature/report-conversions';
 import { ConversionsSummary } from './ConversionsSummary';
 import { ConversionSectionRatingChart } from './ConversionSectionRatingChart';
+import { ConversionsBlockState } from './ConversionsBlockState';
 
 export interface ConversionsBlockProps {
     scope: ConversionScope;
@@ -39,6 +41,9 @@ export interface ConversionsBlockProps {
  * widgets-слое, boundaries feature→feature не нарушаются. Конфиг —
  * state.conversions.widget[scope]; blockId прежний, персист показа блока
  * не слетает.
+ *
+ * Пока данные scope не готовы (merged — события и звонки сразу), блок
+ * показывает загрузку или «не загрузились», а не воронку на половине данных.
  */
 export const ConversionsBlock: React.FC<ConversionsBlockProps> = ({
     scope,
@@ -46,7 +51,8 @@ export const ConversionsBlock: React.FC<ConversionsBlockProps> = ({
     const dispatch = useAppDispatch();
     const config = useAppSelector(state => state.conversions.widget[scope]);
     const isPublic = useAppSelector(selectIsPublic);
-    const dataset = useConversionDataset(scope);
+    const status = useConversionSourcesStatus(scope, config.codes);
+    const dataset = useConversionDataset(scope, config.codes);
     const { result } = useConversionsComputation(
         dataset,
         config.codes,
@@ -54,6 +60,9 @@ export const ConversionsBlock: React.FC<ConversionsBlockProps> = ({
     );
     const [settingsOpen, setSettingsOpen] = useState(false);
 
+    if (status !== 'ready') {
+        return <ConversionsBlockState scope={scope} status={status} />;
+    }
     if (!dataset.rows.length) return null;
 
     const conversionRatingDataset = buildConversionRatingDataset(result);

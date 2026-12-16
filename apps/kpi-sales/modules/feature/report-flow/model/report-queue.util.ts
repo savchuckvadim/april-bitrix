@@ -11,8 +11,11 @@
  * Кроме текущего ключа здесь же память «для какого ключа источник уже
  * загружен» (loadedKeys): по ней запросы «по необходимости»
  * (ensureReportData) не просят то, что уже есть. Отметку ставит успешный
- * ответ — и запроса, и WS-события готовности; ошибка расчёта не ставит.
+ * ответ — и запроса, и WS-события готовности; ошибка расчёта не ставит
+ * (её отмечает failure слайса — см. needsRequest).
  */
+import type { ReportLoadFailure } from '@/modules/shared/lib/report-load-failure/report-load-failure';
+
 export type ReportFlowKind = 'report' | 'calling';
 
 export const REPORT_FLOW_POLL_INTERVAL_MS = 7_000;
@@ -76,6 +79,16 @@ export const setCurrentKey = (kind: ReportFlowKind, key: string): void => {
 export const isCurrentKey = (kind: ReportFlowKind, key: string): boolean =>
     currentKeys[kind] === key;
 
+/**
+ * Бросить ключ, повтор которого устарел (isStaleRepeat): если он ещё
+ * текущий, следующий запрос по нему — стрелками, «Применить», «по
+ * необходимости» — уходит обычным, а не гасится проверкой на дубль
+ * («этот ключ уже грузится»), которую некому было бы снять.
+ */
+export const abandonCurrentKey = (kind: ReportFlowKind, key: string): void => {
+    if (currentKeys[kind] === key) currentKeys[kind] = null;
+};
+
 /** Источник успешно загружен для ключа (ответ запроса или WS-событие готовности). */
 export const markLoadedKey = (kind: ReportFlowKind, key: string): void => {
     loadedKeys[kind] = key;
@@ -85,16 +98,39 @@ export const isLoadedKey = (kind: ReportFlowKind, key: string): boolean =>
     loadedKeys[kind] === key;
 
 /**
- * Нужно ли запрашивать источник для ключа: он ещё не загружен для него и
- * не запрашивается прямо сейчас (isLoading — флаг загрузки источника в
- * сторе; без совпадения ключа он относится к другому, устаревшему запросу).
+ * Забыть отметку «загружено»: данные источника очищены под запрос нового
+ * ключа. Иначе возврат на прежний ключ до ответа по новому выглядел бы
+ * загруженным (ensureReportData его не запросил бы), а в сторе — пусто.
+ */
+export const forgetLoadedKey = (kind: ReportFlowKind): void => {
+    loadedKeys[kind] = null;
+};
+
+/** Состояние запроса источника в сторе (report / callingStatistics). */
+export interface ReportFlowRequestState {
+    isLoading: boolean;
+    /** Запрос по текущему ключу не удался (failure слайса); null — нет. */
+    failure: ReportLoadFailure | null;
+}
+
+/**
+ * Нужно ли запрашивать источник для ключа «по необходимости»: он ещё не
+ * загружен для него, не запрашивается прямо сейчас и запрос по нему не
+ * упал. Флаги стора относятся к текущему ключу источника: без совпадения
+ * ключа они про другой, устаревший запрос.
+ *
+ * Упавший ключ сам не повторяется: страховка при маунте шапки сработала
+ * бы на каждой полноэкранной заставке, и запрос уходил бы по кругу (экран
+ * мигает, очередь бэка забивается). Повтор — только явным действием:
+ * «Повторить», «Применить», «Пересчитать» или сменой фильтра.
  */
 export const needsRequest = (
     kind: ReportFlowKind,
     key: string,
-    isLoading: boolean,
+    { isLoading, failure }: ReportFlowRequestState,
 ): boolean =>
-    !isLoadedKey(kind, key) && !(isCurrentKey(kind, key) && isLoading);
+    !isLoadedKey(kind, key) &&
+    !(isCurrentKey(kind, key) && (isLoading || failure !== null));
 
 /** Сохранённый фильтр применён — запросы «по необходимости» разрешены. */
 export const markSavedFilterApplied = (): void => {
@@ -111,18 +147,20 @@ export const clearPoll = (kind: ReportFlowKind): void => {
 
 /**
  * Один отложенный повторный POST; выполняется только если ключ всё ещё
- * актуален (смена фильтра отменяет поллинг устаревшего ключа).
+ * актуален (смена фильтра отменяет поллинг устаревшего ключа). Задержка —
+ * интервал поллинга, если не задана другая.
  */
 export const schedulePoll = (
     kind: ReportFlowKind,
     key: string,
     poll: () => void,
+    delayMs: number = REPORT_FLOW_POLL_INTERVAL_MS,
 ): void => {
     clearPoll(kind);
     pollTimers[kind] = setTimeout(() => {
         pollTimers[kind] = null;
         if (isCurrentKey(kind, key)) poll();
-    }, REPORT_FLOW_POLL_INTERVAL_MS);
+    }, delayMs);
 };
 
 /** Сбросить всю память флоу (ключи, отметки, таймеры) — для тестов. */

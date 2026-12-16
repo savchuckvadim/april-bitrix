@@ -36,11 +36,18 @@ export class PlansHelper {
         };
     }
 
+    /**
+     * Сохранить конфиг от имени пользователя сессии: requesterUserId —
+     * проверка права на сервере (403) и автор записи журнала. Поля нет в
+     * сгенерированном типе — тело собрано отдельно и уходит как есть.
+     */
     async saveConfig(
         domain: string,
+        requesterUserId: string,
         config: PlansConfig,
     ): Promise<PlansConfig> {
-        const response = await this.api.plansSaveConfig({ domain, config });
+        const body = { domain, requesterUserId, config };
+        const response = await this.api.plansSaveConfig(body);
         return response.config as PlansConfig;
     }
 
@@ -61,11 +68,14 @@ export class PlansHelper {
         );
     }
 
+    /** Сохранить цели от имени пользователя сессии (как saveConfig). */
     async saveTargets(
         domain: string,
+        requesterUserId: string,
         targets: PlanTargetSaveItem[],
     ): Promise<void> {
         if (!targets.length) return;
-        await this.api.plansSaveTargets({ domain, targets });
+        const body = { domain, requesterUserId, targets };
+        await this.api.plansSaveTargets(body);
     }
 }

@@ -1,41 +1,45 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useAppDispatch } from '@/modules/app/lib/hooks/redux';
 import { PlansByDayHelper } from '../lib/api/plans-by-day-helper';
 import { plansErrorText } from '../lib/plans-error.util';
 import { PLANS_BY_DAY_ERRORS } from '../lib/plans-by-day.texts';
-import { plansActions } from '../model/plans-slice';
 import type {
     PlanCalendar,
     PlanDaySaveRequest,
     PlanOverrideSaveRequest,
 } from '../model/plans-by-day.types';
-import { usePlansByDayScope } from './use-plans-by-day-scope';
+import {
+    usePlansByDayRun,
+    type PlansByDayEdit,
+} from './use-plans-by-day-run';
 
 const helper = new PlansByDayHelper();
 
 /**
  * Календарь планов месяца: сотрудники × дни — отметки, правки и план дня
- * по показателям; сохранение дня и правки числа. После правки календарь
- * перечитывается, готовые планы отчёта сбрасываются.
+ * по показателям; сохранение дня и правки числа. Строки — как ответил
+ * сервер: сотрудников не из своих отделов он молча отбрасывает. После
+ * правки календарь перечитывается, готовые планы отчёта сбрасываются.
  */
 export const usePlanCalendar = (
     month: string,
     userIds: readonly number[],
     codes: readonly string[],
 ) => {
-    const dispatch = useAppDispatch();
-    const scope = usePlansByDayScope();
+    const { scope, busy, error, setError, run } = usePlansByDayRun();
     const [calendar, setCalendar] = useState<PlanCalendar | null>(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-    const [busy, setBusy] = useState(false);
     const idsKey = userIds.join(',');
     const codesKey = codes.join(',');
 
     const load = useCallback(async () => {
-        if (!scope.domain || !idsKey) return;
+        if (!idsKey) return;
+        if (!scope) {
+            setError(PLANS_BY_DAY_ERRORS.session);
+            setLoading(false);
+            return;
+        }
         setLoading(true);
         try {
             setCalendar(
@@ -52,44 +56,32 @@ export const usePlanCalendar = (
         } finally {
             setLoading(false);
         }
-    }, [scope, month, idsKey, codesKey]);
+    }, [scope, setError, month, idsKey, codesKey]);
 
     useEffect(() => {
         void load();
     }, [load]);
 
-    const run = useCallback(
-        async (action: () => Promise<unknown>) => {
-            setBusy(true);
-            setError(null);
-            try {
-                await action();
-                dispatch(plansActions.readyPlansCleared());
-                await load();
-                return true;
-            } catch (reason) {
-                setError(plansErrorText(reason, PLANS_BY_DAY_ERRORS.save));
-                return false;
-            } finally {
-                setBusy(false);
-            }
-        },
-        [dispatch, load],
+    const edit = useCallback(
+        (action: PlansByDayEdit['action']) =>
+            run({ action, fallback: PLANS_BY_DAY_ERRORS.save, reload: load }),
+        [run, load],
     );
 
     const saveDay = useCallback(
-        (day: PlanDaySaveRequest) => run(() => helper.saveDay(scope, day)),
-        [run, scope],
+        (day: PlanDaySaveRequest) =>
+            edit(current => helper.saveDay(current, day)),
+        [edit],
     );
     const saveOverride = useCallback(
         (override: PlanOverrideSaveRequest) =>
-            run(() => helper.saveOverride(scope, override)),
-        [run, scope],
+            edit(current => helper.saveOverride(current, override)),
+        [edit],
     );
     const deleteOverride = useCallback(
         (target: { userId: number; day: string; code: string }) =>
-            run(() => helper.deleteOverride(scope, target)),
-        [run, scope],
+            edit(current => helper.deleteOverride(current, target)),
+        [edit],
     );
 
     return {

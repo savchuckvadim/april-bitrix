@@ -1,16 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useAppDispatch } from '@/modules/app/lib/hooks/redux';
 import { PlansByDayHelper } from '../lib/api/plans-by-day-helper';
 import { plansErrorText } from '../lib/plans-error.util';
 import { PLANS_BY_DAY_ERRORS } from '../lib/plans-by-day.texts';
-import { plansActions } from '../model/plans-slice';
 import type {
     PlanNormAddRequest,
     PlanNormsList,
 } from '../model/plans-by-day.types';
-import { usePlansByDayScope } from './use-plans-by-day-scope';
+import { usePlansByDayRun } from './use-plans-by-day-run';
 
 const helper = new PlansByDayHelper();
 
@@ -18,19 +16,21 @@ export type PlanNormsStatus = 'loading' | 'ready' | 'error';
 
 /**
  * Нормы планов портала с историей: список, добавление версии с даты и
- * удаление будущей. После правки список перечитывается, а готовые планы
- * отчёта сбрасываются (их посчитают заново).
+ * удаление будущей. Список — как ответил сервер: нормы сотрудников не из
+ * своих отделов он не отдаёт. После правки список перечитывается, а
+ * готовые планы отчёта сбрасываются (их посчитают заново).
  */
 export const usePlanNorms = () => {
-    const dispatch = useAppDispatch();
-    const scope = usePlansByDayScope();
+    const { scope, busy, error, setError, run } = usePlansByDayRun();
     const [list, setList] = useState<PlanNormsList | null>(null);
     const [status, setStatus] = useState<PlanNormsStatus>('loading');
-    const [error, setError] = useState<string | null>(null);
-    const [busy, setBusy] = useState(false);
 
     const load = useCallback(async () => {
-        if (!scope.domain) return;
+        if (!scope) {
+            setError(PLANS_BY_DAY_ERRORS.session);
+            setStatus('error');
+            return;
+        }
         try {
             setList(await helper.listNorms(scope));
             setStatus('ready');
@@ -38,41 +38,30 @@ export const usePlanNorms = () => {
             setError(plansErrorText(reason, PLANS_BY_DAY_ERRORS.load));
             setStatus('error');
         }
-    }, [scope]);
+    }, [scope, setError]);
 
     useEffect(() => {
         void load();
     }, [load]);
 
-    const run = useCallback(
-        async (action: () => Promise<unknown>, fallback: string) => {
-            setBusy(true);
-            setError(null);
-            try {
-                await action();
-                dispatch(plansActions.readyPlansCleared());
-                await load();
-                return true;
-            } catch (reason) {
-                setError(plansErrorText(reason, fallback));
-                return false;
-            } finally {
-                setBusy(false);
-            }
-        },
-        [dispatch, load],
-    );
-
     const add = useCallback(
         (norm: PlanNormAddRequest) =>
-            run(() => helper.addNorm(scope, norm), PLANS_BY_DAY_ERRORS.save),
-        [run, scope],
+            run({
+                action: current => helper.addNorm(current, norm),
+                fallback: PLANS_BY_DAY_ERRORS.save,
+                reload: load,
+            }),
+        [run, load],
     );
 
     const remove = useCallback(
         (id: string) =>
-            run(() => helper.deleteNorm(scope, id), PLANS_BY_DAY_ERRORS.delete),
-        [run, scope],
+            run({
+                action: current => helper.deleteNorm(current, id),
+                fallback: PLANS_BY_DAY_ERRORS.delete,
+                reload: load,
+            }),
+        [run, load],
     );
 
     return { list, status, error, busy, add, remove, reload: load };

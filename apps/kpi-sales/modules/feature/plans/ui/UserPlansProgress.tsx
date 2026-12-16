@@ -1,13 +1,10 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React from 'react';
 import { CardContent } from '@workspace/ui/components/card';
 import { GlassCard } from '@workspace/april-ui';
 import { Target } from 'lucide-react';
-import { useAppSelector } from '@/modules/app/lib/hooks/redux';
-import { selectIsPublic } from '@/modules/app';
-import { usePlansData } from '../hooks/use-plans-data';
-import { usePlanAchievement } from '../hooks/use-plan-achievement';
+import { useUserPlanTiles } from '../hooks/use-user-plan-tiles';
 import { PlanProgressCell } from './PlanProgressCell';
 
 interface UserPlansProgressProps {
@@ -18,6 +15,9 @@ interface UserPlansProgressProps {
  * Плитки достижения планов на странице сотрудника (user-report):
  * по включённому показателю — «факт / план · %» + жидкий прогресс с
  * риской ожидаемого темпа. Планы не настроены/фича выключена — ничего.
+ * Какие плитки рисовать — useUserPlanTiles: при планах по дням только с
+ * планом больше нуля (план 0 — период полного отсутствия, «плана нет»),
+ * без них — с заданным планом, как на проде.
  *
  * Факты берутся из командных событий и звонков (заявляет их страница
  * сотрудника — useUserReportDataDemands). Пока данных нет — «—» со
@@ -26,44 +26,32 @@ interface UserPlansProgressProps {
 export const UserPlansProgress: React.FC<UserPlansProgressProps> = ({
     userId,
 }) => {
-    const isPublic = useAppSelector(selectIsPublic);
-    const plans = usePlansData();
-    const userIds = useMemo(() => [userId], [userId]);
-    const achievement = usePlanAchievement(plans.indicators, userIds);
-
-    if (isPublic || !plans.canView || !plans.isConfigured) return null;
-    const row = achievement.rows[0];
-    if (!row) return null;
-    const hasAnyPlan = row.cells.some(cell => cell.plan !== null);
-    if (!hasAnyPlan) return null;
+    const { tiles, expected } = useUserPlanTiles(userId);
+    if (!tiles.length) return null;
 
     return (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {plans.indicators.map((indicator, index) => {
-                const cell = row.cells[index];
-                if (!cell || cell.plan === null) return null;
-                return (
-                    <GlassCard
-                        key={indicator.code}
-                        intensity="strong"
-                        className="bg-popover"
-                    >
-                        <CardContent className="p-3">
-                            <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                                <Target className="h-3.5 w-3.5" />
-                                {indicator.displayName}
-                            </p>
-                            <div className="mt-2">
-                                <PlanProgressCell
-                                    cell={cell}
-                                    unit={indicator.unit}
-                                    expected={achievement.expected}
-                                />
-                            </div>
-                        </CardContent>
-                    </GlassCard>
-                );
-            })}
+            {tiles.map(({ indicator, cell }) => (
+                <GlassCard
+                    key={indicator.code}
+                    intensity="strong"
+                    className="bg-popover"
+                >
+                    <CardContent className="p-3">
+                        <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Target className="h-3.5 w-3.5" />
+                            {indicator.displayName}
+                        </p>
+                        <div className="mt-2">
+                            <PlanProgressCell
+                                cell={cell}
+                                unit={indicator.unit}
+                                expected={expected}
+                            />
+                        </div>
+                    </CardContent>
+                </GlassCard>
+            ))}
         </div>
     );
 };

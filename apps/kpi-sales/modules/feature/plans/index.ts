@@ -66,5 +66,3 @@ export { resolvePlanValue, readyPlanValue } from './lib/ready-plans.util';
 export { selectPlansByDayFor } from './model/plans.selectors';
 export { useEnsureReadyPlans } from './hooks/use-ensure-ready-plans';
 export type { ReadyPlansByUser } from './model/plans-by-day.types';
-// Источники фактов, которые читают планы сотрудника (заявки страницы сотрудника)
-export { userPlanFactSources } from './lib/user-plan-sources.util';

@@ -19,7 +19,7 @@ import {
 
 const { periodCalls } = vi.hoisted(() => ({
     periodCalls: [] as {
-        requesterUserId: number;
+        requesterUserId: string;
         userIds: readonly number[];
         from: string;
         to: string;
@@ -29,7 +29,7 @@ const { periodCalls } = vi.hoisted(() => ({
 vi.mock('../../lib/api/plans-by-day-helper', () => ({
     PlansByDayHelper: class {
         period(
-            scope: { domain: string; requesterUserId: number },
+            scope: { domain: string; requesterUserId: string },
             userIds: readonly number[],
             from: string,
             to: string,
@@ -172,7 +172,7 @@ describe('ensureReadyPlans — дозапрос', () => {
         );
         // кто спрашивает — реальный пользователь сессии
         expect(periodCalls).toEqual([
-            { requesterUserId: 1, userIds: [2, 3], ...PERIOD },
+            { requesterUserId: '1', userIds: [2, 3], ...PERIOD },
         ]);
         expect(
             selectPlansByDayFor(store.getState(), PERIOD.from, PERIOD.to),

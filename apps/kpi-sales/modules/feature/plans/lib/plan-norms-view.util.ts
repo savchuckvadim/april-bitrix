@@ -73,6 +73,16 @@ export const groupPlanNorms = (
 export const isBeginningNorm = (norm: Pick<PlanNorm, 'validFrom'>): boolean =>
     norm.validFrom === PLAN_NORMS_BEGINNING;
 
+/**
+ * Менять нормы группы может тот, кто вправе: личные (сервер отдаёт только
+ * своих сотрудников) — да; «для всех» — только при периметре на всех
+ * сотрудников продаж (allowCommon), иначе сервер откажет.
+ */
+export const canEditNormGroup = (
+    group: Pick<PlanNormGroupView, 'userId'>,
+    allowCommon: boolean,
+): boolean => group.userId !== null || allowCommon;
+
 /** Удалить можно только версию, которая ещё не началась. */
 export const canDeleteNorm = (norm: Pick<PlanNorm, 'status'>): boolean =>
     norm.status === PLAN_NORM_STATUS.future;

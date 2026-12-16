@@ -47,6 +47,15 @@ export const PLANS_BY_DAY_URL = {
     overrideSave: '/api/kpi-report/plans/overrides/save',
     overrideDelete: '/api/kpi-report/plans/overrides/delete',
     period: '/api/kpi-report/plans/period',
+    mirrorRun: '/api/kpi-report/plans/mirror/run',
+} as const;
+
+/** Статусы ответов ручек планов, на которые у экрана свой текст. */
+export const PLANS_HTTP_STATUS = {
+    /** Сессия портала не подтвердилась (новые ручки проверяют её всегда). */
+    unauthorized: 401,
+    /** Нет права или сотрудник вне периметра. */
+    forbidden: 403,
 } as const;
 
 /** «Действует всегда»: дата версий, перенесённых из полей пользователя. */

@@ -5,6 +5,7 @@ import { SectionCard } from '@workspace/april-ui';
 import type { PlanEmployee } from '../../hooks/use-plan-employees';
 import { usePlanNorms } from '../../hooks/use-plan-norms';
 import {
+    canEditNormGroup,
     groupPlanNorms,
     type PlanNormGroupView,
 } from '../../lib/plan-norms-view.util';
@@ -22,16 +23,20 @@ interface PlanNormsCardProps {
     /** Включённые показатели с названиями портала (для новых норм). */
     indicators: readonly { code: string; name: string }[];
     employees: readonly PlanEmployee[];
+    /** Можно задавать и удалять нормы «для всех». */
+    allowCommon: boolean;
 }
 
 /**
  * «Нормы»: показатель × сотрудник (или «все») — действующее значение, срок
  * и дата начала, ближайшая будущая версия; история по клику; новая норма с
- * даты. Версии не правятся — план меняет новая версия.
+ * даты. Версии не правятся — план меняет новая версия. Строки — как
+ * ответил сервер (нормы сотрудников не из своих отделов он не отдаёт).
  */
 export const PlanNormsCard = ({
     indicators,
     employees,
+    allowCommon,
 }: PlanNormsCardProps) => {
     const norms = usePlanNorms();
     const [history, setHistory] = useState<PlanNormGroupView | null>(null);
@@ -132,6 +137,7 @@ export const PlanNormsCard = ({
                 <PlanNormAddForm
                     indicators={indicators}
                     employees={employees}
+                    allowCommon={allowCommon}
                     today={list.today}
                     busy={norms.busy}
                     onAdd={norms.add}
@@ -141,6 +147,10 @@ export const PlanNormsCard = ({
                 group={openHistory}
                 title={openHistory ? titleOf(openHistory) : ''}
                 busy={norms.busy}
+                canEdit={
+                    openHistory !== null &&
+                    canEditNormGroup(openHistory, allowCommon)
+                }
                 onDelete={id => void norms.remove(id)}
                 onClose={() => setHistory(null)}
             />

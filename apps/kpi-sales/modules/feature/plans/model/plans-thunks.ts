@@ -2,7 +2,11 @@ import type { AppThunk } from '@/modules/app/model/store';
 import { checkAccess, EAccessFeature } from '@/modules/shared/access';
 import { selectAccessContext } from '@/modules/app/lib/access/use-access';
 import { PlansHelper } from '../lib/api/plans-helper';
+import { plansErrorText } from '../lib/plans-error.util';
+import { PLANS_BY_DAY_ERRORS } from '../lib/plans-by-day.texts';
+import { PLANS_SETTINGS_TEXT } from '../lib/plans-settings.texts';
 import { plansActions } from './plans-slice';
+import { selectPlansRequesterUserId } from './plans.selectors';
 import type { PlansConfig, PlanTargetSaveItem } from './index';
 
 const helper = new PlansHelper();
@@ -49,9 +53,13 @@ export const loadPlansData = (): AppThunk => async (dispatch, getState) => {
 };
 
 /**
- * Сохранение из диалога настроек (только PLANS_CONFIGURE — гейт UI +
+ * Сохранение раздела «Планы» (только PLANS_CONFIGURE — гейт UI +
  * повторная проверка здесь): конфиг портала + изменённые цели, затем
- * перечитка целей (правда из Bitrix).
+ * перечитка целей (правда из Bitrix). От имени реального пользователя
+ * сессии (requesterUserId — сервер проверяет право и пишет автора); его
+ * нет — запрос не уходит. Отказ сервера — его текстом (403 по праву).
+ * При планах по дням цели не шлются: targets/save там стал бы нормами, а
+ * планы задают нормы и календарь раздела.
  */
 export const savePlans =
     (
@@ -63,11 +71,17 @@ export const savePlans =
         const ctx = selectAccessContext(state);
         if (!state.app.domain || state.app.isPublic) return false;
         if (!checkAccess(EAccessFeature.PLANS_CONFIGURE, ctx)) return false;
+        const requesterUserId = selectPlansRequesterUserId(state);
+        if (!requesterUserId) {
+            dispatch(plansActions.saveError(PLANS_BY_DAY_ERRORS.session));
+            return false;
+        }
 
         dispatch(plansActions.saving());
         try {
             const savedConfig = await helper.saveConfig(
                 state.app.domain,
+                requesterUserId,
                 config,
             );
             // Планы по дням: цели в поля пишет бэк (зеркало), здесь — только
@@ -81,7 +95,11 @@ export const savePlans =
                 );
                 return true;
             }
-            await helper.saveTargets(state.app.domain, targets);
+            await helper.saveTargets(
+                state.app.domain,
+                requesterUserId,
+                targets,
+            );
             const targetsByUser = await helper.getTargets(
                 state.app.domain,
                 structureUserIds(getState().department.items),
@@ -93,9 +111,7 @@ export const savePlans =
         } catch (error) {
             dispatch(
                 plansActions.saveError(
-                    error instanceof Error
-                        ? error.message
-                        : 'Не удалось сохранить планы',
+                    plansErrorText(error, PLANS_SETTINGS_TEXT.saveFailedHint),
                 ),
             );
             return false;

@@ -6,7 +6,8 @@ import { Input } from '@workspace/ui/components/input';
 import { MicroSelect } from '@workspace/april-ui';
 import type { PlanEmployee } from '../../hooks/use-plan-employees';
 import {
-    PLAN_NORM_ALL_EMPLOYEES,
+    defaultNormEmployee,
+    normEmployeeOptions,
     planNormRequest,
     type PlanNormFormDraft,
 } from '../../lib/plan-norm-form.util';
@@ -27,6 +28,11 @@ const UNIT_OPTIONS = PLAN_NORM_UNITS.map(unit => ({
 interface PlanNormAddFormProps {
     indicators: readonly { code: string; name: string }[];
     employees: readonly PlanEmployee[];
+    /**
+     * Можно задать норму «для всех» (периметр — все сотрудники продаж);
+     * нет — такого пункта нет, под формой — кто её задаёт.
+     */
+    allowCommon: boolean;
     /** Сегодня портала — дата «действует с» по умолчанию. */
     today: string;
     busy: boolean;
@@ -35,22 +41,24 @@ interface PlanNormAddFormProps {
 
 /**
  * Новая норма: показатель, кому (все или сотрудник), значение, срок и дата
- * начала. Прошлая дата допустима — прошлые планы пересчитаются.
+ * начала. Прошлая дата допустима — прошлые планы пересчитаются. «Все
+ * сотрудники» — только тому, кто видит всех сотрудников продаж.
  */
 export const PlanNormAddForm = ({
     indicators,
     employees,
+    allowCommon,
     today,
     busy,
     onAdd,
 }: PlanNormAddFormProps) => {
-    const [draft, setDraft] = useState<PlanNormFormDraft>({
+    const [draft, setDraft] = useState<PlanNormFormDraft>(() => ({
         code: indicators[0]?.code ?? '',
-        employee: PLAN_NORM_ALL_EMPLOYEES,
+        employee: defaultNormEmployee(allowCommon, employees),
         value: '',
         unit: 'month',
         validFrom: today,
-    });
+    }));
     const [error, setError] = useState<string | null>(null);
     const patch = (next: Partial<PlanNormFormDraft>) =>
         setDraft(current => ({ ...current, ...next }));
@@ -62,10 +70,10 @@ export const PlanNormAddForm = ({
     }
 
     const submit = async () => {
-        const parsed = planNormRequest({
-            ...draft,
-            code: draft.code || (indicators[0]?.code ?? ''),
-        });
+        const parsed = planNormRequest(
+            { ...draft, code: draft.code || (indicators[0]?.code ?? '') },
+            allowCommon,
+        );
         if ('error' in parsed) {
             setError(parsed.error);
             return;
@@ -90,16 +98,7 @@ export const PlanNormAddForm = ({
                 />
                 <MicroSelect
                     value={draft.employee}
-                    options={[
-                        {
-                            value: PLAN_NORM_ALL_EMPLOYEES,
-                            label: PLANS_BY_DAY_TEXT.norms.allEmployees,
-                        },
-                        ...employees.map(employee => ({
-                            value: String(employee.userId),
-                            label: employee.name,
-                        })),
-                    ]}
+                    options={normEmployeeOptions(allowCommon, employees)}
                     onChange={employee => patch({ employee })}
                     ariaLabel={T.employee}
                     className="max-w-56"
@@ -138,6 +137,11 @@ export const PlanNormAddForm = ({
                     {T.submit}
                 </Button>
             </div>
+            {!allowCommon && (
+                <p className="text-xs text-muted-foreground">
+                    {T.commonForbidden}
+                </p>
+            )}
             {error && <p className="text-xs text-destructive">{error}</p>}
         </div>
     );

@@ -19,5 +19,6 @@ export const PLANS_SETTINGS_TEXT = {
     savedHintByDay: 'Показатели и названия сохранены.',
     done: 'Готово',
     saveFailed: 'Не удалось сохранить',
+    saveFailedHint: 'Не удалось сохранить планы — попробуйте ещё раз.',
     back: 'Вернуться к настройкам',
 } as const;

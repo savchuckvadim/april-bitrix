@@ -22,6 +22,8 @@ interface PlanNormHistoryDialogProps {
     /** Показатель и кому — для заголовка. */
     title: string;
     busy: boolean;
+    /** Можно удалять будущие версии (норма «для всех» — не каждому). */
+    canEdit: boolean;
     onDelete: (id: string) => void;
     onClose: () => void;
 }
@@ -31,6 +33,7 @@ export const PlanNormHistoryDialog = ({
     group,
     title,
     busy,
+    canEdit,
     onDelete,
     onClose,
 }: PlanNormHistoryDialogProps) => (
@@ -61,7 +64,7 @@ export const PlanNormHistoryDialog = ({
                                     {PLAN_NORM_STATUS_LABELS[norm.status]}
                                 </span>
                             </span>
-                            {canDeleteNorm(norm) && (
+                            {canEdit && canDeleteNorm(norm) && (
                                 <Button
                                     variant="outline"
                                     size="sm"

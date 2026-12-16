@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { selectIsPublic } from '@/modules/app';
 import { readyPlanValue } from '../lib/ready-plans.util';
+import { isUserPlanSet } from '../lib/user-plan-tiles.util';
 import { selectPlansByDayFor } from '../model/plans.selectors';
 import { useEnsureReadyPlans } from './use-ensure-ready-plans';
 import { usePlansData } from './use-plans-data';
@@ -12,7 +13,8 @@ import { usePlansData } from './use-plans-data';
  * Есть ли у сотрудника хоть один заданный план (для гейта секции
  * user-report: пустой заголовок «Планы» не показываем). При планах по дням
  * — по готовым планам периода отчёта (дозапрашиваются сами), иначе — по
- * целям из полей пользователя.
+ * целям из полей пользователя. План ≤ 0 — «плана нет» (isUserPlanSet), как
+ * у плиток «Планов».
  */
 export const useHasUserPlans = (userId: number): boolean => {
     const isPublic = useAppSelector(selectIsPublic);
@@ -30,17 +32,16 @@ export const useHasUserPlans = (userId: number): boolean => {
     return useMemo(() => {
         if (isPublic || !plans.canView || !plans.isConfigured) return false;
         if (plansByDay) {
-            return plans.indicators.some(
-                indicator =>
-                    (readyPlanValue(plansByDay, userId, indicator.code) ?? 0) >
-                    0,
+            return plans.indicators.some(indicator =>
+                isUserPlanSet(
+                    readyPlanValue(plansByDay, userId, indicator.code),
+                ),
             );
         }
         if (!targets) return false;
-        return plans.indicators.some(indicator => {
-            const value = targets[indicator.code];
-            return value !== null && value !== undefined && value > 0;
-        });
+        return plans.indicators.some(indicator =>
+            isUserPlanSet(targets[indicator.code]),
+        );
     }, [
         isPublic,
         plans.canView,

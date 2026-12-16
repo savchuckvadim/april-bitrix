@@ -126,6 +126,11 @@ export const PlanCalendarCard = ({
             {calendar.error && !target && (
                 <p className="text-sm text-destructive">{calendar.error}</p>
             )}
+            {calendar.calendar?.users.length === 0 && employees.length > 0 && (
+                <p className="text-sm text-muted-foreground">
+                    {T.noVisibleEmployees}
+                </p>
+            )}
             {calendar.calendar && (
                 <>
                     <PlanCalendarGrid

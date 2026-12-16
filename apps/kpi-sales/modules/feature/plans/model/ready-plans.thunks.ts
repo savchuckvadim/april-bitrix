@@ -3,6 +3,7 @@ import { PlansByDayHelper } from '../lib/api/plans-by-day-helper';
 import { PLANS_PERIOD_MAX_USERS } from '../lib/plans-by-day.consts';
 import { pickReadyPlans, readyPlansKey } from '../lib/ready-plans.util';
 import { plansActions } from './plans-slice';
+import { selectPlansRequesterUserId } from './plans.selectors';
 
 const helper = new PlansByDayHelper();
 
@@ -34,7 +35,9 @@ export const ensureReadyPlans =
     async (dispatch, getState) => {
         const state = getState();
         const { domain, isPublic } = state.app;
+        const requesterUserId = selectPlansRequesterUserId(state);
         if (!state.plans.byDay || !domain || isPublic || !from || !to) return;
+        if (!requesterUserId) return;
         const known = state.plans.readyPlans[readyPlansKey(from, to)] ?? {};
         const missing = [...new Set(userIds)]
             .filter(id => id > 0 && known[id] === undefined)
@@ -45,10 +48,7 @@ export const ensureReadyPlans =
         inFlight.add(requestKey);
         try {
             const response = await helper.period(
-                {
-                    domain,
-                    requesterUserId: Number(state.app.bitrix.user?.ID ?? 0),
-                },
+                { domain, requesterUserId },
                 missing,
                 from,
                 to,

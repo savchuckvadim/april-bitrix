@@ -20,11 +20,57 @@ export interface PlanNormFormDraft {
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
- * Черновик → запрос добавления нормы; неверное значение или дата — текст
- * ошибки для человека. Значение — число от нуля (запятая — как точка).
+ * «Кому» по умолчанию: «все», если норму для всех задавать можно, иначе
+ * первый сотрудник списка (нет сотрудников — пусто, форма попросит выбрать).
+ */
+export const defaultNormEmployee = (
+    allowCommon: boolean,
+    employees: readonly { userId: number }[],
+): string =>
+    allowCommon
+        ? PLAN_NORM_ALL_EMPLOYEES
+        : String(employees[0]?.userId ?? '');
+
+/** Пункты выбора «кому»: «Все сотрудники» — только если такую норму можно задать. */
+export const normEmployeeOptions = (
+    allowCommon: boolean,
+    employees: readonly { userId: number; name: string }[],
+): { value: string; label: string }[] => [
+    ...(allowCommon
+        ? [
+              {
+                  value: PLAN_NORM_ALL_EMPLOYEES,
+                  label: PLANS_BY_DAY_TEXT.norms.allEmployees,
+              },
+          ]
+        : []),
+    ...employees.map(employee => ({
+        value: String(employee.userId),
+        label: employee.name,
+    })),
+];
+
+/** Выбор «кому» → Bitrix id или null («для всех»); неверный выбор — undefined. */
+const normUserId = (
+    employee: string,
+    allowCommon: boolean,
+): number | null | undefined => {
+    if (employee === PLAN_NORM_ALL_EMPLOYEES) {
+        return allowCommon ? null : undefined;
+    }
+    const userId = Number(employee);
+    return Number.isInteger(userId) && userId > 0 ? userId : undefined;
+};
+
+/**
+ * Черновик → запрос добавления нормы; неверное значение, дата или «кому» —
+ * текст ошибки для человека. Значение — число от нуля (запятая — как
+ * точка). Норма «для всех» — только когда её можно задавать (allowCommon),
+ * иначе сервер ответит отказом.
  */
 export const planNormRequest = (
     draft: PlanNormFormDraft,
+    allowCommon = true,
 ): { request: PlanNormAddRequest } | { error: string } => {
     const T = PLANS_BY_DAY_TEXT.add;
     const value = Number(draft.value.trim().replace(',', '.'));
@@ -32,14 +78,19 @@ export const planNormRequest = (
         return { error: T.badValue };
     }
     if (!DAY_PATTERN.test(draft.validFrom)) return { error: T.badDate };
-    const userId =
-        draft.employee === PLAN_NORM_ALL_EMPLOYEES
-            ? null
-            : Number(draft.employee);
+    const userId = normUserId(draft.employee, allowCommon);
+    if (userId === undefined) {
+        return {
+            error:
+                draft.employee === PLAN_NORM_ALL_EMPLOYEES
+                    ? T.commonForbidden
+                    : T.badEmployee,
+        };
+    }
     return {
         request: {
             code: draft.code,
-            userId: userId !== null && userId > 0 ? userId : null,
+            userId,
             value: Math.round(value * 100) / 100,
             periodUnit: draft.unit,
             validFrom: draft.validFrom,

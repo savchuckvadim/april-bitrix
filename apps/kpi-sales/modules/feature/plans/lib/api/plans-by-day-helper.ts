@@ -2,6 +2,7 @@ import { customAxios } from '@workspace/nest-kpi-report-sales-api';
 import type {
     PlanCalendar,
     PlanDaySaveRequest,
+    PlanMirrorRunResponse,
     PlanNormAddRequest,
     PlanNormsList,
     PlanOverrideSaveRequest,
@@ -11,12 +12,12 @@ import { PLANS_BY_DAY_URL } from '../plans-by-day.consts';
 
 /**
  * Портал и кто спрашивает или правит — Bitrix id реального пользователя
- * сессии (бэк сверяет его с сессией портала; в «Смотреть как…» правки
- * запрещены).
+ * сессии строкой, как в DTO (бэк сверяет его с сессией портала; в
+ * «Смотреть как…» правки запрещены).
  */
 export interface PlansByDayScope {
     domain: string;
-    requesterUserId: number;
+    requesterUserId: string;
 }
 
 const post = <T>(url: string, data: object): Promise<T> =>
@@ -80,6 +81,11 @@ export class PlansByDayHelper {
         target: { userId: number; day: string; code: string },
     ): Promise<unknown> {
         return post(PLANS_BY_DAY_URL.overrideDelete, { ...scope, ...target });
+    }
+
+    /** «Записать планы в поля сейчас»: задача зеркала в очередь. */
+    runMirror(scope: PlansByDayScope): Promise<PlanMirrorRunResponse> {
+        return post(PLANS_BY_DAY_URL.mirrorRun, scope);
     }
 
     period(

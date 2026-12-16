@@ -147,6 +147,14 @@ export interface PlanPeriodResponse {
     plans?: PlanPeriodPlans;
 }
 
+/**
+ * Ответ «Записать планы в поля сейчас»: задача зеркала в очереди (или уже
+ * ждала); false — очередь недоступна, поля обновятся ночью.
+ */
+export interface PlanMirrorRunResponse {
+    queued: boolean;
+}
+
 /** Готовые планы периода в сторе: userId → код → план (null — не задан). */
 export type ReadyPlansByUser = Readonly<
     Record<number, Readonly<Record<string, number | null>>>

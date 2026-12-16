@@ -41,11 +41,13 @@ import {
     isRepeatRequest,
     isStaleRepeat,
     resolveForceRefresh,
+    shouldDeferStaleRepeat,
     transportFailure,
     transportFailureStep,
     type FailedRequest,
     type ReportFlowFetchOptions,
 } from './report-flow-fetch-options';
+import { QUICK_PERIOD_REQUEST_DELAY_MS } from '../lib/quick-period.consts';
 import {
     buildSaveFilterDto,
     selectFilterValuesToSave,
@@ -204,10 +206,22 @@ export const getReportData =
         // Ключ — ISO из стейта (совпадает с нормализованным эхом бэка).
         const requestKey = buildReportFlowRequestKey(from, to, users);
         // Повтор по таймеру по устаревшему ключу (фильтр сменился без
-        // запроса или ждёт стрелок) не уходит — и его forceRefresh тоже.
+        // запроса или ждёт стрелок) не уходит — и его forceRefresh тоже;
+        // пересчёт того же ключа в окне стрелок откладывается до его конца.
         if (
             isStaleRepeat(options, requestKey, report.isPeriodRequestScheduled)
         ) {
+            if (shouldDeferStaleRepeat(options, requestKey)) {
+                // Пересчёт того же периода — после окна стрелок; ключ не
+                // бросается, и запрос стрелок по нему гасится как дубль.
+                schedulePoll(
+                    'report',
+                    requestKey,
+                    () => void dispatch(getReportData(options)),
+                    QUICK_PERIOD_REQUEST_DELAY_MS,
+                );
+                return;
+            }
             if (options.expectedKey) {
                 abandonCurrentKey('report', options.expectedKey);
             }

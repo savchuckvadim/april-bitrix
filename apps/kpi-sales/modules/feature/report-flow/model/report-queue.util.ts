@@ -147,18 +147,20 @@ export const clearPoll = (kind: ReportFlowKind): void => {
 
 /**
  * Один отложенный повторный POST; выполняется только если ключ всё ещё
- * актуален (смена фильтра отменяет поллинг устаревшего ключа).
+ * актуален (смена фильтра отменяет поллинг устаревшего ключа). Задержка —
+ * интервал поллинга, если не задана другая.
  */
 export const schedulePoll = (
     kind: ReportFlowKind,
     key: string,
     poll: () => void,
+    delayMs: number = REPORT_FLOW_POLL_INTERVAL_MS,
 ): void => {
     clearPoll(kind);
     pollTimers[kind] = setTimeout(() => {
         pollTimers[kind] = null;
         if (isCurrentKey(kind, key)) poll();
-    }, REPORT_FLOW_POLL_INTERVAL_MS);
+    }, delayMs);
 };
 
 /** Сбросить всю память флоу (ключи, отметки, таймеры) — для тестов. */

@@ -10,6 +10,7 @@ import { reportTypeActions } from '@/modules/feature/report-widget-type/model/Re
 import { QUICK_PERIOD_REQUEST_DELAY_MS } from '../../lib/quick-period.consts';
 import { ensureReportData } from '../ensure-report-data.thunk';
 import { shiftReportPeriod } from '../quick-period.thunk';
+import { getCallingStatistics } from '../calling-statistics-flow-thunk';
 import { getReportData } from '../report-flow-thunks';
 import {
     markSavedFilterApplied,
@@ -131,19 +132,58 @@ describe('автоповтор после сбоя транспорта — то
         ).toHaveLength(1);
     });
 
-    it('стрелка туда и обратно в окне: повтор не уходит, запрос стрелок по тому же периоду не гасится проверкой на дубль', async () => {
+    it('упавший пересчёт, стрелка туда и обратно в окне: после окна по тому же периоду ровно один запрос, и он с forceRefresh', async () => {
         const store = await failRecalculation();
 
         await advance(REPORT_FLOW_POLL_INTERVAL_MS - 200);
         store.dispatch(shiftReportPeriod(-1));
         store.dispatch(shiftReportPeriod(1));
+        // Автоповтор срабатывает в окне — откладывается до его конца.
         await advance(200);
         expect(getReport).toHaveBeenCalledTimes(2);
 
         await advance(QUICK_PERIOD_REQUEST_DELAY_MS);
         expect(getReport).toHaveBeenCalledTimes(3);
         expect(requestOf(2)?.filters.dateFrom).toBe(NOVEMBER_FROM);
-        expect(requestOf(2)?.forceRefresh).toBeUndefined();
+        expect(requestOf(2)?.forceRefresh).toBe(true);
+
+        await advance(REPORT_FLOW_POLL_INTERVAL_MS * 2);
+        expect(getReport).toHaveBeenCalledTimes(3);
+    });
+
+    it('упавшая обычная загрузка, стрелка туда и обратно в окне: повтор брошен, запрос стрелок по тому же периоду уходит (не гасится как дубль), без флага', async () => {
+        const store = makeReportFlowStore();
+        getReport.mockRejectedValueOnce(BAD_GATEWAY);
+        await run(store, getReportData());
+
+        await advance(REPORT_FLOW_POLL_INTERVAL_MS - 200);
+        store.dispatch(shiftReportPeriod(-1));
+        store.dispatch(shiftReportPeriod(1));
+        await advance(200);
+        expect(getReport).toHaveBeenCalledTimes(1);
+
+        await advance(QUICK_PERIOD_REQUEST_DELAY_MS);
+        expect(getReport).toHaveBeenCalledTimes(2);
+        expect(requestOf(1)?.filters.dateFrom).toBe(NOVEMBER_FROM);
+        expect(requestOf(1)?.forceRefresh).toBeUndefined();
+    });
+
+    it('звонки: упавший пересчёт, стрелка туда и обратно в окне — после окна один запрос звонков с forceRefresh', async () => {
+        const store = makeReportFlowStore();
+        await run(store, getCallingStatistics());
+        getStatistics.mockRejectedValueOnce(BAD_GATEWAY);
+        await run(store, getCallingStatistics({ forceRefresh: true }));
+
+        await advance(REPORT_FLOW_POLL_INTERVAL_MS - 200);
+        store.dispatch(shiftReportPeriod(-1));
+        store.dispatch(shiftReportPeriod(1));
+        await advance(200);
+        expect(getStatistics).toHaveBeenCalledTimes(2);
+
+        await advance(QUICK_PERIOD_REQUEST_DELAY_MS);
+        expect(getStatistics).toHaveBeenCalledTimes(3);
+        const last = getStatistics.mock.calls[2]?.[0] as RequestDto | undefined;
+        expect(last?.forceRefresh).toBe(true);
     });
 
     it('«Применить» на вкладке без нужд («AI»): повтор по таймеру не уходит, новый период позже запрашивается обычным запросом', async () => {

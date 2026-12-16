@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { PlansByDayHelper } from '../lib/api/plans-by-day-helper';
-import { plansErrorText } from '../lib/plans-error.util';
+import {
+    calendarForMonth,
+    createRequestSequence,
+    loadPlanCalendar,
+    type PlanCalendarFetch,
+} from '../lib/plan-calendar-load.util';
 import { PLANS_BY_DAY_ERRORS } from '../lib/plans-by-day.texts';
 import type {
     PlanCalendar,
@@ -16,11 +21,18 @@ import {
 
 const helper = new PlansByDayHelper();
 
+const fetchCalendar: PlanCalendarFetch = (scope, month, userIds, codes) =>
+    helper.calendar(scope, month, userIds, codes);
+
 /**
  * Календарь планов месяца: сотрудники × дни — отметки, правки и план дня
  * по показателям; сохранение дня и правки числа. Строки — как ответил
  * сервер: сотрудников не из своих отделов он молча отбрасывает. После
  * правки календарь перечитывается, готовые планы отчёта сбрасываются.
+ * Нет сотрудников — загрузки нет; ответ за прежний месяц (сменили, пока
+ * он шёл) не пишется — см. loadPlanCalendar. Отдаётся только календарь
+ * выбранного месяца (calendarForMonth): пока новый грузится или если он не
+ * загрузился, сетки прежнего нет — и править в чужом месяце нечего.
  */
 export const usePlanCalendar = (
     month: string,
@@ -29,38 +41,38 @@ export const usePlanCalendar = (
 ) => {
     const { scope, busy, error, setError, run } = usePlansByDayRun();
     const [calendar, setCalendar] = useState<PlanCalendar | null>(null);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(() => userIds.length > 0);
+    const [sequence] = useState(createRequestSequence);
     const idsKey = userIds.join(',');
     const codesKey = codes.join(',');
 
-    const load = useCallback(async () => {
-        if (!idsKey) return;
-        if (!scope) {
-            setError(PLANS_BY_DAY_ERRORS.session);
-            setLoading(false);
-            return;
-        }
-        setLoading(true);
-        try {
-            setCalendar(
-                await helper.calendar(
+    const load = useCallback(
+        () =>
+            loadPlanCalendar(
+                {
                     scope,
                     month,
-                    idsKey.split(',').map(Number),
-                    codesKey ? codesKey.split(',') : [],
-                ),
-            );
-            setError(null);
-        } catch (reason) {
-            setError(plansErrorText(reason, PLANS_BY_DAY_ERRORS.load));
-        } finally {
-            setLoading(false);
-        }
-    }, [scope, setError, month, idsKey, codesKey]);
+                    userIds: idsKey ? idsKey.split(',').map(Number) : [],
+                    codes: codesKey ? codesKey.split(',') : [],
+                },
+                fetchCalendar,
+                sequence,
+                { setCalendar, setLoading, setError },
+            ),
+        [scope, setError, month, idsKey, codesKey, sequence],
+    );
 
     useEffect(() => {
         void load();
     }, [load]);
+
+    // Ушли с экрана — ответ запроса в полёте уже не пишется.
+    useEffect(
+        () => () => {
+            sequence.start();
+        },
+        [sequence],
+    );
 
     const edit = useCallback(
         (action: PlansByDayEdit['action']) =>
@@ -85,7 +97,7 @@ export const usePlanCalendar = (
     );
 
     return {
-        calendar,
+        calendar: calendarForMonth(calendar, month),
         loading,
         error,
         busy,

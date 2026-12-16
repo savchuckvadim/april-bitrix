@@ -1,6 +1,6 @@
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
 import { getBlockState, ReportData } from '@/modules/entities/report';
-import { setDownloadStatus } from './download-slice';
+import { setDownloadStatus, showDownloadNotice } from './download-slice';
 import { logClient } from '@/modules/app/lib/helper/logClient';
 import { sendDownloadingReport } from '@/modules/app/model/AppThunk';
 import {
@@ -25,7 +25,11 @@ import {
     hasExcelPlanColumns,
     withExcelPlanColumns,
 } from '../lib/excel-plan-columns.util';
-import { selectExcelPlanColumnSpecs, selectExcelPlansContext } from './excel-plans';
+import {
+    selectExcelPlanColumnSpecs,
+    selectExcelPlansContext,
+} from './excel-plans';
+import { prepareExcelPlans } from './excel-plans.thunk';
 import type { ExcelReportRequest } from './excel-report.types';
 import { buildReportStructure } from '../lib/build-report-structure.util';
 import { buildFinanceExcelPayload } from '../lib/finance-excel.util';
@@ -184,33 +188,52 @@ export const getDownload =
                         : undefined;
 
                 // ПЛАНЫ (зеркало UI): доступ PLANS_VIEW, настроенные показатели;
-                // рядовой — только своя строка.
-                const planContext = selectExcelPlansContext(
-                    state,
-                    report,
-                    callingsReport ?? [],
-                    reportRows.map(row => Number(row.id)),
-                );
+                // рядовой — только своя строка. При планах по дням сначала
+                // ждём готовые планы выгружаемых сотрудников; не пришли —
+                // файл без планов и уведомление после выгрузки.
+                const planIds = reportRows.map(row => Number(row.id));
+                const planTab = isMerged ? 'merged' : 'events';
+                // Попадут ли планы в файл вообще: лист «Планы» (видимый
+                // блок) или колонки планов таблицы. Нет — не ждём их.
+                const wantsPlans =
+                    getBlockState(PLANS_BLOCK_ID).isVisible ||
+                    selectExcelPlanColumnSpecs(state, planTab, {
+                        ...selectExcelPlansContext(
+                            state,
+                            report,
+                            callingsReport ?? [],
+                            planIds,
+                        ),
+                        plansUnknown: false,
+                    }).length > 0;
+                const { context: planContext, notice: plansNotice } =
+                    await dispatch(
+                        prepareExcelPlans(
+                            report,
+                            callingsReport ?? [],
+                            planIds,
+                            wantsPlans,
+                        ),
+                    );
                 // Последние шаги строк: свои названия, затем колонки планов
                 // (по флагу таблицы в настройках портала; вкладка «Звонки»
                 // выгружает таблицу событий — флаг «Все»/«События»).
                 const excelRows = withExcelPlanColumns(
                     labelExcelRows(reportRows, labelOf),
-                    selectExcelPlanColumnSpecs(
-                        state,
-                        isMerged ? 'merged' : 'events',
-                        planContext,
-                    ),
+                    selectExcelPlanColumnSpecs(state, planTab, planContext),
                     achievementByUser(planContext.rows),
                     labelOf,
                 );
                 // Лист «Планы» — при видимом блоке «Планы» (его тумблер =
                 // настройка «показать/скрыть» рядового). Строки «— план» под
                 // сотрудниками — только если план не стоит колонками.
+                // Планы по дням не загрузились — листа нет: «—» в файле
+                // читался бы как «план не задан».
                 let plans: DownLoadKpiReportDto['plans'];
                 if (
                     planContext.canView &&
                     planContext.indicators.length &&
+                    !planContext.plansUnknown &&
                     getBlockState(PLANS_BLOCK_ID).isVisible
                 ) {
                     // Сотрудники без единого плана в лист «Планы» не попадают.
@@ -249,6 +272,7 @@ export const getDownload =
                     document.body.appendChild(link);
                     link.click();
                     link.remove();
+                    if (plansNotice) dispatch(showDownloadNotice(plansNotice));
                 } else {
                     const app = getState().app;
                     const domain = app.domain;

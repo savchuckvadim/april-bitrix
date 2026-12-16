@@ -9,6 +9,7 @@ import {
     TableRow,
 } from '@workspace/ui/components/table';
 import { formatDigestNumber, formatDigestPercent } from '@/modules/entities/digest';
+import { READY_PLANS_GAP_TEXT } from '@/modules/feature/plans';
 import { formatPresValue, type PresEmployeeRow } from '../lib/presentations-view.util';
 
 interface PresEmployeeTableProps {
@@ -54,7 +55,10 @@ export const PresEmployeeTable = ({ rows }: PresEmployeeTableProps) => {
                     {rows.map(row => (
                         <TableRow key={row.userId}>
                             <TableCell className="font-medium">{row.name}</TableCell>
-                            <TableCell className="text-right tabular-nums">
+                            <TableCell
+                                className="text-right tabular-nums"
+                                title={row.planGap ? READY_PLANS_GAP_TEXT[row.planGap].hint : undefined}
+                            >
                                 {row.managerPlan === null ? '—' : n(row.managerPlan)}
                             </TableCell>
                             <TableCell className="text-right tabular-nums">{n(row.summary.plannedAtStart)}</TableCell>

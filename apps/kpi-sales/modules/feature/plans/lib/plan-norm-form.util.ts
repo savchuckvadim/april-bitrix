@@ -2,6 +2,8 @@ import type {
     PlanNormAddRequest,
     PlanNormUnit,
 } from '../model/plans-by-day.types';
+import { isPlanDay, parsePlanValue } from './plan-limits.util';
+import { PLAN_LIMITS } from './plans-by-day.limits';
 import { PLANS_BY_DAY_TEXT } from './plans-by-day.texts';
 
 /** Значение выбора «кому» для нормы «для всех». */
@@ -16,8 +18,6 @@ export interface PlanNormFormDraft {
     unit: PlanNormUnit;
     validFrom: string;
 }
-
-const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * «Кому» по умолчанию: «все», если норму для всех задавать можно, иначе
@@ -64,8 +64,9 @@ const normUserId = (
 
 /**
  * Черновик → запрос добавления нормы; неверное значение, дата или «кому» —
- * текст ошибки для человека. Значение — число от нуля (запятая — как
- * точка). Норма «для всех» — только когда её можно задавать (allowCommon),
+ * текст ошибки для человека. Значение — число от 0 до 2 147 483 647
+ * (запятая — как точка), дата — в 2000–2100 годах: пределы бэка, иначе
+ * 400. Норма «для всех» — только когда её можно задавать (allowCommon),
  * иначе сервер ответит отказом.
  */
 export const planNormRequest = (
@@ -73,11 +74,10 @@ export const planNormRequest = (
     allowCommon = true,
 ): { request: PlanNormAddRequest } | { error: string } => {
     const T = PLANS_BY_DAY_TEXT.add;
-    const value = Number(draft.value.trim().replace(',', '.'));
-    if (draft.value.trim() === '' || !Number.isFinite(value) || value < 0) {
-        return { error: T.badValue };
-    }
-    if (!DAY_PATTERN.test(draft.validFrom)) return { error: T.badDate };
+    const value = parsePlanValue(draft.value, PLAN_LIMITS.normValueMax);
+    if (value === null) return { error: T.badValue };
+    if (draft.validFrom.trim() === '') return { error: T.badDate };
+    if (!isPlanDay(draft.validFrom)) return { error: T.badDateRange };
     const userId = normUserId(draft.employee, allowCommon);
     if (userId === undefined) {
         return {
@@ -91,7 +91,7 @@ export const planNormRequest = (
         request: {
             code: draft.code,
             userId,
-            value: Math.round(value * 100) / 100,
+            value,
             periodUnit: draft.unit,
             validFrom: draft.validFrom,
         },

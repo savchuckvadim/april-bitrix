@@ -13,10 +13,12 @@ import {
     type IndicatorLabeler,
 } from '@/modules/shared/lib/indicator-labels';
 import type { PlanPeriodType } from '../model';
+import type { ReadyPlansStatus } from '../model/plans-by-day.types';
 import type {
     EnabledPlanIndicator,
     PlanAchievementRow,
 } from './plan-achievement.util';
+import { aggregatePlanGap } from './ready-plans.util';
 import {
     PLAN_COLUMN_FACT_SOURCES,
     PLAN_COLUMN_LABEL_PREFIX,
@@ -211,6 +213,25 @@ export const planCellValue = (
     const plan = row.cells[spec.indicatorIndex]?.plan ?? null;
     return plan === null ? null : Math.round(plan);
 };
+
+/**
+ * Почему в ячейке колонки нет плана: готовые планы сотрудника
+ * дозапрашиваются или не загрузились (planGap); иначе — undefined.
+ */
+export const planCellGap = (
+    spec: PlanColumnSpec,
+    row: PlanAchievementRow | undefined,
+): ReadyPlansStatus | undefined => row?.cells[spec.indicatorIndex]?.planGap;
+
+/**
+ * Почему у итога колонки нет суммы: план хоть одного сотрудника области
+ * видимости неизвестен — неполная сумма выглядела бы настоящей.
+ */
+export const planTotalGap = (
+    spec: PlanColumnSpec,
+    rows: readonly (PlanAchievementRow | undefined)[],
+): ReadyPlansStatus | undefined =>
+    aggregatePlanGap(rows.map(row => planCellGap(spec, row)));
 
 /**
  * Итог колонки плана — сумма планов сотрудников области видимости (тех

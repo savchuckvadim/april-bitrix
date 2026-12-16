@@ -5,7 +5,11 @@ import type {
     PlansConfig,
     PlanTargetsByCode,
 } from './index';
-import type { PlanPeriodPlans, ReadyPlansByUser } from './plans-by-day.types';
+import type {
+    PlanPeriodPlans,
+    ReadyPlansByUser,
+    ReadyPlansStatus,
+} from './plans-by-day.types';
 import { READY_PLANS_CACHE_LIMIT } from '../lib/plans-by-day.consts';
 import { readyPlansByUser, readyPlansKey } from '../lib/ready-plans.util';
 
@@ -32,6 +36,27 @@ export interface PlansState {
     readyPlans: Record<string, ReadyPlansByUser>;
     /** Порядок ключей readyPlans — старые вытесняются сверх предела. */
     readyPlansOrder: string[];
+    /**
+     * Дозапросы готовых планов (ручка period): ключ «from|to» → сотрудник →
+     * идёт или упал. Упал — ячейки пишут «планы не загрузились», а не
+     * «план не задан». Ни записи плана, ни статуса — план неизвестен:
+     * «загружаем» (readyPlanGap).
+     */
+    readyPlansStatus: Record<string, Record<number, ReadyPlansStatus>>;
+    /**
+     * Последняя попытка дозапроса готовых планов: ключ «from|to» →
+     * сотрудник → время (мс). Упавших повторяем не чаще раза в
+     * READY_PLANS_RETRY_COOLDOWN_MS — отметка в сторе, а не в компоненте,
+     * поэтому новое монтирование секции не даёт новый повтор.
+     */
+    readyPlansTriedAt: Record<string, Record<number, number>>;
+    /**
+     * Поколение готовых планов: растёт при каждом сбросе (правка норм или
+     * дней — readyPlansCleared). Ответ дозапроса, начатого в прежнем
+     * поколении, посчитан по старым нормам — ensureReadyPlans его
+     * отбрасывает, а запрос нового поколения старым не блокируется.
+     */
+    readyPlansGeneration: number;
 }
 
 const initialState: PlansState = {
@@ -44,6 +69,9 @@ const initialState: PlansState = {
     byDay: false,
     readyPlans: {},
     readyPlansOrder: [],
+    readyPlansStatus: {},
+    readyPlansTriedAt: {},
+    readyPlansGeneration: 0,
 };
 
 /**
@@ -118,13 +146,74 @@ const plansSlice = createSlice({
             ];
             while (state.readyPlansOrder.length > READY_PLANS_CACHE_LIMIT) {
                 const oldest = state.readyPlansOrder.shift();
-                if (oldest !== undefined) delete state.readyPlans[oldest];
+                if (oldest === undefined) continue;
+                delete state.readyPlans[oldest];
+                delete state.readyPlansStatus[oldest];
+                delete state.readyPlansTriedAt[oldest];
             }
         },
-        /** Нормы или дни поправили — готовые планы устарели. */
+        /**
+         * Нормы или дни поправили — готовые планы устарели. Новое поколение:
+         * ответы дозапросов, ушедших до правки, в стор уже не лягут.
+         */
         readyPlansCleared: (state: PlansState) => {
             state.readyPlans = {};
             state.readyPlansOrder = [];
+            state.readyPlansStatus = {};
+            state.readyPlansTriedAt = {};
+            state.readyPlansGeneration += 1;
+        },
+        /**
+         * Дозапрос готовых планов сотрудников периода начат в момент at:
+         * отметка попытки; статус — loading, кроме упавших: на повторе они
+         * остаются failed, чтобы показ («планы не загрузились», секция
+         * сотрудника) не мигал между «загружаем» и «не загрузились».
+         */
+        readyPlansRequested: (
+            state: PlansState,
+            action: PayloadAction<{
+                from: string;
+                to: string;
+                userIds: readonly number[];
+                at: number;
+            }>,
+        ) => {
+            const { from, to, userIds, at } = action.payload;
+            const key = readyPlansKey(from, to);
+            const status = { ...(state.readyPlansStatus[key] ?? {}) };
+            const triedAt = { ...(state.readyPlansTriedAt[key] ?? {}) };
+            userIds.forEach(userId => {
+                triedAt[userId] = at;
+                if (status[userId] !== 'failed') status[userId] = 'loading';
+            });
+            state.readyPlansStatus[key] = status;
+            state.readyPlansTriedAt[key] = triedAt;
+        },
+        /**
+         * Дозапрос готовых планов сотрудников периода упал (failed) или
+         * закончен (null — статус снят).
+         */
+        readyPlansStatusChanged: (
+            state: PlansState,
+            action: PayloadAction<{
+                from: string;
+                to: string;
+                userIds: readonly number[];
+                status: ReadyPlansStatus | null;
+            }>,
+        ) => {
+            const { from, to, userIds, status } = action.payload;
+            const key = readyPlansKey(from, to);
+            const byUser = { ...(state.readyPlansStatus[key] ?? {}) };
+            userIds.forEach(userId => {
+                if (status) byUser[userId] = status;
+                else delete byUser[userId];
+            });
+            if (Object.keys(byUser).length) {
+                state.readyPlansStatus[key] = byUser;
+            } else {
+                delete state.readyPlansStatus[key];
+            }
         },
     },
 });

@@ -52,6 +52,8 @@ describe('buildUserAchievementCells', () => {
         );
         expect(cell?.plan).toBeNull();
         expect(cell?.percent).toBeNull();
+        // Неизвестен, а не «не задан»: ячейка пишет «загружаем»
+        expect(cell?.planGap).toBe('loading');
     });
 
     it('выключены — прежний пересчёт цели на период', () => {

@@ -67,6 +67,91 @@ describe('plansErrorText', () => {
         ).toBe('значение не больше; дата неверна');
     });
 
+    it('400 валидации бэка: «Validation failed» и русские пределы в errors — показываем пределы', () => {
+        const validation = {
+            message: 'Request failed with status code 400',
+            response: {
+                status: 400,
+                data: {
+                    resultCode: 1,
+                    message: 'Validation failed',
+                    errors: [
+                        'Значение нормы — не больше 2 147 483 647',
+                        'value must not be greater than 2147483647',
+                        'Комментарий — не длиннее 255 знаков',
+                    ],
+                },
+            },
+        };
+        expect(plansErrorText(validation, FALLBACK)).toBe(
+            'Значение нормы — не больше 2 147 483 647; Комментарий — не длиннее 255 знаков',
+        );
+    });
+
+    it('400 вложенного поля: путь «targets.0.» отрезан, одинаковые тексты — один раз', () => {
+        const nested = {
+            message: 'Request failed with status code 400',
+            response: {
+                status: 400,
+                data: {
+                    resultCode: 1,
+                    message: 'Validation failed',
+                    errors: [
+                        'targets.0.План не больше 2 147 483 647',
+                        'targets.1.План не больше 2 147 483 647',
+                        'targets.1.value must not be greater than 2147483647',
+                        'days.12.comment_text.Комментарий — не длиннее 255 знаков',
+                    ],
+                },
+            },
+        };
+        expect(plansErrorText(nested, FALLBACK)).toBe(
+            'План не больше 2 147 483 647; Комментарий — не длиннее 255 знаков',
+        );
+    });
+
+    it('путь отрезается и в message; «поле: текст» и русский текст без пути — как есть', () => {
+        expect(
+            plansErrorText(
+                httpError(400, 'overrides.3.Дата вне месяца'),
+                FALLBACK,
+            ),
+        ).toBe('Дата вне месяца');
+        expect(
+            plansErrorText(
+                httpError(400, 'validFrom: ожидается день YYYY-MM-DD'),
+                FALLBACK,
+            ),
+        ).toBe('validFrom: ожидается день YYYY-MM-DD');
+        expect(
+            plansErrorText(httpError(400, 'План — не больше 10'), FALLBACK),
+        ).toBe('План — не больше 10');
+    });
+
+    it('400 валидации без русских текстов в errors — общая фраза, не код', () => {
+        const validation = {
+            message: 'Request failed with status code 400',
+            response: {
+                status: 400,
+                data: {
+                    resultCode: 1,
+                    message: 'Validation failed',
+                    errors: ['value must not be greater than 2147483647'],
+                },
+            },
+        };
+        expect(plansErrorText(validation, FALLBACK)).toBe(FALLBACK);
+    });
+
+    it('400 с русским message (ошибка ввода) — как есть', () => {
+        expect(
+            plansErrorText(
+                httpError(400, 'validFrom: ожидается день YYYY-MM-DD в 2000–2100 годах'),
+                FALLBACK,
+            ),
+        ).toBe('validFrom: ожидается день YYYY-MM-DD в 2000–2100 годах');
+    });
+
     it('английский текст, сеть, не ошибка — общая фраза', () => {
         expect(
             plansErrorText(httpError(400, 'Validation failed'), FALLBACK),

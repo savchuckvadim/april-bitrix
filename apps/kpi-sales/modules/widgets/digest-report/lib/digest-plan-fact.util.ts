@@ -12,9 +12,13 @@ import {
     type DigestEmployee,
 } from '@/modules/entities/digest';
 import {
+    aggregatePlanGap,
+    readyPlanGap,
     resolvePlanValue,
     type EnabledPlanIndicator,
     type ReadyPlansByUser,
+    type ReadyPlansStatus,
+    type ReadyPlansStatusByUser,
     type PlanAchievementCell,
     type PlanAchievementRow,
 } from '@/modules/feature/plans';
@@ -94,44 +98,59 @@ export interface DigestPlanRow extends PlanAchievementRow {
 const ratio = (numerator: number, denominator: number | null): number | null =>
     denominator && denominator > 0 ? numerator / denominator : null;
 
-/** Строки «сотрудник × показатель» с планом на один день. */
+/**
+ * Строки «сотрудник × показатель» с планом на один день. Готовый план дня
+ * ещё не пришёл (planStatus: дозапрос упал, идёт или не начался) — у
+ * ячейки planGap: «загружаем» / «планы не загрузились», а не «план не
+ * задан» (readyPlanGap).
+ */
 export const buildDigestPlanRows = (
     employees: readonly DigestEmployee[],
     indicators: readonly EnabledPlanIndicator[],
     targetsByUser: Record<number, Record<string, number | null> | undefined>,
     date: string,
     plansByDay?: ReadyPlansByUser,
+    planStatus?: ReadyPlansStatusByUser,
 ): DigestPlanRow[] =>
-    employees.map(employee => ({
-        userId: employee.userId,
-        userName: employee.name,
-        cells: indicators.map((indicator): DigestPlanCell => {
-            const fact = digestPlanFact(employee, indicator);
-            const rawTarget = targetsByUser[employee.userId]?.[indicator.code] ?? null;
-            const plan =
-                fact === null
-                    ? null
-                    : resolvePlanValue(
-                          plansByDay,
-                          employee.userId,
-                          indicator,
-                          rawTarget,
-                          date,
-                          date,
-                      );
-            const crmPlanned = fact === null ? null : digestPlanCrmPlanned(employee, indicator);
-            return {
-                code: indicator.code,
-                plan,
-                fact: fact ?? 0,
-                percent: plan ? (fact ?? 0) / plan : null,
-                crmPlanned,
-                crmPercent: ratio(fact ?? 0, crmPlanned),
-            };
-        }),
-    }));
+    employees.map(employee => {
+        const planGap = readyPlanGap(plansByDay, planStatus, employee.userId);
+        return {
+            userId: employee.userId,
+            userName: employee.name,
+            cells: indicators.map((indicator): DigestPlanCell => {
+                const fact = digestPlanFact(employee, indicator);
+                const rawTarget = targetsByUser[employee.userId]?.[indicator.code] ?? null;
+                const plan =
+                    fact === null
+                        ? null
+                        : resolvePlanValue(
+                              plansByDay,
+                              employee.userId,
+                              indicator,
+                              rawTarget,
+                              date,
+                              date,
+                          );
+                const crmPlanned = fact === null ? null : digestPlanCrmPlanned(employee, indicator);
+                return {
+                    code: indicator.code,
+                    plan,
+                    fact: fact ?? 0,
+                    percent: plan ? (fact ?? 0) / plan : null,
+                    crmPlanned,
+                    crmPercent: ratio(fact ?? 0, crmPlanned),
+                    // В дне недоступный показатель (fact null) плана не имеет вовсе
+                    ...(planGap && fact !== null && plan === null ? { planGap } : {}),
+                };
+            }),
+        };
+    });
 
-/** Σ по строкам: планы (заданные), планы CRM, факты; доли из сумм. */
+/**
+ * Σ по строкам: планы (заданные), планы CRM, факты; доли из сумм. Чей-то
+ * план неизвестен (planGap) — суммы плана нет: неполная выглядела бы
+ * настоящей.
+ */
 export const aggregateDigestPlanCells = (
     indicators: readonly EnabledPlanIndicator[],
     rows: readonly DigestPlanRow[],
@@ -142,10 +161,12 @@ export const aggregateDigestPlanCells = (
         let crmSum = 0;
         let hasCrm = false;
         let factSum = 0;
+        const planGaps: (ReadyPlansStatus | undefined)[] = [];
         for (const row of rows) {
             const cell = row.cells[index];
             if (!cell) continue;
             factSum += cell.fact;
+            planGaps.push(cell.planGap);
             if (cell.plan !== null) {
                 planSum += cell.plan;
                 hasPlan = true;
@@ -155,7 +176,8 @@ export const aggregateDigestPlanCells = (
                 hasCrm = true;
             }
         }
-        const plan = hasPlan ? Math.round(planSum * 100) / 100 : null;
+        const planGap = aggregatePlanGap(planGaps);
+        const plan = !planGap && hasPlan ? Math.round(planSum * 100) / 100 : null;
         const crmPlanned = hasCrm ? crmSum : null;
         return {
             code: indicator.code,
@@ -164,6 +186,7 @@ export const aggregateDigestPlanCells = (
             percent: plan ? factSum / plan : null,
             crmPlanned,
             crmPercent: ratio(factSum, crmPlanned),
+            ...(planGap ? { planGap } : {}),
         };
     });
 
@@ -182,11 +205,20 @@ export interface DigestPlanRatingBoard {
     entries: DigestPlanRankEntry[];
     /** Сколько сотрудников с заданным планом участвует. */
     participants: number;
+    /**
+     * У части сотрудников план дня неизвестен (грузится или не
+     * загрузился): в рейтинге их нет, и пустой рейтинг — не «план не
+     * задан никому».
+     */
+    planGap?: ReadyPlansStatus;
 }
 
 const RATING_TOP_N = 5;
 
-/** Рейтинг достигаемости плана руководителя по каждому показателю (только с планом). */
+/**
+ * Рейтинг достигаемости плана руководителя по каждому показателю (только
+ * с планом). Чьи-то планы неизвестны — причина у доски (planGap).
+ */
 export const buildDigestPlanRatingBoards = (
     indicators: readonly EnabledPlanIndicator[],
     rows: readonly DigestPlanRow[],
@@ -212,10 +244,12 @@ export const buildDigestPlanRatingBoards = (
             const prev = ranked[i - 1];
             entry.rank = prev && prev.percent === entry.percent ? prev.rank : i + 1;
         });
+        const planGap = aggregatePlanGap(rows.map(row => row.cells[index]?.planGap));
         return {
             indicator,
             entries: ranked.slice(0, RATING_TOP_N),
             participants: ranked.length,
+            ...(planGap ? { planGap } : {}),
         };
     });
 

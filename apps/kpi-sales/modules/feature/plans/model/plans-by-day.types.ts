@@ -159,3 +159,9 @@ export interface PlanMirrorRunResponse {
 export type ReadyPlansByUser = Readonly<
     Record<number, Readonly<Record<string, number | null>>>
 >;
+
+/** Дозапрос готовых планов сотрудника (ручка period): идёт или упал. */
+export type ReadyPlansStatus = 'loading' | 'failed';
+
+/** Дозапросы готовых планов периода: userId → идёт или упал. */
+export type ReadyPlansStatusByUser = Readonly<Record<number, ReadyPlansStatus>>;

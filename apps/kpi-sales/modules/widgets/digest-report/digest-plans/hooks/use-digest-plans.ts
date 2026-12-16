@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
 import {
     selectPlansByDayFor,
+    selectReadyPlansStatusFor,
     useEnsureReadyPlans,
     usePlansData,
 } from '@/modules/feature/plans';
@@ -27,6 +28,10 @@ export const useDigestPlans = () => {
     const plansByDay = useAppSelector(state =>
         selectPlansByDayFor(state, date, date),
     );
+    // План дня не пришёл — «загружаем» / «планы не загрузились», не «не задан»
+    const planStatus = useAppSelector(state =>
+        selectReadyPlansStatusFor(state, date, date),
+    );
     useEnsureReadyPlans(
         allRows.map(row => row.userId),
         date,
@@ -43,6 +48,7 @@ export const useDigestPlans = () => {
             targetsByUser,
             date,
             plansByDay,
+            planStatus,
         );
         return {
             visible: canView && isConfigured && rows.length > 0,
@@ -58,6 +64,7 @@ export const useDigestPlans = () => {
         indicators,
         targetsByUser,
         plansByDay,
+        planStatus,
         date,
         canView,
         isConfigured,

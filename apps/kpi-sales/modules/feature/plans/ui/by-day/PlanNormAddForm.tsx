@@ -13,6 +13,12 @@ import {
 } from '../../lib/plan-norm-form.util';
 import { PLAN_NORM_UNITS } from '../../lib/plans-by-day.consts';
 import {
+    PLAN_DAY_MAX,
+    PLAN_DAY_MIN,
+    PLAN_LIMITS,
+    planValueInputLength,
+} from '../../lib/plans-by-day.limits';
+import {
     PLAN_NORM_UNIT_LABELS,
     PLANS_BY_DAY_TEXT,
 } from '../../lib/plans-by-day.texts';
@@ -24,6 +30,8 @@ const UNIT_OPTIONS = PLAN_NORM_UNITS.map(unit => ({
     value: unit,
     label: PLAN_NORM_UNIT_LABELS[unit],
 }));
+
+const VALUE_MAX_LENGTH = planValueInputLength(PLAN_LIMITS.normValueMax);
 
 interface PlanNormAddFormProps {
     indicators: readonly { code: string; name: string }[];
@@ -42,7 +50,8 @@ interface PlanNormAddFormProps {
 /**
  * Новая норма: показатель, кому (все или сотрудник), значение, срок и дата
  * начала. Прошлая дата допустима — прошлые планы пересчитаются. «Все
- * сотрудники» — только тому, кто видит всех сотрудников продаж.
+ * сотрудники» — только тому, кто видит всех сотрудников продаж. Значение и
+ * дата — в пределах бэка (planNormRequest), иначе текст ошибки без запроса.
  */
 export const PlanNormAddForm = ({
     indicators,
@@ -106,6 +115,7 @@ export const PlanNormAddForm = ({
                 <Input
                     value={draft.value}
                     onChange={event => patch({ value: event.target.value })}
+                    maxLength={VALUE_MAX_LENGTH}
                     inputMode="decimal"
                     placeholder={T.value}
                     aria-label={T.value}
@@ -126,6 +136,8 @@ export const PlanNormAddForm = ({
                     {T.validFrom}
                     <Input
                         type="date"
+                        min={PLAN_DAY_MIN}
+                        max={PLAN_DAY_MAX}
                         value={draft.validFrom}
                         onChange={event =>
                             patch({ validFrom: event.target.value })

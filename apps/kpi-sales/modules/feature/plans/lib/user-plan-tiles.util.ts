@@ -1,8 +1,13 @@
 import type {
+    ReadyPlansByUser,
+    ReadyPlansStatusByUser,
+} from '../model/plans-by-day.types';
+import type {
     EnabledPlanIndicator,
     PlanAchievementCell,
     PlanAchievementRow,
 } from './plan-achievement.util';
+import { readyPlanGap, readyPlanValue } from './ready-plans.util';
 
 /**
  * План сотрудника есть: задан и больше нуля. Правило гейта секции
@@ -14,6 +19,29 @@ export const isUserPlanSet = (
     plan: number | null | undefined,
 ): plan is number => typeof plan === 'number' && plan > 0;
 
+/**
+ * Гейт секции «Планы» страницы сотрудника при планах по дням: хоть по
+ * одному показателю план больше нуля. Готовые планы не загрузились
+ * (failed) — секция тоже есть: её плитки скажут «планы не загрузились», а
+ * не пропадут молча. План ещё неизвестен (loading: первый дозапрос идёт
+ * или не начался) — секции ещё нет, «не задан» она не скажет; повтор
+ * упавшего статус failed не снимает (ensureReadyPlans), поэтому на повторе
+ * секция не мигает.
+ */
+export const hasReadyUserPlans = (
+    plansByDay: ReadyPlansByUser,
+    planStatus: ReadyPlansStatusByUser | undefined,
+    userId: number,
+    codes: readonly string[],
+): boolean => {
+    if (readyPlanGap(plansByDay, planStatus, userId) === 'failed') {
+        return codes.length > 0;
+    }
+    return codes.some(code =>
+        isUserPlanSet(readyPlanValue(plansByDay, userId, code)),
+    );
+};
+
 /** Плитка «Планов» страницы сотрудника: показатель и его ячейка. */
 export interface UserPlanTile {
     indicator: EnabledPlanIndicator;
@@ -23,13 +51,15 @@ export interface UserPlanTile {
 /**
  * Есть ли плитка у ячейки. Планы по дням включены — план больше нуля
  * (isUserPlanSet): плитка с готовым планом 0 висела бы «—» со скелетоном,
- * ведь факты под неё не заявляются. Выключены — как на проде: план задан
- * (цель больше нуля), даже если за период он округлился до 0.
+ * ведь факты под неё не заявляются. Готовые планы не загрузились
+ * (planGap failed) — плитка тоже есть: «планы не загрузились», а не
+ * молча пропавшая секция. Выключены — как на проде: план задан (цель
+ * больше нуля), даже если за период он округлился до 0.
  */
-const hasUserPlanTile = (
-    plan: PlanAchievementCell['plan'],
-    byDay: boolean,
-): boolean => (byDay ? isUserPlanSet(plan) : plan !== null);
+const hasUserPlanTile = (cell: PlanAchievementCell, byDay: boolean): boolean =>
+    byDay
+        ? isUserPlanSet(cell.plan) || cell.planGap === 'failed'
+        : cell.plan !== null;
 
 /**
  * Плитки «Планов» на странице сотрудника — показатели, у ячейки которых
@@ -45,7 +75,7 @@ export const userPlanTiles = (
     if (!row) return [];
     return indicators.flatMap((indicator, index) => {
         const cell = row.cells[index];
-        return cell && hasUserPlanTile(cell.plan, byDay)
+        return cell && hasUserPlanTile(cell, byDay)
             ? [{ indicator, cell }]
             : [];
     });

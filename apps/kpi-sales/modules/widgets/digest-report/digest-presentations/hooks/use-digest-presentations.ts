@@ -15,7 +15,10 @@ import {
     type PresInitiativeFilter,
 } from '@/modules/entities/digest';
 import {
+    ownEntry,
+    ownReadyPlans,
     selectPlansByDayFor,
+    selectReadyPlansStatusFor,
     useEnsureReadyPlans,
     usePlansData,
 } from '@/modules/feature/plans';
@@ -57,17 +60,34 @@ export const useDigestPresentations = () => {
     const plansByDay = useAppSelector(state =>
         selectPlansByDayFor(state, date, date),
     );
+    // План дня не пришёл — «загружаем» / «планы не загрузились», не «не задана»
+    const planStatus = useAppSelector(state =>
+        selectReadyPlansStatusFor(state, date, date),
+    );
     useEnsureReadyPlans(
         rows.map(row => row.userId),
         date,
         date,
     );
+    // Чужие планы рядовому скрыты (пустые записи), а не «грузятся»: иначе
+    // каждая чужая строка и итог висели бы «загружаем».
     const visiblePlansByDay = useMemo(
         () =>
             plansByDay === undefined || canViewAll
                 ? plansByDay
-                : { [currentUserId]: plansByDay[currentUserId] ?? {} },
-        [plansByDay, canViewAll, currentUserId],
+                : ownReadyPlans(
+                      plansByDay,
+                      rows.map(row => row.userId),
+                      currentUserId,
+                  ),
+        [plansByDay, canViewAll, currentUserId, rows],
+    );
+    const visiblePlanStatus = useMemo(
+        () =>
+            planStatus === undefined || canViewAll
+                ? planStatus
+                : ownEntry(planStatus, currentUserId),
+        [planStatus, canViewAll, currentUserId],
     );
 
     const derived = useMemo(() => {
@@ -83,6 +103,7 @@ export const useDigestPresentations = () => {
             visibleTargets,
             date,
             visiblePlansByDay,
+            visiblePlanStatus,
         );
         const scopeRows =
             filter.userId === null
@@ -93,13 +114,28 @@ export const useDigestPresentations = () => {
         return {
             items,
             employeeRows,
-            summaryTiles: buildPresTiles(summarizePresentations(items), total.managerPlan, total.planExecution),
+            summaryTiles: buildPresTiles(
+                summarizePresentations(items),
+                total.managerPlan,
+                total.planExecution,
+                total.planGap,
+            ),
             ratings: buildPresRatings(employeeRows),
             complects: complectStats(items),
             hourly,
             hourRange: visibleHourRange([hourly.buckets]),
         };
-    }, [all, filter, rows, names, indicator, visibleTargets, visiblePlansByDay, date]);
+    }, [
+        all,
+        filter,
+        rows,
+        names,
+        indicator,
+        visibleTargets,
+        visiblePlansByDay,
+        visiblePlanStatus,
+        date,
+    ]);
 
     const toggleStatus = (status: DigestPresDayStatus) =>
         setFilter(current => {

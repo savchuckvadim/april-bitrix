@@ -3,8 +3,12 @@ import type {
     PlanNormStatus,
     PlanNormUnit,
 } from './plans-by-day.consts';
+import { PLAN_LIMITS } from './plans-by-day.limits';
 
 /** Тексты планов по дням: по-русски, без кодов. */
+
+/** Предел числом, как его читает человек: «2 147 483 647». */
+const limit = (value: number): string => value.toLocaleString('ru-RU');
 
 /** Срок нормы. */
 export const PLAN_NORM_UNIT_LABELS: Readonly<Record<PlanNormUnit, string>> = {
@@ -108,8 +112,9 @@ export const PLANS_BY_DAY_TEXT = {
         unit: 'Срок',
         validFrom: 'Действует с',
         submit: 'Добавить норму',
-        badValue: 'Значение — число от нуля.',
+        badValue: `Значение — число от 0 до ${limit(PLAN_LIMITS.normValueMax)}.`,
         badDate: 'Укажите дату, с которой действует норма.',
+        badDateRange: `Дата «действует с» — с 01.01.${PLAN_LIMITS.yearMin} по 31.12.${PLAN_LIMITS.yearMax}.`,
         badEmployee: 'Выберите сотрудника, которому задаёте норму.',
         noIndicators: 'Включите показатели выше — нормы задаются по ним.',
         commonForbidden:
@@ -135,6 +140,7 @@ export const PLANS_BY_DAY_TEXT = {
         noEmployees: 'В структуре нет сотрудников.',
         // Сервер отбросил всех: никого из своих отделов продаж.
         noVisibleEmployees: 'Нет сотрудников из ваших отделов продаж.',
+        badMonth: `Месяц — с января ${PLAN_LIMITS.yearMin} по декабрь ${PLAN_LIMITS.yearMax} года.`,
         legend: 'Серые дни — выходные и праздники. ½ — полдня, ✕ — не было, • — правка плана на день.',
         // name — сотрудник, date — «11.12.2026».
         cellHint: (name: string, date: string) => `${name}, ${date}: изменить`,
@@ -159,5 +165,23 @@ export const PLANS_BY_DAY_TEXT = {
         saveOverride: 'Сохранить правку',
         deleteOverride: 'Снять правку',
         close: 'Закрыть',
+        badOverrideValue: `План на день — число от 0 до ${limit(PLAN_LIMITS.overrideValueMax)}.`,
+        longDayComment: `Комментарий — не длиннее ${PLAN_LIMITS.dayComment} знаков.`,
+        longOverrideComment: `Комментарий к правке — не длиннее ${PLAN_LIMITS.overrideComment} знаков.`,
+    },
+} as const;
+
+/**
+ * Готовые планы периода не пришли (планы по дням): дозапрос идёт или упал.
+ * Подпись — в ячейке вместо «план не задан», подсказка — что сделать.
+ */
+export const READY_PLANS_GAP_TEXT = {
+    loading: {
+        label: 'загружаем планы…',
+        hint: 'Планы за период загружаются.',
+    },
+    failed: {
+        label: 'планы не загрузились',
+        hint: 'Планы за период не загрузились. Они запросятся снова чуть позже — когда вы вернётесь к отчёту или смените период; можно и обновить страницу.',
     },
 } as const;

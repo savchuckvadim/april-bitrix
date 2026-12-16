@@ -3,11 +3,12 @@
 import { useState } from 'react';
 import { Button } from '@workspace/ui/components/button';
 import { Input } from '@workspace/ui/components/input';
-import {
-    cleanPlanComment,
-    parsePlanOverrideValue,
-} from '../../lib/plan-day-form.util';
+import { planOverrideRequest } from '../../lib/plan-day-form.util';
 import { formatPlanNumber } from '../../lib/plan-norms-view.util';
+import {
+    PLAN_LIMITS,
+    planValueInputLength,
+} from '../../lib/plans-by-day.limits';
 import {
     PLANS_BY_DAY_HINTS,
     PLANS_BY_DAY_TEXT,
@@ -15,6 +16,8 @@ import {
 import type { PlanOverride } from '../../model/plans-by-day.types';
 
 const T = PLANS_BY_DAY_TEXT.day;
+
+const VALUE_MAX_LENGTH = planValueInputLength(PLAN_LIMITS.overrideValueMax);
 
 interface PlanOverrideFormProps {
     indicatorName: string;
@@ -26,7 +29,11 @@ interface PlanOverrideFormProps {
     onDelete: () => void;
 }
 
-/** Правка числа плана показателя на этот день (с комментарием) или её снятие. */
+/**
+ * Правка числа плана показателя на этот день (с комментарием) или её
+ * снятие. Число и длина комментария — в пределах бэка, иначе текст ошибки
+ * и запрос не уходит.
+ */
 export const PlanOverrideForm = ({
     indicatorName,
     override,
@@ -37,7 +44,17 @@ export const PlanOverrideForm = ({
 }: PlanOverrideFormProps) => {
     const [value, setValue] = useState(override ? String(override.value) : '');
     const [comment, setComment] = useState(override?.comment ?? '');
-    const parsed = parsePlanOverrideValue(value);
+    const [error, setError] = useState<string | null>(null);
+
+    const save = () => {
+        const parsed = planOverrideRequest(value, comment);
+        if ('error' in parsed) {
+            setError(parsed.error);
+            return;
+        }
+        setError(null);
+        onSave(parsed.request.value, parsed.request.comment);
+    };
 
     return (
         <div className="space-y-2 border-t pt-3">
@@ -53,6 +70,7 @@ export const PlanOverrideForm = ({
                 <Input
                     value={value}
                     onChange={event => setValue(event.target.value)}
+                    maxLength={VALUE_MAX_LENGTH}
                     inputMode="decimal"
                     placeholder={T.overrideValue}
                     aria-label={T.overrideValue}
@@ -61,6 +79,7 @@ export const PlanOverrideForm = ({
                 <Input
                     value={comment}
                     onChange={event => setComment(event.target.value)}
+                    maxLength={PLAN_LIMITS.overrideComment}
                     placeholder={T.overrideComment}
                     aria-label={T.overrideComment}
                     className="h-8 min-w-40 flex-1 text-xs"
@@ -69,11 +88,8 @@ export const PlanOverrideForm = ({
             <div className="flex flex-wrap gap-2">
                 <Button
                     size="sm"
-                    disabled={busy || parsed === null}
-                    onClick={() => {
-                        if (parsed !== null)
-                            onSave(parsed, cleanPlanComment(comment));
-                    }}
+                    disabled={busy || value.trim() === ''}
+                    onClick={save}
                 >
                     {T.saveOverride}
                 </Button>
@@ -88,6 +104,7 @@ export const PlanOverrideForm = ({
                     </Button>
                 )}
             </div>
+            {error && <p className="text-xs text-destructive">{error}</p>}
         </div>
     );
 };

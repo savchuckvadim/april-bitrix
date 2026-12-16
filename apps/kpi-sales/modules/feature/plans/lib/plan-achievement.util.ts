@@ -10,9 +10,17 @@ import type {
     PlanTargetsByCode,
 } from '../model';
 import type { PlansLoadStatus } from '../model/plans-slice';
-import type { ReadyPlansByUser } from '../model/plans-by-day.types';
+import type {
+    ReadyPlansByUser,
+    ReadyPlansStatus,
+    ReadyPlansStatusByUser,
+} from '../model/plans-by-day.types';
 import { expectedShare } from './plan-period.util';
-import { resolvePlanValue } from './ready-plans.util';
+import {
+    aggregatePlanGap,
+    readyPlanGap,
+    resolvePlanValue,
+} from './ready-plans.util';
 import {
     PlanFactSources,
     planFact,
@@ -37,6 +45,12 @@ export interface PlanAchievementCell {
     factGap?: PlanFactGap;
     /** Достижение в долях (0.84); null — план не задан/нулевой или факта нет. */
     percent: number | null;
+    /**
+     * Почему плана нет (только при plan === null, планы по дням): готовые
+     * планы сотрудника дозапрашиваются или не загрузились — «загружаем» /
+     * «планы не загрузились», а не «план не задан».
+     */
+    planGap?: ReadyPlansStatus;
 }
 
 export interface PlanAchievementRow {
@@ -81,7 +95,9 @@ export const loadedEnabledPlanCodes = (
 /**
  * Достижение одного сотрудника по включённым показателям. План — готовое
  * число бэка при планах по дням (plansByDay), иначе цель из полей
- * пользователя, пересчитанная на период.
+ * пользователя, пересчитанная на период. Готовых планов сотрудника ещё
+ * нет (дозапрос упал, идёт или не начался — planStatus, readyPlanGap) — у
+ * ячеек planGap, а не «план не задан».
  */
 export const buildUserAchievementCells = (
     indicators: EnabledPlanIndicator[],
@@ -91,8 +107,10 @@ export const buildUserAchievementCells = (
     fromISO: string,
     toISO: string,
     plansByDay?: ReadyPlansByUser,
-): PlanAchievementCell[] =>
-    indicators.map(indicator => {
+    planStatus?: ReadyPlansStatusByUser,
+): PlanAchievementCell[] => {
+    const planGap = readyPlanGap(plansByDay, planStatus, userId);
+    return indicators.map(indicator => {
         const plan = resolvePlanValue(
             plansByDay,
             userId,
@@ -109,8 +127,10 @@ export const buildUserAchievementCells = (
             fact,
             percent: plan && fact !== null ? fact / plan : null,
             ...(factGap ? { factGap } : {}),
+            ...(planGap && plan === null ? { planGap } : {}),
         };
     });
+};
 
 /** Причина отсутствия факта у агрегата: «грузится» важнее «не загрузился». */
 const aggregateGap = (
@@ -120,7 +140,8 @@ const aggregateGap = (
 /**
  * Агрегат ячеек (секция/итого): Σ планов (заданных) и Σ фактов. Нет факта
  * хоть у одного сотрудника (источник не готов) — нет и суммы: неполная
- * сумма выглядела бы настоящей.
+ * сумма выглядела бы настоящей. Так же с планом: чей-то план неизвестен
+ * (planGap) — суммы плана нет, причина та же.
  */
 export const aggregateCells = (
     indicators: EnabledPlanIndicator[],
@@ -131,17 +152,22 @@ export const aggregateCells = (
         let hasPlan = false;
         let factSum = 0;
         const gaps: (PlanFactGap | undefined)[] = [];
+        const planGaps: (ReadyPlansStatus | undefined)[] = [];
         rows.forEach(row => {
             const cell = row.cells[index];
             if (!cell) return;
             if (cell.fact === null) gaps.push(cell.factGap);
             else factSum += cell.fact;
+            planGaps.push(cell.planGap);
             if (cell.plan !== null) {
                 planSum += cell.plan;
                 hasPlan = true;
             }
         });
-        const plan = hasPlan ? Math.round(planSum * 100) / 100 : null;
+        const planGap = aggregatePlanGap(planGaps);
+        const plan =
+            !planGap && hasPlan ? Math.round(planSum * 100) / 100 : null;
+        const withPlanGap = planGap ? { planGap } : {};
         if (gaps.length) {
             return {
                 code: indicator.code,
@@ -149,6 +175,7 @@ export const aggregateCells = (
                 fact: null,
                 percent: null,
                 factGap: aggregateGap(gaps),
+                ...withPlanGap,
             };
         }
         return {
@@ -156,6 +183,7 @@ export const aggregateCells = (
             plan,
             fact: Math.round(factSum * 100) / 100,
             percent: plan ? factSum / plan : null,
+            ...withPlanGap,
         };
     });
 
@@ -178,12 +206,26 @@ export const planScopeUserIds = (
 
 /**
  * Только сотрудники, у которых задан хотя бы один план: остальные в
- * отчёте планов не участвуют (ни в таблицах, ни в Excel).
+ * отчёте планов не участвуют (ни в таблицах, ни в Excel). План неизвестен
+ * (planGap — дозапрос идёт или упал) — строка остаётся: её ячейки скажут
+ * «планы не загрузились», а не пропадут молча.
  */
 export const rowsWithAnyPlan = (
     rows: PlanAchievementRow[],
 ): PlanAchievementRow[] =>
-    rows.filter(row => row.cells.some(cell => cell.plan !== null));
+    rows.filter(row =>
+        row.cells.some(
+            cell => cell.plan !== null || cell.planGap !== undefined,
+        ),
+    );
+
+/**
+ * Есть ли среди строк неизвестные планы (дозапрос готовых планов упал,
+ * идёт или не начался): такие планы в Excel не пишем — «—» там значит
+ * «план не задан».
+ */
+export const hasUnknownPlans = (rows: readonly PlanAchievementRow[]): boolean =>
+    rows.some(row => row.cells.some(cell => cell.planGap !== undefined));
 
 /**
  * Показатели, у которых хоть у одного сотрудника нет факта (источник не

@@ -8,9 +8,13 @@ import {
     type PresSummary,
 } from '@/modules/entities/digest';
 import {
+    aggregatePlanGap,
+    readyPlanGap,
     resolvePlanValue,
     type EnabledPlanIndicator,
     type ReadyPlansByUser,
+    type ReadyPlansStatus,
+    type ReadyPlansStatusByUser,
 } from '@/modules/feature/plans';
 
 /** Ключ факта показателя «Презентации» в каталоге планов. */
@@ -24,6 +28,11 @@ export interface PresEmployeeRow {
     managerPlan: number | null;
     /** Проведено / план руководителя; null — нет плана. */
     planExecution: number | null;
+    /**
+     * Плана нет, потому что готовый план дня (планы по дням)
+     * дозапрашивается или не загрузился — не «цель не задана».
+     */
+    planGap?: ReadyPlansStatus;
     complects: string[];
 }
 
@@ -36,6 +45,20 @@ export const presentationsIndicator = (
             indicator.factSource === 'kpi' && indicator.factKey === PRESENTATIONS_PLAN_FACT_KEY,
     ) ?? null;
 
+/**
+ * Строка сотрудника нужна: есть презентации, план руководителя или
+ * причина, почему плана нет (planGap — готовый план дня грузится или не
+ * загрузился). Без последнего сотрудник с упавшим планом пропадал молча,
+ * а итог (totalPresRow) не видел неизвестного плана и выдавал «цель не
+ * задана» или неполную сумму как настоящую.
+ */
+const isPresRowShown = (row: PresEmployeeRow): boolean =>
+    row.summary.total > 0 || row.managerPlan !== null || row.planGap !== undefined;
+
+/**
+ * Строки «сотрудник × презентации дня» с планом руководителя; лишние
+ * (ни презентаций, ни плана, ни причины его отсутствия) отброшены.
+ */
 export const buildPresEmployeeRows = (
     items: readonly DigestPresentation[],
     userIds: readonly number[],
@@ -44,6 +67,7 @@ export const buildPresEmployeeRows = (
     targetsByUser: Record<number, Record<string, number | null> | undefined>,
     date: string,
     plansByDay?: ReadyPlansByUser,
+    planStatus?: ReadyPlansStatusByUser,
 ): PresEmployeeRow[] =>
     userIds
         .map(userId => {
@@ -53,12 +77,17 @@ export const buildPresEmployeeRows = (
             const managerPlan = indicator
                 ? resolvePlanValue(plansByDay, userId, indicator, target, date, date)
                 : null;
+            const planGap =
+                indicator && managerPlan === null
+                    ? readyPlanGap(plansByDay, planStatus, userId)
+                    : undefined;
             return {
                 userId,
                 name: nameOf(userId),
                 summary,
                 managerPlan,
                 planExecution: managerPlan ? summary.held / managerPlan : null,
+                ...(planGap ? { planGap } : {}),
                 complects: [
                     ...new Set(
                         own
@@ -68,13 +97,20 @@ export const buildPresEmployeeRows = (
                 ],
             };
         })
-        .filter(row => row.summary.total > 0 || row.managerPlan !== null);
+        .filter(isPresRowShown);
 
-/** Σ по строкам: планы руководителя только заданные; доли из сумм. */
+/**
+ * Σ по строкам: планы руководителя только заданные; доли из сумм. Чей-то
+ * план неизвестен (planGap) — суммы плана нет: неполная выглядела бы
+ * настоящей.
+ */
 export const totalPresRow = (rows: readonly PresEmployeeRow[]): {
     managerPlan: number | null;
     planExecution: number | null;
+    planGap?: ReadyPlansStatus;
 } => {
+    const planGap = aggregatePlanGap(rows.map(row => row.planGap));
+    if (planGap) return { managerPlan: null, planExecution: null, planGap };
     const withPlan = rows.filter(row => row.managerPlan !== null);
     const plan = withPlan.reduce((sum, row) => sum + (row.managerPlan ?? 0), 0);
     const held = rows.reduce((sum, row) => sum + row.summary.held, 0);

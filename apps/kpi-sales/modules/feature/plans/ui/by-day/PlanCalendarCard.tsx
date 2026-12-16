@@ -12,6 +12,10 @@ import {
     type PlanCalendarMode,
 } from '../../lib/plans-by-day.consts';
 import {
+    PLAN_MONTH_MAX,
+    PLAN_MONTH_MIN,
+} from '../../lib/plans-by-day.limits';
+import {
     PLAN_DAY_REASON_LABELS,
     PLANS_BY_DAY_TEXT,
 } from '../../lib/plans-by-day.texts';
@@ -83,6 +87,8 @@ export const PlanCalendarCard = ({
                     {T.month}
                     <Input
                         type="month"
+                        min={PLAN_MONTH_MIN}
+                        max={PLAN_MONTH_MAX}
                         value={month}
                         onChange={event => {
                             if (event.target.value)

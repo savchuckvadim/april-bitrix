@@ -13,12 +13,16 @@ import { financeEmployeeName } from '@/modules/entities/finance';
 import {
     buildUserAchievementCells,
     enabledIndicators,
+    hasUnknownPlans,
     planScopeUserIds,
     type EnabledPlanIndicator,
     type PlanAchievementRow,
 } from '../../plans/lib/plan-achievement.util';
 import type { PlanFactSources } from '../../plans/lib/plan-fact.util';
-import { selectPlansByDayFor } from '../../plans/model/plans.selectors';
+import {
+    selectPlansByDayFor,
+    selectReadyPlansStatusFor,
+} from '../../plans/model/plans.selectors';
 import type { PlanColumnsTab } from '../../plans/lib/plan-columns.consts';
 import {
     tablePlanColumnSpecs,
@@ -37,7 +41,60 @@ export interface ExcelPlansContext {
      * строка); без доступа или без показателей — пусто.
      */
     rows: PlanAchievementRow[];
+    /**
+     * Планы части сотрудников неизвестны и после ожидания (планы по дням:
+     * дозапрос упал или не успел — prepareExcelPlans). Тогда планов в файле
+     * нет вовсе — ни колонок, ни листа «Планы»: «—» в Excel значит «план не
+     * задан», а неполные суммы выглядели бы настоящими. Пользователь видит
+     * уведомление (DOWNLOAD_TEXTS.plansNotLoaded).
+     */
+    plansUnknown: boolean;
 }
+
+type ExcelPlansAccess = Pick<
+    ExcelPlansContext,
+    'indicators' | 'canView' | 'canViewAll'
+>;
+
+/** Доступ к планам и включённые показатели (зеркало UI). */
+const selectExcelPlansAccess = (state: RootState): ExcelPlansAccess => {
+    const accessCtx = selectAccessContext(state);
+    return {
+        indicators: enabledIndicators(
+            state.plans.catalog,
+            state.plans.indicators,
+        ),
+        canView: checkAccess(EAccessFeature.PLANS_VIEW, accessCtx),
+        canViewAll: checkAccess(EAccessFeature.PLANS_VIEW_ALL, accessCtx),
+    };
+};
+
+/**
+ * Сотрудники области видимости планов среди выгружаемых visibleIds
+ * (рядовой — только своя строка); без доступа или показателей — никого.
+ */
+const excelPlanUserIds = (
+    state: RootState,
+    access: ExcelPlansAccess,
+    visibleIds: readonly number[],
+): number[] =>
+    access.canView && access.indicators.length
+        ? planScopeUserIds(
+              visibleIds,
+              access.canViewAll,
+              Number(state.department.currentUser?.userId ?? 0),
+          )
+        : [];
+
+/**
+ * Чьи планы попадут в Excel среди выгружаемых visibleIds — их готовые
+ * планы и ждём перед сборкой файла (prepareExcelPlans).
+ */
+export const selectExcelPlanUserIds = (
+    state: RootState,
+    visibleIds: readonly number[],
+): number[] =>
+    excelPlanUserIds(state, selectExcelPlansAccess(state), visibleIds);
 
 /** Планы выгружаемых сотрудников visibleIds. */
 export const selectExcelPlansContext = (
@@ -46,21 +103,12 @@ export const selectExcelPlansContext = (
     callings: ReportCallingData[],
     visibleIds: readonly number[],
 ): ExcelPlansContext => {
-    const accessCtx = selectAccessContext(state);
-    const canView = checkAccess(EAccessFeature.PLANS_VIEW, accessCtx);
-    const indicators = enabledIndicators(
-        state.plans.catalog,
-        state.plans.indicators,
-    );
-    const canViewAll = checkAccess(EAccessFeature.PLANS_VIEW_ALL, accessCtx);
-    if (!canView || !indicators.length) {
-        return { indicators, canView, canViewAll, rows: [] };
+    const access = selectExcelPlansAccess(state);
+    const { indicators } = access;
+    if (!access.canView || !indicators.length) {
+        return { ...access, rows: [], plansUnknown: false };
     }
-    const scopedIds = planScopeUserIds(
-        visibleIds,
-        canViewAll,
-        Number(state.department.currentUser?.userId ?? 0),
-    );
+    const scopedIds = excelPlanUserIds(state, access, visibleIds);
     const factSources: PlanFactSources = {
         report,
         callings,
@@ -68,6 +116,8 @@ export const selectExcelPlansContext = (
         financeEmployees: state.finance.closed.report?.employees ?? [],
     };
     const { from, to } = state.report.date;
+    const plansByDay = selectPlansByDayFor(state, from, to);
+    const planStatus = selectReadyPlansStatusFor(state, from, to);
     const rows = scopedIds.map(userId => ({
         userId,
         userName: financeEmployeeName(state.department.items, userId),
@@ -78,25 +128,29 @@ export const selectExcelPlansContext = (
             userId,
             from,
             to,
-            selectPlansByDayFor(state, from, to),
+            plansByDay,
+            planStatus,
         ),
     }));
-    return { indicators, canView, canViewAll, rows };
+    return { ...access, rows, plansUnknown: hasUnknownPlans(rows) };
 };
 
 /**
  * Колонки планов выгружаемой таблицы: флаг таблицы из настроек портала,
- * скрытые коды, доступ; на публичной странице — нет.
+ * скрытые коды, доступ; на публичной странице и при неизвестных планах
+ * (plansUnknown) — нет.
  */
 export const selectExcelPlanColumnSpecs = (
     state: RootState,
     tab: PlanColumnsTab,
     context: ExcelPlansContext,
 ): PlanColumnSpec[] =>
-    tablePlanColumnSpecs(tab, context.indicators, {
-        isPublic: selectIsPublic(state),
-        canView: context.canView,
-        canViewAll: context.canViewAll,
-        flags: state.portalView.view,
-        hiddenCodes: state.portalView.view.planColumnsHidden,
-    });
+    context.plansUnknown
+        ? []
+        : tablePlanColumnSpecs(tab, context.indicators, {
+              isPublic: selectIsPublic(state),
+              canView: context.canView,
+              canViewAll: context.canViewAll,
+              flags: state.portalView.view,
+              hiddenCodes: state.portalView.view.planColumnsHidden,
+          });

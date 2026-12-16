@@ -62,7 +62,23 @@ export { formatPlanPercent, formatPlanValue, planTone } from './lib/plans.data';
 // Пересчёт цели на произвольный диапазон — нужен дневному дайджесту.
 export { planForRange } from './lib/plan-period.util';
 // Планы по дням: готовые числа бэка вместо пересчёта целей
-export { resolvePlanValue, readyPlanValue } from './lib/ready-plans.util';
-export { selectPlansByDayFor } from './model/plans.selectors';
+export {
+    aggregatePlanGap,
+    ownEntry,
+    ownReadyPlans,
+    readyPlanGap,
+    resolvePlanValue,
+    readyPlanValue,
+} from './lib/ready-plans.util';
+export {
+    selectPlansByDayFor,
+    selectReadyPlansStatusFor,
+} from './model/plans.selectors';
 export { useEnsureReadyPlans } from './hooks/use-ensure-ready-plans';
-export type { ReadyPlansByUser } from './model/plans-by-day.types';
+// Дозапрос готовых планов идёт или упал: «планы не загрузились», не «не задан»
+export { READY_PLANS_GAP_TEXT } from './lib/plans-by-day.texts';
+export type {
+    ReadyPlansByUser,
+    ReadyPlansStatus,
+    ReadyPlansStatusByUser,
+} from './model/plans-by-day.types';

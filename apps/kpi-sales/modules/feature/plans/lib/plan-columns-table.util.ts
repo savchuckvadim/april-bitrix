@@ -5,6 +5,7 @@
  */
 import type { RTableAction, RTableRow } from '@workspace/april-ui';
 import type { IndicatorLabeler } from '@/modules/shared/lib/indicator-labels';
+import type { ReadyPlansStatus } from '../model/plans-by-day.types';
 import type { PlanAchievementRow } from './plan-achievement.util';
 import {
     PLAN_COLUMN_CELL_CLASS,
@@ -13,13 +14,16 @@ import {
 } from './plan-columns.consts';
 import {
     insertPlanColumns,
+    planCellGap,
     planCellValue,
     planColumnHint,
     planColumnLabel,
+    planTotalGap,
     planTotalValue,
     type PlanColumnSpec,
     type PlanColumnValue,
 } from './plan-columns.util';
+import { READY_PLANS_GAP_TEXT } from './plans-by-day.texts';
 
 /** Текст ячейки вместо числа: «—» без плана, пусто вне области видимости. */
 const planDisplay = (value: PlanColumnValue): string | undefined => {
@@ -31,13 +35,16 @@ const planDisplay = (value: PlanColumnValue): string | undefined => {
 /**
  * Колонка плана для RTable: код `plan:<код>` (не совпадает с кодом факта —
  * аннотации и подсказки факта к ней не цепляются), плановая подсветка
- * шапки и ячейки, подсказка шапки — к какому показателю план.
+ * шапки и ячейки, подсказка шапки — к какому показателю план. План
+ * неизвестен (gap — готовые планы дозапрашиваются или не загрузились) —
+ * «—» с подсказкой «планы не загрузились», а не молчаливое «не задан».
  */
 export const planTableColumn = (
     spec: PlanColumnSpec,
     fact: Pick<RTableAction, 'name'>,
     value: PlanColumnValue,
     labelOf: IndicatorLabeler,
+    gap?: ReadyPlansStatus,
 ): RTableAction => {
     const column: RTableAction = {
         name: planColumnLabel(spec, fact.name, labelOf),
@@ -47,6 +54,14 @@ export const planTableColumn = (
         cellClassName: PLAN_COLUMN_CELL_CLASS,
         headerHint: planColumnHint(spec, fact.name, labelOf),
     };
+    if (gap) {
+        return {
+            ...column,
+            value: 0,
+            display: PLAN_COLUMN_EMPTY_TEXT,
+            tooltip: READY_PLANS_GAP_TEXT[gap].hint,
+        };
+    }
     const display = planDisplay(value);
     return display === undefined ? column : { ...column, display };
 };
@@ -76,6 +91,7 @@ export const withPlanTableColumns = (
                         fact,
                         planCellValue(spec, userRow),
                         labelOf,
+                        planCellGap(spec, userRow),
                     ),
             ),
         };
@@ -83,7 +99,8 @@ export const withPlanTableColumns = (
 
 /**
  * Колонки итоговой таблицы с итогом плана слева от итога факта: сумма
- * планов сотрудников userIds из области видимости.
+ * планов сотрудников userIds из области видимости. Чей-то план неизвестен
+ * — суммы нет («—» с подсказкой).
  */
 export const withPlanTotalColumns = (
     columns: readonly RTableAction[],
@@ -97,7 +114,15 @@ export const withPlanTotalColumns = (
         columns,
         column => column.code,
         specs,
-        (spec, fact) =>
-            planTableColumn(spec, fact, planTotalValue(spec, rows), labelOf),
+        (spec, fact) => {
+            const gap = planTotalGap(spec, rows);
+            return planTableColumn(
+                spec,
+                fact,
+                gap ? null : planTotalValue(spec, rows),
+                labelOf,
+                gap,
+            );
+        },
     );
 };

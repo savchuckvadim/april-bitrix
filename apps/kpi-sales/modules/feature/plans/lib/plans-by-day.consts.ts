@@ -73,6 +73,13 @@ export const PLANS_PERIOD_MAX_USERS = 500;
  */
 export const READY_PLANS_ENSURE_DELAY_MS = 800;
 
+/**
+ * Упавший дозапрос готовых планов сотрудника повторяется не чаще раза в
+ * это время (отметка попытки — в сторе, не в компоненте): секция,
+ * которая то появляется, то пропадает, не гоняет ручку по кругу.
+ */
+export const READY_PLANS_RETRY_COOLDOWN_MS = 30_000;
+
 /** На что смотреть в календаре: отметки дней или план дня по показателю. */
 export const PLAN_CALENDAR_MODE = {
     marks: 'marks',

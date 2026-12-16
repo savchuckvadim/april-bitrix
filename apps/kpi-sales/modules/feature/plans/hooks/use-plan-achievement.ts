@@ -18,7 +18,10 @@ import {
     planExpectedShare,
 } from '../lib/plan-achievement.util';
 import { planFactGaps, type PlanFactSources } from '../lib/plan-fact.util';
-import { selectPlansByDayFor } from '../model/plans.selectors';
+import {
+    selectPlansByDayFor,
+    selectReadyPlansStatusFor,
+} from '../model/plans.selectors';
 import { useEnsureReadyPlans } from './use-ensure-ready-plans';
 
 export interface UsePlanAchievementResult {
@@ -70,6 +73,10 @@ export const usePlanAchievement = (
     const plansByDay = useAppSelector(state =>
         selectPlansByDayFor(state, from, to),
     );
+    // Дозапрос планов идёт или упал — «загружаем» / «планы не загрузились»
+    const planStatus = useAppSelector(state =>
+        selectReadyPlansStatusFor(state, from, to),
+    );
     useEnsureReadyPlans(userIds, from, to);
     const departmentItems = useAppSelector(state => state.department.items);
     const eventsStatus = useAppSelector(selectEventsSourceStatus);
@@ -110,6 +117,7 @@ export const usePlanAchievement = (
                 from,
                 to,
                 plansByDay,
+                planStatus,
             ),
         }));
 
@@ -124,6 +132,7 @@ export const usePlanAchievement = (
         userFinanceEmployees,
         targetsByUser,
         plansByDay,
+        planStatus,
         departmentItems,
         from,
         to,

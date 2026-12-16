@@ -1,6 +1,8 @@
 import type {
     PlanPeriodPlans,
     ReadyPlansByUser,
+    ReadyPlansStatus,
+    ReadyPlansStatusByUser,
 } from '../model/plans-by-day.types';
 import type { PlanPeriodType } from '../model';
 import { planForRange } from './plan-period.util';
@@ -88,6 +90,70 @@ export const readyPlanValue = (
     return value === undefined || value === null ? null : round2(value);
 };
 
+/**
+ * Почему готового плана сотрудника нет: дозапрос упал (failed) или план
+ * неизвестен (loading) — дозапрос идёт или ещё не начался (пауза перед
+ * ним, ожидание отчёта того же периода). Ячейка тогда пишет «планы не
+ * загрузились» / «загружаем», а не «план не задан»: «не задан» — только
+ * когда планы сотрудника пришли, а значения нет. План пришёл или планы по
+ * дням выключены — undefined.
+ */
+export const readyPlanGap = (
+    plansByDay: ReadyPlansByUser | undefined,
+    status: ReadyPlansStatusByUser | undefined,
+    userId: number,
+): ReadyPlansStatus | undefined =>
+    plansByDay && plansByDay[userId] === undefined
+        ? (status?.[userId] ?? 'loading')
+        : undefined;
+
+/**
+ * Причина, по которой нет суммы планов (итог, секция): хоть у одного
+ * сотрудника план неизвестен — «грузится» важнее «не загрузились».
+ */
+export const aggregatePlanGap = (
+    gaps: readonly (ReadyPlansStatus | undefined)[],
+): ReadyPlansStatus | undefined => {
+    if (gaps.includes('loading')) return 'loading';
+    return gaps.includes('failed') ? 'failed' : undefined;
+};
+
+/**
+ * Только запись одного сотрудника (рядовой видит лишь свой план); её нет
+ * — пусто, а не пустая запись: иначе неизвестный план читался бы как
+ * пришедший.
+ */
+export const ownEntry = <T>(
+    byUser: Readonly<Record<number, T>>,
+    userId: number,
+): Readonly<Record<number, T>> => {
+    const own = byUser[userId];
+    return own === undefined ? {} : { [userId]: own };
+};
+
+const HIDDEN_PLAN: Readonly<Record<string, number | null>> = {};
+
+/**
+ * Готовые планы, которые видит рядовой (без PLANS_VIEW_ALL), для строк
+ * сотрудников userIds: свой — как пришёл (не пришёл — неизвестен,
+ * «загружаем»), чужие — пустыми записями: их план ему скрыт, а не
+ * грузится — ни числа, ни причины (readyPlanGap), как «не задан».
+ */
+export const ownReadyPlans = (
+    plansByDay: ReadyPlansByUser,
+    userIds: readonly number[],
+    ownId: number,
+): ReadyPlansByUser => {
+    const visible: Record<number, Readonly<Record<string, number | null>>> =
+        {};
+    userIds.forEach(userId => {
+        if (userId !== ownId) visible[userId] = HIDDEN_PLAN;
+    });
+    const own = plansByDay[ownId];
+    if (own !== undefined) visible[ownId] = own;
+    return visible;
+};
+
 /** Показатель, нужный для плана ячейки. */
 export interface PlanCellIndicator {
     code: string;
@@ -96,9 +162,10 @@ export interface PlanCellIndicator {
 
 /**
  * План ячейки «сотрудник × показатель» за период. Планы по дням включены
- * (передан plansByDay, даже пустой) — готовое число бэка; выключены —
- * прежний пересчёт цели из полей пользователя (не задана или ≤ 0 — нет
- * плана).
+ * (передан plansByDay, даже пустой) — готовое число бэка (нет числа —
+ * null; «не задан» это или «ещё неизвестен», решает readyPlanGap);
+ * выключены — прежний пересчёт цели из полей пользователя (не задана или
+ * ≤ 0 — нет плана).
  */
 export const resolvePlanValue = (
     plansByDay: ReadyPlansByUser | undefined,

@@ -182,5 +182,7 @@ describe('buildDigestPlanRows — планы по дням', () => {
             {},
         );
         expect(rows[0]?.cells[0]?.plan).toBeNull();
+        // Неизвестен, а не «не задан»: ячейка пишет «загружаем»
+        expect(rows[0]?.cells[0]?.planGap).toBe('loading');
     });
 });

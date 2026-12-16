@@ -3,11 +3,15 @@ import type { ReportDataNeeds } from '@/modules/feature/report-flow';
 /** Источник данных отчёта, способный блокировать страницу. */
 export type ReportGateSource = NonNullable<ReportDataNeeds['blocking']>;
 
-/** Состояние источника: идёт ли загрузка, приходил ли ответ, есть ли данные. */
+/**
+ * Состояние источника: идёт ли загрузка, приходил ли ответ, есть ли данные,
+ * упал ли запрос по текущему ключу.
+ */
 export interface ReportGateSourceState {
     isLoading: boolean;
     isFetched: boolean;
     hasData: boolean;
+    isFailed: boolean;
 }
 
 export interface ReportGate {
@@ -20,6 +24,11 @@ export interface ReportGate {
      * периодов): страница ждёт, данные в сторе — от прежнего периода.
      */
     isAwaitingRequest: boolean;
+    /**
+     * Запрос блокирующего источника по текущему ключу упал: заставки нет,
+     * сам он не повторяется — нужен «Повторить» (или другое явное действие).
+     */
+    isFailed: boolean;
 }
 
 /**
@@ -38,16 +47,28 @@ export const resolveReportGate = (
     isPeriodRequestScheduled = false,
 ): ReportGate => {
     if (blocking === null) {
-        return { isPending: false, hasData: true, isAwaitingRequest: false };
+        return {
+            isPending: false,
+            hasData: true,
+            isAwaitingRequest: false,
+            isFailed: false,
+        };
     }
     if (isPeriodRequestScheduled) {
-        return { isPending: true, hasData: false, isAwaitingRequest: true };
+        return {
+            isPending: true,
+            hasData: false,
+            isAwaitingRequest: true,
+            isFailed: false,
+        };
     }
     const source = sources[blocking];
+    const isFailed = source.isFailed && !source.isLoading;
     return {
-        isPending: source.isLoading || !source.isFetched,
+        isPending: !isFailed && (source.isLoading || !source.isFetched),
         hasData: source.hasData,
         isAwaitingRequest: false,
+        isFailed,
     };
 };
 
@@ -64,7 +85,12 @@ export type ReportFrameView =
     | 'awaiting-request'
     /** Кап заставки истёк, а расчёт идёт: «Отчёт ещё считается». */
     | 'calculating'
-    /** Ответ пришёл пустым или с ошибкой: «Нет данных». */
+    /**
+     * Запрос блокирующего источника упал, показать нечего: ошибка и
+     * «Повторить» (сам запрос не повторяется — иначе ходил бы по кругу).
+     */
+    | 'error'
+    /** Ответ пришёл пустым: «Нет данных». */
     | 'empty';
 
 /**
@@ -79,6 +105,9 @@ export const resolveReportFrameView = (
     processingCapped: boolean,
 ): ReportFrameView => {
     if (gate.isAwaitingRequest) return 'awaiting-request';
+    // Упал пересчёт уже загруженного ключа — прежний расчёт того же
+    // периода остаётся на экране (ошибку показывает плашка над ним).
+    if (gate.isFailed && !gate.hasData) return 'error';
     if (gate.isPending && !processingCapped) return 'processing';
     if (gate.hasData) return 'content';
     return gate.isPending ? 'calculating' : 'empty';

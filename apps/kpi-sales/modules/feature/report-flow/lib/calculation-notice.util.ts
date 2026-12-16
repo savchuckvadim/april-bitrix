@@ -32,11 +32,18 @@ const toClosedCalculation = (
  * показывается, если период закрыт хотя бы у одного нужного источника и у
  * него есть дата расчёта; когда таких источников два — берётся более ранняя
  * дата (отчёт устарел настолько, насколько устарела самая старая его часть).
+ *
+ * Запрос нового периода запланирован (стрелки, пауза ~400 мс) — строки нет:
+ * сведения в сторе ещё от прежнего периода, а подпись периода уже новая.
+ * Без строки нет и «Пересчитать» (useReportRecalculate) — иначе он ушёл бы
+ * с forceRefresh не по тому периоду.
  */
 export const resolveCalculatedAt = (
     sources: CalculationSources,
     needs: Pick<ReportDataNeeds, 'events' | 'callings'>,
+    isPeriodRequestScheduled = false,
 ): string | null => {
+    if (isPeriodRequestScheduled) return null;
     const closed = [
         needs.events ? sources.events : null,
         needs.callings ? sources.callings : null,

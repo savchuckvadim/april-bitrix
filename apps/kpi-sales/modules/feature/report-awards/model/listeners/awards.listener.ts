@@ -9,6 +9,10 @@ import {
 } from '@/modules/feature/report-conversions';
 import { portalViewActions } from '@/modules/feature/portal-view/model/portal-view-slice';
 import { selectIndicatorLabeler } from '@/modules/feature/portal-view/model/portal-view.selectors';
+import {
+    selectCallingsSourceStatus,
+    selectEventsSourceStatus,
+} from '@/modules/feature/report-flow/model/report-source-status.selectors';
 import { reportAwardsActions } from '../report-awards-slice';
 import { buildAwards } from '../../lib/build-awards.util';
 
@@ -21,7 +25,10 @@ import { buildAwards } from '../../lib/build-awards.util';
  * загрузку/сохранение настроек вида.
  *
  * Событие редкое (загрузка отчёта / смена цепочки), дебаунс не нужен;
- * гард на пустой отчёт очищает награды.
+ * гард на пустой отчёт очищает награды. Командная конверсия читает и
+ * события, и звонки: пока хоть один источник не готов (грузится, запрос
+ * запланирован или упал), награды не считаются — по пустым звонкам вышли бы
+ * чужие «чемпионы» и «зоны роста»; посчитаются, когда придут оба.
  */
 export const startReportAwardsListener = (
     listener: ListenerMiddlewareInstance<
@@ -46,7 +53,10 @@ export const startReportAwardsListener = (
         effect: async (_action, { dispatch, getState }) => {
             const state = getState();
             const report = state.report.report;
-            if (!report.length) {
+            const isReady =
+                selectEventsSourceStatus(state) === 'ready' &&
+                selectCallingsSourceStatus(state) === 'ready';
+            if (!report.length || !isReady) {
                 dispatch(reportAwardsActions.setAwards({}));
                 return;
             }

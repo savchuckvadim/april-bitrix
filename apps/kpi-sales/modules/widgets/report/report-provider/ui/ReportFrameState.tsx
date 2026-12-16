@@ -2,6 +2,7 @@
 import { NoreportData } from '@/modules/entities/report';
 import { Preloader } from '@/modules/shared';
 import type { ReportFrameView } from '../lib/report-gate.util';
+import { ReportLoadError } from './ReportLoadError';
 
 interface ReportFrameStateProps {
     /** Вид каркаса без тела отчёта (заставку и тело рисует ReportProvider). */
@@ -10,11 +11,13 @@ interface ReportFrameStateProps {
 
 /**
  * Место тела отчёта, когда показывать его нечего: запрос нового периода
- * ещё не ушёл (стрелки быстрых периодов), расчёт идёт дольше капа заставки
- * или ответ пришёл пустым.
+ * ещё не ушёл (стрелки быстрых периодов), расчёт идёт дольше капа заставки,
+ * ответ пришёл пустым или запрос упал (ошибка с «Повторить»).
  */
 export const ReportFrameState = ({ view }: ReportFrameStateProps) => {
     if (view === 'empty') return <NoreportData />;
+
+    if (view === 'error') return <ReportLoadError />;
 
     if (view === 'awaiting-request') {
         return (

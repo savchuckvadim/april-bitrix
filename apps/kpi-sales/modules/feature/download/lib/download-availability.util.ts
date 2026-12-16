@@ -2,10 +2,15 @@ import { EReportType } from '@/modules/feature/report-widget-type/consts/report-
 // Прямой путь (не барель фичи): нужна одна чистая функция.
 import { getReportDataNeeds } from '@/modules/feature/report-flow/lib/report-data-needs.util';
 
-/** Состояние источника данных отчёта: идёт ли загрузка и приходил ли ответ. */
+/**
+ * Состояние источника данных отчёта: идёт ли загрузка, приходил ли ответ,
+ * упал ли запрос по действующему фильтру.
+ */
 export interface DownloadSourceState {
     isLoading: boolean;
     isFetched: boolean;
+    /** Запрос по действующему фильтру упал — данных для файла нет. */
+    isFailed?: boolean;
 }
 
 export interface DownloadAvailability {
@@ -16,15 +21,15 @@ export interface DownloadAvailability {
 }
 
 const isLoaded = (source: DownloadSourceState): boolean =>
-    source.isFetched && !source.isLoading;
+    source.isFetched && !source.isLoading && !source.isFailed;
 
 /**
  * Можно ли выгрузить отчёт в Excel. Excel — зеркало экрана: вкладки отчёта
  * выгружают события и звонки, «Финансы» — свои листы. У «Дайджеста» и «AI
  * аналитики» выгрузки нет: их данные в Excel не попадают, а события и
  * звонки на этих вкладках не загружаются (запросы идут только для своей
- * вкладки). Пока нужные вкладке данные ещё считаются, кнопка неактивна —
- * иначе в файл ушёл бы пустой отчёт.
+ * вкладки). Пока нужные вкладке данные ещё считаются или не загрузились,
+ * кнопка неактивна — иначе в файл ушёл бы пустой отчёт с нулями.
  */
 export const resolveDownloadAvailability = (
     type: EReportType,

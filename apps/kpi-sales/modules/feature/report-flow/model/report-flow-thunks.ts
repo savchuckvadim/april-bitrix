@@ -36,19 +36,16 @@ import {
     setCurrentKey,
 } from './report-queue.util';
 import {
+    resolveForceRefresh,
+    type ReportFlowFetchOptions,
+} from './report-flow-fetch-options';
+import {
     buildSaveFilterDto,
     selectFilterValuesToSave,
 } from '../lib/save-filter.util';
 
 const reportHelper = new ReportHelper();
 const filterHelper = new ReportFilterHelper();
-
-interface ReportFetchOptions {
-    /** Повторный POST поллинга/WS: без прелоадера и дедуп-гейта. */
-    poll?: boolean;
-    /** Пересчитать, игнорируя кэш бэка. */
-    forceRefresh?: boolean;
-}
 
 /** v2-режим дат ↔ фронтовый EReportDateMode (custom ↔ range). */
 const toReportDateMode = (mode: string): EReportDateMode =>
@@ -172,9 +169,13 @@ export const applyReportData =
  * блокируется активной загрузкой (раньше guard по isLoading молча
  * проглатывал перезапрос, пока висел долгий sync-запрос): новый ключ
  * просто устаревает предыдущий, его ответы отбрасываются.
+ *
+ * Ошибка расчёта и сбой запроса помечают ключ упавшим (isFailed): сам он
+ * больше не запрашивается (ensureReportData), а явный повтор уходит с
+ * forceRefresh (resolveForceRefresh).
  */
 export const getReportData =
-    (options: ReportFetchOptions = {}) =>
+    (options: ReportFlowFetchOptions = {}) =>
     async (dispatch: AppDispatch, getState: () => RootState) => {
         const state = getState();
         const { app, department, report } = state;
@@ -193,16 +194,12 @@ export const getReportData =
 
         // Ключ — ISO из стейта (совпадает с нормализованным эхом бэка).
         const requestKey = buildReportFlowRequestKey(from, to, users);
-        // Новый ключ: строки и расчёт прежнего периода/состава не должны
-        // показываться под новым фильтром — очищаем до ответа. Тот же,
-        // уже загруженный ключ («Пересчитать», повторное «Применить»)
-        // данные сохраняет.
-        if (!isLoadedKey('report', requestKey)) {
-            forgetLoadedKey('report');
-            dispatch(reportActions.clearReportData());
-        }
-        // Тот же ключ уже в работе/загружен — не дублируем (poll и
-        // forceRefresh проходят всегда).
+        const forceRefresh = resolveForceRefresh(
+            options,
+            isCurrentKey('report', requestKey) && report.isFailed,
+        );
+        // Тот же ключ уже в работе — не дублируем (poll и forceRefresh
+        // проходят всегда). Его данные очищены, когда он ушёл.
         if (
             !options.poll &&
             !options.forceRefresh &&
@@ -212,8 +209,18 @@ export const getReportData =
             return;
         }
         setCurrentKey('report', requestKey);
+        // Загрузка — раньше очистки: кто читает стор по действию очистки
+        // (награды), видит «грузится», а не «готово, но пусто».
         if (!options.poll) {
             dispatch(reportActions.setLoadingReportStatus(true));
+        }
+        // Новый ключ: строки и расчёт прежнего периода/состава не должны
+        // показываться под новым фильтром — очищаем до ответа. Тот же,
+        // уже загруженный ключ («Пересчитать», повторное «Применить»)
+        // данные сохраняет.
+        if (!isLoadedKey('report', requestKey)) {
+            forgetLoadedKey('report');
+            dispatch(reportActions.clearReportData());
         }
 
         // В Битрикс — исторически проверенный формат dd.MM.yyyy c
@@ -236,7 +243,7 @@ export const getReportData =
             },
             mode: 'queue',
             socketId: safeSocketId(),
-            forceRefresh: options.poll ? undefined : options.forceRefresh,
+            forceRefresh,
         } as unknown as ReportGetRequestDto;
 
         try {
@@ -253,7 +260,8 @@ export const getReportData =
                 return;
             }
             if (envelope.status === 'error') {
-                dispatch(reportActions.setLoadingReportStatus(false));
+                // Ключ помечен упавшим: сам он больше не запросится.
+                dispatch(reportActions.setReportFailed());
                 logClient(
                     {
                         title: 'get report data: расчёт упал',
@@ -279,7 +287,7 @@ export const getReportData =
             markLoadedKey('report', requestKey);
         } catch (error) {
             if (isCurrentKey('report', requestKey)) {
-                dispatch(reportActions.setLoadingReportStatus(false));
+                dispatch(reportActions.setReportFailed());
             }
             logClient(
                 {

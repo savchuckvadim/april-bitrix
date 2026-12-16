@@ -11,10 +11,16 @@ import { getReportData } from './report-flow-thunks';
  * страница показывает обычную загрузку: запросы сами её включают.
  *
  * Фильтр не меняется — запрашивается тот же период и те же сотрудники.
+ *
+ * Пока запрос нового периода после стрелок запланирован (пауза ~400 мс),
+ * пересчёт не уходит: сведения о расчёте ещё от прежнего периода, а запрос
+ * нового периода уйдёт сам по таймеру (кнопки в это окно нет — вторая линия).
  */
 export const recalculateReportData =
     () => (dispatch: AppDispatch, getState: () => RootState) => {
-        const needs = activeReportDataNeeds(getState().reportType.current);
+        const { report, reportType } = getState();
+        if (report.isPeriodRequestScheduled) return;
+        const needs = activeReportDataNeeds(reportType.current);
         if (needs.events) void dispatch(getReportData({ forceRefresh: true }));
         if (needs.callings) {
             void dispatch(getCallingStatistics({ forceRefresh: true }));

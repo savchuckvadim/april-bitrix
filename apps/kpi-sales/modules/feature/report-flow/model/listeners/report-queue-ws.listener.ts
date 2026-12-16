@@ -88,7 +88,8 @@ export const startReportQueueWsListener = (
                     if (!payload?.requestKey) return;
                     if (!isCurrentKey('report', payload.requestKey)) return;
                     clearPoll('report');
-                    dispatch(reportActions.setLoadingReportStatus(false));
+                    // Ключ помечен упавшим: сам он больше не запросится.
+                    dispatch(reportActions.setReportFailed());
                     console.error(
                         'kpi-report error:',
                         payload.message ?? 'расчёт упал',
@@ -107,7 +108,6 @@ export const startReportQueueWsListener = (
                             pickCalculationInfo(payload),
                         ),
                     );
-                    dispatch(callingStatisticsActions.setLoading(false));
                     markLoadedKey('calling', payload.requestKey);
                 },
             );
@@ -117,7 +117,7 @@ export const startReportQueueWsListener = (
                     if (!payload?.requestKey) return;
                     if (!isCurrentKey('calling', payload.requestKey)) return;
                     clearPoll('calling');
-                    dispatch(callingStatisticsActions.setLoading(false));
+                    dispatch(callingStatisticsActions.setFailed());
                     console.error(
                         'calling-statistic error:',
                         payload.message ?? 'расчёт упал',

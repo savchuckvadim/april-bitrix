@@ -15,8 +15,16 @@ export default function useDownload() {
     const isCallingsFetched = useAppSelector(
         state => state.callingStatistics.isFetched,
     );
-    const { report, isLoading, isFetched, isPeriodRequestScheduled } =
-        useReport();
+    const isCallingsFailed = useAppSelector(
+        state => state.callingStatistics.isFailed,
+    );
+    const {
+        report,
+        isLoading,
+        isFetched,
+        isFailed,
+        isPeriodRequestScheduled,
+    } = useReport();
     const handleDownload = (type: EDownloadType) => {
         dispatch(getDownload(type, report));
     };
@@ -27,16 +35,19 @@ export default function useDownload() {
         /**
          * Есть ли что выгружать на текущей вкладке и загружены ли данные.
          * Запрос нового периода после стрелок ещё не ушёл — данные прежнего
-         * периода, выгрузка ждёт так же, как при загрузке.
+         * периода, выгрузка ждёт так же, как при загрузке. Запрос упал —
+         * выгружать нечего.
          */
         availability: resolveDownloadAvailability(reportType, {
             events: {
                 isLoading: isLoading || isPeriodRequestScheduled,
                 isFetched,
+                isFailed,
             },
             callings: {
                 isLoading: isCallingsLoading || isPeriodRequestScheduled,
                 isFetched: isCallingsFetched,
+                isFailed: isCallingsFailed,
             },
         }),
     };

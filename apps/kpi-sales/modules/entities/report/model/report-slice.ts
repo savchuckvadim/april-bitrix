@@ -91,6 +91,13 @@ const initialState = {
     isFetched: false as boolean,
     isLoading: false as boolean,
     /**
+     * Запрос событий по действующему ключу не удался (ошибка расчёта или
+     * сбой запроса). Пока отметка стоит, загрузка «по необходимости» этот
+     * ключ не повторяет — только явное действие («Повторить», «Применить»,
+     * «Пересчитать», смена фильтра). Снимается новым запросом и данными.
+     */
+    isFailed: false as boolean,
+    /**
      * Запрос данных нового периода запланирован (стрелки быстрых периодов:
      * подпись сменилась сразу, запрос уйдёт после паузы в нажатиях). Данные
      * в сторе в это время — от прежнего периода, показывать их нельзя.
@@ -130,17 +137,20 @@ const reportSlice = createSlice({
 
             state.isFetched = true;
             state.isLoading = false;
+            state.isFailed = false;
         },
         /**
          * Запрошен новый ключ (период/сотрудники): строки и сведения о
          * расчёте относятся к прежнему и до ответа не показываются. isFetched
          * и список действий не трогаются: «ответ был» и выбор действий
          * переживают перезапрос. Уже пустые строки не заменяются — повторная
-         * очистка (поллинг) не перерисовывает потребителей.
+         * очистка (поллинг) не перерисовывает потребителей. Отметка ошибки
+         * относилась к прежнему запросу и тоже снимается.
          */
         clearReportData: (state: ReportState) => {
             if (state.report.length) state.report = [];
             state.calculation = null;
+            state.isFailed = false;
         },
         setUserReport: (
             state: ReportState,
@@ -313,11 +323,18 @@ const reportSlice = createSlice({
                 state.actions.items.filter(item => item.innerCode === code),
             );
         },
+        /** Загрузка событий; начало нового запроса снимает отметку ошибки. */
         setLoadingReportStatus: (
             state: ReportState,
             action: PayloadAction<boolean>,
         ) => {
             state.isLoading = action.payload;
+            if (action.payload) state.isFailed = false;
+        },
+        /** Запрос по действующему ключу не удался — см. isFailed. */
+        setReportFailed: (state: ReportState) => {
+            state.isLoading = false;
+            state.isFailed = true;
         },
         /** См. isPeriodRequestScheduled. */
         setPeriodRequestScheduled: (

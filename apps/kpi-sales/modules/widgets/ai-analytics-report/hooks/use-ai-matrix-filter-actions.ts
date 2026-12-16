@@ -10,12 +10,15 @@ import {
     fetchAiTypesMatrix,
 } from '@/modules/entities/ai-analytics';
 import { departmentActions } from '@/modules/entities/department';
-import { reportActions, ReportDateType } from '@/modules/entities/report';
-import { ensureReportData } from '@/modules/feature/report-flow';
+import {
+    ensureReportData,
+    showReportFromDate,
+} from '@/modules/feature/report-flow';
 
 /**
  * Действия пустого состояния матриц над глобальным фильтром: «Показать с
- * даты» (начало периода) и «Добавить в фильтр» (пилотных сотрудников).
+ * даты» (фильтр — «Диапазон» с этой даты по конец показанного периода, см.
+ * showReportFromDate) и «Добавить в фильтр» (пилотных сотрудников).
  * После смены — перезапрос секций AI, зависящих от периода и состава (как
  * listener фильтра). События и звонки отчёта вкладке «AI аналитика» не
  * нужны: ensureReportData запросит их, только если они заявлены вне вкладки,
@@ -43,12 +46,7 @@ export const useAiMatrixFilterActions = () => {
 
     const showFrom = useCallback(
         (date: string) => {
-            dispatch(
-                reportActions.setChangedDate({
-                    typeOfDate: ReportDateType.FROM,
-                    value: date,
-                }),
-            );
+            dispatch(showReportFromDate(date));
             refetch();
         },
         [dispatch, refetch],

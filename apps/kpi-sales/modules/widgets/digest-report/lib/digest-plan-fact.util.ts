@@ -73,6 +73,11 @@ export const digestPlanCrmPlanned = (
 
 /** Ячейка плана дня: цель руководителя + план CRM + факт и две доли. */
 export interface DigestPlanCell extends PlanAchievementCell {
+    /**
+     * Факт дня — всегда число: данные дайджеста приходят одним ответом,
+     * источник «в дне недоступен» даёт пустой план, а не пустой факт.
+     */
+    fact: number;
     /** Запланировано в CRM на день; null — у показателя нет плана в CRM. */
     crmPlanned: number | null;
     /** Факт / план CRM (конверсия плана дня); null — нет базы. */

@@ -66,27 +66,41 @@ describe('память «загружено»', () => {
 });
 
 describe('needsRequest', () => {
+    const IDLE = { isLoading: false, isFailed: false };
+    const LOADING = { isLoading: true, isFailed: false };
+    const FAILED = { isLoading: false, isFailed: true };
+
     it('ничего не загружено и не запрашивается — нужно', () => {
-        expect(needsRequest('report', 'A', false)).toBe(true);
+        expect(needsRequest('report', 'A', IDLE)).toBe(true);
     });
 
     it('загружено для ключа — не нужно', () => {
         markLoadedKey('report', 'A');
-        expect(needsRequest('report', 'A', false)).toBe(false);
+        expect(needsRequest('report', 'A', IDLE)).toBe(false);
     });
 
     it('запрашивается прямо сейчас по этому ключу — не нужно', () => {
         setCurrentKey('report', 'A');
-        expect(needsRequest('report', 'A', true)).toBe(false);
+        expect(needsRequest('report', 'A', LOADING)).toBe(false);
     });
 
     it('идёт запрос по другому ключу — по этому нужно', () => {
         setCurrentKey('report', 'B');
-        expect(needsRequest('report', 'A', true)).toBe(true);
+        expect(needsRequest('report', 'A', LOADING)).toBe(true);
     });
 
-    it('ключ текущий, но запрос закончился неудачей — нужно', () => {
+    it('запрос по текущему ключу упал — сам не повторяется', () => {
         setCurrentKey('report', 'A');
-        expect(needsRequest('report', 'A', false)).toBe(true);
+        expect(needsRequest('report', 'A', FAILED)).toBe(false);
+    });
+
+    it('упал запрос по другому ключу — по этому нужно (смена фильтра)', () => {
+        setCurrentKey('report', 'B');
+        expect(needsRequest('report', 'A', FAILED)).toBe(true);
+    });
+
+    it('ключ текущий, запрос закончился без ошибки и без данных — нужно', () => {
+        setCurrentKey('report', 'A');
+        expect(needsRequest('report', 'A', IDLE)).toBe(true);
     });
 });

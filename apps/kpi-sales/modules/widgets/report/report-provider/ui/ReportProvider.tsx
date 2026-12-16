@@ -14,6 +14,7 @@ import { ReportHeader } from '../../report-header';
 import { ReportFilter, ReportFilterBackdrop } from '../../report-filter';
 import { useReportProvider } from '../hooks/use-report-provider';
 import { ReportFrameState } from './ReportFrameState';
+import { ReportLoadErrorNotice } from './ReportLoadErrorNotice';
 
 /**
  * Каркас страниц отчёта: sticky-хедер (не перекрывает контент, в отличие
@@ -36,6 +37,10 @@ import { ReportFrameState } from './ReportFrameState';
  * Строки прежнего периода под новой шапкой не рисуются: данные очищаются
  * при запросе нового ключа, а пока запрос после стрелок периода ещё не
  * ушёл — под шапкой лоадер (шапка со стрелками остаётся доступной).
+ *
+ * Запрос, упавший по текущему фильтру, сам не повторяется: главный
+ * источник вкладки — ошибка с «Повторить» вместо тела, второй источник или
+ * упавший пересчёт — плашка с «Повторить» над телом.
  *
  * Страницу держит под заставкой только главный источник текущей вкладки
  * (см. useReportProvider): у вкладок без событий и звонков («Дайджест»,
@@ -116,7 +121,11 @@ export const ReportProvider = ({ children }: { children: ReactNode }) => {
 
                 <div className={cn('isolate', PAGE_BODY_CLASS)}>
                     {view === 'content' ? (
-                        <div>{children}</div>
+                        <div>
+                            {/* Не загрузился второй источник или пересчёт — плашка с «Повторить» */}
+                            <ReportLoadErrorNotice />
+                            {children}
+                        </div>
                     ) : (
                         <ReportFrameState view={view} />
                     )}

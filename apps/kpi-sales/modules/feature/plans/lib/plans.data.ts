@@ -11,6 +11,10 @@ import type { PlanPeriodType, PlanUnit } from '../model';
  */
 export const PLANS_BLOCK_ID = 'plans';
 
+/** Подсказка ячейки плана без факта: данные источника ещё не пришли. */
+export const PLAN_FACT_PENDING_HINT =
+    'Факт появится, когда загрузятся данные за период';
+
 /** Подписи период-типов задания плана. */
 export const PLAN_PERIOD_LABELS: Record<PlanPeriodType, string> = {
     month: 'на месяц',

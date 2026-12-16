@@ -38,11 +38,17 @@ const PROCESSING_CAP_MS = 63_000;
  * «нет данных».
  *
  * Что именно рисовать (заставка, тело, «ещё считается», «нет данных»,
- * ожидание запроса после стрелок) — resolveReportFrameView.
+ * ошибка с «Повторить», ожидание запроса после стрелок) —
+ * resolveReportFrameView.
  */
 export const useReportProvider = () => {
-    const { report, isLoading, isFetched, isPeriodRequestScheduled } =
-        useReport();
+    const {
+        report,
+        isLoading,
+        isFetched,
+        isFailed,
+        isPeriodRequestScheduled,
+    } = useReport();
     const calling = useCallingStatistics();
     const { current: reportType } = useReportType();
     const { isOpen: isFilterOpen, setOpen: setIsFilterOpen } =
@@ -63,11 +69,17 @@ export const useReportProvider = () => {
     const gate = resolveReportGate(
         getReportDataNeeds(reportType).blocking,
         {
-            report: { isLoading, isFetched, hasData: Boolean(report?.length) },
+            report: {
+                isLoading,
+                isFetched,
+                hasData: Boolean(report?.length),
+                isFailed,
+            },
             calling: {
                 isLoading: calling.isLoading,
                 isFetched: calling.isFetched,
                 hasData: Boolean(calling.data?.length),
+                isFailed: calling.isFailed,
             },
         },
         isPeriodRequestScheduled,

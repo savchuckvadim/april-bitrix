@@ -5,7 +5,8 @@
  * `${userId}:${bucketId}` (звонки). Строятся только для показателей
  * соответствующего источника и только по видимым пользователям
  * (рядовой — только своя строка). У показателя с колонкой плана на этой
- * вкладке план уже виден колонкой — подстрока только «⌖ %».
+ * вкладке план уже виден колонкой — подстрока только «⌖ %». Факта ещё нет
+ * (источник не готов) — подстроки нет: «⌖ 0 %» на месте загрузки врёт.
  */
 import type { RTableAnnotation } from '@workspace/april-ui';
 import type { PlanFactSource } from '../model';
@@ -46,7 +47,7 @@ export const buildPlanAnnotations = (
         const withColumn = planColumnCodes.has(indicator.code);
         rows.forEach(row => {
             const cell = row.cells[index];
-            if (!cell || cell.plan === null) return;
+            if (!cell || cell.plan === null || cell.fact === null) return;
             annotations.set(`${row.userId}:${indicator.factKey}`, {
                 text: withColumn
                     ? `⌖ ${formatPlanPercent(cell.percent)}`

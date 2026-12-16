@@ -9,6 +9,7 @@ import {
     formatPlanValue,
     planTone,
 } from '../lib/plans.data';
+import { PlanProgressPending } from './PlanProgressPending';
 
 interface PlanProgressCellProps {
     cell: PlanAchievementCell;
@@ -19,7 +20,8 @@ interface PlanProgressCellProps {
 
 /**
  * Ячейка достижения плана: «факт / план · %» + жидкий прогресс с риской
- * ожидаемого темпа. План не задан — только факт, без полосы.
+ * ожидаемого темпа. План не задан — только факт, без полосы. Факта ещё
+ * нет (данные источника не пришли) — «—» и скелетон, не «0 %».
  */
 export const PlanProgressCell: React.FC<PlanProgressCellProps> = ({
     cell,
@@ -33,6 +35,10 @@ export const PlanProgressCell: React.FC<PlanProgressCellProps> = ({
                 <span className="ml-1 opacity-60">/ план не задан</span>
             </div>
         );
+    }
+
+    if (cell.fact === null) {
+        return <PlanProgressPending plan={cell.plan} unit={unit} />;
     }
 
     return (

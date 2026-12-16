@@ -6,6 +6,8 @@ import { GlassCard } from '@workspace/april-ui';
 import { Target } from 'lucide-react';
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { selectIsPublic } from '@/modules/app';
+// Прямой путь (не барель фичи): нужен один хук.
+import { useReportDataDemand } from '@/modules/feature/report-flow/hooks/use-report-data-demand';
 import { usePlansData } from '../hooks/use-plans-data';
 import { usePlanAchievement } from '../hooks/use-plan-achievement';
 import { PlanProgressCell } from './PlanProgressCell';
@@ -18,6 +20,11 @@ interface UserPlansProgressProps {
  * Плитки достижения планов на странице сотрудника (user-report):
  * по включённому показателю — «факт / план · %» + жидкий прогресс с
  * риской ожидаемого темпа. Планы не настроены/фича выключена — ничего.
+ *
+ * Факты берутся из командных событий и звонков. На страницу сотрудника
+ * можно прийти с вкладки, где они не грузились («Дайджест», «AI
+ * аналитика»), — плитки заявляют нужные источники, а пока данных нет,
+ * показывают «—», не 0.
  */
 export const UserPlansProgress: React.FC<UserPlansProgressProps> = ({
     userId,
@@ -26,6 +33,16 @@ export const UserPlansProgress: React.FC<UserPlansProgressProps> = ({
     const plans = usePlansData();
     const userIds = useMemo(() => [userId], [userId]);
     const achievement = usePlanAchievement(plans.indicators, userIds);
+    const isShown = !isPublic && plans.canView && plans.isConfigured;
+    useReportDataDemand(
+        'report',
+        isShown && plans.indicators.some(item => item.factSource === 'kpi'),
+    );
+    useReportDataDemand(
+        'calling',
+        isShown &&
+            plans.indicators.some(item => item.factSource === 'calling'),
+    );
 
     if (isPublic || !plans.canView || !plans.isConfigured) return null;
     const row = achievement.rows[0];

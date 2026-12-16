@@ -293,4 +293,18 @@ export const FLOW_PARTIAL_SYNCS: readonly FlowPartialSync[] = [
             { path: 'src/__tests__/event-report-timeline.formatter.spec.ts', part: null },
         ],
     },
+    {
+        commit: '9d65c1e1576a384da016377f728bdb705634e98a',
+        scope: 'Нерезультативный отчёт по задаче-презентации — презентация не проведена',
+        files: [
+            {
+                path: 'src/services/context/event-report.context.ts',
+                part: 'только геттер isPresentationDone',
+            },
+            {
+                path: 'src/__tests__/event-report-pres-noresult-not-done.spec.ts',
+                part: 'целиком; импорт describe/expect/it из vitest',
+            },
+        ],
+    },
 ];

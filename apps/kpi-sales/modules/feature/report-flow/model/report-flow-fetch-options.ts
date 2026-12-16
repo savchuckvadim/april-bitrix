@@ -16,11 +16,31 @@ export interface ReportFlowFetchOptions {
      * упавшего запроса. Его собственный сбой — уже ошибка ключа.
      */
     transportRetry?: boolean;
+    /**
+     * Ключ, по которому шёл поллинг или упавший запрос: повтор — только по
+     * нему (см. isStaleRepeat).
+     */
+    expectedKey?: string;
 }
 
 /** Повтор запроса или поллинга — не дублирует уже идущий запрос. */
 export const isRepeatRequest = (options: ReportFlowFetchOptions): boolean =>
     Boolean(options.poll || options.transportRetry);
+
+/**
+ * Повтор по таймеру (поллинг, автоповтор после сбоя) устарел: фильтр уже
+ * другой (ключ пересчитан из текущего периода и не совпал с ожидаемым) или
+ * запрос нового периода после стрелок запланирован. Такой повтор не уходит:
+ * по новому ключу он отправил бы чужой forceRefresh (и бэк выбросил бы
+ * кэш закрытого месяца), а новый период запросят стрелки или «Применить».
+ */
+export const isStaleRepeat = (
+    options: ReportFlowFetchOptions,
+    requestKey: string,
+    isPeriodRequestScheduled: boolean,
+): boolean =>
+    isRepeatRequest(options) &&
+    (isPeriodRequestScheduled || options.expectedKey !== requestKey);
 
 /**
  * forceRefresh запроса. Поллинг — без флага (он лишь читает конверт из
@@ -42,8 +62,9 @@ export const resolveForceRefresh = (
 
 /**
  * Что делать при сбое транспорта: первый сбой — один автоматический повтор
- * без флага (загрузка продолжается, поллинг не обрывается), сбой самого
- * повтора — ошибка ключа.
+ * (загрузка продолжается, поллинг не обрывается), сбой самого повтора —
+ * ошибка ключа. Повтор несёт forceRefresh упавшего запроса и его ключ:
+ * флаг переносится только на тот же ключ (isStaleRepeat).
  */
 export const transportFailureStep = (
     options: ReportFlowFetchOptions,

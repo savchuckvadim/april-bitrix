@@ -32,12 +32,14 @@ import {
     isCurrentKey,
     isLoadedKey,
     markLoadedKey,
+    abandonCurrentKey,
     schedulePoll,
     setCurrentKey,
 } from './report-queue.util';
 import {
     calculationFailure,
     isRepeatRequest,
+    isStaleRepeat,
     resolveForceRefresh,
     transportFailure,
     transportFailureStep,
@@ -201,6 +203,16 @@ export const getReportData =
 
         // Ключ — ISO из стейта (совпадает с нормализованным эхом бэка).
         const requestKey = buildReportFlowRequestKey(from, to, users);
+        // Повтор по таймеру по устаревшему ключу (фильтр сменился без
+        // запроса или ждёт стрелок) не уходит — и его forceRefresh тоже.
+        if (
+            isStaleRepeat(options, requestKey, report.isPeriodRequestScheduled)
+        ) {
+            if (options.expectedKey) {
+                abandonCurrentKey('report', options.expectedKey);
+            }
+            return;
+        }
         const forceRefresh = resolveForceRefresh(
             options,
             isCurrentKey('report', requestKey) ? report.failure : null,
@@ -267,7 +279,9 @@ export const getReportData =
 
             if (envelope.status === 'queued') {
                 schedulePoll('report', requestKey, () =>
-                    void dispatch(getReportData({ poll: true })),
+                    void dispatch(
+                        getReportData({ poll: true, expectedKey: requestKey }),
+                    ),
                 );
                 return;
             }
@@ -312,6 +326,7 @@ export const getReportData =
                                 ...options,
                                 forceRefresh,
                                 transportRetry: true,
+                                expectedKey: requestKey,
                             }),
                         ),
                     );

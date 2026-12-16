@@ -79,6 +79,16 @@ export const setCurrentKey = (kind: ReportFlowKind, key: string): void => {
 export const isCurrentKey = (kind: ReportFlowKind, key: string): boolean =>
     currentKeys[kind] === key;
 
+/**
+ * Бросить ключ, повтор которого устарел (isStaleRepeat): если он ещё
+ * текущий, следующий запрос по нему — стрелками, «Применить», «по
+ * необходимости» — уходит обычным, а не гасится проверкой на дубль
+ * («этот ключ уже грузится»), которую некому было бы снять.
+ */
+export const abandonCurrentKey = (kind: ReportFlowKind, key: string): void => {
+    if (currentKeys[kind] === key) currentKeys[kind] = null;
+};
+
 /** Источник успешно загружен для ключа (ответ запроса или WS-событие готовности). */
 export const markLoadedKey = (kind: ReportFlowKind, key: string): void => {
     loadedKeys[kind] = key;

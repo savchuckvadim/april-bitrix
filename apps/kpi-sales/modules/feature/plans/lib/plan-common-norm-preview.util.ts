@@ -1,9 +1,11 @@
 import type { PlanCommonNormPreview } from '../model/plans-by-day.types';
 import type { PlansByDayScope } from './api/plans-by-day-helper';
 import type { RequestSequence } from './plan-calendar-load.util';
-import { isPlanDay } from './plan-limits.util';
+import { isCommonNormDay } from './plan-common-norm-form.util';
+import { PLAN_COMMON_NORM_TEXT } from './plan-norms-now.texts';
+import { plansErrorText } from './plans-error.util';
 
-/** Состояние предпросмотра «кого заменит». */
+/** Состояние предпросмотра «что сделает общая норма». */
 export type PlanCommonNormPreviewStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 export type PlanCommonNormPreviewFetch = (
@@ -15,12 +17,15 @@ export type PlanCommonNormPreviewFetch = (
 export interface PlanCommonNormPreviewSink {
     setPreview: (preview: PlanCommonNormPreview | null) => void;
     setStatus: (status: PlanCommonNormPreviewStatus) => void;
+    /** Отказ сервера словами (403, 409, 400 — его текст по-русски). */
+    setError: (error: string | null) => void;
 }
 
 /**
- * Предпросмотр «кого заменит общая норма с даты»: дата неполная или нет
- * сессии — без запроса (пусто); ответ на прежнюю дату (сменили, пока он
- * шёл) не пишется — пишется только последний начатый.
+ * Предпросмотр общей нормы с даты: дата неполная, «всегда» и раньше (с
+ * неё общая никого не заменит — форма пишет почему) или нет сессии — без
+ * запроса (пусто); ответ на прежнюю дату (сменили, пока он шёл) не
+ * пишется — пишется только последний начатый; отказ — текстом сервера.
  */
 export const loadCommonNormPreview = async (
     request: {
@@ -34,7 +39,8 @@ export const loadCommonNormPreview = async (
 ): Promise<void> => {
     const id = sequence.start();
     const { scope, code, validFrom } = request;
-    if (!scope || !isPlanDay(validFrom)) {
+    sink.setError(null);
+    if (!scope || !isCommonNormDay(validFrom)) {
         sink.setPreview(null);
         sink.setStatus('idle');
         return;
@@ -45,9 +51,12 @@ export const loadCommonNormPreview = async (
         if (!sequence.isCurrent(id)) return;
         sink.setPreview(preview);
         sink.setStatus('ready');
-    } catch {
+    } catch (reason) {
         if (!sequence.isCurrent(id)) return;
         sink.setPreview(null);
+        sink.setError(
+            plansErrorText(reason, PLAN_COMMON_NORM_TEXT.previewFailed),
+        );
         sink.setStatus('error');
     }
 };

@@ -1,37 +1,50 @@
 'use client';
 
 import { Button } from '@workspace/ui/components/button';
-import { Checkbox } from '@workspace/ui/components/checkbox';
 import type { PlanCommonNormPreviewStatus } from '../../lib/plan-common-norm-preview.util';
-import { replacedRows } from '../../lib/plan-common-norm-form.util';
+import {
+    replacedRows,
+    stayRows,
+} from '../../lib/plan-common-norm-form.util';
 import { PLAN_COMMON_NORM_TEXT } from '../../lib/plan-norms-now.texts';
-import { normSinceShort } from '../../lib/plan-norms-now.util';
-import { formatPlanDay, normValueText } from '../../lib/plan-norms-view.util';
+import { newPlanText } from '../../lib/plan-norms-now.util';
+import { formatPlanDay } from '../../lib/plan-norms-view.util';
 import type { PlanCommonNormPreview as PlanCommonNormPreviewData } from '../../model/plans-by-day.types';
+import { PlanCommonNormReplacedList } from './PlanCommonNormReplacedList';
+import { PlanCommonNormStaysList } from './PlanCommonNormStaysList';
 
 const T = PLAN_COMMON_NORM_TEXT;
 
 interface PlanCommonNormPreviewProps {
     status: PlanCommonNormPreviewStatus;
     preview: PlanCommonNormPreviewData | null;
+    /** Отказ сервера словами; нет — общий текст. */
+    error: string | null;
     /** Отмеченные «оставить исключением». */
     keep: readonly number[];
+    /** Отмеченные «удалить» будущие личные. */
+    remove: readonly string[];
     employeeName: (userId: number | null) => string;
-    onToggle: (userId: number) => void;
+    onToggleKeep: (userId: number) => void;
+    onToggleRemove: (id: string) => void;
     onRetry: () => void;
 }
 
 /**
- * Предпросмотр под формой: «С 01.12.2026 эта норма заменит личные нормы:»
- * — по сотруднику с его нормой и галочкой «оставить исключением»; кого не
- * показать по имени — числом.
+ * Предпросмотр под формой: кого норма заменит (галочка «оставить
+ * исключением»), кого не из продаж — числом, у кого останется своя
+ * (будущую — «удалить») и кто получит план с этой даты впервые. Не
+ * удалось — текст сервера и «Проверить ещё раз».
  */
 export const PlanCommonNormPreview = ({
     status,
     preview,
+    error,
     keep,
+    remove,
     employeeName,
-    onToggle,
+    onToggleKeep,
+    onToggleRemove,
     onRetry,
 }: PlanCommonNormPreviewProps) => {
     if (status === 'loading') {
@@ -42,7 +55,7 @@ export const PlanCommonNormPreview = ({
     if (status === 'error') {
         return (
             <p className="flex flex-wrap items-center gap-2 text-xs text-destructive">
-                {T.previewFailed}
+                {error ?? T.previewFailed}
                 <Button
                     variant="outline"
                     size="sm"
@@ -56,48 +69,37 @@ export const PlanCommonNormPreview = ({
     }
     if (!preview) return null;
     const date = formatPlanDay(preview.validFrom);
-    const rows = replacedRows(preview);
     return (
-        <div className="space-y-1 text-sm">
-            <p className="text-xs text-muted-foreground">
-                {rows.length
-                    ? T.previewTitle(date)
-                    : T.previewNone(date)}
-            </p>
-            {rows.length > 0 && (
-                <ul className="max-h-[40vh] space-y-1 overflow-auto">
-                    {rows.map(({ userId, norm }) => {
-                        const name = employeeName(userId);
-                        return (
-                            <li
-                                key={norm.id}
-                                className="flex flex-wrap items-center justify-between gap-2"
-                            >
-                                <span>
-                                    {name}{' '}
-                                    <span className="text-muted-foreground">
-                                        {`(${normValueText(norm)}, ${normSinceShort(norm)})`}
-                                    </span>
-                                </span>
-                                <label className="flex items-center gap-1 text-xs">
-                                    <Checkbox
-                                        checked={keep.includes(userId)}
-                                        onCheckedChange={() => onToggle(userId)}
-                                        aria-label={T.keepAria(name)}
-                                    />
-                                    {T.keep}
-                                </label>
-                            </li>
-                        );
-                    })}
-                </ul>
-            )}
-            {rows.length > 0 && (
-                <p className="text-xs text-muted-foreground">{T.keepHint}</p>
-            )}
+        <div className="space-y-2 text-sm">
+            <PlanCommonNormReplacedList
+                date={date}
+                rows={replacedRows(preview)}
+                keep={keep}
+                employeeName={employeeName}
+                onToggle={onToggleKeep}
+            />
             {preview.othersReplaced > 0 && (
                 <p className="text-xs text-muted-foreground">
                     {T.others(preview.othersReplaced)}
+                </p>
+            )}
+            <PlanCommonNormStaysList
+                rows={stayRows(preview)}
+                remove={remove}
+                employeeName={employeeName}
+                onToggle={onToggleRemove}
+            />
+            {preview.newPlanUserIds.length > 0 && (
+                <p
+                    className="text-xs text-muted-foreground"
+                    title={T.newPlanHint}
+                >
+                    {newPlanText(
+                        date,
+                        preview.newPlanUserIds.map(userId =>
+                            employeeName(userId),
+                        ),
+                    )}
                 </p>
             )}
         </div>

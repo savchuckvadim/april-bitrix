@@ -5,7 +5,6 @@ import { PlansByDayHelper } from '../lib/api/plans-by-day-helper';
 import { plansErrorText } from '../lib/plans-error.util';
 import { PLANS_BY_DAY_ERRORS } from '../lib/plans-by-day.texts';
 import type {
-    PlanCommonNormRequest,
     PlanNormAddRequest,
     PlanNormsList,
 } from '../model/plans-by-day.types';
@@ -17,10 +16,12 @@ export type PlanNormsStatus = 'loading' | 'ready' | 'error';
 
 /**
  * Нормы планов портала с историей: список, добавление версии с даты и
- * удаление будущей. Список — как ответил сервер: нормы сотрудников не из
- * своих отделов он не отдаёт. После правки список перечитывается,
- * готовые планы отчёта сбрасываются (их посчитают заново), а версия норм
- * растёт — календарь месяца перечитывает планы дней.
+ * удаление будущей («Одну норму для всех» применяет её окно своей
+ * правкой — ошибка окна сюда не попадает). Список — как ответил сервер:
+ * нормы сотрудников не из своих отделов он не отдаёт. После правки
+ * список перечитывается, готовые планы отчёта сбрасываются (их посчитают
+ * заново), а версия норм растёт — календарь месяца перечитывает планы
+ * дней.
  */
 export const usePlanNorms = () => {
     const { scope, busy, error, setError, run } = usePlansByDayRun();
@@ -68,17 +69,9 @@ export const usePlanNorms = () => {
         [run, load],
     );
 
-    // Одна норма для всех с исключениями: правка норм, как добавление.
-    const applyCommon = useCallback(
-        (request: PlanCommonNormRequest) =>
-            run({
-                action: current => helper.applyCommonNorm(current, request),
-                fallback: PLANS_BY_DAY_ERRORS.save,
-                reload: load,
-                normsChanged: true,
-            }),
-        [run, load],
-    );
+    // Окно «Одна норма для всех» открыли или закрыли — прежний текст
+    // ошибки карточки больше не к месту.
+    const clearError = useCallback(() => setError(null), [setError]);
 
     return {
         list,
@@ -87,7 +80,7 @@ export const usePlanNorms = () => {
         busy,
         add,
         remove,
-        applyCommon,
+        clearError,
         reload: load,
     };
 };

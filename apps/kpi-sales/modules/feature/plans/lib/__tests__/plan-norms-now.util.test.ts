@@ -4,6 +4,8 @@ import type {
     PlanNormActing,
 } from '../../model/plans-by-day.types';
 import {
+    canApplyCommonNorm,
+    newPlanText,
     normSinceShort,
     planNormsNow,
     withoutNormText,
@@ -143,6 +145,36 @@ describe('что действует сейчас (planNormsNow)', () => {
 
         expect(view?.personal.map(item => item.id)).toEqual(['own']);
         expect(view?.withoutNorm).toEqual([]);
+        expect(view?.suggestion).toBeNull();
+    });
+
+    it('у всех одна и та же личная норма — в показателе подсказка «сделать одной нормой»', () => {
+        const [view] = planNormsNow(
+            {
+                norms: OVERRIDDEN.map(item =>
+                    norm({ ...item, status: 'active', overriddenFrom: null }),
+                ),
+                acting: [25, 31, 40].map(id =>
+                    acting(id, `old-${id}`, 'personal'),
+                ),
+            },
+            [P],
+        );
+
+        expect(view?.suggestion).toEqual({
+            count: 3,
+            value: 30,
+            unit: 'month',
+        });
+    });
+});
+
+describe('кнопка «Одна норма для всех»', () => {
+    it('с правом и с сервером, который присылает «что действует сейчас»; прежний сервер — нет', () => {
+        expect(canApplyCommonNorm({ acting: [] }, true)).toBe(true);
+        expect(canApplyCommonNorm({}, true)).toBe(false);
+        expect(canApplyCommonNorm({ acting: [] }, false)).toBe(false);
+        expect(canApplyCommonNorm(null, true)).toBe(false);
     });
 });
 
@@ -157,5 +189,14 @@ describe('подписи', () => {
         expect(withoutNormText(['А', 'Б', 'В', 'Г', 'Д', 'Е', 'Ж'])).toBe(
             'Без нормы: А, Б, В, Г, Д и ещё 2 сотрудника',
         );
+    });
+
+    it('получат план — дата и первые пять имён', () => {
+        expect(newPlanText('01.12.2026', ['Анна'])).toBe(
+            'Получат план с 01.12.2026: Анна',
+        );
+        expect(
+            newPlanText('01.12.2026', ['А', 'Б', 'В', 'Г', 'Д', 'Е']),
+        ).toBe('Получат план с 01.12.2026: А, Б, В, Г, Д и ещё 1 сотрудник');
     });
 });

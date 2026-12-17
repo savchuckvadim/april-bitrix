@@ -11,6 +11,7 @@ import type { PlanNormIndicatorNow as View } from '../../lib/plan-norms-now.util
 import type { PlanNorm } from '../../model/plans-by-day.types';
 import { PlanNormFutureLine } from '../by-day/PlanNormFutureLine';
 import { PlanNormIndicatorNow } from '../by-day/PlanNormIndicatorNow';
+import { PlanNormSameForAllHint } from '../by-day/PlanNormSameForAllHint';
 
 /*
  * Показатель в основном списке норм: при общей норме без исключений —
@@ -49,6 +50,7 @@ const view = (patch: Partial<View>): View => ({
     personal: [],
     withoutNorm: [],
     future: [],
+    suggestion: null,
     ...patch,
 });
 
@@ -58,6 +60,7 @@ const props = (patch: Partial<View>, allowCommon = true) => ({
     employeeName: (userId: number | null) =>
         userId === null ? 'Все сотрудники' : (NAMES[userId] ?? `№${userId}`),
     allowCommon,
+    canApplyCommon: allowCommon,
     busy: false,
     onApplyCommon: vi.fn(),
     onDelete: vi.fn(),
@@ -141,6 +144,46 @@ describe('показатель — что действует сейчас', () =
         );
         (button?.props as { onClick?: () => void }).onClick?.();
         expect(current.onApplyCommon).toHaveBeenCalledWith('presentations_done');
+    });
+
+    it('прежний сервер (без «что действует сейчас») — кнопки «Одна норма для всех» нет, даже с правом', () => {
+        const html = renderToStaticMarkup(
+            createElement(PlanNormIndicatorNow, {
+                ...props({ common: COMMON }),
+                canApplyCommon: false,
+            }),
+        );
+
+        expect(html).not.toContain(T.applyCommon);
+    });
+
+    it('у всех одна личная норма — подсказка «сделать одной нормой» открывает форму с этим значением и сроком', () => {
+        const suggestion = { count: 5, value: 30, unit: 'month' as const };
+        const html = render({ suggestion });
+        expect(html).toContain(T.sameForAll(5, '30 в месяц'));
+        expect(html).toContain('У всех 5 сотрудников 30 в месяц');
+        expect(render({ suggestion }, false)).not.toContain(
+            T.sameForAllAction,
+        );
+
+        const current = props({ suggestion });
+        const hint = elementsOf(PlanNormIndicatorNow(current)).find(
+            element => element.type === PlanNormSameForAllHint,
+        );
+        const button = elementsOf(
+            PlanNormSameForAllHint(
+                hint?.props as Parameters<typeof PlanNormSameForAllHint>[0],
+            ),
+        ).find(
+            element =>
+                (element.props as { children?: ReactNode }).children ===
+                T.sameForAllAction,
+        );
+        (button?.props as { onClick?: () => void }).onClick?.();
+        expect(current.onApplyCommon).toHaveBeenCalledWith(
+            'presentations_done',
+            { value: 30, unit: 'month' },
+        );
     });
 
     it('«Удалить» у будущей версии удаляет её', () => {

@@ -2,7 +2,7 @@
 
 import { GlassDialog } from '@workspace/april-ui';
 import { usePlanCommonNorm } from '../../hooks/use-plan-common-norm';
-import type { PlanCommonNormRequest } from '../../model/plans-by-day.types';
+import type { PlanCommonNormInitial } from '../../lib/plan-common-norm-form.util';
 import { PlanCommonNormForm } from './PlanCommonNormForm';
 import { PlanCommonNormPreview } from './PlanCommonNormPreview';
 
@@ -11,31 +11,32 @@ interface PlanCommonNormDialogProps {
     indicatorName: string;
     /** Сегодня портала — «действует с» по умолчанию: 1-е число месяца. */
     today: string;
+    /** Значение и срок по умолчанию (подсказка «у всех одинаковая норма»). */
+    initial?: PlanCommonNormInitial;
     employeeName: (userId: number | null) => string;
-    busy: boolean;
-    /** Ошибка правки норм от сервера (403, 409 — по-русски). */
-    serverError: string | null;
-    onApply: (request: PlanCommonNormRequest) => Promise<boolean>;
+    /** Применили — перечитать список норм. */
+    onApplied: () => Promise<void>;
     onClose: () => void;
 }
 
 /**
- * Окно «Одна норма для всех» по показателю: форма, предпросмотр «кого
- * заменит» с исключениями и применение одной ручкой. Принято — окно
- * закрывается, список норм и календарь перечитываются. Монтируется на
- * каждое открытие — черновик всегда с 1-го числа месяца.
+ * Окно «Одна норма для всех» по показателю: форма, предпросмотр (кого
+ * заменит — с исключениями, у кого останется своя — с удалением будущих,
+ * кто получит план) и применение одной ручкой. Своя правка: ошибка и
+ * «занято» — только у окна. Принято — окно закрывается, список норм и
+ * календарь перечитываются. Монтируется на каждое открытие — черновик
+ * всегда с 1-го числа месяца, без прежней ошибки.
  */
 export const PlanCommonNormDialog = ({
     code,
     indicatorName,
     today,
+    initial,
     employeeName,
-    busy,
-    serverError,
-    onApply,
+    onApplied,
     onClose,
 }: PlanCommonNormDialogProps) => {
-    const form = usePlanCommonNorm({ code, today, onApply });
+    const form = usePlanCommonNorm({ code, today, initial, onApplied });
 
     const submit = async () => {
         if (await form.submit()) onClose();
@@ -55,14 +56,18 @@ export const PlanCommonNormDialog = ({
                     <PlanCommonNormPreview
                         status={form.previewStatus}
                         preview={form.preview}
+                        error={form.previewError}
                         keep={form.keep}
+                        remove={form.remove}
                         employeeName={employeeName}
-                        onToggle={form.toggle}
+                        onToggleKeep={form.toggleKeep}
+                        onToggleRemove={form.toggleRemove}
                         onRetry={form.retryPreview}
                     />
                 }
-                error={form.error ?? serverError}
-                busy={busy}
+                dateError={form.dateError}
+                error={form.error}
+                busy={form.busy}
                 onSubmit={() => void submit()}
                 onCancel={onClose}
             />

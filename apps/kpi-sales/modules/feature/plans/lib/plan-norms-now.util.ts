@@ -3,9 +3,14 @@ import type {
     PlanNormActing,
     PlanNormsList,
 } from '../model/plans-by-day.types';
+import {
+    commonNormSuggestion,
+    type PlanCommonNormSuggestion,
+} from './plan-common-norm-suggest.util';
 import { formatPlanDay, isBeginningNorm } from './plan-norms-view.util';
 import { PLAN_NORM_ACTING_SOURCE, PLAN_NORM_STATUS } from './plans-by-day.consts';
 import {
+    PLAN_COMMON_NORM_TEXT,
     PLAN_NORMS_NOW_NAMED_MAX,
     PLAN_NORMS_NOW_TEXT,
 } from './plan-norms-now.texts';
@@ -29,6 +34,8 @@ export interface PlanNormIndicatorNow {
     withoutNorm: number[];
     /** Будущие версии показателя — по дате начала, общая первой. */
     future: PlanNorm[];
+    /** У всех одна и та же личная норма — предложить одну общую; нет — null. */
+    suggestion: PlanCommonNormSuggestion | null;
 }
 
 const orderOf = (codeOrder: readonly string[], code: string): number => {
@@ -103,6 +110,7 @@ export const planNormsNow = (
             future: ofCode
                 .filter(norm => norm.status === PLAN_NORM_STATUS.future)
                 .sort(byStart),
+            suggestion: commonNormSuggestion(list, code),
         };
     });
 };
@@ -113,9 +121,32 @@ export const normSinceShort = (norm: Pick<PlanNorm, 'validFrom'>): string =>
         ? PLAN_NORMS_NOW_TEXT.always
         : PLAN_NORMS_NOW_TEXT.since(formatPlanDay(norm.validFrom));
 
+/** Первые пять имён через запятую и сколько не названо. */
+const firstNames = (
+    names: readonly string[],
+): { named: string; rest: number } => ({
+    named: names.slice(0, PLAN_NORMS_NOW_NAMED_MAX).join(', '),
+    rest: names.length - PLAN_NORMS_NOW_NAMED_MAX,
+});
+
 /** «Без нормы: Анна, Борис и ещё 3 сотрудника» — первые пять имён. */
-export const withoutNormText = (names: readonly string[]): string =>
-    PLAN_NORMS_NOW_TEXT.withoutNorm(
-        names.slice(0, PLAN_NORMS_NOW_NAMED_MAX).join(', '),
-        names.length - PLAN_NORMS_NOW_NAMED_MAX,
-    );
+export const withoutNormText = (names: readonly string[]): string => {
+    const { named, rest } = firstNames(names);
+    return PLAN_NORMS_NOW_TEXT.withoutNorm(named, rest);
+};
+
+/** «Получат план с 01.12.2026: Анна, Борис и ещё 3 сотрудника». */
+export const newPlanText = (date: string, names: readonly string[]): string => {
+    const { named, rest } = firstNames(names);
+    return PLAN_COMMON_NORM_TEXT.newPlan(date, named, rest);
+};
+
+/**
+ * Кнопка «Одна норма для всех» и подсказка «сделать одной нормой» — тому,
+ * кто вправе задавать норму для всех, и только с сервером, который знает
+ * про «что действует сейчас» (acting): прежний не умеет предпросмотр.
+ */
+export const canApplyCommonNorm = (
+    list: Pick<PlanNormsList, 'acting'> | null,
+    allowCommon: boolean,
+): boolean => allowCommon && list?.acting !== undefined;

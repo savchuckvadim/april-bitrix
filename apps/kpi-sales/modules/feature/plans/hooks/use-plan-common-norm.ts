@@ -4,21 +4,21 @@ import { useCallback, useEffect, useState } from 'react';
 import { PlansByDayHelper } from '../lib/api/plans-by-day-helper';
 import { createRequestSequence } from '../lib/plan-calendar-load.util';
 import {
+    commonNormDateError,
     initialCommonNormDraft,
     planCommonNormRequest,
-    toggleKeep,
+    toggleItem,
     type PlanCommonNormDraft,
+    type PlanCommonNormInitial,
 } from '../lib/plan-common-norm-form.util';
 import {
     loadCommonNormPreview,
     type PlanCommonNormPreviewFetch,
     type PlanCommonNormPreviewStatus,
 } from '../lib/plan-common-norm-preview.util';
-import type {
-    PlanCommonNormPreview,
-    PlanCommonNormRequest,
-} from '../model/plans-by-day.types';
-import { usePlansByDayScope } from './use-plans-by-day-scope';
+import { PLANS_BY_DAY_ERRORS } from '../lib/plans-by-day.texts';
+import type { PlanCommonNormPreview } from '../model/plans-by-day.types';
+import { usePlansByDayRun } from './use-plans-by-day-run';
 
 const helper = new PlansByDayHelper();
 
@@ -29,33 +29,41 @@ interface UsePlanCommonNormArgs {
     code: string;
     /** Сегодня портала — «действует с» по умолчанию: 1-е число месяца. */
     today: string;
-    /** Применить; true — сервер принял. */
-    onApply: (request: PlanCommonNormRequest) => Promise<boolean>;
+    /** Значение и срок по умолчанию (подсказка «у всех одинаковая норма»). */
+    initial?: PlanCommonNormInitial;
+    /** Применили — перечитать список норм. */
+    onApplied: () => Promise<void>;
 }
 
 /**
- * Форма «Одна норма для всех»: черновик, предпросмотр «кого заменит» на
- * выбранную дату (перечитывается при смене даты; ответ на прежнюю дату не
- * пишется), отметки «оставить исключением» и применение. Неверный
- * черновик или предпросмотр не на ту дату — текст ошибки без запроса.
+ * Форма «Одна норма для всех»: черновик, предпросмотр на выбранную дату
+ * (перечитывается при смене даты; ответ на прежнюю дату не пишется;
+ * отказ — текстом сервера), отметки «оставить исключением» и «удалить
+ * будущую» и применение — своей правкой: «занято» и ошибка у окна свои,
+ * в карточку норм не переходят. Неверный черновик или предпросмотр не на
+ * ту дату — текст ошибки без запроса.
  */
 export const usePlanCommonNorm = ({
     code,
     today,
-    onApply,
+    initial,
+    onApplied,
 }: UsePlanCommonNormArgs) => {
-    const scope = usePlansByDayScope();
+    const { scope, busy, error: applyError, setError, run } =
+        usePlansByDayRun();
     const [draft, setDraft] = useState<PlanCommonNormDraft>(() =>
-        initialCommonNormDraft(today),
+        initialCommonNormDraft(today, initial),
     );
     const [keep, setKeep] = useState<number[]>([]);
+    const [remove, setRemove] = useState<string[]>([]);
     const [preview, setPreview] = useState<PlanCommonNormPreview | null>(
         null,
     );
     const [previewStatus, setPreviewStatus] =
         useState<PlanCommonNormPreviewStatus>('idle');
+    const [previewError, setPreviewError] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
-    const [error, setError] = useState<string | null>(null);
+    const [formError, setFormError] = useState<string | null>(null);
     const [sequence] = useState(createRequestSequence);
 
     useEffect(() => {
@@ -63,7 +71,11 @@ export const usePlanCommonNorm = ({
             { scope, code, validFrom: draft.validFrom },
             fetchPreview,
             sequence,
-            { setPreview, setStatus: setPreviewStatus },
+            {
+                setPreview,
+                setStatus: setPreviewStatus,
+                setError: setPreviewError,
+            },
         );
     }, [scope, code, draft.validFrom, attempt, sequence]);
 
@@ -75,13 +87,21 @@ export const usePlanCommonNorm = ({
         [sequence],
     );
 
-    const patch = useCallback((next: Partial<PlanCommonNormDraft>) => {
-        setError(null);
-        setDraft(current => ({ ...current, ...next }));
+    const patch = useCallback(
+        (next: Partial<PlanCommonNormDraft>) => {
+            setFormError(null);
+            setError(null);
+            setDraft(current => ({ ...current, ...next }));
+        },
+        [setError],
+    );
+
+    const toggleKeep = useCallback((userId: number) => {
+        setKeep(current => toggleItem(current, userId));
     }, []);
 
-    const toggle = useCallback((userId: number) => {
-        setKeep(current => toggleKeep(current, userId));
+    const toggleRemove = useCallback((id: string) => {
+        setRemove(current => toggleItem(current, id));
     }, []);
 
     const retryPreview = useCallback(() => {
@@ -89,23 +109,38 @@ export const usePlanCommonNorm = ({
     }, []);
 
     const submit = async (): Promise<boolean> => {
-        const parsed = planCommonNormRequest(draft, code, keep, preview);
+        const parsed = planCommonNormRequest(
+            draft,
+            code,
+            { keep, remove },
+            preview,
+        );
         if ('error' in parsed) {
-            setError(parsed.error);
+            setFormError(parsed.error);
             return false;
         }
-        setError(null);
-        return onApply(parsed.request);
+        setFormError(null);
+        return run({
+            action: current => helper.applyCommonNorm(current, parsed.request),
+            fallback: PLANS_BY_DAY_ERRORS.save,
+            reload: onApplied,
+            normsChanged: true,
+        });
     };
 
     return {
         draft,
         keep,
+        remove,
         preview,
         previewStatus,
-        error,
+        previewError,
+        dateError: commonNormDateError(draft.validFrom),
+        error: formError ?? applyError,
+        busy,
         patch,
-        toggle,
+        toggleKeep,
+        toggleRemove,
         retryPreview,
         submit,
     };

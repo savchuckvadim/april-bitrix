@@ -4,7 +4,11 @@ import { useMemo, useState } from 'react';
 import { SectionCard } from '@workspace/april-ui';
 import type { PlanEmployee } from '../../hooks/use-plan-employees';
 import { usePlanNorms } from '../../hooks/use-plan-norms';
-import { planNormsNow } from '../../lib/plan-norms-now.util';
+import type { PlanCommonNormInitial } from '../../lib/plan-common-norm-form.util';
+import {
+    canApplyCommonNorm,
+    planNormsNow,
+} from '../../lib/plan-norms-now.util';
 import {
     canEditNormGroup,
     groupPlanNorms,
@@ -22,6 +26,12 @@ import { PlanNormsHistory } from './PlanNormsHistory';
 
 const T = PLANS_BY_DAY_TEXT.norms;
 
+/** Открытое окно «Одна норма для всех»: показатель и значение подсказки. */
+interface PlanCommonNormTarget {
+    code: string;
+    initial?: PlanCommonNormInitial;
+}
+
 interface PlanNormsCardProps {
     /** Включённые показатели с названиями портала (для новых норм). */
     indicators: readonly { code: string; name: string }[];
@@ -34,9 +44,11 @@ interface PlanNormsCardProps {
  * «Нормы»: по показателю — только то, что действует сейчас (норма «для
  * всех» одной строкой и её исключения, или действующие личные нормы),
  * будущие версии короткой строкой; «Одна норма для всех» — переход на
- * общую норму с исключениями. Вся история — свёрнута ниже. Версии не
- * правятся — план меняет новая версия. Строки — как ответил сервер (нормы
- * сотрудников не из своих отделов он не отдаёт).
+ * общую норму с исключениями (только с сервером, который умеет
+ * предпросмотр; у всех одинаковая личная — подсказка над показателем).
+ * Вся история — свёрнута ниже. Версии не правятся — план меняет новая
+ * версия. Строки — как ответил сервер (нормы сотрудников не из своих
+ * отделов он не отдаёт).
  */
 export const PlanNormsCard = ({
     indicators,
@@ -45,8 +57,11 @@ export const PlanNormsCard = ({
 }: PlanNormsCardProps) => {
     const norms = usePlanNorms();
     const [history, setHistory] = useState<PlanNormGroupView | null>(null);
-    const [commonFor, setCommonFor] = useState<string | null>(null);
+    const [commonFor, setCommonFor] = useState<PlanCommonNormTarget | null>(
+        null,
+    );
     const list = norms.list;
+    const canApplyCommon = canApplyCommonNorm(list, allowCommon);
 
     const names = useMemo(() => {
         const byCode = new Map(indicators.map(item => [item.code, item.name]));
@@ -78,6 +93,16 @@ export const PlanNormsCard = ({
         ? (groups.find(group => group.key === history.key) ?? null)
         : null;
     const remove = (id: string) => void norms.remove(id);
+    // Окно открыли или закрыли — прежняя ошибка карточки уже не к месту;
+    // у окна ошибка своя и в карточку не переходит.
+    const openCommon = (code: string, initial?: PlanCommonNormInitial) => {
+        norms.clearError();
+        setCommonFor({ code, initial });
+    };
+    const closeCommon = () => {
+        norms.clearError();
+        setCommonFor(null);
+    };
 
     return (
         <SectionCard title={T.title} density="compact">
@@ -89,7 +114,7 @@ export const PlanNormsCard = ({
                     {PLANS_BY_DAY_TEXT.calendar.loading}
                 </p>
             )}
-            {norms.error && commonFor === null && (
+            {norms.error && (
                 <p className="text-sm text-destructive">{norms.error}</p>
             )}
             {norms.status === 'ready' && now.length === 0 && (
@@ -102,8 +127,9 @@ export const PlanNormsCard = ({
                     name={indicatorName(view.code)}
                     employeeName={employeeName}
                     allowCommon={allowCommon}
+                    canApplyCommon={canApplyCommon}
                     busy={norms.busy}
-                    onApplyCommon={setCommonFor}
+                    onApplyCommon={openCommon}
                     onDelete={remove}
                 />
             ))}
@@ -142,15 +168,14 @@ export const PlanNormsCard = ({
             />
             {list && commonFor !== null && (
                 <PlanCommonNormDialog
-                    key={commonFor}
-                    code={commonFor}
-                    indicatorName={indicatorName(commonFor)}
+                    key={commonFor.code}
+                    code={commonFor.code}
+                    indicatorName={indicatorName(commonFor.code)}
                     today={list.today}
+                    initial={commonFor.initial}
                     employeeName={employeeName}
-                    busy={norms.busy}
-                    serverError={norms.error}
-                    onApply={norms.applyCommon}
-                    onClose={() => setCommonFor(null)}
+                    onApplied={norms.reload}
+                    onClose={closeCommon}
                 />
             )}
         </SectionCard>

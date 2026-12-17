@@ -74,8 +74,9 @@ export interface PlanNormsList {
 }
 
 /**
- * Одна норма для всех с даты и исключения — кому оставить свою личную
- * (сотрудники из предпросмотра).
+ * Одна норма для всех с даты: исключения — кому оставить свою личную
+ * (сотрудники из предпросмотра), будущие личные к удалению и что
+ * показал предпросмотр — сервер сверит (нормы изменились — 409).
  */
 export interface PlanCommonNormRequest {
     code: string;
@@ -83,22 +84,36 @@ export interface PlanCommonNormRequest {
     value: number;
     validFrom: string;
     keepUserIds: number[];
+    /** id версий из replaced предпросмотра. */
+    expectedReplacedIds: string[];
+    /** id версий из staysPersonal предпросмотра. */
+    expectedStaysIds: string[];
+    /** Будущие личные из staysPersonal — удалить. */
+    deleteFutureIds: string[];
 }
 
-/** Ответ «одной нормы для всех»: общая версия и исключения. */
+/** Ответ «одной нормы для всех»: общая версия, исключения, удалённые. */
 export interface PlanCommonNormResponse {
     common: PlanNorm;
     kept: PlanNorm[];
+    deleted: PlanNorm[];
     mirrorQueued: boolean;
 }
 
-/** Кого заменит общая норма с даты. */
+/** Что сделает общая норма с даты. */
 export interface PlanCommonNormPreview {
     validFrom: string;
     /** Личные нормы сотрудников продаж, которые общая заменит. */
     replaced: PlanNorm[];
     /** Скольких ещё (не из отделов продаж) — числом. */
     othersReplaced: number;
+    /**
+     * Личные нормы сотрудников продаж, которые останутся и после общей (с
+     * той же или более поздней датой, включая будущие — их можно удалить).
+     */
+    staysPersonal: PlanNorm[];
+    /** Сотрудники продаж без нормы на эту дату: получат план с неё. */
+    newPlanUserIds: number[];
 }
 
 /**

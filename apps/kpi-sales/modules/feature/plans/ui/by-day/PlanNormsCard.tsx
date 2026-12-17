@@ -93,16 +93,14 @@ export const PlanNormsCard = ({
         ? (groups.find(group => group.key === history.key) ?? null)
         : null;
     const remove = (id: string) => void norms.remove(id);
-    // Окно открыли или закрыли — прежняя ошибка карточки уже не к месту;
-    // у окна ошибка своя и в карточку не переходит.
+    // Окно открыли — прежняя ошибка карточки уже не к месту; у окна
+    // ошибка своя и в карточку не переходит. При закрытии не сбрасываем:
+    // ошибка перечитки списка после применения должна остаться видна.
     const openCommon = (code: string, initial?: PlanCommonNormInitial) => {
         norms.clearError();
         setCommonFor({ code, initial });
     };
-    const closeCommon = () => {
-        norms.clearError();
-        setCommonFor(null);
-    };
+    const closeCommon = () => setCommonFor(null);
 
     return (
         <SectionCard title={T.title} density="compact">

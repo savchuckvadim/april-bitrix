@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { PlansByDayHelper } from '../lib/api/plans-by-day-helper';
 import {
     calendarForMonth,
@@ -14,6 +15,7 @@ import type {
     PlanDaySaveRequest,
     PlanOverrideSaveRequest,
 } from '../model/plans-by-day.types';
+import { selectPlanNormsRevision } from '../model/plans.selectors';
 import {
     usePlansByDayRun,
     type PlansByDayEdit,
@@ -28,7 +30,8 @@ const fetchCalendar: PlanCalendarFetch = (scope, month, userIds, codes) =>
  * Календарь планов месяца: сотрудники × дни — отметки, правки и план дня
  * по показателям; сохранение дня и правки числа. Строки — как ответил
  * сервер: сотрудников не из своих отделов он молча отбрасывает. После
- * правки календарь перечитывается, готовые планы отчёта сбрасываются.
+ * правки календарь перечитывается, готовые планы отчёта сбрасываются;
+ * после правки норм (добавили или удалили версию) — тоже перечитывается.
  * Нет сотрудников — загрузки нет; ответ за прежний месяц (сменили, пока
  * он шёл) не пишется — см. loadPlanCalendar. Отдаётся только календарь
  * выбранного месяца (calendarForMonth): пока новый грузится или если он не
@@ -40,6 +43,7 @@ export const usePlanCalendar = (
     codes: readonly string[],
 ) => {
     const { scope, busy, error, setError, run } = usePlansByDayRun();
+    const normsRevision = useAppSelector(selectPlanNormsRevision);
     const [calendar, setCalendar] = useState<PlanCalendar | null>(null);
     const [loading, setLoading] = useState(() => userIds.length > 0);
     const [sequence] = useState(createRequestSequence);
@@ -62,9 +66,12 @@ export const usePlanCalendar = (
         [scope, setError, month, idsKey, codesKey, sequence],
     );
 
+    // Поправили нормы (карточка норм — версия норм в сторе) — план дня
+    // другой: тот же месяц перечитывается. Правки дней версию не трогают —
+    // календарь перечитывает их сам (reload правки), второго запроса нет.
     useEffect(() => {
         void load();
-    }, [load]);
+    }, [load, normsRevision]);
 
     // Ушли с экрана — ответ запроса в полёте уже не пишется.
     useEffect(

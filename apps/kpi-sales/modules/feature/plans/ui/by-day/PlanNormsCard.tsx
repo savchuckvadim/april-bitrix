@@ -4,6 +4,11 @@ import { useMemo, useState } from 'react';
 import { SectionCard } from '@workspace/april-ui';
 import type { PlanEmployee } from '../../hooks/use-plan-employees';
 import { usePlanNorms } from '../../hooks/use-plan-norms';
+import type { PlanCommonNormInitial } from '../../lib/plan-common-norm-form.util';
+import {
+    canApplyCommonNorm,
+    planNormsNow,
+} from '../../lib/plan-norms-now.util';
 import {
     canEditNormGroup,
     groupPlanNorms,
@@ -13,11 +18,19 @@ import {
     PLANS_BY_DAY_HINTS,
     PLANS_BY_DAY_TEXT,
 } from '../../lib/plans-by-day.texts';
+import { PlanCommonNormDialog } from './PlanCommonNormDialog';
 import { PlanNormAddForm } from './PlanNormAddForm';
 import { PlanNormHistoryDialog } from './PlanNormHistoryDialog';
-import { PlanNormRow } from './PlanNormRow';
+import { PlanNormIndicatorNow } from './PlanNormIndicatorNow';
+import { PlanNormsHistory } from './PlanNormsHistory';
 
 const T = PLANS_BY_DAY_TEXT.norms;
+
+/** Открытое окно «Одна норма для всех»: показатель и значение подсказки. */
+interface PlanCommonNormTarget {
+    code: string;
+    initial?: PlanCommonNormInitial;
+}
 
 interface PlanNormsCardProps {
     /** Включённые показатели с названиями портала (для новых норм). */
@@ -28,10 +41,14 @@ interface PlanNormsCardProps {
 }
 
 /**
- * «Нормы»: показатель × сотрудник (или «все») — действующее значение, срок
- * и дата начала, ближайшая будущая версия; история по клику; новая норма с
- * даты. Версии не правятся — план меняет новая версия. Строки — как
- * ответил сервер (нормы сотрудников не из своих отделов он не отдаёт).
+ * «Нормы»: по показателю — только то, что действует сейчас (норма «для
+ * всех» одной строкой и её исключения, или действующие личные нормы),
+ * будущие версии короткой строкой; «Одна норма для всех» — переход на
+ * общую норму с исключениями (только с сервером, который умеет
+ * предпросмотр; у всех одинаковая личная — подсказка над показателем).
+ * Вся история — свёрнута ниже. Версии не правятся — план меняет новая
+ * версия. Строки — как ответил сервер (нормы сотрудников не из своих
+ * отделов он не отдаёт).
  */
 export const PlanNormsCard = ({
     indicators,
@@ -40,7 +57,11 @@ export const PlanNormsCard = ({
 }: PlanNormsCardProps) => {
     const norms = usePlanNorms();
     const [history, setHistory] = useState<PlanNormGroupView | null>(null);
+    const [commonFor, setCommonFor] = useState<PlanCommonNormTarget | null>(
+        null,
+    );
     const list = norms.list;
+    const canApplyCommon = canApplyCommonNorm(list, allowCommon);
 
     const names = useMemo(() => {
         const byCode = new Map(indicators.map(item => [item.code, item.name]));
@@ -49,25 +70,37 @@ export const PlanNormsCard = ({
         });
         return byCode;
     }, [indicators, list]);
+    const indicatorName = (code: string): string => names.get(code) ?? code;
     const employeeName = (userId: number | null): string =>
         userId === null
             ? T.allEmployees
             : (employees.find(item => item.userId === userId)?.name ??
               T.unknownEmployee(userId));
-    const groups = useMemo(
-        () =>
-            groupPlanNorms(
-                list?.norms ?? [],
-                (list?.catalog ?? []).map(item => item.code),
-            ),
+    const codeOrder = useMemo(
+        () => (list?.catalog ?? []).map(item => item.code),
         [list],
+    );
+    const groups = useMemo(
+        () => groupPlanNorms(list?.norms ?? [], codeOrder),
+        [list, codeOrder],
+    );
+    const now = useMemo(
+        () => (list ? planNormsNow(list, codeOrder) : []),
+        [list, codeOrder],
     );
     // История открыта — показываем свежие версии после удаления
     const openHistory = history
         ? (groups.find(group => group.key === history.key) ?? null)
         : null;
-    const titleOf = (group: PlanNormGroupView): string =>
-        `${names.get(group.code) ?? group.code}, ${employeeName(group.userId)}`;
+    const remove = (id: string) => void norms.remove(id);
+    // Окно открыли — прежняя ошибка карточки уже не к месту; у окна
+    // ошибка своя и в карточку не переходит. При закрытии не сбрасываем:
+    // ошибка перечитки списка после применения должна остаться видна.
+    const openCommon = (code: string, initial?: PlanCommonNormInitial) => {
+        norms.clearError();
+        setCommonFor({ code, initial });
+    };
+    const closeCommon = () => setCommonFor(null);
 
     return (
         <SectionCard title={T.title} density="compact">
@@ -82,56 +115,29 @@ export const PlanNormsCard = ({
             {norms.error && (
                 <p className="text-sm text-destructive">{norms.error}</p>
             )}
-            {norms.status === 'ready' && groups.length === 0 && (
+            {norms.status === 'ready' && now.length === 0 && (
                 <p className="text-sm text-muted-foreground">{T.empty}</p>
             )}
+            {now.map(view => (
+                <PlanNormIndicatorNow
+                    key={view.code}
+                    view={view}
+                    name={indicatorName(view.code)}
+                    employeeName={employeeName}
+                    allowCommon={allowCommon}
+                    canApplyCommon={canApplyCommon}
+                    busy={norms.busy}
+                    onApplyCommon={openCommon}
+                    onDelete={remove}
+                />
+            ))}
             {groups.length > 0 && (
-                <div className="max-h-[50vh] overflow-auto">
-                    <table className="w-full text-sm">
-                        <thead className="text-xs text-muted-foreground">
-                            <tr>
-                                <th
-                                    scope="col"
-                                    className="text-left font-normal"
-                                >
-                                    {T.indicator}
-                                </th>
-                                <th
-                                    scope="col"
-                                    className="text-left font-normal"
-                                >
-                                    {T.employee}
-                                </th>
-                                <th
-                                    scope="col"
-                                    className="text-left font-normal"
-                                >
-                                    {T.value}
-                                </th>
-                                <th
-                                    scope="col"
-                                    className="text-left font-normal"
-                                >
-                                    {T.validFrom}
-                                </th>
-                                <th scope="col" />
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {groups.map(group => (
-                                <PlanNormRow
-                                    key={group.key}
-                                    group={group}
-                                    indicatorName={
-                                        names.get(group.code) ?? group.code
-                                    }
-                                    employeeName={employeeName(group.userId)}
-                                    onHistory={setHistory}
-                                />
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
+                <PlanNormsHistory
+                    groups={groups}
+                    indicatorName={indicatorName}
+                    employeeName={employeeName}
+                    onHistory={setHistory}
+                />
             )}
             {list && (
                 <PlanNormAddForm
@@ -145,15 +151,31 @@ export const PlanNormsCard = ({
             )}
             <PlanNormHistoryDialog
                 group={openHistory}
-                title={openHistory ? titleOf(openHistory) : ''}
+                title={
+                    openHistory
+                        ? `${indicatorName(openHistory.code)}, ${employeeName(openHistory.userId)}`
+                        : ''
+                }
                 busy={norms.busy}
                 canEdit={
                     openHistory !== null &&
                     canEditNormGroup(openHistory, allowCommon)
                 }
-                onDelete={id => void norms.remove(id)}
+                onDelete={remove}
                 onClose={() => setHistory(null)}
             />
+            {list && commonFor !== null && (
+                <PlanCommonNormDialog
+                    key={commonFor.code}
+                    code={commonFor.code}
+                    indicatorName={indicatorName(commonFor.code)}
+                    today={list.today}
+                    initial={commonFor.initial}
+                    employeeName={employeeName}
+                    onApplied={norms.reload}
+                    onClose={closeCommon}
+                />
+            )}
         </SectionCard>
     );
 };

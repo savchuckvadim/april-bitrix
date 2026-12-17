@@ -16,9 +16,12 @@ export type PlanNormsStatus = 'loading' | 'ready' | 'error';
 
 /**
  * Нормы планов портала с историей: список, добавление версии с даты и
- * удаление будущей. Список — как ответил сервер: нормы сотрудников не из
- * своих отделов он не отдаёт. После правки список перечитывается, а
- * готовые планы отчёта сбрасываются (их посчитают заново).
+ * удаление будущей («Одну норму для всех» применяет её окно своей
+ * правкой — ошибка окна сюда не попадает). Список — как ответил сервер:
+ * нормы сотрудников не из своих отделов он не отдаёт. После правки
+ * список перечитывается, готовые планы отчёта сбрасываются (их посчитают
+ * заново), а версия норм растёт — календарь месяца перечитывает планы
+ * дней.
  */
 export const usePlanNorms = () => {
     const { scope, busy, error, setError, run } = usePlansByDayRun();
@@ -50,6 +53,7 @@ export const usePlanNorms = () => {
                 action: current => helper.addNorm(current, norm),
                 fallback: PLANS_BY_DAY_ERRORS.save,
                 reload: load,
+                normsChanged: true,
             }),
         [run, load],
     );
@@ -60,9 +64,23 @@ export const usePlanNorms = () => {
                 action: current => helper.deleteNorm(current, id),
                 fallback: PLANS_BY_DAY_ERRORS.delete,
                 reload: load,
+                normsChanged: true,
             }),
         [run, load],
     );
 
-    return { list, status, error, busy, add, remove, reload: load };
+    // Открыли окно «Одна норма для всех» — прежний текст ошибки карточки
+    // больше не к месту.
+    const clearError = useCallback(() => setError(null), [setError]);
+
+    return {
+        list,
+        status,
+        error,
+        busy,
+        add,
+        remove,
+        clearError,
+        reload: load,
+    };
 };

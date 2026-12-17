@@ -13,14 +13,42 @@ export const PLAN_NORM_UNITS = [
 ] as const;
 export type PlanNormUnit = (typeof PLAN_NORM_UNITS)[number];
 
-/** Состояние версии нормы на сегодня портала. */
+/** «Кому» новой нормы: всем сотрудникам или выбранным. */
+export const PLAN_NORM_RECIPIENTS = {
+    all: 'all',
+    selected: 'selected',
+} as const;
+export type PlanNormRecipients =
+    (typeof PLAN_NORM_RECIPIENTS)[keyof typeof PLAN_NORM_RECIPIENTS];
+
+/**
+ * Состояние версии нормы на сегодня портала. overridden — личная версия,
+ * которую сегодня перекрывает общая норма показателя, начавшая действовать
+ * позже неё (дата начала общей — в overriddenFrom).
+ */
 export const PLAN_NORM_STATUS = {
     active: 'active',
     superseded: 'superseded',
     future: 'future',
+    overridden: 'overridden',
 } as const;
 export type PlanNormStatus =
     (typeof PLAN_NORM_STATUS)[keyof typeof PLAN_NORM_STATUS];
+
+/**
+ * Откуда норма сотрудника сегодня: своя личная (важнее общей —
+ * «исключение»), норма «для всех» или нормы нет.
+ */
+export const PLAN_NORM_ACTING_SOURCE = {
+    personal: 'personal',
+    common: 'common',
+    none: 'none',
+} as const;
+export type PlanNormActingSource =
+    (typeof PLAN_NORM_ACTING_SOURCE)[keyof typeof PLAN_NORM_ACTING_SOURCE];
+
+/** Срок «одной нормы для всех» по умолчанию — переход на нормы по дням. */
+export const PLAN_COMMON_NORM_DEFAULT_UNIT = 'day' satisfies PlanNormUnit;
 
 /** Доля рабочего дня: не было, полдня, был. */
 export const PLAN_DAY_SHARES = [1, 0.5, 0] as const;
@@ -42,6 +70,8 @@ export const PLANS_BY_DAY_URL = {
     normsList: '/api/kpi-report/plans/norms/list',
     normsAdd: '/api/kpi-report/plans/norms/add',
     normsDelete: '/api/kpi-report/plans/norms/delete',
+    normsApplyCommon: '/api/kpi-report/plans/norms/apply-common',
+    normsApplyCommonPreview: '/api/kpi-report/plans/norms/apply-common/preview',
     calendar: '/api/kpi-report/plans/days/calendar',
     daySave: '/api/kpi-report/plans/days/save',
     overrideSave: '/api/kpi-report/plans/overrides/save',
@@ -60,6 +90,19 @@ export const PLANS_HTTP_STATUS = {
 
 /** «Действует всегда»: дата версий, перенесённых из полей пользователя. */
 export const PLAN_NORMS_BEGINNING = '2000-01-01';
+
+/**
+ * Самая ранняя дата «одной нормы для всех» — день после «всегда»: с
+ * PLAN_NORMS_BEGINNING действуют перенесённые личные нормы, а при одной
+ * дате важнее личная — общая никого бы не заменила (бэк: 400).
+ */
+export const PLAN_COMMON_NORM_DAY_MIN = '2000-01-02';
+
+/**
+ * Подсказка «сделать одной нормой для всех» — когда одинаковая личная
+ * норма действует хотя бы у стольких сотрудников.
+ */
+export const PLAN_COMMON_NORM_SUGGEST_MIN = 2;
 
 /** Сколько периодов готовых планов держим в сторе. */
 export const READY_PLANS_CACHE_LIMIT = 12;

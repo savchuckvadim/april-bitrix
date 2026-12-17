@@ -1,9 +1,13 @@
 import { customAxios } from '@workspace/nest-kpi-report-sales-api';
 import type {
     PlanCalendar,
+    PlanCommonNormPreview,
+    PlanCommonNormRequest,
+    PlanCommonNormResponse,
     PlanDaySaveRequest,
     PlanMirrorRunResponse,
     PlanNormAddRequest,
+    PlanNormAddResponse,
     PlanNormsList,
     PlanOverrideSaveRequest,
     PlanPeriodResponse,
@@ -40,15 +44,40 @@ export class PlansByDayHelper {
         return post(PLANS_BY_DAY_URL.normsList, scope);
     }
 
+    /** Новая норма: всем, одному сотруднику (userId) или нескольким (userIds). */
     addNorm(
         scope: PlansByDayScope,
         norm: PlanNormAddRequest,
-    ): Promise<unknown> {
+    ): Promise<PlanNormAddResponse> {
         return post(PLANS_BY_DAY_URL.normsAdd, { ...scope, ...norm });
     }
 
     deleteNorm(scope: PlansByDayScope, id: string): Promise<unknown> {
         return post(PLANS_BY_DAY_URL.normsDelete, { ...scope, id });
+    }
+
+    /** Одна норма для всех с даты и исключения — одной транзакцией. */
+    applyCommonNorm(
+        scope: PlansByDayScope,
+        request: PlanCommonNormRequest,
+    ): Promise<PlanCommonNormResponse> {
+        return post(PLANS_BY_DAY_URL.normsApplyCommon, {
+            ...scope,
+            ...request,
+        });
+    }
+
+    /** Кого заменит общая норма показателя с даты (без записи). */
+    previewCommonNorm(
+        scope: PlansByDayScope,
+        code: string,
+        validFrom: string,
+    ): Promise<PlanCommonNormPreview> {
+        return post(PLANS_BY_DAY_URL.normsApplyCommonPreview, {
+            ...scope,
+            code,
+            validFrom,
+        });
     }
 
     calendar(

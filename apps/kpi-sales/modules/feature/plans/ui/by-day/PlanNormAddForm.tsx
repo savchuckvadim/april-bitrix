@@ -1,17 +1,20 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo } from 'react';
 import { Button } from '@workspace/ui/components/button';
 import { Input } from '@workspace/ui/components/input';
 import { MicroSelect } from '@workspace/april-ui';
 import type { PlanEmployee } from '../../hooks/use-plan-employees';
+import { usePlanNormForm } from '../../hooks/use-plan-norm-form';
 import {
-    defaultNormEmployee,
     normEmployeeOptions,
-    planNormRequest,
-    type PlanNormFormDraft,
-} from '../../lib/plan-norm-form.util';
-import { PLAN_NORM_UNITS } from '../../lib/plans-by-day.consts';
+    selectedNormEmployees,
+    withoutNormEmployee,
+} from '../../lib/plan-norm-recipients.util';
+import {
+    PLAN_NORM_RECIPIENTS,
+    PLAN_NORM_UNITS,
+} from '../../lib/plans-by-day.consts';
 import {
     PLAN_DAY_MAX,
     PLAN_DAY_MIN,
@@ -23,6 +26,8 @@ import {
     PLANS_BY_DAY_TEXT,
 } from '../../lib/plans-by-day.texts';
 import type { PlanNormAddRequest } from '../../model/plans-by-day.types';
+import { PlanNormRecipientsPicker } from './PlanNormRecipientsPicker';
+import { PlanNormSelectedEmployees } from './PlanNormSelectedEmployees';
 
 const T = PLANS_BY_DAY_TEXT.add;
 
@@ -48,10 +53,12 @@ interface PlanNormAddFormProps {
 }
 
 /**
- * Новая норма: показатель, кому (все или сотрудник), значение, срок и дата
- * начала. Прошлая дата допустима — прошлые планы пересчитаются. «Все
- * сотрудники» — только тому, кто видит всех сотрудников продаж. Значение и
- * дата — в пределах бэка (planNormRequest), иначе текст ошибки без запроса.
+ * Новая норма: показатель, кому (все или выбранные сотрудники — сразу
+ * несколько), значение, срок и дата начала. Прошлая дата допустима —
+ * прошлые планы пересчитаются. «Все сотрудники» — только тому, кто видит
+ * всех сотрудников продаж. Значение, дата и выбор — в пределах бэка
+ * (planNormRequest), иначе текст ошибки без запроса; принятая норма —
+ * итог словами («Норма добавлена 5 сотрудникам.»).
  */
 export const PlanNormAddForm = ({
     indicators,
@@ -61,35 +68,19 @@ export const PlanNormAddForm = ({
     busy,
     onAdd,
 }: PlanNormAddFormProps) => {
-    const [draft, setDraft] = useState<PlanNormFormDraft>(() => ({
-        code: indicators[0]?.code ?? '',
-        employee: defaultNormEmployee(allowCommon, employees),
-        value: '',
-        unit: 'month',
-        validFrom: today,
-    }));
-    const [error, setError] = useState<string | null>(null);
-    const patch = (next: Partial<PlanNormFormDraft>) =>
-        setDraft(current => ({ ...current, ...next }));
+    const { draft, error, notice, patch, submit } = usePlanNormForm({
+        indicators,
+        allowCommon,
+        today,
+        onAdd,
+    });
+    const options = useMemo(() => normEmployeeOptions(employees), [employees]);
 
     if (!indicators.length) {
         return (
             <p className="text-sm text-muted-foreground">{T.noIndicators}</p>
         );
     }
-
-    const submit = async () => {
-        const parsed = planNormRequest(
-            { ...draft, code: draft.code || (indicators[0]?.code ?? '') },
-            allowCommon,
-        );
-        if ('error' in parsed) {
-            setError(parsed.error);
-            return;
-        }
-        setError(null);
-        if (await onAdd(parsed.request)) patch({ value: '' });
-    };
 
     return (
         <div className="space-y-2 border-t pt-3">
@@ -105,12 +96,13 @@ export const PlanNormAddForm = ({
                     ariaLabel={T.indicator}
                     className="max-w-56"
                 />
-                <MicroSelect
-                    value={draft.employee}
-                    options={normEmployeeOptions(allowCommon, employees)}
-                    onChange={employee => patch({ employee })}
-                    ariaLabel={T.employee}
-                    className="max-w-56"
+                <PlanNormRecipientsPicker
+                    allowCommon={allowCommon}
+                    recipients={draft.recipients}
+                    selected={draft.userIds}
+                    options={options}
+                    onRecipients={recipients => patch({ recipients })}
+                    onSelected={userIds => patch({ userIds })}
                 />
                 <Input
                     value={draft.value}
@@ -149,12 +141,27 @@ export const PlanNormAddForm = ({
                     {T.submit}
                 </Button>
             </div>
+            {draft.recipients === PLAN_NORM_RECIPIENTS.selected && (
+                <PlanNormSelectedEmployees
+                    items={selectedNormEmployees(draft.userIds, options)}
+                    onRemove={userId =>
+                        patch({
+                            userIds: withoutNormEmployee(draft.userIds, userId),
+                        })
+                    }
+                />
+            )}
             {!allowCommon && (
                 <p className="text-xs text-muted-foreground">
                     {T.commonForbidden}
                 </p>
             )}
             {error && <p className="text-xs text-destructive">{error}</p>}
+            {notice && (
+                <p role="status" className="text-xs text-success">
+                    {notice}
+                </p>
+            )}
         </div>
     );
 };

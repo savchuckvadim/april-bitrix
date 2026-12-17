@@ -9,6 +9,7 @@
 import type {
     PlanDayReason,
     PlanDayShare,
+    PlanNormActingSource,
     PlanNormStatus,
     PlanNormUnit,
 } from '../lib/plans-by-day.consts';
@@ -16,6 +17,7 @@ import type {
 export type {
     PlanDayReason,
     PlanDayShare,
+    PlanNormActingSource,
     PlanNormStatus,
     PlanNormUnit,
 } from '../lib/plans-by-day.consts';
@@ -31,6 +33,11 @@ export interface PlanNorm {
     /** YYYY-MM-DD; 2000-01-01 — «действует всегда» (перенос из полей). */
     validFrom: string;
     status: PlanNormStatus;
+    /**
+     * Для overridden — с какого дня (YYYY-MM-DD) действует общая норма,
+     * перекрывающая эту личную; иначе null. Прежний сервер не присылает.
+     */
+    overriddenFrom?: string | null;
     createdBy: number | null;
     createdAt: string | null;
 }
@@ -44,21 +51,96 @@ export interface PlanNormIndicator {
     absenceIndependent: boolean;
 }
 
+/** Какая норма действует у сотрудника по показателю сегодня. */
+export interface PlanNormActing {
+    userId: number;
+    code: string;
+    /** id действующей версии из norms; null — нормы нет. */
+    normId: string | null;
+    source: PlanNormActingSource;
+}
+
 export interface PlanNormsList {
     enabled: boolean;
     /** Сегодня портала (YYYY-MM-DD). */
     today: string;
     norms: PlanNorm[];
+    /**
+     * Что действует сегодня у сотрудников продаж (по показателям с
+     * нормами). Прежний сервер не присылает.
+     */
+    acting?: PlanNormActing[];
     catalog: PlanNormIndicator[];
 }
 
-export interface PlanNormAddRequest {
-    /** Не задан — норма «для всех». */
-    userId: number | null;
+/**
+ * Одна норма для всех с даты: исключения — кому оставить свою личную
+ * (сотрудники из предпросмотра), будущие личные к удалению и что
+ * показал предпросмотр — сервер сверит (нормы изменились — 409).
+ */
+export interface PlanCommonNormRequest {
     code: string;
     periodUnit: PlanNormUnit;
     value: number;
     validFrom: string;
+    keepUserIds: number[];
+    /** id версий из replaced предпросмотра. */
+    expectedReplacedIds: string[];
+    /** id версий из staysPersonal предпросмотра. */
+    expectedStaysIds: string[];
+    /** Будущие личные из staysPersonal — удалить. */
+    deleteFutureIds: string[];
+}
+
+/** Ответ «одной нормы для всех»: общая версия, исключения, удалённые. */
+export interface PlanCommonNormResponse {
+    common: PlanNorm;
+    kept: PlanNorm[];
+    deleted: PlanNorm[];
+    mirrorQueued: boolean;
+}
+
+/** Что сделает общая норма с даты. */
+export interface PlanCommonNormPreview {
+    validFrom: string;
+    /** Личные нормы сотрудников продаж, которые общая заменит. */
+    replaced: PlanNorm[];
+    /** Скольких ещё (не из отделов продаж) — числом. */
+    othersReplaced: number;
+    /**
+     * Личные нормы сотрудников продаж, которые останутся и после общей (с
+     * той же или более поздней датой, включая будущие — их можно удалить).
+     */
+    staysPersonal: PlanNorm[];
+    /** Сотрудники продаж без нормы на эту дату: получат план с неё. */
+    newPlanUserIds: number[];
+}
+
+/**
+ * Новая норма. Кому — одно из двух или ничего: `userId` (один сотрудник),
+ * `userIds` (несколько — каждому своя личная норма; уникальные Bitrix id,
+ * от 1 до 500) или ни того ни другого — норма «для всех». Вместе их сервер
+ * не принимает.
+ */
+export interface PlanNormAddRequest {
+    /** Один сотрудник: так личную норму понимает и прежняя версия сервера. */
+    userId?: number;
+    /** Несколько сотрудников. */
+    userIds?: number[];
+    code: string;
+    periodUnit: PlanNormUnit;
+    value: number;
+    validFrom: string;
+}
+
+/** Ответ добавления нормы. */
+export interface PlanNormAddResponse {
+    /** Первая созданная версия (как и раньше). */
+    norm: PlanNorm;
+    /** Все созданные версии — по одной на сотрудника; прежний сервер не присылает. */
+    norms?: PlanNorm[];
+    /** Запись плана в поля сотрудников поставлена в очередь. */
+    mirrorQueued: boolean;
 }
 
 /** Отметка дня сотрудника. */

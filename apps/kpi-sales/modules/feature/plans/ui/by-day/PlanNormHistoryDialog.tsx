@@ -7,10 +7,10 @@ import {
     formatPlanDay,
     formatPlanNumber,
     isBeginningNorm,
+    normStatusText,
     type PlanNormGroupView,
 } from '../../lib/plan-norms-view.util';
 import {
-    PLAN_NORM_STATUS_LABELS,
     PLAN_NORM_UNIT_LABELS,
     PLANS_BY_DAY_TEXT,
 } from '../../lib/plans-by-day.texts';
@@ -61,7 +61,7 @@ export const PlanNormHistoryDialog = ({
                                 {formatPlanNumber(norm.value)}{' '}
                                 {PLAN_NORM_UNIT_LABELS[norm.periodUnit]}
                                 <span className="ml-2 text-xs text-muted-foreground">
-                                    {PLAN_NORM_STATUS_LABELS[norm.status]}
+                                    {normStatusText(norm)}
                                 </span>
                             </span>
                             {canEdit && canDeleteNorm(norm) && (

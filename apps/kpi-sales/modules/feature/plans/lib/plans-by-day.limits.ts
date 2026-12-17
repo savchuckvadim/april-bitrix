@@ -1,7 +1,8 @@
 /**
  * Пределы ручек планов по дням — те же числа, что у бэка
  * (apps/kpi-report-sales/src/plans/by-day): constants/plan-days.const —
- * PLAN_NORM_VALUE_MAX, PLAN_VALUE_MAX, PLAN_DAY_TEXT_LIMITS;
+ * PLAN_NORM_VALUE_MAX, PLAN_VALUE_MAX, PLAN_DAY_TEXT_LIMITS; userIds новой
+ * нормы — от 1 до 500;
  * dto/plan-days-common.dto — PLAN_MONTH_PATTERN и PLAN_DAY_PATTERN (годы
  * 2000–2100). Фронт проверяет их до запроса: иначе сервер ответит 400.
  */
@@ -16,6 +17,8 @@ export const PLAN_LIMITS = {
     dayComment: 1000,
     /** Длина комментария правки плана на день. */
     overrideComment: 255,
+    /** Сотрудников в одной новой норме (userIds ручки добавления: 1–500). */
+    normUsersMax: 500,
     /** Первый и последний год месяца календаря и даты «действует с». */
     yearMin: 2000,
     yearMax: 2100,

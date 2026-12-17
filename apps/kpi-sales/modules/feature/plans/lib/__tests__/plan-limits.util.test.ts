@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-    planDayMarkRequest,
-    planOverrideRequest,
-} from '../plan-day-form.util';
+import { planDayMarkRequest, planOverrideRequest } from '../plan-day-form.util';
 import {
     isPlanDay,
     isPlanMonth,
@@ -34,7 +31,8 @@ const T = PLANS_BY_DAY_TEXT;
 
 const draft = (patch: Partial<PlanNormFormDraft>): PlanNormFormDraft => ({
     code: 'calls_done',
-    employee: '25',
+    recipients: 'selected',
+    userIds: ['25'],
     value: '10',
     unit: 'month',
     validFrom: '2026-12-16',

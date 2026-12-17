@@ -64,12 +64,48 @@ describe('PlansHelper — старые ручки сохранения', () => {
     });
 });
 
+describe('PlansByDayHelper.addNorm — кому', () => {
+    const scope = { domain: DOMAIN, requesterUserId: '7' };
+    const norm = {
+        code: 'calls_done',
+        value: 10,
+        periodUnit: 'month' as const,
+        validFrom: '2026-12-17',
+    };
+
+    it('несколько сотрудников — userIds в теле, без userId', async () => {
+        await new PlansByDayHelper().addNorm(scope, {
+            ...norm,
+            userIds: [25, 31, 40],
+        });
+        expect(requests).toEqual([
+            {
+                route: PLANS_BY_DAY_URL.normsAdd,
+                body: { ...scope, ...norm, userIds: [25, 31, 40] },
+            },
+        ]);
+    });
+
+    it('один — userId; «все» — ни того ни другого', async () => {
+        const helper = new PlansByDayHelper();
+        await helper.addNorm(scope, { ...norm, userId: 25 });
+        await helper.addNorm(scope, norm);
+        expect(requests.map(item => item.body)).toEqual([
+            { ...scope, ...norm, userId: 25 },
+            { ...scope, ...norm },
+        ]);
+        expect(PLANS_BY_DAY_URL.normsAdd).toBe(
+            '/api/kpi-report/plans/norms/add',
+        );
+    });
+});
+
 describe('PlansByDayHelper.runMirror', () => {
     it('ручка зеркала: портал и пользователь сессии, ответ { queued }', async () => {
         const scope = { domain: DOMAIN, requesterUserId: '7' };
-        await expect(new PlansByDayHelper().runMirror(scope)).resolves.toEqual(
-            { queued: true },
-        );
+        await expect(new PlansByDayHelper().runMirror(scope)).resolves.toEqual({
+            queued: true,
+        });
         expect(requests).toEqual([
             { route: PLANS_BY_DAY_URL.mirrorRun, body: scope },
         ]);

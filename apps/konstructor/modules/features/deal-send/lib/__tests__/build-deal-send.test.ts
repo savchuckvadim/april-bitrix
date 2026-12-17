@@ -132,6 +132,7 @@ describe('поле НПА: региональное законодательст
             mainRow: { ...mainRow, composition: withRegions },
             clientRegionCode: 'stv',
             npaMultiple: true,
+            target: { kind: 'smart', smartType: 'service_offer' },
         });
         expect(field(request.fields, 'npa')).toEqual([
             'Законодательство России',
@@ -171,6 +172,44 @@ describe('buildProductFields / buildDealSendRequest', () => {
         expect(request.productRows![0]!.productId).toBe(catalog.contracts.byCode['abonYear']!.bitrixItemId);
         expect(request.fields.some(f => f.code === 'supply_for_contract')).toBe(false);
         expect(request.fields.every(f => f.value !== '' && f.value !== null)).toBe(true);
+    });
+
+    // 17.12.2026: состав комплекта в сделку не пишется — договор собирается
+    // из базы, а длинные списки переполняли строку сделки в Битриксе.
+    it('сделка: состава комплекта в запросе нет, продуктовые поля остаются', () => {
+        const request = buildDealSendRequest({
+            domain: 'gsr.bitrix24.ru',
+            dealId: 1,
+            userId: 447,
+            companyId: 95817,
+            dealName: 'Тест',
+            catalog,
+            general,
+            mainRow,
+        });
+        for (const code of ['npa', 'la', 'c', 'sp', 'er', 'per', 'erinpac', 'lt', 'plt', 'ltinpac', 'free_blocks', 'star']) {
+            expect(field(request.fields, code)).toBeUndefined();
+        }
+        expect(field(request.fields, 'consalting', 'update')).toBeUndefined();
+        expect(field(request.fields, 'complect_name')).toBe(complect.fullTitle);
+        expect(field(request.fields, 'consalting', 'product')).toBeDefined();
+    });
+
+    it('элемент смарта сервисного отдела: состав комплекта уходит как раньше', () => {
+        const request = buildDealSendRequest({
+            domain: 'gsr.bitrix24.ru',
+            dealId: 1,
+            userId: 447,
+            companyId: 95817,
+            dealName: 'Тест',
+            catalog,
+            general,
+            mainRow,
+            target: { kind: 'smart', smartType: 'service_offer' },
+        });
+        expect(request.fields).toEqual(
+            expect.arrayContaining(buildInfoblockFields(catalog, composition)),
+        );
     });
 
     it('переданные товарные строки уходят в запрос как есть, поля сделки остаются от общего набора', () => {

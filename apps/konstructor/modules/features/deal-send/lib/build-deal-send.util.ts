@@ -27,6 +27,12 @@ import { setComposition } from '@/modules/entities/document-payload';
  * главной строки. Тексты поставки (supply_for_contract, note…, logins_quantity,
  * contract_supply_prop_q, quantity_for_kp) бэк подставляет сам по
  * `supplyCode` (решение 2) — фронт их не собирает.
+ *
+ * Инфоблочные поля (состав комплекта) уходят только в элемент смарта
+ * сервисного отдела. В сделку они больше не пишутся (решение владельца
+ * 17.12.2026): договор собирается из базы, а длинные списки вместе с
+ * «Примечанием» переполняли строку сделки в Битриксе, и отчёт «Звонков»
+ * падал с «SQL query error». Бэк снимает эти поля и сам — для легаси-фронта.
  */
 
 export type DealSendField = DealSendFieldDto;
@@ -243,7 +249,7 @@ export const buildDealSendRequest = (input: DealSendInput): DealSendRequest => {
         supplyCode: mainRow.refs.supplyCode,
         contractKind,
         fields: [
-            ...(composition
+            ...(composition && input.target?.kind === 'smart'
                 ? buildInfoblockFields(catalog, composition, input.serviceDepartment, {
                       clientRegionCode: input.clientRegionCode ?? null,
                       npaMultiple: input.npaMultiple ?? false,

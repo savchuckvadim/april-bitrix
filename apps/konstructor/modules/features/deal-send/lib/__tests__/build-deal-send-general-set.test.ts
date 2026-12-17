@@ -39,6 +39,8 @@ const fieldValue = (
 
 describe('deal-send: общий набор с дополнительным комплектом', () => {
     const general = syncedGeneral([main, additional]);
+    // Состав комплекта уходит только в элемент смарта сервисного отдела
+    // (в сделку — нет, 17.12.2026).
     const request = buildDealSendRequest({
         domain: 'gsr.bitrix24.ru',
         dealId: null,
@@ -48,6 +50,7 @@ describe('deal-send: общий набор с дополнительным ко�
         catalog,
         general,
         mainRow: main,
+        target: { kind: 'smart', smartType: 'service_offer' },
     });
 
     it('инфоблочные поля содержат блоки обеих строк без повторов', () => {

@@ -53,13 +53,51 @@ export const loadPlansData = (): AppThunk => async (dispatch, getState) => {
 };
 
 /**
+ * Режим планов перед сохранением старым окном (цели в полях
+ * пользователя). Признак «планы по дням» читается при загрузке, а вкладка
+ * могла быть открыта до их включения — тогда targets/save сервер
+ * превратил бы в личные месячные нормы поверх общей. Перечитываем конфиг:
+ * планы по дням включены — ничего не шлём, стор как после свежей загрузки
+ * (экран переключается на нормы) и объясняем словами; перечитать не
+ * удалось — тоже не сохраняем, просим повторить. true — режим прежний,
+ * сохранять можно.
+ */
+const confirmLegacyPlansMode =
+    (domain: string): AppThunk<Promise<boolean>> =>
+    async dispatch => {
+        try {
+            const { catalog, config, byDay } = await helper.getConfig(domain);
+            if (!byDay) return true;
+            dispatch(
+                plansActions.ready({
+                    catalog,
+                    config,
+                    targetsByUser: {},
+                    byDay,
+                }),
+            );
+            dispatch(
+                plansActions.saveError(PLANS_SETTINGS_TEXT.byDayEnabledMeanwhile),
+            );
+        } catch (error) {
+            dispatch(
+                plansActions.saveError(
+                    plansErrorText(error, PLANS_SETTINGS_TEXT.modeCheckFailed),
+                ),
+            );
+        }
+        return false;
+    };
+
+/**
  * Сохранение раздела «Планы» (только PLANS_CONFIGURE — гейт UI +
  * повторная проверка здесь): конфиг портала + изменённые цели, затем
  * перечитка целей (правда из Bitrix). От имени реального пользователя
  * сессии (requesterUserId — сервер проверяет право и пишет автора); его
  * нет — запрос не уходит. Отказ сервера — его текстом (403 по праву).
  * При планах по дням цели не шлются: targets/save там стал бы нормами, а
- * планы задают нормы и календарь раздела.
+ * планы задают нормы и календарь раздела. Старое окно перед отправкой
+ * перечитывает режим (confirmLegacyPlansMode).
  */
 export const savePlans =
     (
@@ -78,6 +116,12 @@ export const savePlans =
         }
 
         dispatch(plansActions.saving());
+        if (
+            !state.plans.byDay &&
+            !(await dispatch(confirmLegacyPlansMode(state.app.domain)))
+        ) {
+            return false;
+        }
         try {
             const savedConfig = await helper.saveConfig(
                 state.app.domain,

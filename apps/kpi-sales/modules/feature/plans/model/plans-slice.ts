@@ -57,6 +57,13 @@ export interface PlansState {
      * отбрасывает, а запрос нового поколения старым не блокируется.
      */
     readyPlansGeneration: number;
+    /**
+     * Версия норм: растёт после каждой успешной правки норм (добавили или
+     * удалили версию — planNormsChanged). Календарь месяца перечитывается
+     * по ней: план дня считается по нормам. Правки дней её не меняют —
+     * календарь перечитывает себя сам.
+     */
+    planNormsRevision: number;
 }
 
 const initialState: PlansState = {
@@ -72,6 +79,7 @@ const initialState: PlansState = {
     readyPlansStatus: {},
     readyPlansTriedAt: {},
     readyPlansGeneration: 0,
+    planNormsRevision: 0,
 };
 
 /**
@@ -151,6 +159,10 @@ const plansSlice = createSlice({
                 delete state.readyPlansStatus[oldest];
                 delete state.readyPlansTriedAt[oldest];
             }
+        },
+        /** Нормы поправили (добавили или удалили версию): новая версия норм. */
+        planNormsChanged: (state: PlansState) => {
+            state.planNormsRevision += 1;
         },
         /**
          * Нормы или дни поправили — готовые планы устарели. Новое поколение:

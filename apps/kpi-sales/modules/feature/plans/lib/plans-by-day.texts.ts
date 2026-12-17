@@ -38,6 +38,7 @@ export const PLAN_NORM_STATUS_LABELS: Readonly<Record<PlanNormStatus, string>> =
         active: 'действует',
         superseded: 'заменена',
         future: 'с будущей даты',
+        overridden: 'перекрыта общей нормой',
     };
 
 /** Причины отметки дня — если сервер не прислал свои подписи. */
@@ -108,6 +109,8 @@ export const PLANS_BY_DAY_TEXT = {
         notStarted: 'ещё не действует',
         // date — «01.01.2027», value — «50 в месяц».
         next: (date: string, value: string) => `с ${date} — ${value}`,
+        // date — «17.12.2026»: с какого дня действует общая норма.
+        overriddenBy: (date: string) => `перекрыта общей нормой с ${date}`,
         history: 'История',
         historyHint: 'Все версии нормы: прошлые, действующая и будущие.',
         // name — показатель и кому.

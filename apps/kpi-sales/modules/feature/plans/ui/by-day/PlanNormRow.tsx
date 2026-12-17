@@ -5,7 +5,7 @@ import { IconAction } from '@workspace/april-ui';
 import {
     formatPlanDay,
     formatPlanNumber,
-    isBeginningNorm,
+    normSinceText,
     type PlanNormGroupView,
 } from '../../lib/plan-norms-view.util';
 import {
@@ -26,7 +26,11 @@ interface PlanNormRowProps {
     onHistory: (group: PlanNormGroupView) => void;
 }
 
-/** Строка нормы: показатель, кому, действующее значение и срок, с какой даты, ближайшая будущая версия. */
+/**
+ * Строка нормы: показатель, кому, действующее значение и срок, с какой
+ * даты, ближайшая будущая версия. Личная норма, которую перекрыла общая,
+ * — приглушённо, «перекрыта общей нормой с …» вместо даты начала.
+ */
 export const PlanNormRow = ({
     group,
     indicatorName,
@@ -37,7 +41,15 @@ export const PlanNormRow = ({
         <td className="py-1 pr-2">{indicatorName}</td>
         <td className="py-1 pr-2">{employeeName}</td>
         <td className="py-1 pr-2">
-            {group.active ? valueText(group.active) : T.notStarted}
+            {group.active ? (
+                valueText(group.active)
+            ) : group.overridden ? (
+                <span className="text-muted-foreground">
+                    {valueText(group.overridden)}
+                </span>
+            ) : (
+                T.notStarted
+            )}
             {group.next && (
                 <span className="block text-xs text-muted-foreground">
                     {T.next(
@@ -48,11 +60,7 @@ export const PlanNormRow = ({
             )}
         </td>
         <td className="py-1 pr-2 text-muted-foreground">
-            {group.active
-                ? isBeginningNorm(group.active)
-                    ? T.always
-                    : formatPlanDay(group.active.validFrom)
-                : '—'}
+            {normSinceText(group)}
         </td>
         <td className="py-1 text-right">
             <IconAction

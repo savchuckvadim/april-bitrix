@@ -21,11 +21,16 @@ export const PLAN_NORM_RECIPIENTS = {
 export type PlanNormRecipients =
     (typeof PLAN_NORM_RECIPIENTS)[keyof typeof PLAN_NORM_RECIPIENTS];
 
-/** Состояние версии нормы на сегодня портала. */
+/**
+ * Состояние версии нормы на сегодня портала. overridden — личная версия,
+ * которую сегодня перекрывает общая норма показателя, начавшая действовать
+ * позже неё (дата начала общей — в overriddenFrom).
+ */
 export const PLAN_NORM_STATUS = {
     active: 'active',
     superseded: 'superseded',
     future: 'future',
+    overridden: 'overridden',
 } as const;
 export type PlanNormStatus =
     (typeof PLAN_NORM_STATUS)[keyof typeof PLAN_NORM_STATUS];

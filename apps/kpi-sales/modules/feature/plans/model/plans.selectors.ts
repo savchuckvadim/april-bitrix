@@ -58,6 +58,10 @@ export const selectPlansRequesterUserId = (state: RootState): string | null => {
     return Number.isInteger(id) && id > 0 ? String(id) : null;
 };
 
+/** Версия норм: растёт после каждой успешной правки норм (календарь перечитывается). */
+export const selectPlanNormsRevision = (state: RootState): number =>
+    state.plans.planNormsRevision;
+
 /**
  * Можно ли дозапросить готовые планы (ручка period): планы по дням
  * включены, портал и пользователь сессии известны, страница не публичная.

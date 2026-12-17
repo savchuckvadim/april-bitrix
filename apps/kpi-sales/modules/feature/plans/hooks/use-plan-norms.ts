@@ -17,8 +17,9 @@ export type PlanNormsStatus = 'loading' | 'ready' | 'error';
 /**
  * Нормы планов портала с историей: список, добавление версии с даты и
  * удаление будущей. Список — как ответил сервер: нормы сотрудников не из
- * своих отделов он не отдаёт. После правки список перечитывается, а
- * готовые планы отчёта сбрасываются (их посчитают заново).
+ * своих отделов он не отдаёт. После правки список перечитывается,
+ * готовые планы отчёта сбрасываются (их посчитают заново), а версия норм
+ * растёт — календарь месяца перечитывает планы дней.
  */
 export const usePlanNorms = () => {
     const { scope, busy, error, setError, run } = usePlansByDayRun();
@@ -50,6 +51,7 @@ export const usePlanNorms = () => {
                 action: current => helper.addNorm(current, norm),
                 fallback: PLANS_BY_DAY_ERRORS.save,
                 reload: load,
+                normsChanged: true,
             }),
         [run, load],
     );
@@ -60,6 +62,7 @@ export const usePlanNorms = () => {
                 action: current => helper.deleteNorm(current, id),
                 fallback: PLANS_BY_DAY_ERRORS.delete,
                 reload: load,
+                normsChanged: true,
             }),
         [run, load],
     );

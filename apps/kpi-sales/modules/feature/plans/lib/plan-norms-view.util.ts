@@ -1,10 +1,14 @@
 import type { PlanNorm } from '../model/plans-by-day.types';
 import { PLAN_NORM_STATUS, PLAN_NORMS_BEGINNING } from './plans-by-day.consts';
+import {
+    PLAN_NORM_STATUS_LABELS,
+    PLANS_BY_DAY_TEXT,
+} from './plans-by-day.texts';
 
 /**
  * Нормы планов для экрана: версии одной нормы (показатель × сотрудник или
- * «для всех») — группой; в строке — действующая версия и ближайшая будущая,
- * по клику — вся история.
+ * «для всех») — группой; в строке — действующая версия (или личная,
+ * перекрытая общей нормой) и ближайшая будущая, по клику — вся история.
  */
 
 export interface PlanNormGroupView {
@@ -12,8 +16,13 @@ export interface PlanNormGroupView {
     code: string;
     /** null — норма «для всех». */
     userId: number | null;
-    /** Действующая версия; нет — норма ещё не началась. */
+    /** Действующая версия; нет — норма ещё не началась или перекрыта. */
     active: PlanNorm | null;
+    /**
+     * Личная версия, которая действовала бы, но сегодня её перекрывает
+     * общая норма показателя, начавшая действовать позже.
+     */
+    overridden: PlanNorm | null;
     /** Ближайшая будущая версия. */
     next: PlanNorm | null;
     /** Все версии, новые сверху. */
@@ -58,6 +67,10 @@ export const groupPlanNorms = (
                     versions.find(
                         norm => norm.status === PLAN_NORM_STATUS.active,
                     ) ?? null,
+                overridden:
+                    versions.find(
+                        norm => norm.status === PLAN_NORM_STATUS.overridden,
+                    ) ?? null,
                 next: future[future.length - 1] ?? null,
                 versions,
             };
@@ -82,6 +95,35 @@ export const canEditNormGroup = (
     group: Pick<PlanNormGroupView, 'userId'>,
     allowCommon: boolean,
 ): boolean => group.userId !== null || allowCommon;
+
+/**
+ * Подпись состояния версии: перекрытая — «перекрыта общей нормой с
+ * 17.12.2026» (без даты от прежнего сервера — без неё), остальные — по
+ * справочнику.
+ */
+export const normStatusText = (
+    norm: Pick<PlanNorm, 'status' | 'overriddenFrom'>,
+): string =>
+    norm.status === PLAN_NORM_STATUS.overridden && norm.overriddenFrom
+        ? PLANS_BY_DAY_TEXT.norms.overriddenBy(
+              formatPlanDay(norm.overriddenFrom),
+          )
+        : PLAN_NORM_STATUS_LABELS[norm.status];
+
+/**
+ * «Действует с» в строке нормы: «всегда» или дата действующей версии;
+ * перекрытая общей нормой — «перекрыта общей нормой с …»; не началась — «—».
+ */
+export const normSinceText = (
+    group: Pick<PlanNormGroupView, 'active' | 'overridden'>,
+): string => {
+    if (group.active) {
+        return isBeginningNorm(group.active)
+            ? PLANS_BY_DAY_TEXT.norms.always
+            : formatPlanDay(group.active.validFrom);
+    }
+    return group.overridden ? normStatusText(group.overridden) : '—';
+};
 
 /** Удалить можно только версию, которая ещё не началась. */
 export const canDeleteNorm = (norm: Pick<PlanNorm, 'status'>): boolean =>

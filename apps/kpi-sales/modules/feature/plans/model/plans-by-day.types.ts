@@ -31,6 +31,11 @@ export interface PlanNorm {
     /** YYYY-MM-DD; 2000-01-01 — «действует всегда» (перенос из полей). */
     validFrom: string;
     status: PlanNormStatus;
+    /**
+     * Для overridden — с какого дня (YYYY-MM-DD) действует общая норма,
+     * перекрывающая эту личную; иначе null. Прежний сервер не присылает.
+     */
+    overriddenFrom?: string | null;
     createdBy: number | null;
     createdAt: string | null;
 }

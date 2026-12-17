@@ -3,7 +3,6 @@ import {
     archivedCount,
     canManageInvoiceTemplate,
     mergeInvoiceTemplates,
-    requestErrorText,
     sortInvoiceTemplates,
     visibleInvoiceTemplates,
 } from '../invoice-template-list.util';
@@ -80,31 +79,5 @@ describe('sortInvoiceTemplates и visibleInvoiceTemplates', () => {
 
     it('считает архивные', () => {
         expect(archivedCount(templates)).toBe(1);
-    });
-});
-
-describe('requestErrorText', () => {
-    it('сообщение бэка из ответа HTTP важнее сообщения ошибки', () => {
-        const error = Object.assign(new Error('Request failed'), {
-            response: { data: { message: 'Нужен файл шаблона (.docx)' } },
-        });
-
-        expect(requestErrorText(error, 'запасной')).toBe(
-            'Нужен файл шаблона (.docx)',
-        );
-    });
-
-    it('список сообщений валидации склеивается через запятую', () => {
-        const error = { response: { data: { message: ['а', 'б'] } } };
-
-        expect(requestErrorText(error, 'запасной')).toBe('а, б');
-    });
-
-    it('иначе сообщение ошибки, иначе запасной текст', () => {
-        expect(requestErrorText(new Error('Сеть недоступна'), 'запасной')).toBe(
-            'Сеть недоступна',
-        );
-        expect(requestErrorText('что-то', 'запасной')).toBe('запасной');
-        expect(requestErrorText(null, 'запасной')).toBe('запасной');
     });
 });

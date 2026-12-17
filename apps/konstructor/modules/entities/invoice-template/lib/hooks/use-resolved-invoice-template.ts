@@ -6,7 +6,7 @@ import type {
     ResolvedInvoiceTemplate,
 } from '../../model';
 import { InvoiceTemplateHelper } from '../api/invoice-template.helper';
-import { requestErrorText } from '../invoice-template-list.util';
+import { requestErrorText } from '@/modules/shared/lib/request-error.util';
 
 const helper = new InvoiceTemplateHelper();
 

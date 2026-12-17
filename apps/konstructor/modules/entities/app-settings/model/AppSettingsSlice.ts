@@ -46,3 +46,4 @@ interface WithAppSettings {
 
 export const selectAppConfig = (state: WithAppSettings) => state.appSettings.config;
 export const selectZakupkiEnabled = (state: WithAppSettings) => state.appSettings.config.zakupkiEnabled;
+export const selectInvoicesEnabled = (state: WithAppSettings) => state.appSettings.config.invoicesEnabled;

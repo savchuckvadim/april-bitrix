@@ -3,7 +3,6 @@ import {
     describeVariantDeleteResult,
     isBitrixDeleteConfirmed,
     isVariantDeletable,
-    readDeleteErrorMessage,
     VARIANT_DELETE_BLOCKED_HINT,
     VARIANT_DELETE_MANUAL_TOAST_MS,
 } from './delete-variant';
@@ -36,32 +35,6 @@ describe('удаление варианта: ответ Битрикса', () =>
         expect(isBitrixDeleteConfirmed(undefined)).toBe(false);
         expect(isBitrixDeleteConfirmed(null)).toBe(false);
         expect(isBitrixDeleteConfirmed(false)).toBe(false);
-    });
-});
-
-describe('удаление варианта: текст ошибки', () => {
-    it('берёт русский текст из ответа бэка', () => {
-        const error = {
-            response: { data: { message: 'variantSmartId обязателен' } },
-        };
-        expect(readDeleteErrorMessage(error, 'запасной')).toBe(
-            'variantSmartId обязателен',
-        );
-    });
-
-    it('склеивает список сообщений валидатора', () => {
-        const error = { response: { data: { message: ['первое', 'второе'] } } };
-        expect(readDeleteErrorMessage(error, 'запасной')).toBe(
-            'первое; второе',
-        );
-    });
-
-    it('без ответа бэка берёт message ошибки, потом запасной текст', () => {
-        expect(
-            readDeleteErrorMessage(new Error('Network Error'), 'запасной'),
-        ).toBe('Network Error');
-        expect(readDeleteErrorMessage('что-то', 'запасной')).toBe('запасной');
-        expect(readDeleteErrorMessage(null, 'запасной')).toBe('запасной');
     });
 });
 

@@ -4,10 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
 import type { InvoiceTemplate } from '../../model';
 import { InvoiceTemplateHelper } from '../api/invoice-template.helper';
-import {
-    mergeInvoiceTemplates,
-    requestErrorText,
-} from '../invoice-template-list.util';
+import { requestErrorText } from '@/modules/shared/lib/request-error.util';
+import { mergeInvoiceTemplates } from '../invoice-template-list.util';
 
 const helper = new InvoiceTemplateHelper();
 

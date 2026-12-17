@@ -31,6 +31,17 @@ export const buildFallbackVariantTitle = (
     existingCount: number = takenTitles.length,
 ): string => pickFree(`Вариант ${existingCount + 1}`, takenTitles);
 
+/**
+ * Название существующего варианта для текстов и заголовков: заголовок его
+ * элемента смарта, пока элемент не загружен или пуст — «Вариант N» с номером
+ * элемента. Одно правило для всех экранов.
+ */
+export const resolveVariantTitle = (
+    items: readonly { id: number; title: string }[],
+    variantSmartId: number,
+): string =>
+    items.find(item => item.id === variantSmartId)?.title.trim() || `Вариант ${variantSmartId}`;
+
 export const buildVariantTitle = ({
     complectName,
     supplyName,

@@ -5,6 +5,7 @@ import {
     Files,
     House,
     Landmark,
+    Receipt,
     RefreshCcw,
     Settings,
     UsersRound,
@@ -55,6 +56,17 @@ export const ShellActions = () => {
                     />
                     <NewVariantConfirmDialog newVariant={shell.newVariant} />
                 </>
+            ) : null}
+            {shell.hasInvoices ? (
+                <IconAction
+                    icon={Receipt}
+                    label="Счета"
+                    hint="Выставленные счета сделки по вариантам: оплата, актуальность, аннулирование"
+                    pressed={shell.isInvoices}
+                    onClick={shell.toInvoices}
+                    size="md"
+                    side="bottom"
+                />
             ) : null}
             <IconAction
                 icon={Landmark}

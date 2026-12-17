@@ -8,7 +8,7 @@ import type {
     InvoiceTemplateUpdateInput,
 } from '../../model';
 import { InvoiceTemplateHelper } from '../api/invoice-template.helper';
-import { requestErrorText } from '../invoice-template-list.util';
+import { requestErrorText } from '@/modules/shared/lib/request-error.util';
 import { saveBlobAsFile, templateFileName } from '../save-template-file.util';
 
 const helper = new InvoiceTemplateHelper();

@@ -18,13 +18,13 @@ import {
 } from '../lib/api/complect-variant-helper';
 import {
     isVariantDeletable,
-    readDeleteErrorMessage,
     type ComplectVariantDeleteResult,
 } from '../lib/delete-variant';
+import { requestErrorText } from '@/modules/shared/lib/request-error.util';
 import { shouldCreateVariantOnSave } from '../lib/auto-variant.util';
 import { mergeComposition } from '../lib/merge-composition';
 import { buildVariantStageId, type ComplectVariantStage } from '../lib/stage';
-import { buildVariantTitle } from '../lib/variant-title.util';
+import { buildVariantTitle, resolveVariantTitle } from '../lib/variant-title.util';
 import {
     complectVariantActions,
     selectComposition,
@@ -54,8 +54,7 @@ const saveBeforeLeaveFailure = (
 
 /** Название варианта для текстов: заголовок элемента смарта, пока он не загружен — номер. */
 const variantTitle = (state: RootState, variantSmartId: number): string =>
-    state.complectVariant.items.find(item => item.id === variantSmartId)?.title ||
-    `Вариант ${variantSmartId}`;
+    resolveVariantTitle(state.complectVariant.items, variantSmartId);
 
 /**
  * Товарные строки общего набора варианта → элемент смарта в Битриксе. Бэк
@@ -626,7 +625,7 @@ export const deleteComplectVariant =
             } catch (error) {
                 return {
                     status: 'failed',
-                    message: readDeleteErrorMessage(
+                    message: requestErrorText(
                         error,
                         'сервер не удалил вариант',
                     ),
@@ -639,7 +638,7 @@ export const deleteComplectVariant =
             } catch (error) {
                 result = {
                     status: 'bitrix-failed',
-                    message: readDeleteErrorMessage(
+                    message: requestErrorText(
                         error,
                         'Битрикс не удалил элемент',
                     ),

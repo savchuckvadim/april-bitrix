@@ -1,0 +1,123 @@
+'use client';
+
+import { useCallback, useMemo, useState } from 'react';
+import { useAppSelector } from '@/modules/app/lib/hooks/redux';
+import {
+    countVersionsByNumber,
+    summarizeInvoices,
+    useDealInvoiceActions,
+    useDealInvoices,
+    type DealInvoice,
+    type DealInvoiceAction,
+} from '@/modules/entities/deal-invoice';
+import { groupInvoices, type InvoicesScope } from '../lib/group-invoices.util';
+import { selectHasVariantSmart } from '../lib/has-variant-smart.selector';
+import { planInvoiceRequest, type InvoiceConfirm } from '../lib/invoice-confirm.util';
+import { toInvoiceRowModel, type InvoiceGroupModel } from '../lib/invoice-row-model.util';
+import { resolveInvoiceFreshness } from '../lib/is-invoice-current.util';
+import { variantGroupTitle } from '../lib/variant-group-title.util';
+import { useCurrentSetResolver } from './use-current-set-resolver';
+
+/** Почему кнопки действий недоступны: подсказка для менеджера. */
+export const NO_USER_HINT = 'Действия недоступны: не определён сотрудник Битрикса, от имени которого они делаются';
+
+/**
+ * Вкладка «Счета»: счета сделки одним запросом на вход, группы по вариантам,
+ * итог, метки актуальности и действия. Страница ничего не считает: ветвится
+ * по готовым флагам и данным отсюда.
+ */
+export const useInvoicesScreen = () => {
+    const domain = useAppSelector(state => state.app.domain);
+    const dealId = useAppSelector(state => state.app.dealId);
+    const requesterUserId = useAppSelector(state => String(state.app.bitrix.user?.ID ?? ''));
+    const openVariantSmartId = useAppSelector(state => state.complectVariant.openVariantSmartId);
+    const variantItems = useAppSelector(state => state.complectVariant.items);
+    const hasVariantSmart = useAppSelector(selectHasVariantSmart);
+
+    const [scope, setScope] = useState<InvoicesScope>('all');
+    const [confirm, setConfirm] = useState<InvoiceConfirm | null>(null);
+
+    const hasDeal = dealId !== null && Boolean(domain);
+    const list = useDealInvoices(hasDeal ? { domain, dealId } : null);
+    const resolveCurrentSet = useCurrentSetResolver();
+
+    const actions = useDealInvoiceActions({
+        domain,
+        dealId: dealId ?? 0,
+        requesterUserId,
+        items: list.items,
+        onUpdated: list.replace,
+        onRemoved: list.drop,
+        reload: list.reload,
+    });
+
+    const versionCounts = useMemo(() => countVersionsByNumber(list.items), [list.items]);
+    const summary = useMemo(() => summarizeInvoices(list.items), [list.items]);
+
+    const groups = useMemo<InvoiceGroupModel[]>(
+        () =>
+            groupInvoices({
+                invoices: list.items,
+                openVariantSmartId,
+                hasVariantSmart,
+                scope,
+                titleOf: variantSmartId => variantGroupTitle(variantSmartId, variantItems),
+            }).map(({ invoices, ...group }) => ({
+                ...group,
+                rows: invoices.map(invoice =>
+                    toInvoiceRowModel({
+                        invoice,
+                        versionCounts,
+                        freshness: resolveInvoiceFreshness(invoice, resolveCurrentSet),
+                    }),
+                ),
+            })),
+        [list.items, openVariantSmartId, hasVariantSmart, scope, variantItems, versionCounts, resolveCurrentSet],
+    );
+
+    const { run } = actions;
+    const request = useCallback(
+        (action: DealInvoiceAction, invoice: DealInvoice) => {
+            const plan = planInvoiceRequest(action, invoice);
+            if (plan.type === 'run') void run(plan.action, plan.invoice);
+            else setConfirm(plan.confirm);
+        },
+        [run],
+    );
+
+    const confirmed = useCallback(() => {
+        if (!confirm) return;
+        setConfirm(null);
+        void run(confirm.action, confirm.invoice);
+    }, [confirm, run]);
+
+    return {
+        hasDeal,
+        hasVariantSmart,
+        status: list.status,
+        error: list.error,
+        reload: list.reload,
+        isEmpty: list.status === 'ready' && list.items.length === 0,
+        summary,
+        groups,
+        // переключатель нужен, пока есть что отсекать: открытый вариант на портале со смартом
+        canSwitchScope: hasVariantSmart && openVariantSmartId !== null,
+        scope,
+        setScope,
+        // режим «Текущий» отсёк всё: счета у сделки есть, у открытого варианта нет
+        isScopeEmpty: list.items.length > 0 && groups.length === 0,
+        // без id сотрудника сервер действие всё равно отклонит
+        canAct: requesterUserId !== '',
+        noActHint: requesterUserId === '' ? NO_USER_HINT : null,
+        busyIds: actions.busyIds,
+        request,
+        confirm: {
+            value: confirm,
+            onConfirm: confirmed,
+            onCancel: () => setConfirm(null),
+        },
+    };
+};
+
+/** Данные и действия вкладки «Счета». */
+export type InvoicesScreen = ReturnType<typeof useInvoicesScreen>;

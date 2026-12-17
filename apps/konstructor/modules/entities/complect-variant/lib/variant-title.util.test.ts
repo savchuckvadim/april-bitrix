@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildFallbackVariantTitle, buildVariantTitle } from './variant-title.util';
+import { buildFallbackVariantTitle, buildVariantTitle, resolveVariantTitle } from './variant-title.util';
 
 describe('buildVariantTitle', () => {
     it('собирает название из комплекта и поставки', () => {
@@ -48,5 +48,17 @@ describe('buildVariantTitle', () => {
     it('запасное название тоже уникально', () => {
         expect(buildFallbackVariantTitle(['Вариант 2', 'Другой'])).toBe('Вариант 3');
         expect(buildFallbackVariantTitle(['Вариант 1'])).toBe('Вариант 2');
+    });
+});
+
+describe('resolveVariantTitle', () => {
+    it('заголовок элемента; нет элемента или заголовок пуст — «Вариант N» с номером элемента', () => {
+        const items = [
+            { id: 7, title: ' Гарант-Офис · Интернет ' },
+            { id: 8, title: '  ' },
+        ];
+        expect(resolveVariantTitle(items, 7)).toBe('Гарант-Офис · Интернет');
+        expect(resolveVariantTitle(items, 8)).toBe('Вариант 8');
+        expect(resolveVariantTitle(items, 99)).toBe('Вариант 99');
     });
 });

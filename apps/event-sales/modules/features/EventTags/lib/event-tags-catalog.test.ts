@@ -35,6 +35,7 @@ describe('parseEventTags', () => {
             { code: 'tail_', title: 'Подчёркивание на конце' },
             { code: 'no_title', title: '' },
             { code: 'taken_to_work', title: 'Взят в работу' },
+            { code: 'sent_to_decision', title: 'На решение' },
             { code: 'ok', title: 'Первый' },
             { code: 'ok', title: 'Повтор' },
         ]);

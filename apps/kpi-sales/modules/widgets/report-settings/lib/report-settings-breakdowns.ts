@@ -11,6 +11,11 @@ import {
     kpiTagColumnCode,
 } from '@/modules/shared/lib/kpi-breakdown-codes.util';
 import { sameSet } from './report-settings-compare';
+import {
+    tagIndicatorsChanges,
+    tagIndicatorsFormFromView,
+    type ReportSettingsTagIndicatorsForm,
+} from './report-settings-tag-indicators';
 
 /**
  * Часть формы «Показатели» про состав колонок таблицы событий:
@@ -20,7 +25,7 @@ import { sameSet } from './report-settings-compare';
  * подколонок признака с разрезом. В форме признак может временно стоять без
  * показателей (только что добавлен) — такой не сохраняется.
  */
-export interface ReportSettingsBreakdownsForm {
+export interface ReportSettingsBreakdownsForm extends ReportSettingsTagIndicatorsForm {
     tasksOverdueEnabled: boolean;
     tagColumns: PortalViewTagColumn[];
     clientTypeSplit: string[];
@@ -39,6 +44,7 @@ export const breakdownsFormFromView = (
     tagColumns: copyColumns(view.tagColumns),
     clientTypeSplit: [...view.clientTypeSplit],
     clientTypeCommerceMerge: view.clientTypeCommerceMerge === true,
+    ...tagIndicatorsFormFromView(view),
 });
 
 export const setTasksOverdueEnabled = <F extends ReportSettingsBreakdownsForm>(
@@ -198,5 +204,5 @@ export const breakdownsChanges = (
     if ((view.clientTypeCommerceMerge === true) !== form.clientTypeCommerceMerge) {
         body.clientTypeCommerceMerge = form.clientTypeCommerceMerge;
     }
-    return body;
+    return { ...body, ...tagIndicatorsChanges(view, form) };
 };

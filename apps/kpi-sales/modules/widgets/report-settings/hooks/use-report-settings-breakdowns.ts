@@ -18,6 +18,9 @@ export interface ReportSettingsBreakdownsActions {
     setTagIndicator: (tag: string, base: string, on: boolean) => void;
     setClientTypeSplit: (code: string, on: boolean) => void;
     setClientTypeCommerceMerge: (on: boolean) => void;
+    setTakenToWorkEnabled: (enabled: boolean) => void;
+    setCommerceType: (code: string, on: boolean) => void;
+    setSentToDecisionEnabled: (enabled: boolean) => void;
 }
 
 /**

@@ -4,12 +4,12 @@
  * (back/libs/portal-lib/store/app-settings/lib/event-tags.const.ts): те же
  * правила, иначе форма предлагала бы признак, который сервер отбросит.
  *
- * Автоматические признаки («Взят в работу») ставит сервер — в каталоге
+ * Автоматические признаки («Взят в работу», «На решение») ставит сервер — в каталоге
  * портала их нет, в форме они не показываются.
  */
 
 /** Коды признаков, которые ставит только сервер. */
-const AUTO_EVENT_TAG_CODES: readonly string[] = ['taken_to_work'];
+const AUTO_EVENT_TAG_CODES: readonly string[] = ['taken_to_work', 'sent_to_decision'];
 
 /** Сущности, из полей которых признак предзаполняется. */
 const EVENT_TAG_PREFILL_ENTITIES = ['company'] as const;

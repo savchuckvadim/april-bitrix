@@ -9,6 +9,7 @@ import {
     breakdownColumnCodes,
     type ReportSettingsBreakdownsForm,
 } from './report-settings-breakdowns';
+import { tagIndicatorLabelInScope } from './report-settings-tag-indicators';
 
 /**
  * Какие свои названия показателей есть на портале при флагах формы: у
@@ -44,6 +45,10 @@ export const createLabelScope = (switches: IndicatorSwitches): ((key: string) =>
         if (!switches.dueEnabled && DUE_LABEL_KEYS.has(key)) return false;
         if (!switches.decisionCallsEnabled && DECISION_CALL_LABEL_KEYS.has(key)) return false;
         if (!switches.tasksOverdueEnabled && key === TASKS_OVERDUE_LABEL_KEY) return false;
+        // Колонки «Взято в работу» (с разрезом) и «На решение» и их планы —
+        // по своим переключателям.
+        const tagIndicator = tagIndicatorLabelInScope(switches, key);
+        if (tagIndicator !== null) return tagIndicator;
         const code = eventCodeOf(key);
         return code === null || !isKpiBreakdownCode(code) || breakdownCodes.has(code);
     };

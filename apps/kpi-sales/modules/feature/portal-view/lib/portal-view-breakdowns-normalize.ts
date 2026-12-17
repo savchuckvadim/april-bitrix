@@ -1,3 +1,4 @@
+import { KPI_COMMERCE_CLIENT_TYPE_CODES } from '@/modules/shared/lib/kpi-tag-indicator-codes.util';
 import type {
     PortalViewOptions,
     PortalViewSettings,
@@ -52,8 +53,21 @@ export const normalizeTagOptions = (value: unknown): PortalViewTagOption[] => {
 
 type BreakdownsView = Pick<
     PortalViewSettings,
-    'tasksOverdueEnabled' | 'tagColumns' | 'clientTypeSplit' | 'clientTypeCommerceMerge'
+    | 'tasksOverdueEnabled'
+    | 'tagColumns'
+    | 'clientTypeSplit'
+    | 'clientTypeCommerceMerge'
+    | 'takenToWorkEnabled'
+    | 'takenToWorkCommerceTypes'
+    | 'sentToDecisionEnabled'
 >;
+
+/** Типы коммерции «Взято в работу»: только известные коды; пусто — все четыре. */
+export const normalizeCommerceTypes = (value: unknown): string[] => {
+    const given = new Set(stringList(value));
+    const known = KPI_COMMERCE_CLIENT_TYPE_CODES.filter(code => given.has(code));
+    return known.length ? known : [...KPI_COMMERCE_CLIENT_TYPE_CODES];
+};
 
 /**
  * Поля настроек: флаг — только настоящий boolean, наборы — очищены.
@@ -65,6 +79,9 @@ export const normalizeBreakdownsView = (raw: UnknownRecord): BreakdownsView => (
     tagColumns: normalizeTagColumns(raw.tagColumns),
     clientTypeSplit: uniqueStrings(raw.clientTypeSplit),
     ...(raw.clientTypeCommerceMerge === true ? { clientTypeCommerceMerge: true } : {}),
+    takenToWorkEnabled: raw.takenToWorkEnabled === true,
+    takenToWorkCommerceTypes: normalizeCommerceTypes(raw.takenToWorkCommerceTypes),
+    sentToDecisionEnabled: raw.sentToDecisionEnabled === true,
 });
 
 type BreakdownsOptions = Pick<PortalViewOptions, 'tags' | 'breakdownBases'>;

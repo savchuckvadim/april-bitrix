@@ -45,6 +45,23 @@ describe('рейтинги и подколонки', () => {
         });
     });
 
+    it('колонки «Взято в работу» и «На решение» в рейтинги не идут', () => {
+        const counts = {
+            call_done: 10,
+            taken_to_work: 3,
+            taken_to_work__ct__state: 1,
+            sent_to_decision: 2,
+        };
+        expect(
+            buildKpiRatingDataset([kpiRow(1, counts)]).actions.map(action => action.code),
+        ).toEqual(['call_done']);
+        expect(
+            buildMergedRatingDataset([kpiRow(1, counts)], [] as ReportCallingData[]).actions.map(
+                action => action.code,
+            ),
+        ).toEqual([]);
+    });
+
     it('объединённый рейтинг: подколонок нет, «Просрочено (задачи)» есть', () => {
         const dataset = buildMergedRatingDataset([kpiRow(1, COUNTS)], [] as ReportCallingData[]);
         expect(dataset.actions.map(action => action.code)).toEqual([

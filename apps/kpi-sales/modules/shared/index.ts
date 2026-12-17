@@ -43,6 +43,7 @@ export * from './lib/hooks/use-persisted-selection';
 export * from './lib/merged-actions.util';
 // Коды подколонок отчёта («в т. ч. <признак>», разрез по типу клиента)
 export * from './lib/kpi-breakdown-codes.util';
+export * from './lib/kpi-tag-indicator-codes.util';
 // Графики: показ только когда портал разрешил и экран не телефон
 export { chartsVisible, effectiveChartView } from './lib/charts-visibility/charts-visibility';
 export {

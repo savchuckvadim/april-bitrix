@@ -7,19 +7,25 @@ import {
     type ComplectVariantRecordDto,
 } from '@/modules/entities/complect-variant';
 import { selectSnapshotRestored } from '@/modules/entities/snapshot';
-import { useComplectVariants } from '@/modules/features/complect-variant-select';
+import {
+    useComplectVariants,
+    useNewVariant,
+} from '@/modules/features/complect-variant-select';
 import {
     ROUTE_KONSTRUCTOR,
     useKonstructorNavigation,
 } from '@/modules/shared/lib/routing';
 
 /**
- * Выбор варианта КП на входе в сделку: открыть один из вариантов, продолжить
- * последнюю сборку сделки или начать новый вариант.
+ * Выбор варианта КП: открыть один из вариантов, продолжить сборку, которая ни к
+ * какому варианту не привязана, или начать новый вариант. На вход экран
+ * попадает, когда однозначного варианта нет, и из шапки кнопкой «Варианты».
  */
 export const useVariantPicker = () => {
     const variants = useComplectVariants();
-    const hasCurrentBuild = useAppSelector(selectSnapshotRestored);
+    const isSnapshotRestored = useAppSelector(selectSnapshotRestored);
+    const hasRows = useAppSelector(state => state.rowSet.general.rows.length > 0);
+    const newVariant = useNewVariant();
     const nav = useKonstructorNavigation();
 
     const items = variants.records.map(record => {
@@ -47,22 +53,16 @@ export const useVariantPicker = () => {
         if (await variants.open(record)) nav.to(ROUTE_KONSTRUCTOR.DOCUMENT);
     };
 
-    // Новый вариант не должен писаться поверх открытого. Закрытие не удалось
-    // (правки варианта не записались) — вариант остаётся открытым, на стартовый
-    // экран не уходим: ошибка показана на этом экране.
-    const startNew = async () => {
-        if (variants.openVariantSmartId && !(await variants.close())) return;
-        nav.to(ROUTE_KONSTRUCTOR.START);
-    };
-
     return {
         items,
         isBusy: variants.isBusy,
         areDetailsLoading: variants.areDetailsLoading,
         error: variants.error,
-        hasCurrentBuild,
+        // сборка без варианта: правки из неё идут только в сделку
+        hasUnboundBuild:
+            isSnapshotRestored && hasRows && variants.openVariantSmartId === null,
+        newVariant,
         open,
-        startNew,
         continueCurrent: () => nav.to(ROUTE_KONSTRUCTOR.DOCUMENT),
     };
 };

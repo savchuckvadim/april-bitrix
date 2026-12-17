@@ -1,22 +1,30 @@
 import type { AppThunk, RootState } from '@/modules/app/model/store';
-import { selectCatalog } from '../../catalog';
+import { resolveSupply, selectCatalog } from '../../catalog';
 import { getComplectVariantPbxSmartEntityId } from '../../portal';
 // строки набора берутся из файла: баррель row-set тянет слушатели стора
 import { buildProductRows } from '../../row-set/lib/bitrix/build-product-rows.util';
+import { findMainRow } from '../../row-set/lib/set/set-ops.util';
+import { rowSetActions } from '../../row-set/model/RowSetSlice';
 import {
     buildCurrentSnapshotV2,
     restoreSnapshotRecord,
     saveSnapshot,
     type SnapshotV2,
 } from '../../snapshot';
-import { ComplectVariantHelper } from '../lib/api/complect-variant-helper';
+import { selectIsServiceSmartMode } from '../../service-offer/model/ServiceOfferSlice';
+import {
+    ComplectVariantHelper,
+    type ComplectVariantItem,
+} from '../lib/api/complect-variant-helper';
 import {
     isVariantDeletable,
     readDeleteErrorMessage,
     type ComplectVariantDeleteResult,
 } from '../lib/delete-variant';
+import { shouldCreateVariantOnSave } from '../lib/auto-variant.util';
 import { mergeComposition } from '../lib/merge-composition';
 import { buildVariantStageId, type ComplectVariantStage } from '../lib/stage';
+import { buildVariantTitle } from '../lib/variant-title.util';
 import {
     complectVariantActions,
     selectComposition,
@@ -37,7 +45,7 @@ const errorText = (error: unknown, fallback: string): string =>
  * названия действия.
  */
 const saveBeforeLeaveFailure = (
-    action: 'открыт' | 'закрыт',
+    action: 'открыт' | 'закрыт' | 'начат',
     reason: string | null,
 ): string => {
     const base = `Вариант не ${action}: правки текущего варианта не сохранились`;
@@ -182,64 +190,235 @@ export const saveComplectComposition =
         }
     };
 
+export type StartNewVariantResult =
+    | { ok: true }
+    | { ok: false; message: string };
+
 /**
- * Новый вариант из текущего состояния: элемент смарта плюс слепок v2.
- * Состояние сделки не трогается — в том и смысл вариантов. Созданный вариант
- * сразу становится открытым: дальше правки идут в него. Слепок сделки в конце
- * повторяет состояние нового варианта: после перезагрузки страницы живое
- * состояние поднимается из слепка сделки, и оно должно совпасть с открытым
- * вариантом, указатель на который лежит в настройках.
+ * Создание варианта из текущей сборки: элемент смарта плюс слепок v2. Состояние
+ * сделки не трогается: в том и смысл вариантов. Созданный вариант сразу
+ * становится открытым, дальше правки идут в него. Товарные строки общего
+ * набора пишутся и в новый элемент смарта (best-effort, см. writeVariantProductRows).
  *
- * Товарные строки общего набора пишутся и в новый элемент смарта (best-effort,
- * см. writeVariantProductRows): сбой записи вариант не отменяет.
+ * Два пути с общим кодом:
+ *  - ручной (`manual`, «Создать копию варианта»): список перечитывается,
+ *    слепок сделки в конце повторяет состояние нового варианта (после
+ *    перезагрузки живое состояние поднимается из слепка сделки и должно
+ *    совпасть с открытым вариантом);
+ *  - автоматический (`auto`, первый вариант и «новый вариант в работе»): без
+ *    перечитывания и без повторного слепка. Запись и элемент добавляются в
+ *    список локально, статус списка остаётся `ready`, экраны не мигают. Слепок
+ *    сделки в этом пути уже сохранён тем же состоянием (слушатель saveDone) либо
+ *    будет сохранён задачей документа. Элемент без записи после сбоя
+ *    запоминается и берётся повторно; элемент этой сделки без записи, если
+ *    элементы уже загружены, усыновляется.
+ * Возвращает, создан ли вариант.
  */
-export const createComplectVariant =
-    (title: string): AppThunk<Promise<void>> =>
+const createVariant =
+    (title: string, mode: 'manual' | 'auto'): AppThunk<Promise<boolean>> =>
     async (dispatch, getState) => {
         const state = getState();
         const { dealId } = state.app;
         const entityTypeId = getComplectVariantPbxSmartEntityId(
             state.portal.current,
         );
-        if (!dealId || !entityTypeId) return;
+        if (!dealId || !entityTypeId) return false;
 
         const snapshot = buildCurrentSnapshotV2(state);
         if (!snapshot) {
             dispatch(complectVariantActions.actionFailed('Нечего сохранять'));
-            return;
+            return false;
         }
 
+        const isAuto = mode === 'auto';
         dispatch(complectVariantActions.clearError());
         dispatch(complectVariantActions.busy(true));
+        let item: ComplectVariantItem;
         try {
-            const item = await helper.createItem(entityTypeId, dealId, title);
-            if (!item) throw new Error('Битрикс не создал элемент варианта');
-            await helper.saveRecord(snapshot, item.id);
+            const reused = isAuto ? findReusableItem(state) : null;
+            if (reused) {
+                item = reused;
+            } else {
+                const created = await helper.createItem(entityTypeId, dealId, title);
+                if (!created) throw new Error('Битрикс не создал элемент варианта');
+                item = created;
+                if (isAuto) dispatch(complectVariantActions.setOrphanItem(created));
+            }
+            const saved = await helper.saveRecord(snapshot, item.id);
             dispatch(complectVariantActions.setOpenVariant(item.id));
             await dispatch(
                 saveComplectComposition({ openVariantSmartId: item.id }),
             );
-            await dispatch(fetchComplectVariants());
-            // строки пишутся после перечитывания списка: загрузка списка снимает
-            // текст ошибки, и предупреждение о сбое записи пропало бы с экрана
+            if (isAuto) {
+                dispatch(complectVariantActions.addCreatedVariant({ record: saved, item }));
+            } else {
+                await dispatch(fetchComplectVariants());
+            }
+            // строки пишутся после списка: загрузка списка снимает текст ошибки,
+            // и предупреждение о сбое записи пропало бы с экрана
             dispatch(complectVariantActions.busy(true));
-            await dispatch(writeVariantProductRows(item.id, title, snapshot));
-        } catch (error) {
-            dispatch(
-                complectVariantActions.actionFailed(
-                    errorText(error, 'вариант не создан'),
-                ),
+            await dispatch(
+                writeVariantProductRows(item.id, item.title || title, snapshot),
             );
+        } catch (error) {
+            const message = errorText(error, 'вариант не создан');
+            dispatch(complectVariantActions.actionFailed(message));
             dispatch(complectVariantActions.busy(false));
-            return;
+            if (isAuto) {
+                dispatch(
+                    complectVariantActions.notify({
+                        kind: 'error',
+                        text: `Вариант не создан: ${message}`,
+                    }),
+                );
+            }
+            return false;
         }
 
+        if (isAuto) {
+            dispatch(complectVariantActions.busy(false));
+            return true;
+        }
         // Слепок сделки сохраняется последним: к этому моменту указатель уже
         // стоит на новом варианте, и слушатель saveDone пишет текущее состояние
         // именно в него. Итог сохранения лежит в слайсе слепка (saveStatus).
         dispatch(complectVariantActions.busy(true));
         try {
             await dispatch(saveSnapshot());
+        } finally {
+            dispatch(complectVariantActions.busy(false));
+        }
+        return true;
+    };
+
+/**
+ * Элемент для автосоздания вместо нового: запомненный сироту (элемент создан,
+ * запись не сохранилась) либо элемент этой сделки без записи. Второе работает
+ * только когда элементы смарта загружены: иначе неизвестно, есть ли они.
+ */
+const findReusableItem = (state: RootState): ComplectVariantItem | null => {
+    const { orphanItem, items, itemsStatus, records } = state.complectVariant;
+    if (orphanItem) return orphanItem;
+    if (itemsStatus !== 'ready') return null;
+    return (
+        items.find(
+            item => !records.some(record => record.variantSmartId === item.id),
+        ) ?? null
+    );
+};
+
+/** Ручное создание: «Создать копию варианта» (с перечитыванием списка и слепком сделки). */
+export const createComplectVariant =
+    (title: string): AppThunk<Promise<void>> =>
+    async dispatch => {
+        await dispatch(createVariant(title, 'manual'));
+    };
+
+/** Название нового варианта по главной строке сборки; нет строки или названий — «Вариант N». */
+export const buildAutoVariantTitle = (state: RootState): string => {
+    const main = findMainRow(state.rowSet.general);
+    const supply = main?.refs.supplyCode
+        ? resolveSupply(selectCatalog(state), main.refs.supplyCode)
+        : null;
+    const { items, records } = state.complectVariant;
+    return buildVariantTitle({
+        complectName: main?.names.shortName,
+        supplyName: supply?.shortName,
+        takenTitles: items.map(item => item.title),
+        existingCount: Math.max(items.length, records.length),
+    });
+};
+
+/** Идущее создание: параллельные вызовы из разных источников saveDone и документного прогона ждут его же. */
+let ensuring: Promise<boolean> | null = null;
+
+/**
+ * Сохранение само заводит вариант, когда сборке его не хватает:
+ *  - у сделки вариантов ещё нет (новая сделка или старая, «усыновление» при
+ *    первом сохранении);
+ *  - менеджер начал новый вариант (признак `isNewVariantPending`).
+ * Условия собраны в shouldCreateVariantOnSave. Создание идёт лёгким путём
+ * (createVariant, режим auto). Это single-flight: параллельный вызов получает
+ * промис уже идущего создания и тот же итог. Сбой создания: ошибка в слайсе и
+ * тост (notice), слепок сделки не перезаписывается, новых попыток в этом же
+ * сохранении нет. Возвращает, стал ли открытым вариант.
+ */
+export const ensureFirstVariant =
+    (): AppThunk<Promise<boolean>> => (dispatch, getState) => {
+        if (ensuring) return ensuring;
+        const state = getState();
+        const variants = state.complectVariant;
+        const canCreate = shouldCreateVariantOnSave({
+            hasSmart: Boolean(
+                getComplectVariantPbxSmartEntityId(state.portal.current),
+            ),
+            dealId: state.app.dealId,
+            isListReady: variants.status === 'ready',
+            recordsCount: variants.records.length,
+            openVariantSmartId: variants.openVariantSmartId,
+            isBusy: variants.isBusy,
+            isNewVariantPending: variants.isNewVariantPending,
+            hasMainRow: Boolean(findMainRow(state.rowSet.general)),
+            isServiceSmartMode: selectIsServiceSmartMode(state),
+        });
+        if (!canCreate) return Promise.resolve(false);
+
+        const run = dispatch(createVariant(buildAutoVariantTitle(state), 'auto')).then(
+            () => getState().complectVariant.openVariantSmartId !== null,
+        );
+        ensuring = run;
+        const release = () => {
+            ensuring = null;
+        };
+        void run.then(release, release);
+        return run;
+    };
+
+/**
+ * Начать новый вариант. Порядок:
+ * 1. Правки открытого варианта уходят на сервер. Не записались — остаёмся на
+ *    месте, ошибка в слайсе (так же, как при открытии другого варианта).
+ * 2. Открытый вариант закрывается (указатель и настройка сделки).
+ * 3. Сборка сбрасывается с сохранением контекста: регион, налог и сервисный
+ *    отдел остаются.
+ * 4. Ставится признак «новый вариант в работе»: первое сохранение с главной
+ *    строкой создаст для неё вариант (ensureFirstVariant).
+ * Возвращает итог (StartNewVariantResult): переход на «Параметры» делает
+ * вызывающий, при отказе он показывает текст.
+ */
+export const startNewVariant =
+    (): AppThunk<Promise<StartNewVariantResult>> => async (dispatch, getState) => {
+        const state = getState();
+        if (
+            !state.app.dealId ||
+            !getComplectVariantPbxSmartEntityId(state.portal.current)
+        ) {
+            return { ok: false, message: 'Новый вариант недоступен: нет сделки или смарта вариантов' };
+        }
+
+        dispatch(complectVariantActions.clearError());
+        dispatch(complectVariantActions.busy(true));
+        try {
+            if (state.complectVariant.openVariantSmartId !== null) {
+                const isSaved = await dispatch(syncOpenComplectVariant());
+                if (!isSaved) {
+                    const message = saveBeforeLeaveFailure(
+                        'начат',
+                        getState().complectVariant.error,
+                    );
+                    dispatch(complectVariantActions.actionFailed(message));
+                    return { ok: false, message };
+                }
+            }
+            const leaveWarning = getState().complectVariant.error;
+            dispatch(complectVariantActions.setOpenVariant(null));
+            await dispatch(
+                saveComplectComposition({ openVariantSmartId: null }),
+            );
+            dispatch(rowSetActions.resetBuildKeepContext());
+            dispatch(complectVariantActions.setNewVariantPending(true));
+            dispatch(keepLeaveWarning(leaveWarning));
+            return { ok: true };
         } finally {
             dispatch(complectVariantActions.busy(false));
         }

@@ -24,6 +24,7 @@ export * from './konstructor-deal-send/konstructor-deal-send';
 export * from './konstructor-document-supply-report/konstructor-document-supply-report';
 export * from './konstructor-document-templates/konstructor-document-templates';
 export * from './konstructor-inn/konstructor-inn';
+export * from './konstructor-invoices/konstructor-invoices';
 export * from './konstructor-offer-template/konstructor-offer-template';
 export * from './konstructor-offer-template-image/konstructor-offer-template-image';
 export * from './konstructor-public-access/konstructor-public-access';

@@ -9,6 +9,7 @@
 import type {
     PlanDayReason,
     PlanDayShare,
+    PlanNormActingSource,
     PlanNormStatus,
     PlanNormUnit,
 } from '../lib/plans-by-day.consts';
@@ -16,6 +17,7 @@ import type {
 export type {
     PlanDayReason,
     PlanDayShare,
+    PlanNormActingSource,
     PlanNormStatus,
     PlanNormUnit,
 } from '../lib/plans-by-day.consts';
@@ -49,12 +51,54 @@ export interface PlanNormIndicator {
     absenceIndependent: boolean;
 }
 
+/** Какая норма действует у сотрудника по показателю сегодня. */
+export interface PlanNormActing {
+    userId: number;
+    code: string;
+    /** id действующей версии из norms; null — нормы нет. */
+    normId: string | null;
+    source: PlanNormActingSource;
+}
+
 export interface PlanNormsList {
     enabled: boolean;
     /** Сегодня портала (YYYY-MM-DD). */
     today: string;
     norms: PlanNorm[];
+    /**
+     * Что действует сегодня у сотрудников продаж (по показателям с
+     * нормами). Прежний сервер не присылает.
+     */
+    acting?: PlanNormActing[];
     catalog: PlanNormIndicator[];
+}
+
+/**
+ * Одна норма для всех с даты и исключения — кому оставить свою личную
+ * (сотрудники из предпросмотра).
+ */
+export interface PlanCommonNormRequest {
+    code: string;
+    periodUnit: PlanNormUnit;
+    value: number;
+    validFrom: string;
+    keepUserIds: number[];
+}
+
+/** Ответ «одной нормы для всех»: общая версия и исключения. */
+export interface PlanCommonNormResponse {
+    common: PlanNorm;
+    kept: PlanNorm[];
+    mirrorQueued: boolean;
+}
+
+/** Кого заменит общая норма с даты. */
+export interface PlanCommonNormPreview {
+    validFrom: string;
+    /** Личные нормы сотрудников продаж, которые общая заменит. */
+    replaced: PlanNorm[];
+    /** Скольких ещё (не из отделов продаж) — числом. */
+    othersReplaced: number;
 }
 
 /**

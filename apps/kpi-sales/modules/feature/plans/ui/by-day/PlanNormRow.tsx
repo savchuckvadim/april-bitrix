@@ -4,20 +4,13 @@ import { History } from 'lucide-react';
 import { IconAction } from '@workspace/april-ui';
 import {
     formatPlanDay,
-    formatPlanNumber,
     normSinceText,
+    normValueText,
     type PlanNormGroupView,
 } from '../../lib/plan-norms-view.util';
-import {
-    PLAN_NORM_UNIT_LABELS,
-    PLANS_BY_DAY_TEXT,
-} from '../../lib/plans-by-day.texts';
-import type { PlanNorm } from '../../model/plans-by-day.types';
+import { PLANS_BY_DAY_TEXT } from '../../lib/plans-by-day.texts';
 
 const T = PLANS_BY_DAY_TEXT.norms;
-
-const valueText = (norm: PlanNorm): string =>
-    `${formatPlanNumber(norm.value)} ${PLAN_NORM_UNIT_LABELS[norm.periodUnit]}`;
 
 interface PlanNormRowProps {
     group: PlanNormGroupView;
@@ -42,10 +35,10 @@ export const PlanNormRow = ({
         <td className="py-1 pr-2">{employeeName}</td>
         <td className="py-1 pr-2">
             {group.active ? (
-                valueText(group.active)
+                normValueText(group.active)
             ) : group.overridden ? (
                 <span className="text-muted-foreground">
-                    {valueText(group.overridden)}
+                    {normValueText(group.overridden)}
                 </span>
             ) : (
                 T.notStarted
@@ -54,7 +47,7 @@ export const PlanNormRow = ({
                 <span className="block text-xs text-muted-foreground">
                     {T.next(
                         formatPlanDay(group.next.validFrom),
-                        valueText(group.next),
+                        normValueText(group.next),
                     )}
                 </span>
             )}

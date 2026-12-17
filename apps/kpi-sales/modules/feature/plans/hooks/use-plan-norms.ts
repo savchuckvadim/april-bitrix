@@ -5,6 +5,7 @@ import { PlansByDayHelper } from '../lib/api/plans-by-day-helper';
 import { plansErrorText } from '../lib/plans-error.util';
 import { PLANS_BY_DAY_ERRORS } from '../lib/plans-by-day.texts';
 import type {
+    PlanCommonNormRequest,
     PlanNormAddRequest,
     PlanNormsList,
 } from '../model/plans-by-day.types';
@@ -67,5 +68,26 @@ export const usePlanNorms = () => {
         [run, load],
     );
 
-    return { list, status, error, busy, add, remove, reload: load };
+    // Одна норма для всех с исключениями: правка норм, как добавление.
+    const applyCommon = useCallback(
+        (request: PlanCommonNormRequest) =>
+            run({
+                action: current => helper.applyCommonNorm(current, request),
+                fallback: PLANS_BY_DAY_ERRORS.save,
+                reload: load,
+                normsChanged: true,
+            }),
+        [run, load],
+    );
+
+    return {
+        list,
+        status,
+        error,
+        busy,
+        add,
+        remove,
+        applyCommon,
+        reload: load,
+    };
 };

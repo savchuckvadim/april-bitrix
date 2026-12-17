@@ -1,6 +1,9 @@
 import { customAxios } from '@workspace/nest-kpi-report-sales-api';
 import type {
     PlanCalendar,
+    PlanCommonNormPreview,
+    PlanCommonNormRequest,
+    PlanCommonNormResponse,
     PlanDaySaveRequest,
     PlanMirrorRunResponse,
     PlanNormAddRequest,
@@ -51,6 +54,30 @@ export class PlansByDayHelper {
 
     deleteNorm(scope: PlansByDayScope, id: string): Promise<unknown> {
         return post(PLANS_BY_DAY_URL.normsDelete, { ...scope, id });
+    }
+
+    /** Одна норма для всех с даты и исключения — одной транзакцией. */
+    applyCommonNorm(
+        scope: PlansByDayScope,
+        request: PlanCommonNormRequest,
+    ): Promise<PlanCommonNormResponse> {
+        return post(PLANS_BY_DAY_URL.normsApplyCommon, {
+            ...scope,
+            ...request,
+        });
+    }
+
+    /** Кого заменит общая норма показателя с даты (без записи). */
+    previewCommonNorm(
+        scope: PlansByDayScope,
+        code: string,
+        validFrom: string,
+    ): Promise<PlanCommonNormPreview> {
+        return post(PLANS_BY_DAY_URL.normsApplyCommonPreview, {
+            ...scope,
+            code,
+            validFrom,
+        });
     }
 
     calendar(

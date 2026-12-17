@@ -35,6 +35,21 @@ export const PLAN_NORM_STATUS = {
 export type PlanNormStatus =
     (typeof PLAN_NORM_STATUS)[keyof typeof PLAN_NORM_STATUS];
 
+/**
+ * Откуда норма сотрудника сегодня: своя личная (важнее общей —
+ * «исключение»), норма «для всех» или нормы нет.
+ */
+export const PLAN_NORM_ACTING_SOURCE = {
+    personal: 'personal',
+    common: 'common',
+    none: 'none',
+} as const;
+export type PlanNormActingSource =
+    (typeof PLAN_NORM_ACTING_SOURCE)[keyof typeof PLAN_NORM_ACTING_SOURCE];
+
+/** Срок «одной нормы для всех» по умолчанию — переход на нормы по дням. */
+export const PLAN_COMMON_NORM_DEFAULT_UNIT = 'day' satisfies PlanNormUnit;
+
 /** Доля рабочего дня: не было, полдня, был. */
 export const PLAN_DAY_SHARES = [1, 0.5, 0] as const;
 export type PlanDayShare = (typeof PLAN_DAY_SHARES)[number];
@@ -55,6 +70,8 @@ export const PLANS_BY_DAY_URL = {
     normsList: '/api/kpi-report/plans/norms/list',
     normsAdd: '/api/kpi-report/plans/norms/add',
     normsDelete: '/api/kpi-report/plans/norms/delete',
+    normsApplyCommon: '/api/kpi-report/plans/norms/apply-common',
+    normsApplyCommonPreview: '/api/kpi-report/plans/norms/apply-common/preview',
     calendar: '/api/kpi-report/plans/days/calendar',
     daySave: '/api/kpi-report/plans/days/save',
     overrideSave: '/api/kpi-report/plans/overrides/save',

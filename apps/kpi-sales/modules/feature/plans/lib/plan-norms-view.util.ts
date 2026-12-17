@@ -2,6 +2,7 @@ import type { PlanNorm } from '../model/plans-by-day.types';
 import { PLAN_NORM_STATUS, PLAN_NORMS_BEGINNING } from './plans-by-day.consts';
 import {
     PLAN_NORM_STATUS_LABELS,
+    PLAN_NORM_UNIT_LABELS,
     PLANS_BY_DAY_TEXT,
 } from './plans-by-day.texts';
 
@@ -98,17 +99,30 @@ export const canEditNormGroup = (
 
 /**
  * Подпись состояния версии: перекрытая — «перекрыта общей нормой с
- * 17.12.2026» (без даты от прежнего сервера — без неё), остальные — по
- * справочнику.
+ * 17.12.2026» (без даты от прежнего сервера — без неё), будущая — «с
+ * 01.01.2027 — будущая», остальные — по справочнику.
  */
 export const normStatusText = (
-    norm: Pick<PlanNorm, 'status' | 'overriddenFrom'>,
+    norm: Pick<PlanNorm, 'status' | 'overriddenFrom' | 'validFrom'>,
+): string => {
+    if (norm.status === PLAN_NORM_STATUS.overridden && norm.overriddenFrom) {
+        return PLANS_BY_DAY_TEXT.norms.overriddenBy(
+            formatPlanDay(norm.overriddenFrom),
+        );
+    }
+    if (norm.status === PLAN_NORM_STATUS.future) {
+        return PLANS_BY_DAY_TEXT.norms.futureFrom(
+            formatPlanDay(norm.validFrom),
+        );
+    }
+    return PLAN_NORM_STATUS_LABELS[norm.status];
+};
+
+/** Значение нормы со сроком: «2 в день», «30 в месяц». */
+export const normValueText = (
+    norm: Pick<PlanNorm, 'value' | 'periodUnit'>,
 ): string =>
-    norm.status === PLAN_NORM_STATUS.overridden && norm.overriddenFrom
-        ? PLANS_BY_DAY_TEXT.norms.overriddenBy(
-              formatPlanDay(norm.overriddenFrom),
-          )
-        : PLAN_NORM_STATUS_LABELS[norm.status];
+    `${formatPlanNumber(norm.value)} ${PLAN_NORM_UNIT_LABELS[norm.periodUnit]}`;
 
 /**
  * «Действует с» в строке нормы: «всегда» или дата действующей версии;

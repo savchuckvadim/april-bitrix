@@ -8,6 +8,7 @@ import type {
     KpiClientTypeSeparator,
     KpiTagSeparator,
 } from '@/modules/shared/lib/kpi-breakdown-codes.util';
+import type { KpiTagIndicatorCode } from '@/modules/shared/lib/kpi-tag-indicator-codes.util';
 
 export interface IFilterResponse {
     filter: Array<FilterInnerCode>;
@@ -143,7 +144,11 @@ export type BaseFilterInnerCode =
     // Поставка: запись документного потока после конструктора.
     | 'ev_supply_done'
     | 'ev_success_done'
-    | 'ev_fail_done';
+    | 'ev_fail_done'
+    // Записи с автоматическими признаками (shared/lib/kpi-tag-indicator-codes):
+    // «Взято в работу» (с разрезом `__ct__state` / `__ct__commerc`) и
+    // «На решение» — в конце таблицы, только при настройках портала.
+    | KpiTagIndicatorCode;
 
 /**
  * «Просрочено (задачи)» — всегда последней колонкой, только при включённой

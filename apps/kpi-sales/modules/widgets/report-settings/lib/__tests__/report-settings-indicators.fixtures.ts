@@ -52,6 +52,9 @@ export const portalView = (patch: Partial<PortalViewSettings> = {}): PortalViewS
     dueEnabled: false,
     decisionCallsEnabled: false,
     tasksOverdueEnabled: false,
+    takenToWorkEnabled: false,
+    takenToWorkCommerceTypes: ['commerc', 'ip', 'fiz', 'layer'],
+    sentToDecisionEnabled: false,
     tagColumns: [],
     clientTypeSplit: [],
     tableGroups: false,
@@ -64,6 +67,9 @@ export const portalView = (patch: Partial<PortalViewSettings> = {}): PortalViewS
 /** Состав колонок без «Просрочено (задачи)» и подколонок — для labelsToSave. */
 export const NO_BREAKDOWNS = {
     tasksOverdueEnabled: false,
+    takenToWorkEnabled: false,
+    takenToWorkCommerceTypes: ['commerc', 'ip', 'fiz', 'layer'],
+    sentToDecisionEnabled: false,
     tagColumns: [],
     clientTypeSplit: [],
     clientTypeCommerceMerge: false,

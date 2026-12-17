@@ -5,7 +5,7 @@ import type {
 } from '@/modules/entities/report';
 import type { StructureSection } from '@/modules/entities/department';
 import {
-    isKpiBreakdownCode,
+    isKpiDetailCode,
     isLowerBetterKpiCode,
     isMergedKpiCode,
 } from '@/modules/shared';
@@ -59,9 +59,12 @@ const reportRowName = (row: ReportData): string =>
     row.userName ||
     String(reportRowUserId(row));
 
-/** Показатель событий идёт в рейтинг: подколонки (детализация базы) — нет. */
+/**
+ * Показатель событий идёт в рейтинг: подколонки (детализация базы) и
+ * колонки автоматических признаков («Взято в работу», «На решение») — нет.
+ */
 const isRatingKpi = (kpi: ReportData['kpi'][number]): boolean =>
-    !isKpiBreakdownCode(kpi.action.innerCode);
+    !isKpiDetailCode(kpi.action.innerCode);
 
 /**
  * События (KPI-отчёт). Подколонки («в т. ч. <признак>», разрез по типу
@@ -127,10 +130,11 @@ export const buildMergedRatingDataset = (
 ): RatingDataset => {
     const callingDataset = buildCallingRatingDataset(callings);
 
-    // В рейтинг подколонки не идут: это детализация своей базовой колонки.
+    // В рейтинг подколонки и колонки автоматических признаков не идут: это
+    // детализация отчёта.
     const isMergedKpi = (kpi: ReportData['kpi'][number]): boolean =>
         isMergedKpiCode(kpi.action.innerCode) &&
-        !isKpiBreakdownCode(kpi.action.innerCode);
+        !isKpiDetailCode(kpi.action.innerCode);
     const callingNames = new Set(
         callingDataset.actions.map(action => action.name),
     );

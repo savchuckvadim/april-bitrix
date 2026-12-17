@@ -106,6 +106,8 @@ export const REPORT_EVENT_COLUMNS = {
     ev_success_done: spec(G.outcomes, 'Продажа', 'sale'),
     ev_fail_done: spec(G.outcomes, 'Отказ', 'fail'),
     tasks_overdue: spec(null, 'Просрочено задач', 'tasks'),
+    taken_to_work: spec(null, 'Взято в работу', 'tag'),
+    sent_to_decision: spec(null, 'На решение', 'tag'),
 } as const satisfies Record<StaticFilterInnerCode, ReportColumnSpec>;
 
 /** Бакеты статистики звонков по длительности. */

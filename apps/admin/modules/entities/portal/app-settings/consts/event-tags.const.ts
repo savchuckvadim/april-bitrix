@@ -92,4 +92,4 @@ export const EVENT_TAG_ERROR = {
  * Коды автоматических признаков: ставит сервер, в каталог их не пишут
  * (AUTO_EVENT_TAG_CODE бэка, тот же файл, что шаблон кода).
  */
-export const AUTO_EVENT_TAG_CODES: readonly string[] = ['taken_to_work'];
+export const AUTO_EVENT_TAG_CODES: readonly string[] = ['taken_to_work', 'sent_to_decision'];

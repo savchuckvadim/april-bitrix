@@ -7,7 +7,9 @@ import {
 import type { BreakdownsCatalog } from '../lib/report-settings-breakdown-rows';
 import type { ReportSettingsIndicatorsForm } from '../lib/report-settings-indicators';
 import { ReportSettingsClientTypeSplitCard } from './ReportSettingsClientTypeSplitCard';
+import { ReportSettingsSentToDecisionCard } from './ReportSettingsSentToDecisionCard';
 import { ReportSettingsTagColumnsCard } from './ReportSettingsTagColumnsCard';
+import { ReportSettingsTakenToWorkCard } from './ReportSettingsTakenToWorkCard';
 import { ReportSettingsTasksOverdueCard } from './ReportSettingsTasksOverdueCard';
 
 interface ReportSettingsBreakdownsCardsProps {
@@ -17,9 +19,11 @@ interface ReportSettingsBreakdownsCardsProps {
 }
 
 /**
- * Состав колонок таблицы событий: «Просрочено по задачам», подколонки по
- * признакам и разрез по типу клиента — тремя карточками друг под другом.
- * Подколонка признака, добавленная во второй, сразу видна в третьей.
+ * Состав колонок таблицы событий: «Взято в работу», «На решение»,
+ * «Просрочено по задачам», подколонки по признакам и разрез по типу
+ * клиента — карточками друг под другом (колонки первых трёх — в конце
+ * таблицы в том же порядке). Подколонка признака, добавленная в
+ * подколонках, сразу видна в разрезе.
  */
 export const ReportSettingsBreakdownsCards = ({
     form,
@@ -29,6 +33,16 @@ export const ReportSettingsBreakdownsCards = ({
     const view = useReportSettingsBreakdowns(form, catalog);
     return (
         <>
+            <ReportSettingsTakenToWorkCard
+                enabled={form.takenToWorkEnabled}
+                onChange={actions.setTakenToWorkEnabled}
+                commerceTypes={form.takenToWorkCommerceTypes}
+                onCommerceTypeChange={actions.setCommerceType}
+            />
+            <ReportSettingsSentToDecisionCard
+                enabled={form.sentToDecisionEnabled}
+                onChange={actions.setSentToDecisionEnabled}
+            />
             <ReportSettingsTasksOverdueCard
                 enabled={form.tasksOverdueEnabled}
                 onChange={actions.setTasksOverdueEnabled}

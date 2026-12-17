@@ -23,6 +23,11 @@ import {
 } from '../lib/report-settings-breakdowns';
 import { setCallView } from '../lib/report-settings-call-view';
 import {
+    setCommerceType,
+    setSentToDecisionEnabled,
+    setTakenToWorkEnabled,
+} from '../lib/report-settings-tag-indicators';
+import {
     setTableGroups,
     setTableHeaderMode,
 } from '../lib/report-settings-table-view';
@@ -89,6 +94,9 @@ export const useReportSettingsForm = () => {
         setTagIndicator: (tag, base, on) => change(setTagIndicator(form, tag, base, on)),
         setClientTypeSplit: (code, on) => change(setClientTypeSplit(form, code, on)),
         setClientTypeCommerceMerge: on => change(setClientTypeCommerceMerge(form, on)),
+        setTakenToWorkEnabled: enabled => change(setTakenToWorkEnabled(form, enabled)),
+        setCommerceType: (code, on) => change(setCommerceType(form, code, on)),
+        setSentToDecisionEnabled: enabled => change(setSentToDecisionEnabled(form, enabled)),
     };
 
     const save = async () => {

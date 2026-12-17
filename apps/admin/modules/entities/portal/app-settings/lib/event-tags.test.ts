@@ -142,6 +142,11 @@ describe('event-tags: проверка строки — тем же шаблон
             EVENT_TAG_ERROR.titleLong,
         ]);
     });
+
+    it('«На решение» — тоже автоматический признак, код занят', () => {
+        const auto = [row({ code: 'sent_to_decision', title: 'Руками' })];
+        expect(eventTagRowError(auto, 0)).toBe(EVENT_TAG_ERROR.codeReserved);
+    });
 });
 
 describe('event-tags: порядок, значения «да», поля компании', () => {

@@ -96,4 +96,28 @@ describe('summaryChartKpis — серии сводных графиков', () =
             'tasks_overdue',
         ]);
     });
+
+    it('колонки «Взято в работу» и «На решение» — детализация, в сводных графиках их нет', () => {
+        const kpis = [
+            kpi('call_done'),
+            kpi('taken_to_work'),
+            kpi('taken_to_work__ct__state'),
+            kpi('sent_to_decision'),
+        ];
+        expect(summaryChartKpis(kpis).map(item => item.action.innerCode)).toEqual([
+            'call_done',
+        ]);
+    });
+});
+
+describe('colorOfAction — колонки автоматических признаков', () => {
+    it('свои цвета; корзина разреза — оттенок «Взято в работу»', () => {
+        const taken = colorOfAction('taken_to_work');
+        expect(taken).not.toBe(NEUTRAL_ACTION_COLOR);
+        expect(colorOfAction('sent_to_decision')).not.toBe(NEUTRAL_ACTION_COLOR);
+        expect(colorOfAction('sent_to_decision')).not.toBe(taken);
+        const budget = colorOfAction('taken_to_work__ct__state');
+        expect(rgbOf(budget)).toBe(rgbOf(taken));
+        expect(alphaOf(budget)).toBeLessThan(alphaOf(taken));
+    });
 });

@@ -1,3 +1,4 @@
+import { KPI_COMMERCE_CLIENT_TYPE_CODES } from '@/modules/shared/lib/kpi-tag-indicator-codes.util';
 import type { PortalViewSettings } from '../model/types';
 
 /** Ручки вида отчёта на бэке kpi-report-sales. */
@@ -36,6 +37,9 @@ export const defaultPortalViewSettings = (): PortalViewSettings => ({
     tasksOverdueEnabled: false,
     tagColumns: [],
     clientTypeSplit: [],
+    takenToWorkEnabled: false,
+    takenToWorkCommerceTypes: [...KPI_COMMERCE_CLIENT_TYPE_CODES],
+    sentToDecisionEnabled: false,
     tableGroups: false,
     tableHeaderMode: 'full',
     updatedBy: null,

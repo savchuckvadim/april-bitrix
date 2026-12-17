@@ -1,5 +1,6 @@
 import type {
     PlanDayReason,
+    PlanNormRecipients,
     PlanNormStatus,
     PlanNormUnit,
 } from './plans-by-day.consts';
@@ -9,6 +10,18 @@ import { PLAN_LIMITS } from './plans-by-day.limits';
 
 /** Предел числом, как его читает человек: «2 147 483 647». */
 const limit = (value: number): string => value.toLocaleString('ru-RU');
+
+/** «сотруднику» или «сотрудникам» после числа: 1, 21 — сотруднику; 5, 11 — сотрудникам. */
+const employeesDative = (count: number): string =>
+    count % 10 === 1 && count % 100 !== 11 ? 'сотруднику' : 'сотрудникам';
+
+/** «Кому» новой нормы. */
+export const PLAN_NORM_RECIPIENTS_LABELS: Readonly<
+    Record<PlanNormRecipients, string>
+> = {
+    all: 'Все сотрудники',
+    selected: 'Выбрать сотрудников',
+};
 
 /** Срок нормы. */
 export const PLAN_NORM_UNIT_LABELS: Readonly<Record<PlanNormUnit, string>> = {
@@ -115,7 +128,22 @@ export const PLANS_BY_DAY_TEXT = {
         badValue: `Значение — число от 0 до ${limit(PLAN_LIMITS.normValueMax)}.`,
         badDate: 'Укажите дату, с которой действует норма.',
         badDateRange: `Дата «действует с» — с 01.01.${PLAN_LIMITS.yearMin} по 31.12.${PLAN_LIMITS.yearMax}.`,
-        badEmployee: 'Выберите сотрудника, которому задаёте норму.',
+        pickEmployees: 'Сотрудники, которым задаёте норму',
+        noneSelected: 'Никто не выбран',
+        // count — сколько сотрудников выбрано.
+        manySelected: (count: number) => `Выбрано: ${count}`,
+        searchEmployee: 'Найти сотрудника…',
+        noEmployeeFound: 'Никого не нашли',
+        selectAll: 'Выбрать всех из списка',
+        selected: 'Выбранные сотрудники',
+        // name — сотрудник.
+        removeEmployee: (name: string) => `Убрать: ${name}`,
+        badEmployee: 'Выберите сотрудников, которым задаёте норму.',
+        tooManyEmployees: `За раз — не больше ${limit(PLAN_LIMITS.normUsersMax)} сотрудников: разбейте выбор на части.`,
+        addedCommon: 'Норма для всех сотрудников добавлена.',
+        // count — скольким сотрудникам добавлена.
+        added: (count: number) =>
+            `Норма добавлена ${limit(count)} ${employeesDative(count)}.`,
         noIndicators: 'Включите показатели выше — нормы задаются по ним.',
         commonForbidden:
             'Норму «для всех» задаёт тот, кто видит всех сотрудников продаж портала: руководитель над отделами (ЦУП), суперпользователь April или руководитель единственного отдела продаж. Задайте нормы своим сотрудникам лично.',

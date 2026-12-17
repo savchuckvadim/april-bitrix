@@ -4,6 +4,7 @@ import type {
     PlanDaySaveRequest,
     PlanMirrorRunResponse,
     PlanNormAddRequest,
+    PlanNormAddResponse,
     PlanNormsList,
     PlanOverrideSaveRequest,
     PlanPeriodResponse,
@@ -40,10 +41,11 @@ export class PlansByDayHelper {
         return post(PLANS_BY_DAY_URL.normsList, scope);
     }
 
+    /** Новая норма: всем, одному сотруднику (userId) или нескольким (userIds). */
     addNorm(
         scope: PlansByDayScope,
         norm: PlanNormAddRequest,
-    ): Promise<unknown> {
+    ): Promise<PlanNormAddResponse> {
         return post(PLANS_BY_DAY_URL.normsAdd, { ...scope, ...norm });
     }
 

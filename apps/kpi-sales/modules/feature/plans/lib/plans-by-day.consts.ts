@@ -13,6 +13,14 @@ export const PLAN_NORM_UNITS = [
 ] as const;
 export type PlanNormUnit = (typeof PLAN_NORM_UNITS)[number];
 
+/** «Кому» новой нормы: всем сотрудникам или выбранным. */
+export const PLAN_NORM_RECIPIENTS = {
+    all: 'all',
+    selected: 'selected',
+} as const;
+export type PlanNormRecipients =
+    (typeof PLAN_NORM_RECIPIENTS)[keyof typeof PLAN_NORM_RECIPIENTS];
+
 /** Состояние версии нормы на сегодня портала. */
 export const PLAN_NORM_STATUS = {
     active: 'active',

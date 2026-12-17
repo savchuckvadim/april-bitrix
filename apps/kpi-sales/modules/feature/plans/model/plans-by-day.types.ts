@@ -52,13 +52,31 @@ export interface PlanNormsList {
     catalog: PlanNormIndicator[];
 }
 
+/**
+ * Новая норма. Кому — одно из двух или ничего: `userId` (один сотрудник),
+ * `userIds` (несколько — каждому своя личная норма; уникальные Bitrix id,
+ * от 1 до 500) или ни того ни другого — норма «для всех». Вместе их сервер
+ * не принимает.
+ */
 export interface PlanNormAddRequest {
-    /** Не задан — норма «для всех». */
-    userId: number | null;
+    /** Один сотрудник: так личную норму понимает и прежняя версия сервера. */
+    userId?: number;
+    /** Несколько сотрудников. */
+    userIds?: number[];
     code: string;
     periodUnit: PlanNormUnit;
     value: number;
     validFrom: string;
+}
+
+/** Ответ добавления нормы. */
+export interface PlanNormAddResponse {
+    /** Первая созданная версия (как и раньше). */
+    norm: PlanNorm;
+    /** Все созданные версии — по одной на сотрудника; прежний сервер не присылает. */
+    norms?: PlanNorm[];
+    /** Запись плана в поля сотрудников поставлена в очередь. */
+    mirrorQueued: boolean;
 }
 
 /** Отметка дня сотрудника. */

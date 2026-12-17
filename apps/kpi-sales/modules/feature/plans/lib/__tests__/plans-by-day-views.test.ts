@@ -107,11 +107,12 @@ describe('нормы', () => {
         expect(formatPlanNumber(4.761905)).toBe('4,76');
     });
 
-    it('форма новой нормы: «все» — без сотрудника, запятая — как точка', () => {
+    it('форма новой нормы: «все» — без сотрудников, запятая — как точка', () => {
         expect(
             planNormRequest({
                 code: 'calls_done',
-                employee: 'all',
+                recipients: 'all',
+                userIds: [],
                 value: '12,5',
                 unit: 'week',
                 validFrom: '2026-12-15',
@@ -119,7 +120,6 @@ describe('нормы', () => {
         ).toEqual({
             request: {
                 code: 'calls_done',
-                userId: null,
                 value: 12.5,
                 periodUnit: 'week',
                 validFrom: '2026-12-15',
@@ -128,7 +128,8 @@ describe('нормы', () => {
         expect(
             planNormRequest({
                 code: 'calls_done',
-                employee: '25',
+                recipients: 'selected',
+                userIds: ['25'],
                 value: '40',
                 unit: 'day',
                 validFrom: '2026-12-15',
@@ -139,7 +140,8 @@ describe('нормы', () => {
     it('форма новой нормы: пустое или отрицательное значение, нет даты — ошибка словами', () => {
         const base = {
             code: 'calls_done',
-            employee: 'all',
+            recipients: 'all' as const,
+            userIds: [],
             unit: 'month' as const,
         };
         expect(

@@ -3,71 +3,50 @@ import type {
     PlanNormUnit,
 } from '../model/plans-by-day.types';
 import { isPlanDay, parsePlanValue } from './plan-limits.util';
+import {
+    defaultNormRecipients,
+    planNormRecipientsPart,
+} from './plan-norm-recipients.util';
+import type { PlanNormRecipients } from './plans-by-day.consts';
 import { PLAN_LIMITS } from './plans-by-day.limits';
 import { PLANS_BY_DAY_TEXT } from './plans-by-day.texts';
-
-/** Значение выбора «кому» для нормы «для всех». */
-export const PLAN_NORM_ALL_EMPLOYEES = 'all';
 
 /** Черновик формы новой нормы — как набрано. */
 export interface PlanNormFormDraft {
     code: string;
-    /** Bitrix id строкой или «all». */
-    employee: string;
+    /** Кому: всем или выбранным. */
+    recipients: PlanNormRecipients;
+    /** Выбранные сотрудники — Bitrix id строками (значения списка). */
+    userIds: string[];
     value: string;
     unit: PlanNormUnit;
     validFrom: string;
 }
 
 /**
- * «Кому» по умолчанию: «все», если норму для всех задавать можно, иначе
- * первый сотрудник списка (нет сотрудников — пусто, форма попросит выбрать).
+ * Черновик по умолчанию: первый показатель, «все», если норму для всех
+ * задавать можно (иначе выбор сотрудников — пока никого), срок «в месяц»,
+ * действует с сегодня портала.
  */
-export const defaultNormEmployee = (
+export const initialNormDraft = (
+    indicators: readonly { code: string }[],
     allowCommon: boolean,
-    employees: readonly { userId: number }[],
-): string =>
-    allowCommon
-        ? PLAN_NORM_ALL_EMPLOYEES
-        : String(employees[0]?.userId ?? '');
-
-/** Пункты выбора «кому»: «Все сотрудники» — только если такую норму можно задать. */
-export const normEmployeeOptions = (
-    allowCommon: boolean,
-    employees: readonly { userId: number; name: string }[],
-): { value: string; label: string }[] => [
-    ...(allowCommon
-        ? [
-              {
-                  value: PLAN_NORM_ALL_EMPLOYEES,
-                  label: PLANS_BY_DAY_TEXT.norms.allEmployees,
-              },
-          ]
-        : []),
-    ...employees.map(employee => ({
-        value: String(employee.userId),
-        label: employee.name,
-    })),
-];
-
-/** Выбор «кому» → Bitrix id или null («для всех»); неверный выбор — undefined. */
-const normUserId = (
-    employee: string,
-    allowCommon: boolean,
-): number | null | undefined => {
-    if (employee === PLAN_NORM_ALL_EMPLOYEES) {
-        return allowCommon ? null : undefined;
-    }
-    const userId = Number(employee);
-    return Number.isInteger(userId) && userId > 0 ? userId : undefined;
-};
+    today: string,
+): PlanNormFormDraft => ({
+    code: indicators[0]?.code ?? '',
+    recipients: defaultNormRecipients(allowCommon),
+    userIds: [],
+    value: '',
+    unit: 'month',
+    validFrom: today,
+});
 
 /**
  * Черновик → запрос добавления нормы; неверное значение, дата или «кому» —
  * текст ошибки для человека. Значение — число от 0 до 2 147 483 647
  * (запятая — как точка), дата — в 2000–2100 годах: пределы бэка, иначе
- * 400. Норма «для всех» — только когда её можно задавать (allowCommon),
- * иначе сервер ответит отказом.
+ * 400. «Кому» — planNormRecipientsPart: норма «для всех» только когда её
+ * можно задавать (allowCommon), выбранные — от 1 до 500.
  */
 export const planNormRequest = (
     draft: PlanNormFormDraft,
@@ -78,22 +57,30 @@ export const planNormRequest = (
     if (value === null) return { error: T.badValue };
     if (draft.validFrom.trim() === '') return { error: T.badDate };
     if (!isPlanDay(draft.validFrom)) return { error: T.badDateRange };
-    const userId = normUserId(draft.employee, allowCommon);
-    if (userId === undefined) {
-        return {
-            error:
-                draft.employee === PLAN_NORM_ALL_EMPLOYEES
-                    ? T.commonForbidden
-                    : T.badEmployee,
-        };
-    }
+    const recipients = planNormRecipientsPart(
+        draft.recipients,
+        draft.userIds,
+        allowCommon,
+    );
+    if ('error' in recipients) return recipients;
     return {
         request: {
             code: draft.code,
-            userId,
+            ...recipients.part,
             value,
             periodUnit: draft.unit,
             validFrom: draft.validFrom,
         },
     };
+};
+
+/**
+ * Итог добавления словами: «Норма добавлена 5 сотрудникам.», норма «для
+ * всех» — своим текстом. Число — сколько сотрудников ушло в запросе (сервер
+ * создаёт по версии на каждого).
+ */
+export const planNormAddedText = (request: PlanNormAddRequest): string => {
+    const T = PLANS_BY_DAY_TEXT.add;
+    if (request.userIds) return T.added(request.userIds.length);
+    return request.userId === undefined ? T.addedCommon : T.added(1);
 };

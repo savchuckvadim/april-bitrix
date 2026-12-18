@@ -13,6 +13,8 @@ import {
 } from './types/report/report-type';
 import type { CalculationInfo } from '@/modules/shared/lib/calculation-info/calculation-info';
 import type { ReportLoadFailure } from '@/modules/shared/lib/report-load-failure/report-load-failure';
+// Прямой путь к слайсу, не барель: барель отделов тянет thunks и хуки.
+import { departmentActions } from '@/modules/entities/department/model/department-slice';
 import { writePeriodDate, writePeriodMode } from '../lib/date-util';
 
 export type ReportState = typeof initialState;
@@ -52,6 +54,14 @@ const initialState = {
     filter: [] as Array<FilterInnerCode>,
     /** Действия из сохранённого фильтра (null — фильтр не сохранялся). */
     savedFilter: null as Array<FilterInnerCode> | null,
+    /**
+     * Сохранённый фильтр для ТЕКУЩЕЙ структуры отделов применён (выбор
+     * сотрудников окончательный) — даже если фильтра нет или он не
+     * загрузился. Отличает «ещё грузится» от «применён, пусто»: savedFilter
+     * в обоих случаях null. Новая структура (вход, «Смотреть как…»)
+     * сбрасывает отметку — её выбор по умолчанию ещё не окончательный.
+     */
+    savedFilterApplied: false as boolean,
     isFilterLoading: false as boolean,
     actions: {
         items: [] as Array<Filter>,
@@ -201,6 +211,7 @@ const reportSlice = createSlice({
             action: PayloadAction<Array<FilterInnerCode> | null>,
         ) => {
             state.savedFilter = action.payload;
+            state.savedFilterApplied = true;
         },
         setCurrentFilter: (
             state: ReportState,
@@ -382,6 +393,13 @@ const reportSlice = createSlice({
         ) => {
             state.currentGroup = action.payload;
         },
+    },
+    extraReducers: builder => {
+        // В том же действии, что и выбор по умолчанию: между структурой и
+        // её сохранённым фильтром нет момента со старой отметкой.
+        builder.addCase(departmentActions.setStructure, state => {
+            state.savedFilterApplied = false;
+        });
     },
 });
 

@@ -4,6 +4,7 @@ import { safeSocketId } from '@/modules/entities/airtime';
 import type { DigestBXUser } from './index';
 import { DigestHelper } from '../lib/api/digest-helper';
 import { digestActions } from './digest-slice';
+import { selectDigestUsers } from './digest-users.selector';
 
 const helper = new DigestHelper();
 
@@ -74,10 +75,8 @@ export const fetchDigest =
     (options: DigestFetchOptions = {}) =>
     async (dispatch: AppDispatch, getState: AppGetState) => {
         const state = getState();
-        const { app, department, digest } = state;
-        const users = (
-            department.current.length ? department.current : department.items
-        ).map(toBxUser);
+        const { app, digest } = state;
+        const users = selectDigestUsers(state).map(toBxUser);
         // Пустой domain — публичная страница /share: дайджеста там нет.
         if (!app.domain || !digest.date || !users.length) return;
 

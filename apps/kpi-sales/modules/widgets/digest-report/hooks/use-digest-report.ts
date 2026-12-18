@@ -1,40 +1,30 @@
 'use client';
 
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { fetchDigest } from '@/modules/entities/digest';
+import { selectDigestAutoRequestKey } from '../lib/digest-auto-request.selector';
 
 /**
- * Загрузка дайджеста: запрос уходит при смене дня или выборки сотрудников
- * (thunk-гард не даёт дублей по requestKey), «Пересчитать» — forceRefresh.
+ * Загрузка дайджеста: запрос уходит при смене дня или выборки сотрудников,
+ * но не раньше применения сохранённого фильтра (см.
+ * selectDigestAutoRequestKey); thunk-гард не даёт дублей по requestKey.
+ * «Пересчитать» — forceRefresh того же ключа.
  */
 export const useDigestReport = () => {
     const dispatch = useAppDispatch();
-    const { status, data, error, date } = useAppSelector(state => state.digest);
-    const domain = useAppSelector(state => state.app.domain);
-    const departmentStatus = useAppSelector(state => state.department.status);
-    const currentUsers = useAppSelector(state => state.department.current);
-    const allUsers = useAppSelector(state => state.department.items);
-
-    const idsKey = useMemo(
-        () =>
-            (currentUsers.length ? currentUsers : allUsers)
-                .map(user => Number(user.ID))
-                .sort((a, b) => a - b)
-                .join('_'),
-        [currentUsers, allUsers],
-    );
+    const { status, data, error } = useAppSelector(state => state.digest);
+    const requestKey = useAppSelector(selectDigestAutoRequestKey);
 
     useEffect(() => {
-        if (domain && departmentStatus === 'ready' && date && idsKey) {
-            dispatch(fetchDigest());
-        }
-    }, [dispatch, domain, departmentStatus, date, idsKey]);
+        if (requestKey) dispatch(fetchDigest());
+    }, [dispatch, requestKey]);
 
-    const refresh = useCallback(
-        () => dispatch(fetchDigest({ forceRefresh: true })),
-        [dispatch],
-    );
+    // До применения фильтра пересчитывать нечего: запрос по выбору по
+    // умолчанию тут же устарел бы.
+    const refresh = useCallback(() => {
+        if (requestKey) dispatch(fetchDigest({ forceRefresh: true }));
+    }, [dispatch, requestKey]);
 
     return {
         status,

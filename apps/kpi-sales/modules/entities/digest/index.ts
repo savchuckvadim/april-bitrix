@@ -6,6 +6,7 @@ export {
     fetchDigest,
     pollDigestNow,
 } from './model/digest-thunks';
+export { selectDigestUsers } from './model/digest-users.selector';
 export { startDigestWsListener } from './model/listeners/digest-ws.listener';
 export * from './lib/digest-catalog';
 export * from './lib/digest-format.util';

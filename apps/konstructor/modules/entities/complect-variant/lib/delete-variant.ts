@@ -40,31 +40,6 @@ export const isVariantDeletable = (
 export const isBitrixDeleteConfirmed = (result: unknown): boolean =>
     result !== undefined && result !== null && result !== false;
 
-/**
- * Текст ошибки для человека. Бэк отвечает по-русски в `response.data.message`
- * (строка или список строк валидатора); без него остаётся message самой
- * ошибки, без неё — запасной текст.
- */
-export const readDeleteErrorMessage = (
-    error: unknown,
-    fallback: string,
-): string => {
-    if (typeof error === 'object' && error !== null) {
-        const data = (error as { response?: { data?: { message?: unknown } } })
-            .response?.data;
-        const message = data?.message;
-        if (typeof message === 'string' && message.trim()) return message;
-        if (Array.isArray(message)) {
-            const joined = message
-                .filter((part): part is string => typeof part === 'string')
-                .join('; ');
-            if (joined) return joined;
-        }
-    }
-    if (error instanceof Error && error.message) return error.message;
-    return fallback;
-};
-
 export interface VariantDeleteToast {
     kind: 'success' | 'error';
     text: string;

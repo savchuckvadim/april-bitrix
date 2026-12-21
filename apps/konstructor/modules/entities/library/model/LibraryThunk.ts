@@ -36,6 +36,7 @@ export const buildLibrarySnapshot = (state: RootState): LibrarySnapshotPayload |
             rqId: null,
             // стиль КП — да, письмо и номер — нет
             pdf: offerPdfForLibrary(state.offerPdf),
+            withTax: context.taxUnknown ? null : context.withTax,
         },
         dealId: null,
         domain: state.app.domain,

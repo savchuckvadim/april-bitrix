@@ -25,3 +25,4 @@ export {
     type FlowNeighbours,
 } from './flow-steps.util';
 export { useKonstructorNavigation } from './use-konstructor-navigation';
+export { resolveShellChrome, type ShellChrome } from './shell-chrome.util';

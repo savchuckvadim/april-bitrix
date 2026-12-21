@@ -12,6 +12,10 @@ export interface FormFieldConfig {
     placeholder?: string;
     helperText?: string;
     options?: { value: string; label: string }[];
+    /** Шаг числового поля (вес комплекта бывает дробным: 6.5). */
+    step?: number | 'any';
+    /** Поле живёт в данных формы, но не рисуется (состав правится панелью справа). */
+    hidden?: boolean;
 }
 
 /**
@@ -76,6 +80,7 @@ export const complectFormFields: FormFieldConfig[] = [
         name: 'weight',
         label: 'Вес комплекта',
         type: 'number',
+        step: 0.5,
         required: true,
         placeholder: 'Введите вес',
     },
@@ -145,9 +150,9 @@ export const complectFormFields: FormFieldConfig[] = [
         name: 'infoblockIds',
         label: 'ID инфоблоков',
         type: 'multiselect',
-        required: true,
-        helperText: 'Выберите инфоблоки, входящие в комплект',
-        // TODO: Добавьте опции для инфоблоков
+        required: false,
+        hidden: true,
+        helperText: 'Состав комплекта правится панелью наполнения',
         options: [],
     },
 ];

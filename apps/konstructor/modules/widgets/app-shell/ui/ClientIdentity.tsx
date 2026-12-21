@@ -7,6 +7,8 @@ export interface ClientIdentityProps {
     href: string | null;
     kindLabel: string;
     deal: { label: string; href: string | null } | null;
+    /** Тонкая шапка: название мельче */
+    slim?: boolean;
 }
 
 /** Кто открыт: компания крупно ссылкой на CRM, рядом — сделка. */
@@ -15,9 +17,10 @@ export const ClientIdentity = ({
     href,
     kindLabel,
     deal,
+    slim = false,
 }: ClientIdentityProps) => (
     <EntityTitle
-        size="lg"
+        size={slim ? 'md' : 'lg'}
         title={title}
         href={href}
         kindLabel={kindLabel}

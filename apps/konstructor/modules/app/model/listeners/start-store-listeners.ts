@@ -39,10 +39,7 @@ import { initServiceOffer, serviceOfferActions } from '@/modules/entities/servic
 import { rowSetActions } from '@/modules/entities/row-set';
 import { compositionViewActions } from '@/modules/features/composition-editor/model/CompositionViewSlice';
 import { fetchCompositionView } from '@/modules/features/composition-editor/model/CompositionViewThunk';
-import {
-    fetchComplectVariants,
-    syncOpenComplectVariant,
-} from '@/modules/entities/complect-variant';
+import { fetchComplectVariants } from '@/modules/entities/complect-variant';
 import {
     isComplectModeChanged,
     isContractSpecStaleAction,
@@ -54,6 +51,7 @@ import { setupInnSyncListener } from './inn-sync.listener';
 import { setupInvoicePeekListener } from './invoice-peek.listener';
 import { setupProviderTaxListener } from './provider-tax.listener';
 import { setupRecipientInnListener } from './recipient-inn.listener';
+import { setupVariantListeners } from './variants.listener';
 
 /** Типизированная регистрация: без `as unknown as` на каждом слушателе. */
 const typed = (listenerMiddleware: ListenerMiddlewareInstance) =>
@@ -84,7 +82,7 @@ export function startStoreListeners(
     setupTemplateIdListener(listenerMiddleware);
     setupRememberedDocumentListener(listenerMiddleware);
     setupOfferPdfManagerPrefsListener(listenerMiddleware);
-    setupOpenVariantSyncListener(listenerMiddleware);
+    setupVariantListeners(listenerMiddleware);
     setupOfferPreviewStaleListener(listenerMiddleware);
     setupContractStaleListener(listenerMiddleware);
     setupModeStaleListener(listenerMiddleware);
@@ -258,35 +256,13 @@ function setupComplectVariantsListener(
  * Портал загружен (известен ключ поля `document_provider`) или список
  * поставщиков пришёл → поставщик из сделки сильнее настройки пользователя.
  */
-function setupDealProviderListener(
+export function setupDealProviderListener(
     listenerMiddleware: ListenerMiddlewareInstance,
 ) {
     typed(listenerMiddleware)({
         matcher: isAnyOf(initPortal.fulfilled, documentProvidertAC.setFetched),
         effect: (_action, listenerApi) => {
             listenerApi.dispatch(applyDealProvider());
-        },
-    });
-}
-
-/**
- * Слепок сделки сохранён → при открытом варианте комплекта то же состояние
- * уходит и в вариант. В оба места намеренно: вариант получает правки без
- * отдельной кнопки, а слепок сделки остаётся актуальным для перезагрузки —
- * даже если смарт вариантов с портала снимут.
- *
- * Цикла нет: syncOpenComplectVariant записывает вариант и завершается, saveSnapshot
- * он не вызывает, поэтому за ним saveDone не следует. Открытие и создание
- * варианта зовут saveSnapshot сами — слушатель в ответ делает одну запись
- * варианта тем же состоянием.
- */
-function setupOpenVariantSyncListener(
-    listenerMiddleware: ListenerMiddlewareInstance,
-) {
-    typed(listenerMiddleware)({
-        actionCreator: snapshotActions.saveDone,
-        effect: (_action, listenerApi) => {
-            void listenerApi.dispatch(syncOpenComplectVariant());
         },
     });
 }

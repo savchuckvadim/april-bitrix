@@ -54,6 +54,8 @@ export interface KInfoblock {
     groupType: string;
     isFree: boolean;
     isLa: boolean;
+    /** Флаг «Отображается»: false — блок предлагается только комплектам, где он в умолчаниях */
+    isShowing: boolean;
     /** Коды пакетов, в которые входит блок */
     parents: string[];
     /** Коды дочерних блоков (для пакетов) */

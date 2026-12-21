@@ -144,8 +144,8 @@ describe('вес комплекта с тяжёлым региональным �
         expect(regionWeightSurplus([], catalog)).toBe(0);
     });
 
-    it('Универсал: Москва идёт в общий вес, расхождение с комплектом остаётся (подсказка перейти)', () => {
-        expect(matches('universal', 0.5, ['msk'])).toBe(false);
+    it('Универсал: вес не проверяется, расхождение с комплектом не ошибка', () => {
+        expect(matches('universal', 0.5, ['msk'])).toBe(true);
         expect(matches('universal', 1, ['msk'])).toBe(true);
     });
 });

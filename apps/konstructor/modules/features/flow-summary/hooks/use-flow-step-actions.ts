@@ -22,7 +22,8 @@ export const useFlowStepActions = (
     const nav = useKonstructorNavigation();
     const surface = useFlowSurface();
     // Комплект выбран — главная кнопка в его цвете (легаси complect--active)
-    const isComplectTone = Boolean(useAppSelector(selectMainRow));
+    const hasMainRow = Boolean(useAppSelector(selectMainRow));
+    const isComplectTone = hasMainRow;
     const { prev, next, canGoBack } = findFlowNeighbours(pathname, surface);
 
     const goNext = async () => {
@@ -32,6 +33,7 @@ export const useFlowStepActions = (
     };
 
     return {
+        hasMainRow,
         nextLabel: next?.label ?? null,
         isComplectTone,
         goNext,

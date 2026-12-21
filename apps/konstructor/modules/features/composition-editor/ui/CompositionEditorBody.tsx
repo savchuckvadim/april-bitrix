@@ -6,9 +6,9 @@ import type { CompositionMessagesPlacement, CompositionViewMode } from '../model
 import { CompositionConsaltingBlock } from './CompositionConsaltingBlock';
 import { CompositionLtOtherBlock } from './CompositionLtOtherBlock';
 import { CompositionMessages } from './CompositionMessages';
+import { CompositionNoticeBar } from './CompositionNoticeBar';
 import { CompositionStarBlock } from './CompositionStarBlock';
 import { RegionsDialog } from './RegionsDialog';
-import { UniversalComplectHint } from './UniversalComplectHint';
 import { CompositionCardsView } from './views/CompositionCardsView';
 import { CompositionClassicView } from './views/CompositionClassicView';
 import { CompositionDenseView } from './views/CompositionDenseView';
@@ -24,9 +24,10 @@ export interface CompositionEditorBodyProps {
      */
     showExtraLt?: boolean;
     /**
-     * Где плашка Универсала и сообщения правил: `top` — до списка блоков
-     * (экран «Комплект»); `bottom` (по умолчанию) — плашка под списком,
-     * сообщения прилипают к низу прокрутки (окна).
+     * Где сообщения правил: `top` — строка оповещений фиксированной высоты до
+     * списка блоков (экран «Комплект», вместе с подсказкой соответствия
+     * комплекта); `bottom` (по умолчанию) — под списком, прилипают к низу
+     * прокрутки (окна).
      */
     messagesPlacement?: CompositionMessagesPlacement;
 }
@@ -42,10 +43,9 @@ const VIEWS: Record<CompositionViewMode, ComponentType<CompositionViewProps>> = 
 /**
  * Категории наполнения в выбранном пользователем виде, пакеты LT-other,
  * консалтинг и СТАР отдельными блоками. Академия привязана к количеству
- * товара, поэтому выбирается на шаге цен (features/academy-picker). Плашка
- * Универсала и сообщения правил на шаге «Комплект» стоят сверху, между выбором
- * комплекта и блоками; в окнах — внизу, сообщения прижаты к низу области
- * прокрутки и, появляясь, не двигают чекбоксы. Одно тело для панели шага
+ * товара, поэтому выбирается на шаге цен (features/academy-picker). Сообщения
+ * правил на шаге «Комплект» стоят сверху в строке фиксированной высоты и не
+ * двигают чекбоксы; в окнах — внизу, прижаты к низу области прокрутки. Одно тело для панели шага
  * «Комплект» и окна товара на «Ценах».
  */
 export const CompositionEditorBody = ({
@@ -60,10 +60,8 @@ export const CompositionEditorBody = ({
 
     return (
         <div className="flex flex-col gap-3">
-            {onTop ? <UniversalComplectHint editor={editor} /> : null}
-            {onTop ? <CompositionMessages {...editor.messages} placement="top" /> : null}
+            {onTop ? <CompositionNoticeBar editor={editor} /> : null}
             <View editor={editor} />
-            {onTop ? null : <UniversalComplectHint editor={editor} />}
             {showExtraLt ? (
                 <CompositionLtOtherBlock
                     composition={composition}
@@ -85,7 +83,7 @@ export const CompositionEditorBody = ({
                     onApply={editor.applyComposition}
                 />
             </div>
-            {onTop ? null : <CompositionMessages {...editor.messages} />}
+            {onTop ? null : <CompositionMessages {...editor.messages} hint={editor.complectFit.text} />}
             {editor.regions.open ? <RegionsDialog editor={editor} /> : null}
         </div>
     );

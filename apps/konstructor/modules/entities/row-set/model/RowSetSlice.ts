@@ -236,6 +236,8 @@ const rowSetSlice = createSlice({
         /** Налог поставщика: только контекст; массовый пересчёт — listener */
         setWithTax(state, action: PayloadAction<boolean>) {
             state.context.withTax = action.payload;
+            if (state.context.taxUnknown) state.context.taxUnknown = false;
+            delete state.context.taxUnknownBases;
         },
         /** Явный «пересчитать по текущим ценам» — триггер для sync-listener */
         resyncSet(_state, _action: PayloadAction<{ setId: string }>) {
@@ -290,9 +292,23 @@ const rowSetSlice = createSlice({
             state.alternative = action.payload.alternative;
             state.selectedRowKey = null;
             state.editingSetId = null;
+            // признак «наполнение по умолчанию» в слепке не хранится: восстановленная сборка его не несёт
+            delete state.context.compositionReviewed;
         },
         reset() {
             return initialState;
+        },
+        /**
+         * Пустая сборка с прежним контекстом: регион, налог и сервисный отдел
+         * остаются. Для нового варианта сделки: менеджер продолжает в тех же
+         * условиях и не вводит их заново (в отличие от `reset`).
+         */
+        resetBuildKeepContext(state) {
+            state.general = createSet('general', 'general');
+            state.alternative = [];
+            state.selectedRowKey = null;
+            state.editingSetId = null;
+            delete state.context.compositionReviewed;
         },
     },
 });
@@ -320,6 +336,7 @@ const {
     writeSyncedSet,
     restore,
     reset,
+    resetBuildKeepContext,
 } = rowSetSlice.actions;
 
 export const rowSetActions = {
@@ -343,6 +360,7 @@ export const rowSetActions = {
     writeSyncedSet,
     restore,
     reset,
+    resetBuildKeepContext,
 };
 export const rowSetReducer = rowSetSlice.reducer;
 

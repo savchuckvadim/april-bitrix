@@ -1,0 +1,263 @@
+import type { AppThunk, RootState } from '@/modules/app/model/store';
+import { selectCatalog } from '@/modules/entities/catalog';
+import {
+    buildAutoVariantTitle,
+    buildOfRecord,
+    createComplectVariant,
+    ensureFirstVariant,
+    syncOpenComplectVariant,
+} from '@/modules/entities/complect-variant';
+import { selectClientType } from '@/modules/entities/deal';
+import {
+    generateDealInvoice,
+    type InvoiceFileFormat,
+    type InvoiceGenerateRequest,
+    type InvoiceGenerateResponse,
+} from '@/modules/entities/deal-invoice';
+import {
+    documentSignerOf,
+    managerFromBxUser,
+    offerDocumentActions,
+    resolveRecipientDefaults,
+    selectOfferSalesFlowFields,
+    toOfferClientType,
+} from '@/modules/entities/offer-document';
+import { saveSnapshot, selectSnapshotSaveError, type SaveDonePayload } from '@/modules/entities/snapshot';
+// прямой путь, мимо барреля: селектор читают блокеры и слушатели оболочки
+import { selectCurrentRequisiteInn } from '@/modules/entities/client-inn/model/selectors';
+import { saveDealInBackground } from '@/modules/features/deal-send';
+import { buildInvoiceGenerateRequest } from '../lib/build-invoice-request.util';
+import { toInvoiceDate } from '../lib/invoice-date.util';
+import { invoiceIssueErrorText } from '../lib/invoice-issue-error.util';
+import type { InvoiceIssuePlan } from '../lib/invoice-issue-plan.util';
+import { invoiceRecipient } from '../lib/invoice-recipient.util';
+import type { SetsChoice } from '../lib/invoice-sets-choice.util';
+import { keepRetry, retryStillApplies, type IssueRetry } from '../lib/issue-retry.util';
+import { liveDiffersFromRecord } from '../lib/match-open-variant.util';
+import { isRetryableFailure, pickOperationSlot, requestFingerprint } from '../lib/operation-id.util';
+import { selectHasVariantSmart, selectInvoiceIssueBlocker } from './invoice-issue.selectors';
+
+export interface IssueInvoiceParams {
+    /** План с рендера: после записи сборки он и так верный */
+    plan: InvoiceIssuePlan;
+    /** Вариант счёта при плане current (открытый или совпавший с живой сборкой) */
+    targetVariantSmartId: number | null;
+    choice: SetsChoice;
+    format: InvoiceFileFormat;
+    withStamps: boolean;
+    /** Пустой номер сервер берёт у нумератора поставщика */
+    invoiceNumber: string;
+    /** Счета, которые аннулируются вместе с выдачей нового */
+    cancelInvoiceIds: readonly string[];
+    /** Прошлая неудачная отправка: живёт, пока отпечаток тела прежний */
+    retry: IssueRetry | null;
+    makeOperationId: () => string;
+    /** Правки формы стали частью сделки (слепок или вариант записаны): откатывать их нельзя */
+    onBuildCommitted: () => void;
+}
+
+export type IssueInvoiceOutcome =
+    | { ok: true; response: InvoiceGenerateResponse }
+    | { ok: false; error: string; retry: IssueRetry | null };
+
+/** Что берётся у отправки: на повторе всё из `IssueRetry`, на новом нажатии с рендера. */
+interface Frozen {
+    plan: InvoiceIssuePlan;
+    variantSmartId: number | null;
+    invoiceDate: string;
+    invoiceNumber: string;
+}
+
+/** Запрос из состояния: сборка живая, остальное задано отправкой. */
+const requestOf = (
+    state: RootState,
+    params: IssueInvoiceParams,
+    frozen: Frozen,
+    operationId: string,
+): InvoiceGenerateRequest | null => {
+    const { app, rowSet, offerDocument } = state;
+    const provider = state.documentProvider.current;
+    if (!app.dealId || !provider) return null;
+    const portal = state.portal.current;
+    const defaults = resolveRecipientDefaults({
+        deal: app.bitrix.deal,
+        company: app.bitrix.company,
+        dealFields: portal?.bitrixDeal?.bitrixfields ?? null,
+        companyFields: portal?.company?.bitrixfields ?? null,
+    });
+    return buildInvoiceGenerateRequest({
+        domain: app.domain,
+        dealId: app.dealId,
+        companyId: Number(app.bitrix.company?.ID) || 0,
+        requesterUserId: String(app.bitrix.user?.ID ?? ''),
+        providerId: Number(provider.id) || 0,
+        clientType: toOfferClientType(selectClientType(state)),
+        catalog: selectCatalog(state),
+        general: rowSet.general,
+        alternative: rowSet.alternative,
+        choice: params.choice,
+        recipient: invoiceRecipient({
+            stored: offerDocument.initialized ? offerDocument.recipient : null,
+            defaults,
+            requisiteInn: selectCurrentRequisiteInn(state),
+        }),
+        manager: managerFromBxUser(documentSignerOf(app.bitrix)),
+        format: params.format,
+        withStamps: params.withStamps,
+        invoiceNumber: frozen.invoiceNumber,
+        invoiceDate: frozen.invoiceDate,
+        variantSmartId: frozen.variantSmartId,
+        flowFields: selectOfferSalesFlowFields(state),
+        cancelInvoiceIds: params.cancelInvoiceIds,
+        operationId,
+    });
+};
+
+/** Слепок сохранён: результат по факту ответа, причину показываем менеджеру. */
+const saveBuild =
+    (options: SaveDonePayload = {}): AppThunk<Promise<string | null>> =>
+    async (dispatch, getState) => {
+        if (await dispatch(saveSnapshot(options))) return null;
+        const reason = selectSnapshotSaveError(getState()) ?? 'причина неизвестна';
+        return `Сборка не сохранена: ${reason}. Счёт не выставлен`;
+    };
+
+const variantFailure = (state: RootState, prefix: string): string => {
+    const reason = state.complectVariant.error ?? 'причина неизвестна';
+    return `${prefix}: ${reason}`;
+};
+
+/**
+ * Подготовка сборки к счёту по плану. first: слепок сделки и первый вариант
+ * (счёт без варианта на портале со смартом не выставляется). new-variant: правки
+ * формы становятся новым вариантом тем же действием, что «Создать копию
+ * варианта»; прежний вариант не трогается. current: если сборка в памяти разошлась
+ * с записью открытого варианта, слепок и вариант пишутся и ждутся до запроса.
+ * Возвращает текст отказа либо null.
+ */
+const prepareBuild =
+    (plan: InvoiceIssuePlan, params: IssueInvoiceParams): AppThunk<Promise<string | null>> =>
+    async (dispatch, getState) => {
+        if (plan === 'first') {
+            const saveError = await dispatch(saveBuild());
+            if (saveError) return saveError;
+            params.onBuildCommitted();
+            await dispatch(ensureFirstVariant());
+            const state = getState();
+            if (selectHasVariantSmart(state) && state.complectVariant.openVariantSmartId === null) {
+                return variantFailure(state, 'Вариант не создан, счёт не выставлен');
+            }
+            return null;
+        }
+        if (plan === 'new-variant') {
+            const before = getState().complectVariant.openVariantSmartId;
+            await dispatch(createComplectVariant(buildAutoVariantTitle(getState())));
+            const state = getState();
+            const after = state.complectVariant.openVariantSmartId;
+            if (after === null || after === before) {
+                return variantFailure(state, 'Вариант не создан, счёт не выставлен');
+            }
+            params.onBuildCommitted();
+            return null;
+        }
+        const state = getState();
+        const { openVariantSmartId, records } = state.complectVariant;
+        const record = records.find(item => item.variantSmartId === openVariantSmartId);
+        const { general, alternative, context } = state.rowSet;
+        const live = { regionCode: context.regionCode, general, alternative };
+        if (record && liveDiffersFromRecord(buildOfRecord(record), live)) {
+            // одна запись варианта: слушатель слепка её пропускает, вариант пишется здесь и ждётся
+            const saveError = await dispatch(saveBuild({ variantsWrittenByCaller: true }));
+            if (saveError) return saveError;
+            if (!(await dispatch(syncOpenComplectVariant()))) {
+                return variantFailure(getState(), 'Вариант не записан, счёт не выставлен');
+            }
+        }
+        return null;
+    };
+
+/**
+ * Номер выданного счёта запоминается отдельным полем `lastIssuedInvoiceNumber`:
+ * следующая форма в этой сессии не подставит старый номер. Сделку (`app.bitrix.deal`) не трогаем: её смена
+ * перезапускает загрузку портала, поставщика и реквизитов. Сервер пишет поле
+ * сделки сам, но только когда сменил номер или взял его у нумератора.
+ */
+const rememberIssuedNumber =
+    (number: string | null): AppThunk =>
+    dispatch => {
+        const value = number?.trim();
+        if (value) dispatch(offerDocumentActions.setLastIssuedInvoiceNumber(value));
+    };
+
+/**
+ * «Выставить счёт»: блокер → подготовка сборки → запрос с ключом нажатия →
+ * для быстрого счёта товары сделки пишутся в фоне, как по «Далее» на «Ценах».
+ * Результат по факту ответа сервера. Повтор после обрыва идёт той же отправкой
+ * (план, вариант, дата, номер и ключ прежние), пока тело запроса не изменилось;
+ * изменилось — это новая отправка с новым ключом и планом с рендера.
+ */
+export const issueInvoice =
+    (params: IssueInvoiceParams): AppThunk<Promise<IssueInvoiceOutcome>> =>
+    async (dispatch, getState) => {
+        const blocker = selectInvoiceIssueBlocker(getState(), params.choice);
+        if (blocker) {
+            return { ok: false, error: blocker, retry: params.retry && keepRetry(params.retry) };
+        }
+
+        let retry = params.retry;
+        if (retry) {
+            // тело по данным повтора: изменилась сборка или параметры — повтор отбрасывается
+            // номер берётся из поля формы: изменил его менеджер — это уже другая отправка
+            const probe = requestOf(getState(), params, { ...retry, invoiceNumber: params.invoiceNumber }, '');
+            if (!probe || !retryStillApplies(retry, requestFingerprint(probe))) retry = null;
+        }
+
+        const frozen: Frozen = retry ? { ...retry, invoiceNumber: params.invoiceNumber } : {
+            plan: params.plan,
+            variantSmartId: params.plan === 'current' ? params.targetVariantSmartId : null,
+            invoiceDate: toInvoiceDate(new Date()),
+            invoiceNumber: params.invoiceNumber,
+        };
+        let prepared = retry?.variantCreated ?? false;
+        const fail = (error: string, fingerprint: string, slot: IssueRetry['slot'] = null): IssueInvoiceOutcome => ({
+            ok: false,
+            error,
+            retry: keepRetry({
+                ...frozen,
+                variantCreated: prepared,
+                fingerprint,
+                slot,
+            }),
+        });
+
+        if (!retry) {
+            const prepareError = await dispatch(prepareBuild(frozen.plan, params));
+            if (prepareError) return fail(prepareError, '');
+            prepared = frozen.plan !== 'current';
+            if (frozen.plan !== 'current') frozen.variantSmartId = getState().complectVariant.openVariantSmartId;
+        }
+
+        const state = getState();
+        let request: InvoiceGenerateRequest;
+        let fingerprint: string;
+        let slot: ReturnType<typeof pickOperationSlot>;
+        try {
+            const draft = requestOf(state, params, frozen, '');
+            if (!draft) return fail('Нечего выставлять: у главной строки нет договора или поставки', '');
+            fingerprint = requestFingerprint(draft);
+            slot = pickOperationSlot(retry?.slot ?? null, fingerprint, params.makeOperationId);
+            request = { ...draft, operationId: slot.id };
+        } catch (error) {
+            const reason = error instanceof Error ? error.message : 'причина неизвестна';
+            return fail(`Не удалось собрать счёт: ${reason}`, '');
+        }
+
+        try {
+            const response = await generateDealInvoice(request);
+            dispatch(rememberIssuedNumber(response.invoiceNumber));
+            if (frozen.plan === 'first') dispatch(saveDealInBackground());
+            return { ok: true, response };
+        } catch (error) {
+            return fail(invoiceIssueErrorText(error), fingerprint, isRetryableFailure(error) ? slot : null);
+        }
+    };

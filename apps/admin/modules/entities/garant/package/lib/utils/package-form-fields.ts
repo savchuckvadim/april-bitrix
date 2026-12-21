@@ -18,6 +18,8 @@ export interface FormFieldConfig {
     entityType?: EntityType; // Для типа 'entity-select'
     isMultiple?: boolean; // Для типа 'entity-select'
     filterFn?: (entity: any) => boolean; // Для типа 'entity-select' - функция фильтрации
+    /** Шаг числового поля (вес пакета бывает дробным). */
+    step?: number | 'any';
 }
 
 /**
@@ -104,6 +106,7 @@ export const packageFormFields: FormFieldConfig[] = [
         name: 'weight',
         label: 'Вес пакета',
         type: 'number',
+        step: 0.5,
         required: true,
         placeholder: 'Введите вес',
     },

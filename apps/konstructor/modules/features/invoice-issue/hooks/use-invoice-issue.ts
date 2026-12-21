@@ -1,0 +1,258 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useAppDispatch, useAppSelector } from '@/modules/app';
+import { selectCatalog } from '@/modules/entities/catalog';
+import {
+    buildOfRecord,
+    isFinalVariantStage,
+    selectVariantStageOf,
+} from '@/modules/entities/complect-variant';
+import {
+    cancelableInvoices,
+    useDealInvoices,
+    type InvoiceGenerateResponse,
+} from '@/modules/entities/deal-invoice';
+import { isRequisitesBlocker } from '@/modules/entities/offer-document';
+import { findMainRow, rowSetActions, selectAlternativeSets, selectGeneralSet } from '@/modules/entities/row-set';
+import { ROUTE_KONSTRUCTOR, useKonstructorNavigation } from '@/modules/shared/lib/routing';
+import { shouldMarkDefaultComposition } from '../lib/default-composition.util';
+import { freeLtNote } from '../lib/free-lt-note.util';
+import {
+    canRevertChanges,
+    currentTargetVariant,
+    decideIssuePlan,
+    issueSubmitLabel,
+    type InvoiceIssuePlanInput,
+} from '../lib/invoice-issue-plan.util';
+import {
+    alternativeSetTitle,
+    initialSetsChoice,
+    invoiceSetTitle,
+    isNothingChosen,
+    isSelectableSet,
+    issuedSetsSelection,
+    toggleAlternative,
+    toggleGeneral,
+    GENERAL_SET_TITLE,
+} from '../lib/invoice-sets-choice.util';
+import type { IssueRetry } from '../lib/issue-retry.util';
+import { issuedFileLinks, manualCheckText, needsManualCheck } from '../lib/issued-result.util';
+import { findMatchingVariant, type VariantCandidate } from '../lib/match-open-variant.util';
+import { notifyIssued } from '../lib/notify-issued';
+import { invoiceIssueErrorText } from '../lib/invoice-issue-error.util';
+import { selectHasVariantSmart, selectInvoiceIssueBlocker } from '../model/invoice-issue.selectors';
+import { issueInvoice } from '../model/issue-invoice.thunk';
+import { useIssueBaseline } from './use-issue-baseline';
+import { useIssueOptions } from './use-issue-options';
+
+/**
+ * Форма «Выставить счёт»: решение по сборке (первый вариант, как есть, новый
+ * вариант), отмеченные наборы, параметры файла, прежние счета к аннулированию и
+ * отправка. Страница ветвится по готовым флагам. Повтор после обрыва идёт той же
+ * отправкой: план, вариант, дата и ключ операции прежние, второй вариант и второй
+ * счёт не появляются.
+ */
+export interface UseInvoiceIssueParams {
+    /** «Выставить ещё»: форма открывается заново на свежей сборке */
+    onAgain: () => void;
+}
+
+export const useInvoiceIssue = ({ onAgain }: UseInvoiceIssueParams) => {
+    const dispatch = useAppDispatch();
+    const nav = useKonstructorNavigation();
+    const baseline = useIssueBaseline();
+
+    const domain = useAppSelector(state => state.app.domain);
+    const dealId = useAppSelector(state => state.app.dealId);
+    const catalog = useAppSelector(selectCatalog);
+    const general = useAppSelector(selectGeneralSet);
+    const alternative = useAppSelector(selectAlternativeSets);
+    const mainRow = findMainRow(general);
+    const context = useAppSelector(state => state.rowSet.context);
+    const variants = useAppSelector(state => state.complectVariant);
+    const stageOf = useAppSelector(selectVariantStageOf);
+    const hasVariantSmart = useAppSelector(selectHasVariantSmart);
+
+    const [choice, setChoice] = useState(initialSetsChoice);
+    const blocker = useAppSelector(state => selectInvoiceIssueBlocker(state, choice));
+    const [cancelOld, setCancelOld] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [result, setResult] = useState<InvoiceGenerateResponse | null>(null);
+    const retryRef = useRef<IssueRetry | null>(null);
+    const busyRef = useRef(false);
+    const mountedRef = useRef(true);
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => {
+            mountedRef.current = false;
+        };
+    }, []);
+
+    // вариант без открытия: незавершённый вариант, равный живой сборке. Стадии идут из Битрикса:
+    // пока их нет, сопоставлять нельзя (форма ждёт их в подготовке, при ошибке — новый вариант)
+    const canMatch =
+        hasVariantSmart &&
+        variants.itemsStatus === 'ready' &&
+        variants.openVariantSmartId === null &&
+        variants.records.length > 0 &&
+        !variants.isNewVariantPending;
+    // разбор записей дорогой и от правок строк не зависит
+    const candidates = useMemo<VariantCandidate[]>(
+        () =>
+            canMatch
+                ? variants.records.map(record => ({
+                      variantSmartId: record.variantSmartId,
+                      build: buildOfRecord(record),
+                      isFinal: isFinalVariantStage(stageOf(record.variantSmartId)),
+                  }))
+                : [],
+        [canMatch, variants.records, stageOf],
+    );
+    const matchedVariantSmartId = useMemo(
+        () => (candidates.length ? findMatchingVariant(candidates, { regionCode: context.regionCode, general, alternative }) : null),
+        [candidates, context.regionCode, general, alternative],
+    );
+
+    const planInput: InvoiceIssuePlanInput = {
+        hadBuild: baseline.hadBuild,
+        hasVariantSmart,
+        openVariantSmartId: variants.openVariantSmartId,
+        matchedVariantSmartId,
+        variantRecordsCount: variants.records.length,
+        isNewVariantPending: variants.isNewVariantPending,
+        isDirty: baseline.isDirty,
+    };
+    const plan = decideIssuePlan(planInput);
+    const targetVariantSmartId = currentTargetVariant(planInput);
+    const options = useIssueOptions(plan);
+    // быстрый счёт в пустой сделке: строки формы и есть сборка сделки, при уходе они остаются
+    const { revertOnLeaveRef } = baseline;
+    useEffect(() => {
+        revertOnLeaveRef.current = plan !== 'first';
+    }, [plan, revertOnLeaveRef]);
+
+    // наполнение по умолчанию ставит только быстрый счёт: форма открыта без сборки, строку собрали в ней
+    const shouldMark = shouldMarkDefaultComposition({
+        isReady: baseline.isReady,
+        hadBuild: baseline.hadBuild,
+        hasMainRow: Boolean(mainRow),
+        reviewState: context.compositionReviewed,
+    });
+    useEffect(() => {
+        if (shouldMark) dispatch(rowSetActions.setContext({ compositionReviewed: false }));
+    }, [dispatch, shouldMark]);
+
+    // журнал счетов: один запрос на открытие формы, нужен только для «аннулировать прежний»
+    const invoices = useDealInvoices(domain && dealId !== null ? { domain, dealId } : null);
+    const cancelCandidates = useMemo(
+        () =>
+            plan === 'current'
+                ? cancelableInvoices(invoices.items, targetVariantSmartId, issuedSetsSelection(choice, alternative))
+                : [],
+        [plan, invoices.items, targetVariantSmartId, choice, alternative],
+    );
+
+    const changeChoice = (update: (current: typeof choice) => typeof choice) => {
+        setChoice(update);
+        // другой набор: прежняя отметка относилась к другим счетам
+        setCancelOld(false);
+    };
+
+    const finish = (response: InvoiceGenerateResponse) => {
+        baseline.markDone();
+        // экран закрыт до ответа: тост со ссылкой на счёт, иначе ссылки потерялись бы
+        notifyIssued(response, !mountedRef.current);
+        if (needsManualCheck(response)) {
+            setResult(response);
+            return false;
+        }
+        if (mountedRef.current) nav.to(ROUTE_KONSTRUCTOR.INVOICES);
+        return true;
+    };
+
+    const submit = async () => {
+        if (busyRef.current || blocker || !baseline.isReady) return;
+        busyRef.current = true;
+        setIsSubmitting(true);
+        setError(null);
+        baseline.startFlight();
+        // номер на экране — тот, что уходит: после commit() план меняется, а поле не должно
+        options.pinInvoiceNumber();
+        let keepBusy = false;
+        try {
+            const outcome = await dispatch(
+                issueInvoice({
+                    plan,
+                    targetVariantSmartId,
+                    choice,
+                    format: options.format,
+                    withStamps: options.withStamps,
+                    invoiceNumber: options.invoiceNumber,
+                    cancelInvoiceIds: cancelOld ? cancelCandidates.map(invoice => invoice.id) : [],
+                    retry: retryRef.current,
+                    makeOperationId: () => crypto.randomUUID(),
+                    onBuildCommitted: baseline.commit,
+                }),
+            );
+            if (outcome.ok) {
+                retryRef.current = null;
+                keepBusy = finish(outcome.response);
+            } else {
+                retryRef.current = outcome.retry;
+                if (mountedRef.current) setError(outcome.error);
+            }
+        } catch (failure) {
+            if (mountedRef.current) setError(invoiceIssueErrorText(failure));
+        } finally {
+            busyRef.current = false;
+            baseline.finishFlight(mountedRef.current);
+            if (!keepBusy && mountedRef.current) setIsSubmitting(false);
+        }
+    };
+
+    return {
+        isReady: baseline.isReady,
+        hadBuild: baseline.hadBuild,
+        plan,
+        submitLabel: issueSubmitLabel(plan),
+        canRevert: canRevertChanges(plan, baseline.hadBuild, baseline.isDirty) && !isSubmitting,
+        revert: baseline.revert,
+        blocker,
+        needsRequisites: isRequisitesBlocker(blocker),
+        isSubmitting,
+        error,
+        submit,
+        options,
+        result: result
+            ? { text: manualCheckText(result), links: issuedFileLinks(result), warnings: result.warnings, again: onAgain }
+            : null,
+        sets: {
+            includeGeneral: choice.includeGeneral,
+            generalTitle: GENERAL_SET_TITLE,
+            toggleGeneral: () => changeChoice(toggleGeneral),
+            items: alternative.map((set, index) => ({
+                id: set.id,
+                title: alternativeSetTitle(index),
+                checked: choice.alternativeIds.includes(set.id),
+                disabled: !isSelectableSet(set),
+            })),
+            toggleAlternative: (id: string) => changeChoice(current => toggleAlternative(current, id)),
+            isNothingChosen: isNothingChosen(choice, alternative),
+        },
+        cancel: {
+            isVisible: cancelCandidates.length > 0,
+            checked: cancelOld && cancelCandidates.length > 0,
+            title:
+                cancelCandidates.length > 1
+                    ? 'Аннулировать прежние неоплаченные счета этих наборов'
+                    : 'Аннулировать прежний неоплаченный счёт этого набора',
+            details: cancelCandidates.map(invoice => `№ ${invoice.number} (${invoiceSetTitle(invoice)})`).join(', '),
+            toggle: (next: boolean) => setCancelOld(next),
+        },
+        freeLt: freeLtNote(mainRow?.composition, catalog, Boolean(context.serviceDepartment)),
+    };
+};
+
+export type InvoiceIssue = ReturnType<typeof useInvoiceIssue>;

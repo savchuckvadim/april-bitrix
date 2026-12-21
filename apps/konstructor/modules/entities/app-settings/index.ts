@@ -4,6 +4,8 @@ export {
     appSettingsActions,
     appSettingsReducer,
     selectAppConfig,
+    selectInvoicesEnabled,
+    selectRequisitesLookupEnabled,
     selectZakupkiEnabled,
     type AppSettingsState,
 } from './model/AppSettingsSlice';

@@ -4,7 +4,8 @@ import { rowSetActions } from '../model/RowSetSlice';
 /**
  * Действия, после которых меняется содержимое документов: строки набора, их
  * цены и названия, свёрнутость набора, наборы для сравнения, пересчёт цен и
- * раскладка слепка (смена открытого варианта). Один список на всех: по нему
+ * раскладка слепка (смена открытого варианта) и сброс сборки для нового
+ * варианта (resetBuildKeepContext). Один список на всех: по нему
  * превью Word и спецификация договора узнают, что собранное устарело.
  *
  * Вне списка действия экрана и вспомогательные: выбор строки и режим
@@ -26,4 +27,5 @@ export const isRowSetContentAction = isAnyOf(
     rowSetActions.setRowComposition,
     rowSetActions.writeSyncedSet,
     rowSetActions.restore,
+    rowSetActions.resetBuildKeepContext,
 );

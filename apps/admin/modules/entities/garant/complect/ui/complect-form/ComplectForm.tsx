@@ -6,6 +6,7 @@ import { CreateComplectDto } from '@workspace/nest-admin-api';
 
 import { ACard } from '@workspace/ui/shared';
 import { complectFormFields } from '../../lib/utils/complect-form-fields';
+import { buildComplectSubmitData } from '../../lib/utils/getToCreateComplect.util';
 import { FormSubmitFooter, FormFieldRenderer } from '@/modules/shared/ui';
 
 interface ComplectFormProps {
@@ -33,12 +34,13 @@ export function ComplectForm({
     });
 
     const onSubmitForm = (data: CreateComplectDto) => {
-        onSubmit(data);
+        // Состав не редактируется в этой форме: уходит текущий (или пустой при создании)
+        onSubmit(buildComplectSubmitData(data, initialData));
     };
 
     // Используем конфигурацию полей из схемы
     // Это позволяет автоматически генерировать поля на основе типа CreateComplectDto
-    const fields = complectFormFields;
+    const fields = complectFormFields.filter((field) => !field.hidden);
 
     return (
 

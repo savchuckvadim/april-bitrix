@@ -10,6 +10,8 @@ const ready: EntryInput = {
     hasVariantSmart: true,
     variants: 'done',
     variantsCount: 0,
+    autoOpenVariantSmartId: null,
+    providers: 'done',
 };
 
 describe('resolveEntryTarget', () => {
@@ -34,10 +36,61 @@ describe('resolveEntryTarget', () => {
         );
     });
 
-    it('есть варианты КП — выбор варианта, даже при восстановленном слепке', () => {
+    it('варианты есть, однозначного нет — выбор варианта', () => {
         expect(resolveEntryTarget({ ...ready, variantsCount: 2 })).toBe(
             ROUTE_KONSTRUCTOR.VARIANTS,
         );
+    });
+
+    it('вариант совпал со слепком сделки — сразу хаб документов', () => {
+        expect(
+            resolveEntryTarget({
+                ...ready,
+                variantsCount: 2,
+                autoOpenVariantSmartId: 11,
+            }),
+        ).toBe(ROUTE_KONSTRUCTOR.DOCUMENT);
+        expect(
+            resolveEntryTarget({
+                ...ready,
+                variantsCount: 1,
+                autoOpenVariantSmartId: 11,
+            }),
+        ).toBe(ROUTE_KONSTRUCTOR.DOCUMENT);
+    });
+
+    it('варианты есть, а поставщики (налог в ценах) ещё грузятся — ждём', () => {
+        expect(
+            resolveEntryTarget({ ...ready, variantsCount: 1, providers: 'loading' }),
+        ).toBe('wait');
+    });
+
+    it('поставщики не загрузились — вход не блокируется', () => {
+        expect(
+            resolveEntryTarget({
+                ...ready,
+                variantsCount: 1,
+                providers: 'failed',
+                autoOpenVariantSmartId: 11,
+            }),
+        ).toBe(ROUTE_KONSTRUCTOR.DOCUMENT);
+    });
+
+    it('без вариантов поставщиков не ждём', () => {
+        expect(resolveEntryTarget({ ...ready, providers: 'loading' })).toBe(
+            ROUTE_KONSTRUCTOR.DOCUMENT,
+        );
+    });
+
+    it('слепок не восстановлен — автооткрытие не срабатывает, выбор варианта', () => {
+        expect(
+            resolveEntryTarget({
+                ...ready,
+                snapshot: 'none',
+                variantsCount: 1,
+                autoOpenVariantSmartId: 11,
+            }),
+        ).toBe(ROUTE_KONSTRUCTOR.VARIANTS);
     });
 
     it('слепок восстановлен, вариантов нет — хаб документов', () => {

@@ -1,0 +1,30 @@
+'use client';
+
+import { House } from 'lucide-react';
+import { IconAction } from '@workspace/april-ui/actions';
+import { FlowFocusNav } from '@/modules/features/flow-summary';
+import { useAppShell } from '../hooks/use-app-shell';
+
+/**
+ * Вместо шапки на экране внимания (выбор комплекта на узком экране): одна
+ * тонкая полоса с выходом — «К сделке», «Назад» и «Далее». Клиент, статус и
+ * служебные разделы возвращаются вместе с полной шапкой на других шагах.
+ */
+export const FocusHeader = () => {
+    const shell = useAppShell();
+
+    return (
+        <header className="z-20 flex shrink-0 items-center gap-1 border-b bg-background px-2 py-0.5">
+            <IconAction
+                icon={House}
+                label="К сделке"
+                hint="Варианты КП или документы сделки"
+                onClick={shell.toHome}
+                size="sm"
+                side="bottom"
+                align="start"
+            />
+            <FlowFocusNav />
+        </header>
+    );
+};

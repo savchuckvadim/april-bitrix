@@ -61,6 +61,7 @@ export const useDraftModals = () => {
                       ),
                   onCancel: address.cancelAddressCreating,
                   onFieldChange: address.setAddressProp,
+                  submitError: address.saveError,
               }
             : null,
         bank: bankDraft

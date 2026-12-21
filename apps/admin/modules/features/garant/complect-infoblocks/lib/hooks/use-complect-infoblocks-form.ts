@@ -15,7 +15,6 @@ import { InfoblockListItem } from '@/modules/entities/garant/infoblock';
 
 export const useComplectInfoblocksForm = (complectId: string) => {
     const { data: allInfoblocks = [], isLoading: isLoadingInfoblocks } = useInfoblocks();
-    debugger
     const { data: infoGroups = [], isLoading: isLoadingGroups } = useInfoGroups();
     const { data: complect, isLoading: isLoadingComplect } = useComplect(complectId);
     const setInfoblocksMutation = useSetComplectInfoblocks(complectId);
@@ -36,23 +35,24 @@ export const useComplectInfoblocksForm = (complectId: string) => {
 
     // Группировка инфоблоков по группам
     const groupedInfoblocks = React.useMemo(() => {
-        debugger
         return groupInfoblocksByGroup(allInfoblocks, infoGroups);
     }, [allInfoblocks, infoGroups]);
-    debugger
     // Вычисление общего веса
     const totalWeight = React.useMemo(() => {
-        return calculateTotalWeight(selectedInfoblockIds, allInfoblocks);
-    }, [selectedInfoblockIds, allInfoblocks]);
+        return calculateTotalWeight(selectedInfoblockIds, allInfoblocks, infoGroups);
+    }, [selectedInfoblockIds, allInfoblocks, infoGroups]);
 
     // Вес комплекта
     const complectWeight = complect?.weight ? parseFloat(complect.weight.toString()) : 0;
 
-    // Проверка соответствия веса
-    const { matches: weightMatches, difference: weightDifference } = checkWeightMatch(
+    // Универсальная линейка по весу не проверяется (состав по умолчанию пуст);
+    // несовпадение только предупреждает и сохранение не блокирует.
+    const weightCheckApplies = complect?.type !== 'universal';
+    const { matches, difference: weightDifference } = checkWeightMatch(
         totalWeight,
         complectWeight
     );
+    const weightMatches = !weightCheckApplies || matches;
 
     // Создаем карту цветов для пакетов
     const packageColorMap = React.useMemo(() => {
@@ -97,6 +97,7 @@ export const useComplectInfoblocksForm = (complectId: string) => {
         totalWeight,
         complectWeight,
         weightMatches,
+        weightCheckApplies,
         weightDifference,
         setInfoblocksMutation,
         handleInfoblockToggle,

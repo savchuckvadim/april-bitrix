@@ -17,7 +17,7 @@ export function WeightAlert({
     weightDifference,
 }: WeightAlertProps) {
     return (
-        <Alert variant={weightMatches ? 'default' : 'destructive'}>
+        <Alert variant="default">
             {weightMatches ? (
                 <CheckCircle2 className="h-4 w-4" />
             ) : (
@@ -28,7 +28,7 @@ export function WeightAlert({
                     <span>
                         {weightMatches
                             ? 'Вес выбранных инфоблоков соответствует весу комплекта'
-                            : `Вес не соответствует! Выбрано: ${totalWeight.toFixed(2)}, требуется: ${complectWeight.toFixed(2)}`}
+                            : `Вес не совпадает с весом комплекта (предупреждение, сохранить можно). Выбрано: ${totalWeight.toFixed(2)}, у комплекта: ${complectWeight.toFixed(2)}`}
                     </span>
                     <span className="font-semibold">
                         {weightDifference > 0 ? '+' : ''}

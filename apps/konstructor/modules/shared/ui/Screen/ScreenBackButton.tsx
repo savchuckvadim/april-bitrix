@@ -6,6 +6,7 @@ export interface ScreenBackButtonProps {
     /** Подпись; по умолчанию «Назад». */
     label?: string;
     className?: string;
+    disabled?: boolean;
 }
 
 /** Стрелка «Назад» экрана: одна кнопка на все экраны, куда возвращает, решает вызывающий. */
@@ -13,8 +14,9 @@ export const ScreenBackButton = ({
     onClick,
     label = 'Назад',
     className,
+    disabled,
 }: ScreenBackButtonProps) => (
-    <Button variant="ghost" onClick={onClick} className={className}>
+    <Button variant="ghost" onClick={onClick} className={className} disabled={disabled}>
         <ArrowLeft aria-hidden />
         {label}
     </Button>

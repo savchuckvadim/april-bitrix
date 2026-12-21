@@ -6,7 +6,7 @@ import { parseSnapshotV2, restoreV2, serializeV2 } from '../lib/v2/serialize';
 import type { RestoredState, SnapshotV2 } from './types';
 import type { V1Record } from '../lib/v1/types';
 import { SnapshotHelper, hasSnapshotApi } from '../lib/api/snapshot-helper';
-import { snapshotActions } from './SnapshotSlice';
+import { snapshotActions, type SaveDonePayload } from './SnapshotSlice';
 import { selectServiceSmartId } from '../../service-offer/model/ServiceOfferSlice';
 // утилита напрямую, мимо барреля: offer-pdf сам зовёт saveSnapshot перед генерацией
 import { offerPdfForSnapshot } from '../../offer-pdf/lib/offer-pdf-snapshot.util';
@@ -104,6 +104,32 @@ export const restoreSnapshotRecord =
             restored = mapV1(parsed, catalog);
         }
 
+        // Налог, запечённый в цены слепка, ставим в контекст ДО restore. Без
+        // него слушатель налога сравнивал бы нового поставщика с чужим
+        // значением и умножал уже посчитанные цены второй раз. Слепок без
+        // признака (v1, старый v2): налог неизвестен, слушатель примет налог
+        // поставщика без пересчёта строк.
+        dispatch(
+            rowSetActions.setContext(
+                typeof restored.withTax === 'boolean'
+                    ? {
+                          withTax: restored.withTax,
+                          taxUnknown: false,
+                          taxUnknownBases: undefined,
+                      }
+                    : {
+                          taxUnknown: true,
+                          // нетронутым строкам налог примется как есть, строки,
+                          // собранные или пересобранные до прихода поставщика,
+                          // пересчитаются
+                          taxUnknownBases: Object.fromEntries(
+                              [restored.general, ...restored.alternative].flatMap(set =>
+                                  set.rows.map(row => [row.key, row.price.base] as const),
+                              ),
+                          ),
+                      },
+            ),
+        );
         if (restored.regionCode) {
             dispatch(
                 rowSetActions.setContext({
@@ -153,6 +179,8 @@ export const buildCurrentSnapshotV2 = (
             templateId: state.snapshot.templateId,
             rqId: state.snapshot.rqId,
             pdf: offerPdfForSnapshot(state.offerPdf),
+            // «неизвестный» налог (слепок без признака) не пишем как false
+            withTax: context.taxUnknown ? null : context.withTax,
         },
         dealId,
         domain,
@@ -169,7 +197,8 @@ export const buildCurrentSnapshotV2 = (
  * v1-запись перезаписывается v2-форматом; чтение поддерживает оба.
  */
 export const saveSnapshot =
-    (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
+    (options: SaveDonePayload = {}): AppThunk<Promise<boolean>> =>
+    async (dispatch, getState) => {
         const state = getState();
         const { dealId, domain } = state.app;
 
@@ -186,7 +215,7 @@ export const saveSnapshot =
         dispatch(snapshotActions.saveStarted());
         try {
             await snapshotHelper.saveSnapshot(snapshot);
-            dispatch(snapshotActions.saveDone());
+            dispatch(snapshotActions.saveDone(options.variantsWrittenByCaller ? options : undefined));
             return true;
         } catch (error) {
             dispatch(

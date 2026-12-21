@@ -26,7 +26,7 @@ export const useDocumentHub = () => {
     const mainRow = useAppSelector(selectMainRow);
     const general = useAppSelector(selectGeneralSet);
     const catalog = useAppSelector(selectCatalog);
-    const { serviceDepartment, regionCode } = useAppSelector(selectRowSetContext);
+    const { serviceDepartment, regionCode, compositionReviewed } = useAppSelector(selectRowSetContext);
     const hasMainRow = Boolean(mainRow);
 
     // несобранный пакет LT и академия не под срок сборку не останавливают, но
@@ -51,6 +51,9 @@ export const useDocumentHub = () => {
 
     return {
         hasMainRow,
+        // быстрый счёт собрал набор с наполнением по умолчанию: менеджеру стоит его проверить
+        isCompositionDefault: compositionReviewed === false,
+        toComplect: () => nav.to(ROUTE_KONSTRUCTOR.COMPLECT),
         compositionWarnings,
         documents: DOCUMENT_KINDS,
         toCreate: () => nav.to(ROUTE_KONSTRUCTOR.START),

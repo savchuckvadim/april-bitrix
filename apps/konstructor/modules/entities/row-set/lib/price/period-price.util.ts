@@ -6,7 +6,7 @@ import { isTaxApplied, TAX_COEFFICIENT } from './tax.util';
 /**
  * Цена за период договора (перенос легаси getRowFromProduct,
  * docs/legacy-core.md §6.2): base × durationMonths × tax × discount.
- * Академия «на срок» — деление на monthQuantity пакета, без налога.
+ * Академия «на срок» — деление на monthQuantity пакета, налог по общему правилу.
  */
 
 export interface PeriodPriceInput {
@@ -27,12 +27,15 @@ export interface PeriodPrice {
 export const calcPeriodPrice = (input: PeriodPriceInput): PeriodPrice => {
     const { monthBase, contract, withTax, academyMonthQuantity } = input;
 
+    // налог поставщика одинаков для всех строк, включая академию «на срок»;
+    // лицензионный договор его не получает (решение владельца 21.12.2026,
+    // легаси брало налог у академии только при смене поставщика)
+    const tax = isTaxApplied(withTax, contract) ? TAX_COEFFICIENT : 1;
     let base: number;
     if (academyMonthQuantity) {
-        // Академия «на срок»: цена пакета × длительность / срок пакета, без налога
-        base = (monthBase * contract.durationMonths) / academyMonthQuantity;
+        // Академия «на срок»: цена пакета × длительность / срок пакета
+        base = ((monthBase * contract.durationMonths) / academyMonthQuantity) * tax;
     } else {
-        const tax = isTaxApplied(withTax, contract) ? TAX_COEFFICIENT : 1;
         base = monthBase * contract.durationMonths * tax;
     }
     base = round2(base);

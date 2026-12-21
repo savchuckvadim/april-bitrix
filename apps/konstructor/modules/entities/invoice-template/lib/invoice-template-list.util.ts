@@ -51,17 +51,3 @@ export const visibleInvoiceTemplates = (
 export const archivedCount = (templates: readonly InvoiceTemplate[]): number =>
     templates.filter(template => template.isArchived).length;
 
-/** Текст ошибки запроса: сообщение бэка, иначе сообщение ошибки, иначе запасной. */
-export const requestErrorText = (error: unknown, fallback: string): string => {
-    const fromBackend = (
-        error as { response?: { data?: { message?: unknown } } } | null
-    )?.response?.data?.message;
-    if (typeof fromBackend === 'string' && fromBackend.trim()) {
-        return fromBackend;
-    }
-    if (Array.isArray(fromBackend) && fromBackend.length) {
-        return fromBackend.join(', ');
-    }
-    if (error instanceof Error && error.message.trim()) return error.message;
-    return fallback;
-};

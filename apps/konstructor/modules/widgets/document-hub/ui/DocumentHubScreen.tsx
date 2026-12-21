@@ -5,10 +5,12 @@ import { ActionTile } from '@workspace/april-ui/actions';
 import { EmptyState } from '@workspace/april-ui/feedback';
 import { Button } from '@workspace/ui/components/button';
 import { BuildSummary } from '@/modules/features/build-summary';
+import { InvoiceIssueButton } from '@/modules/features/invoice-issue';
 import { FlowBackButton, FlowSummary } from '@/modules/features/flow-summary';
 import { ServicePeriodSwitch } from '@/modules/features/service-period';
 import { Screen, ScreenHeader, ScreenSplit } from '@/modules/shared';
 import { useDocumentHub } from '../hooks/use-document-hub';
+import { CompositionDefaultNotice } from './CompositionDefaultNotice';
 
 /**
  * Хаб сделки / шаг 4: выбор документа, справа — сводка сборки. Пока менеджер
@@ -39,6 +41,7 @@ export const DocumentHubScreen = () => {
                 actions={
                     <>
                         <ServicePeriodSwitch />
+                        <InvoiceIssueButton variant="outline" />
                         <FlowBackButton />
                     </>
                 }
@@ -51,6 +54,7 @@ export const DocumentHubScreen = () => {
                 }
             >
                 <div className="flex flex-col gap-4">
+                    {hub.isCompositionDefault ? <CompositionDefaultNotice onOpen={hub.toComplect} /> : null}
                     {hub.compositionWarnings.length ? (
                         <div className="rounded-md bg-warning/10 px-3 py-2 text-xs text-warning" role="status">
                             {hub.compositionWarnings.map(message => (

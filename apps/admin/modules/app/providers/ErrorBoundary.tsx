@@ -4,6 +4,7 @@ import React from 'react';
 import { logClient } from '../lib/helper/logClient';
 import { ErrorPage } from '@/modules/pages';
 import { errorHandler } from '../lib/error-handler';
+import { isResizeObserverNoise } from '../lib/resize-observer-noise';
 
 // логгер на клиенте
 
@@ -54,6 +55,9 @@ export class ErrorBoundary extends React.Component<Props, State> {
     }
 
     handleGlobalError = (event: ErrorEvent) => {
+        // Безвредное сообщение браузера, экран ошибки не нужен.
+        if (isResizeObserverNoise(event)) return;
+
         console.error('Global error caught:', event.error);
         this.setState({
             hasError: true,

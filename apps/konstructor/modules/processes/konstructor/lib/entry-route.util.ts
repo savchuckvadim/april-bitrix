@@ -12,6 +12,17 @@ export interface EntryInput {
     hasVariantSmart: boolean;
     variants: LoadStatus;
     variantsCount: number;
+    /**
+     * Вариант, который можно открыть без выбора: сборка сделки совпала с его
+     * записью (pickEntryCandidate + isSameBuild). null — выбирать менеджеру.
+     */
+    autoOpenVariantSmartId: number | null;
+    /**
+     * Поставщики документов: от поставщика зависит налог в ценах, и он меняет
+     * живую сборку после раскладки слепка. Решение о совпадении с вариантом
+     * принимается, когда налог применён. Запрос поставщиков уже идёт на входе.
+     */
+    providers: LoadStatus;
 }
 
 /** Куда вести со входа; `wait` — данных для решения ещё нет. */
@@ -28,7 +39,11 @@ const isPending = (status: LoadStatus) =>
 /**
  * Решение на входе (docs/routing.md §1):
  * - сделки нет или слепка нет → старт (Избранное · Акции · Создать);
- * - у сделки есть варианты КП → выбор варианта;
+ * - варианты есть, и кандидат (подсказка «открывали в прошлый раз» либо
+ *   вариант ровно один) совпал со слепком сделки → хаб документов, вариант
+ *   открывается на входе без лишнего клика. Закрыт ли он, вход не выясняет:
+ *   стадии из Битрикса его не держат (закрытый вариант снимется позже);
+ * - варианты есть, но однозначного нет → выбор варианта;
  * - слепок восстановлен → хаб документов.
  *
  * Без каталога не работает ни один экран — это отдельный исход, а не старт.
@@ -45,7 +60,10 @@ export const resolveEntryTarget = (input: EntryInput): EntryTarget => {
     if (input.hasVariantSmart && isPending(input.variants)) return 'wait';
 
     if (input.variants === 'done' && input.variantsCount > 0) {
-        return ROUTE_KONSTRUCTOR.VARIANTS;
+        if (input.snapshot === 'restored' && isPending(input.providers)) return 'wait';
+        const isAutoOpen =
+            input.snapshot === 'restored' && input.autoOpenVariantSmartId !== null;
+        return isAutoOpen ? ROUTE_KONSTRUCTOR.DOCUMENT : ROUTE_KONSTRUCTOR.VARIANTS;
     }
     return input.snapshot === 'restored'
         ? ROUTE_KONSTRUCTOR.DOCUMENT

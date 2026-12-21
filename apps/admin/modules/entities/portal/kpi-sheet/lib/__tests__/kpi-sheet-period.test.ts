@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { KPI_SHEET_ACTIONS_TEXT } from '../../consts/kpi-sheet.const';
 import {
+    acceptKpiSheetMonth,
     isoToday,
     nightWindow,
+    nightWindowWithSlack,
     resolveWriteMode,
     writePeriodProblem,
     writeRequestOf,
@@ -10,7 +12,8 @@ import {
 
 /*
  * «Записать сейчас»: окно ночной записи (N прошлых дней по вчера), выбор
- * дат не шире 62 дней и не в будущем, тело запроса — без дат для окна.
+ * дат не шире 62 дней и не в будущем, тело запроса — без дат для окна;
+ * окно с запасом на часовой пояс портала; месяц из поля выбора.
  */
 
 const TODAY = new Date(2026, 11, 21, 10, 0);
@@ -92,5 +95,38 @@ describe('тело запроса', () => {
         expect(resolveWriteMode('dates')).toBe('dates');
         expect(resolveWriteMode('window')).toBe('window');
         expect(resolveWriteMode('мусор')).toBe('window');
+    });
+});
+
+describe('окно с запасом на часовой пояс портала', () => {
+    it('на день шире с каждой стороны: по сегодня включительно', () => {
+        expect(nightWindowWithSlack(3, TODAY)).toEqual({
+            from: '2026-12-17',
+            to: '2026-12-21',
+        });
+    });
+
+    it('портал днём впереди или позади — его окно внутри', () => {
+        const wide = nightWindowWithSlack(3, TODAY);
+        const ahead = nightWindow(3, new Date(2026, 11, 22, 1, 0));
+        const behind = nightWindow(3, new Date(2026, 11, 20, 23, 0));
+        for (const range of [ahead, behind]) {
+            expect(range.from >= wide.from && range.to <= wide.to).toBe(true);
+        }
+    });
+});
+
+describe('месяц из поля выбора', () => {
+    it('с 2020-01 по текущий — принимается', () => {
+        expect(acceptKpiSheetMonth('2026-12', TODAY)).toBe('2026-12');
+        expect(acceptKpiSheetMonth('2020-01', TODAY)).toBe('2020-01');
+    });
+
+    it('будущий, раньше 2020 и недонабранный год — нет', () => {
+        expect(acceptKpiSheetMonth('2027-01', TODAY)).toBeNull();
+        expect(acceptKpiSheetMonth('2019-12', TODAY)).toBeNull();
+        expect(acceptKpiSheetMonth('0020-12', TODAY)).toBeNull();
+        expect(acceptKpiSheetMonth('2026-13', TODAY)).toBeNull();
+        expect(acceptKpiSheetMonth('', TODAY)).toBeNull();
     });
 });

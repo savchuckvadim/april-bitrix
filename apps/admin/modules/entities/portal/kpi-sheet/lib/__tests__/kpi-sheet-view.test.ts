@@ -4,7 +4,11 @@ import {
     KPI_SHEET_DAY_KIND_LABELS,
     KPI_SHEET_TEXT,
 } from '../../consts/kpi-sheet.const';
-import type { KpiSheetDay, KpiSheetSettings } from '../../model';
+import type {
+    KpiSheetDay,
+    KpiSheetSettings,
+    KpiSheetStatus,
+} from '../../model';
 import {
     dateTimeLabel,
     dayLabel,
@@ -19,6 +23,7 @@ import {
     kpiSheetDayTitle,
     kpiSheetSpreadsheetView,
     kpiSheetSummaryText,
+    shownKpiSheetStatus,
 } from '../kpi-sheet-view';
 
 /*
@@ -239,5 +244,45 @@ describe('мелкие подписи', () => {
     it('секунды с запятой', () => {
         expect(secondsLabel(1850)).toBe('1,9');
         expect(secondsLabel(0)).toBe('0,0');
+    });
+});
+
+describe('что показать, если месяц не загрузился', () => {
+    const status = (domain: string, from: string): KpiSheetStatus => ({
+        keyPresent: true,
+        serviceAccountEmail: null,
+        keyProblem: null,
+        viaProxy: false,
+        domain,
+        from,
+        to: from,
+        settings: settings(),
+        storeEnabled: true,
+        plansByDay: true,
+        summary: { ok: 0, error: 0, missing: 0, rows: 0 },
+        days: [],
+    });
+    const NOVEMBER = status('alfacentr.bitrix24.ru', '2026-11-01');
+    const DECEMBER = status('alfacentr.bitrix24.ru', '2026-12-01');
+
+    it('свежий ответ — он', () => {
+        expect(
+            shownKpiSheetStatus(DECEMBER, NOVEMBER, 'alfacentr.bitrix24.ru'),
+        ).toEqual({ status: DECEMBER, stale: false });
+    });
+
+    it('свежего нет — прошлый удачный того же портала, с пометкой', () => {
+        expect(
+            shownKpiSheetStatus(undefined, NOVEMBER, 'ALFACENTR.bitrix24.ru'),
+        ).toEqual({ status: NOVEMBER, stale: true });
+    });
+
+    it('прошлый — другого портала или его нет — ничего', () => {
+        expect(
+            shownKpiSheetStatus(undefined, NOVEMBER, 'gsr.bitrix24.ru'),
+        ).toEqual({ status: null, stale: false });
+        expect(
+            shownKpiSheetStatus(undefined, null, 'alfacentr.bitrix24.ru'),
+        ).toEqual({ status: null, stale: false });
     });
 });

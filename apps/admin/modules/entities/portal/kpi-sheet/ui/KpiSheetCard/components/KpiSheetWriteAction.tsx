@@ -36,7 +36,7 @@ interface KpiSheetWriteActionProps {
     backfillDays: number;
     /** Таблица не задана — писать некуда. */
     disabled: boolean;
-    /** Поставленная запись идёт — состояние дней перечитывается само. */
+    /** Поставленная запись идёт — состояние перечитывается само, новую не поставить. */
     watching: boolean;
     /** Запись поставлена или уже идёт — начать следить за днями. */
     onQueued: (result: KpiSheetWriteResult) => void;
@@ -45,7 +45,8 @@ interface KpiSheetWriteActionProps {
 /**
  * «Записать сейчас»: по умолчанию — окно ночной записи (последние N дней
  * по вчера), по выбору — свои даты (не шире 62 дней). Под кнопкой —
- * ответ сервера и «запись идёт», пока состояние дней перечитывается.
+ * ответ сервера и «запись идёт», пока состояние дней перечитывается; на
+ * это время кнопка закрыта — повторное нажатие сбило бы наблюдение.
  */
 export const KpiSheetWriteAction = ({
     domain,
@@ -116,7 +117,12 @@ export const KpiSheetWriteAction = ({
                         title={T.write}
                         size="small"
                         color="warning"
-                        isActive={!disabled && !problem && !write.isPending}
+                        isActive={
+                            !disabled &&
+                            !problem &&
+                            !write.isPending &&
+                            !watching
+                        }
                         clickHendler={run}
                     />
                 </span>

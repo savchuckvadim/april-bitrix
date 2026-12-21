@@ -1,4 +1,5 @@
 import { customAxios } from '@workspace/nest-admin-api';
+import { KPI_SHEET_CHECK_TIMEOUT_MS } from '../../consts/kpi-sheet.const';
 import type {
     KpiSheetCheckResult,
     KpiSheetPeriod,
@@ -31,11 +32,13 @@ export class KpiSheetHelper {
         });
     }
 
+    /** Синхронно ходит в Google с повторами — свой таймаут вместо общих 30 с. */
     check(domain: string): Promise<KpiSheetCheckResult> {
         return customAxios<KpiSheetCheckResult>({
             url: `${BASE}/check`,
             method: 'POST',
             data: { domain },
+            timeout: KPI_SHEET_CHECK_TIMEOUT_MS,
         });
     }
 

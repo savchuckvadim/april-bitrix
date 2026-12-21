@@ -11,7 +11,7 @@ import {
     type KpiSheetWriteStatus,
 } from '../model';
 import { secondsLabel } from './kpi-sheet-format';
-import { nightWindow } from './kpi-sheet-period';
+import { nightWindowWithSlack } from './kpi-sheet-period';
 
 /**
  * Итоги «Проверить доступ» и «Записать сейчас» словами (без кодов) и
@@ -83,6 +83,14 @@ export const writeOutcome = (result: KpiSheetWriteResult): KpiSheetOutcome => ({
 /** Наблюдение за записью: какие дни, с какого момента и до какого ждать. */
 export interface KpiSheetWriteWatch {
     range: KpiSheetDayRange;
+    /**
+     * Окно ночной записи: даты считал браузер, а воркер — по часам портала,
+     * поэтому `range` шире на день с каждой стороны, а записанных дней
+     * ждём `need`, а не все дни `range`.
+     */
+    windowMode: boolean;
+    /** Сколько дней окна должно получить попытку (глубина ночной записи). */
+    need: number;
     /** Попытки раньше этого момента (ISO) — не наши. */
     since: string;
     /** До какого момента (мс) перечитывать состояние. */
@@ -91,8 +99,10 @@ export interface KpiSheetWriteWatch {
 
 /**
  * Запись поставлена или уже идёт — смотреть на дни, пока они не
- * запишутся. Без дат в ответе — окно ночной записи. Часам сервера —
- * запас: попытка чуть раньше нажатия ещё считается нашей.
+ * запишутся. Свои даты — они; без дат — окно ночной записи с запасом в
+ * день на часовой пояс портала. Часам сервера — запас: попытка чуть
+ * раньше нажатия ещё считается нашей; «уже идёт» — запись могла начаться
+ * до минуты раньше нажатия.
  */
 export const writeWatchOf = (
     result: KpiSheetWriteResult,
@@ -100,15 +110,21 @@ export const writeWatchOf = (
     now: Date,
 ): KpiSheetWriteWatch | null => {
     if (result.status === KPI_SHEET_WRITE_STATUS.notConfigured) return null;
+    const windowMode = !(result.from && result.to);
     const range =
         result.from && result.to
             ? { from: result.from, to: result.to }
-            : nightWindow(backfillDays, now);
+            : nightWindowWithSlack(backfillDays, now);
+    const slack =
+        KPI_SHEET_WATCH.clockSlackMs +
+        (result.status === KPI_SHEET_WRITE_STATUS.alreadyRunning
+            ? KPI_SHEET_WATCH.runningSlackMs
+            : 0);
     return {
         range,
-        since: new Date(
-            now.getTime() - KPI_SHEET_WATCH.clockSlackMs,
-        ).toISOString(),
+        windowMode,
+        need: Math.max(1, backfillDays),
+        since: new Date(now.getTime() - slack).toISOString(),
         until: now.getTime() + KPI_SHEET_WATCH.maxMs,
     };
 };
@@ -120,8 +136,17 @@ const attemptedSince = (day: KpiSheetDay, since: number): boolean => {
 };
 
 /**
- * Запись дошла до всех видимых дней периода: у каждого — попытка после
- * нажатия (удачная или с ошибкой). Видимых дней нет (период в другом
+ * Сколько дней окна должно получить попытку среди видимых. Окно шире
+ * записи на два дня, и оба лишних могут оказаться видимыми — поэтому из
+ * видимой части ждём не больше «видимых минус два» (но хотя бы день).
+ */
+const windowNeed = (watch: KpiSheetWriteWatch, visible: number): number =>
+    Math.min(watch.need, Math.max(1, visible - 2));
+
+/**
+ * Запись дошла: свои даты — у каждого видимого дня периода попытка после
+ * нажатия (удачная или с ошибкой); окно ночной записи — у `need` дней
+ * окна (с поправкой на видимую часть). Видимых дней нет (период в другом
  * месяце) — не дошла: наблюдение кончится по времени.
  */
 export const isWriteSettled = (
@@ -132,7 +157,9 @@ export const isWriteSettled = (
     const watched = days.filter(
         day => day.day >= watch.range.from && day.day <= watch.range.to,
     );
-    return (
-        watched.length > 0 && watched.every(day => attemptedSince(day, since))
-    );
+    if (watched.length === 0) return false;
+    const attempted = watched.filter(day => attemptedSince(day, since)).length;
+    return watch.windowMode
+        ? attempted >= windowNeed(watch, watched.length)
+        : attempted === watched.length;
 };

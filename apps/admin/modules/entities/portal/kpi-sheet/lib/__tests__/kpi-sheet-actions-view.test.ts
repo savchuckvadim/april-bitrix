@@ -18,8 +18,9 @@ import {
 
 /*
  * Итоги «Проверить доступ» и «Записать сейчас» — словами сервера, без
- * кодов; наблюдение за поставленной записью — до попытки по каждому дню
- * периода или до предела времени.
+ * кодов; наблюдение за поставленной записью — до попытки по дням периода
+ * (окно ночной записи — с запасом на часовой пояс портала) или до предела
+ * времени.
  */
 
 const DOMAIN = 'alfacentr.bitrix24.ru';
@@ -157,55 +158,125 @@ describe('«Записать сейчас»', () => {
 });
 
 describe('наблюдение за записью', () => {
-    it('без дат в ответе — окно ночной записи; с датами — они', () => {
-        expect(writeWatchOf(writeResult(), 3, NOW)?.range).toEqual({
-            from: '2026-12-18',
-            to: '2026-12-20',
+    const attempted = (dates: string[], all: string[]): KpiSheetDay[] =>
+        all.map(date => day(date, dates.includes(date) ? AFTER : LONG_BEFORE));
+    const WIDE = [
+        '2026-12-17',
+        '2026-12-18',
+        '2026-12-19',
+        '2026-12-20',
+        '2026-12-21',
+    ];
+
+    it('без дат в ответе — окно ночной записи с запасом в день; с датами — они', () => {
+        const byWindow = writeWatchOf(writeResult(), 3, NOW);
+        expect(byWindow?.range).toEqual({
+            from: '2026-12-17',
+            to: '2026-12-21',
         });
-        expect(
-            writeWatchOf(
-                writeResult({ from: '2026-12-01', to: '2026-12-05' }),
-                3,
-                NOW,
-            )?.range,
-        ).toEqual({ from: '2026-12-01', to: '2026-12-05' });
+        expect(byWindow?.windowMode).toBe(true);
+        expect(byWindow?.need).toBe(3);
+        const dates = writeWatchOf(
+            writeResult({ from: '2026-12-01', to: '2026-12-05' }),
+            3,
+            NOW,
+        );
+        expect(dates?.range).toEqual({ from: '2026-12-01', to: '2026-12-05' });
+        expect(dates?.windowMode).toBe(false);
     });
 
-    it('запас на часы сервера и предел ожидания', () => {
-        const watch = writeWatchOf(writeResult(), 3, NOW);
-        expect(watch?.since).toBe(
+    it('запас на часы сервера; «уже идёт» — ещё минута назад; предел ожидания', () => {
+        const queued = writeWatchOf(writeResult(), 3, NOW);
+        expect(queued?.since).toBe(
             new Date(
                 NOW.getTime() - KPI_SHEET_WATCH.clockSlackMs,
             ).toISOString(),
         );
-        expect(watch?.until).toBe(NOW.getTime() + KPI_SHEET_WATCH.maxMs);
+        expect(queued?.until).toBe(NOW.getTime() + KPI_SHEET_WATCH.maxMs);
+        const running = writeWatchOf(
+            writeResult({ status: 'already-running' }),
+            3,
+            NOW,
+        );
+        expect(running?.since).toBe(
+            new Date(
+                NOW.getTime() -
+                    KPI_SHEET_WATCH.clockSlackMs -
+                    KPI_SHEET_WATCH.runningSlackMs,
+            ).toISOString(),
+        );
     });
 
-    it('«уже идёт» — тоже следим; таблица не задана — нет', () => {
-        expect(
-            writeWatchOf(writeResult({ status: 'already-running' }), 3, NOW),
-        ).not.toBeNull();
+    it('таблица не задана — не следим', () => {
         expect(
             writeWatchOf(writeResult({ status: 'not-configured' }), 3, NOW),
         ).toBeNull();
     });
 
-    it('дошла — у каждого дня периода попытка после нажатия', () => {
+    it('окно: дошла, когда попытка у N дней окна — по дате браузера', () => {
         const watch = writeWatchOf(writeResult(), 3, NOW);
         if (!watch) throw new Error('наблюдение не началось');
-        const days = [
-            day('2026-12-17', LONG_BEFORE),
-            day('2026-12-18', AFTER),
-            day('2026-12-19', AFTER),
-            day('2026-12-20', LONG_BEFORE),
-            day('2026-12-21', null),
-        ];
-        expect(isWriteSettled(days, watch)).toBe(false);
         expect(
             isWriteSettled(
-                days.map(item =>
-                    item.day === '2026-12-20' ? day(item.day, AFTER) : item,
-                ),
+                attempted(['2026-12-18', '2026-12-19', '2026-12-20'], WIDE),
+                watch,
+            ),
+        ).toBe(true);
+        expect(
+            isWriteSettled(
+                attempted(['2026-12-18', '2026-12-19'], WIDE),
+                watch,
+            ),
+        ).toBe(false);
+    });
+
+    it('окно: портал уже живёт следующим днём (Иркутск вечером) — тоже дошла', () => {
+        const watch = writeWatchOf(writeResult(), 3, NOW);
+        if (!watch) throw new Error('наблюдение не началось');
+        // Воркер записал 19–21, а 17-го (край по часам браузера) не трогал.
+        expect(
+            isWriteSettled(
+                attempted(['2026-12-19', '2026-12-20', '2026-12-21'], WIDE),
+                watch,
+            ),
+        ).toBe(true);
+    });
+
+    it('окно на стыке месяцев: видна часть — ждём видимые минус два края', () => {
+        const watch = writeWatchOf(writeResult(), 3, new Date(2026, 11, 2, 10));
+        if (!watch) throw new Error('наблюдение не началось');
+        expect(watch.range).toEqual({ from: '2026-11-28', to: '2026-12-02' });
+        // Видны только 01.12 и 02.12 (месяц — декабрь); воркер записал 01.12.
+        expect(
+            isWriteSettled(
+                [day('2026-12-01', AFTER), day('2026-12-02', null)],
+                watch,
+            ),
+        ).toBe(true);
+        expect(
+            isWriteSettled(
+                [day('2026-12-01', null), day('2026-12-02', null)],
+                watch,
+            ),
+        ).toBe(false);
+    });
+
+    it('свои даты: дошла, когда попытка у каждого видимого дня периода', () => {
+        const watch = writeWatchOf(
+            writeResult({ from: '2026-12-18', to: '2026-12-20' }),
+            3,
+            NOW,
+        );
+        if (!watch) throw new Error('наблюдение не началось');
+        expect(
+            isWriteSettled(
+                attempted(['2026-12-18', '2026-12-19'], WIDE),
+                watch,
+            ),
+        ).toBe(false);
+        expect(
+            isWriteSettled(
+                attempted(['2026-12-18', '2026-12-19', '2026-12-20'], WIDE),
                 watch,
             ),
         ).toBe(true);
@@ -219,5 +290,18 @@ describe('наблюдение за записью', () => {
         );
         if (!watch) throw new Error('наблюдение не началось');
         expect(isWriteSettled([day('2026-12-18', AFTER)], watch)).toBe(false);
+    });
+
+    it('попытка без времени или до нажатия — не наша', () => {
+        const watch = writeWatchOf(
+            writeResult({ from: '2026-12-18', to: '2026-12-18' }),
+            3,
+            NOW,
+        );
+        if (!watch) throw new Error('наблюдение не началось');
+        expect(isWriteSettled([day('2026-12-18', null)], watch)).toBe(false);
+        expect(isWriteSettled([day('2026-12-18', LONG_BEFORE)], watch)).toBe(
+            false,
+        );
     });
 });

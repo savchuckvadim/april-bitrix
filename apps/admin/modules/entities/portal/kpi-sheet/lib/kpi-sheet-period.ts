@@ -7,6 +7,7 @@ import {
 } from 'date-fns';
 import {
     KPI_SHEET_ACTIONS_TEXT,
+    KPI_SHEET_MIN_MONTH,
     KPI_SHEET_WRITE_MAX_DAYS,
 } from '../consts/kpi-sheet.const';
 import {
@@ -17,9 +18,9 @@ import {
 } from '../model';
 
 /**
- * Дни «Записать сейчас»: окно ночной записи (от «сегодня минус N» по
- * вчера — так его считает воркер), проверка выбранных дат до запроса и
- * тело запроса.
+ * Дни карточки: окно ночной записи (от «сегодня минус N» по вчера — так
+ * его считает воркер) и оно же с запасом на часовой пояс портала,
+ * проверка выбранных дат до запроса, тело запроса и месяц из поля выбора.
  */
 
 const ISO_DAY = 'yyyy-MM-dd';
@@ -36,6 +37,36 @@ export const nightWindow = (
     from: format(subDays(today, Math.max(1, backfillDays)), ISO_DAY),
     to: format(subDays(today, 1), ISO_DAY),
 });
+
+/**
+ * Окно ночной записи с запасом в день с каждой стороны: воркер считает
+ * «сегодня» по часам портала, браузер — по своим (портал в Иркутске
+ * вечером по Москве уже живёт следующим днём, в Калининграде — ещё
+ * прошлым). Сдвиг на день в любую сторону остаётся внутри.
+ */
+export const nightWindowWithSlack = (
+    backfillDays: number,
+    today: Date,
+): KpiSheetDayRange => ({
+    from: format(subDays(today, Math.max(1, backfillDays) + 1), ISO_DAY),
+    to: format(today, ISO_DAY),
+});
+
+const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/**
+ * Месяц из поля выбора: «yyyy-MM» от 2020-01 по текущий; иначе null
+ * (недонабранный год «0020-12», месяц из будущего — не принимаются,
+ * сервер такой период отклонил бы).
+ */
+export const acceptKpiSheetMonth = (
+    value: string,
+    today: Date,
+): string | null => {
+    if (!MONTH_PATTERN.test(value)) return null;
+    if (value < KPI_SHEET_MIN_MONTH) return null;
+    return value > format(today, 'yyyy-MM') ? null : value;
+};
 
 /** Дней в периоде включительно; даты не разбираются — null. */
 const daysInRange = ({ from, to }: KpiSheetDayRange): number | null => {

@@ -4,6 +4,7 @@ import {
 } from '../consts/kpi-sheet-list.const';
 import { KPI_SHEET_TEXT } from '../consts/kpi-sheet.const';
 import type { KpiSheetPortalItem, KpiSheetPortalList } from '../model';
+import { kpiSheetErrorText } from './kpi-sheet-error';
 import { dateTimeLabel, dayLabel } from './kpi-sheet-format';
 import type { KpiSheetSpreadsheetView } from './kpi-sheet-view';
 
@@ -24,6 +25,37 @@ export const kpiSheetPortalOf = (
         list?.portals.find(item => item.domain.trim().toLowerCase() === key) ??
         null
     );
+};
+
+/**
+ * Строка портала для карточки: список ещё грузится, не загрузился или
+ * готов (портала в нём нет — null). Только готовый список даёт «ещё не
+ * писали» и «нет» ошибок; иначе этого никто не знает.
+ */
+export type KpiSheetListState =
+    | { kind: 'loading' }
+    | { kind: 'failed'; text: string }
+    | { kind: 'ready'; item: KpiSheetPortalItem | null };
+
+export const kpiSheetListState = (
+    list: { data: KpiSheetPortalList | undefined; error: unknown },
+    domain: string,
+): KpiSheetListState => {
+    if (list.data) {
+        return { kind: 'ready', item: kpiSheetPortalOf(list.data, domain) };
+    }
+    return list.error
+        ? { kind: 'failed', text: kpiSheetErrorText(list.error) }
+        : { kind: 'loading' };
+};
+
+/** Вместо фактов из списка, пока его нет: «загрузка…» или «не загрузилось: …». */
+export const kpiSheetListPendingText = (
+    state: KpiSheetListState,
+): string | null => {
+    if (state.kind === 'loading') return KPI_SHEET_TEXT.listLoading;
+    if (state.kind === 'failed') return KPI_SHEET_TEXT.listFailed(state.text);
+    return null;
 };
 
 /**

@@ -5,6 +5,7 @@ import {
     type KpiSheetDay,
     type KpiSheetDayKind,
     type KpiSheetSettings,
+    type KpiSheetStatus,
 } from '../model';
 import { dateTimeLabel, dayLabel, daysWord } from './kpi-sheet-format';
 
@@ -137,6 +138,31 @@ export const kpiSheetSpreadsheetView = (
     return raw
         ? { kind: 'text', text: T.badSpreadsheet(raw), problem: true }
         : { kind: 'text', text: T.noSpreadsheet, problem: false };
+};
+
+/** Что показать в карточке и устарело ли оно. */
+export interface KpiSheetShownStatus {
+    status: KpiSheetStatus | null;
+    /** Это прошлый удачный ответ: свежий (другой месяц) не загрузился. */
+    stale: boolean;
+}
+
+/**
+ * Свежий ответ; его нет (запрос месяца упал) — последний удачный ответ
+ * того же портала, чтобы выбор месяца и кнопки не пропадали; чужой
+ * портал прошлым ответом не подменяется.
+ */
+export const shownKpiSheetStatus = (
+    current: KpiSheetStatus | undefined,
+    lastGood: KpiSheetStatus | null,
+    domain: string,
+): KpiSheetShownStatus => {
+    if (current) return { status: current, stale: false };
+    const same =
+        lastGood?.domain.trim().toLowerCase() === domain.trim().toLowerCase();
+    return lastGood && same
+        ? { status: lastGood, stale: true }
+        : { status: null, stale: false };
 };
 
 /** Глубина ночной записи: «3 дня, по вчера». */

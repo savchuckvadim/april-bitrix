@@ -9,7 +9,7 @@ import {
     failedOutcome,
     type KpiSheetOutcome,
 } from '../../../lib/kpi-sheet-actions-view';
-import { kpiSheetErrorText } from '../../../lib/kpi-sheet-error';
+import { kpiSheetCheckErrorText } from '../../../lib/kpi-sheet-error';
 import { useKpiSheetCheck } from '../../../lib/hooks/use-kpi-sheet';
 import { KpiSheetOutcomeView } from './KpiSheetOutcomeView';
 
@@ -36,7 +36,7 @@ export const KpiSheetCheckAction = ({
         check.mutate(domain, {
             onSuccess: result => setOutcome(checkOutcome(result)),
             onError: error =>
-                setOutcome(failedOutcome(kpiSheetErrorText(error))),
+                setOutcome(failedOutcome(kpiSheetCheckErrorText(error))),
         });
 
     return (

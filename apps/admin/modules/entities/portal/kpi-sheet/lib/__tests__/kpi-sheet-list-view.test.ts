@@ -8,6 +8,8 @@ import type { KpiSheetPortalItem, KpiSheetPortalList } from '../../model';
 import {
     kpiSheetItemSpreadsheetView,
     kpiSheetLastWrittenView,
+    kpiSheetListPendingText,
+    kpiSheetListState,
     kpiSheetPortalErrorView,
     kpiSheetPortalOf,
 } from '../kpi-sheet-list-view';
@@ -177,5 +179,42 @@ describe('ошибки записи за 31 день', () => {
                 }),
             )?.count,
         ).toBe('Ошибки: 1 дн.');
+    });
+});
+
+describe('список для карточки: грузится, не загрузился, готов', () => {
+    const failed = {
+        message: 'Request failed with status code 500',
+        response: { status: 500, data: { resultCode: 1, message: 'Internal' } },
+    };
+
+    it('грузится — «загрузка…», а не «ещё не писали» и «нет»', () => {
+        const state = kpiSheetListState({ data: undefined, error: null }, 'x');
+        expect(state).toEqual({ kind: 'loading' });
+        expect(kpiSheetListPendingText(state)).toBe(KPI_SHEET_TEXT.listLoading);
+    });
+
+    it('не загрузился — почему, по-русски', () => {
+        const state = kpiSheetListState(
+            { data: undefined, error: failed },
+            'x',
+        );
+        expect(state.kind).toBe('failed');
+        expect(kpiSheetListPendingText(state)).toBe(
+            'не загрузилось: Сервер ответил ошибкой (код 500).',
+        );
+    });
+
+    it('готов — строка портала или null; ошибка перечитки не прячет данные', () => {
+        const data = list([item()]);
+        expect(
+            kpiSheetListState({ data, error: null }, 'alfacentr.bitrix24.ru'),
+        ).toEqual({ kind: 'ready', item: item() });
+        const missing = kpiSheetListState(
+            { data, error: failed },
+            'other.bitrix24.ru',
+        );
+        expect(missing).toEqual({ kind: 'ready', item: null });
+        expect(kpiSheetListPendingText(missing)).toBeNull();
     });
 });

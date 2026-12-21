@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { DealInvoice, DealInvoicesStatus } from '../../model';
+import type { DealInvoice, DealInvoicePayLink, DealInvoicesStatus } from '../../model';
 import { DealInvoiceHelper } from '../api/deal-invoice-helper';
-import { dropInvoice, replaceInvoice } from '../invoice-list.util';
+import { dropInvoice, replaceInvoice, setInvoicePayLink } from '../invoice-list.util';
 import { createInvoicesLoader, type InvoicesLoader } from '../invoices-loader';
 
 const helper = new DealInvoiceHelper();
@@ -62,6 +62,12 @@ export const useDealInvoices = (scope: DealInvoicesScope | null) => {
         [],
     );
     const drop = useCallback((id: string) => setItems(current => dropInvoice(current, id)), []);
+    // функциональное обновление по id: ответ выдачи не затирает результат действия, пришедший раньше
+    const patchPayLink = useCallback(
+        (id: string, payLink: DealInvoicePayLink) =>
+            setItems(current => setInvoicePayLink(current, id, payLink)),
+        [],
+    );
 
-    return { items, status, error, reload, replace, drop };
+    return { items, status, error, reload, replace, drop, patchPayLink };
 };

@@ -16,6 +16,7 @@ export interface InvoiceRowProps {
     onCancel: (invoice: DealInvoice) => void;
     onRestore: (invoice: DealInvoice) => void;
     onRemove: (invoice: DealInvoice) => void;
+    onPayLink: (invoice: DealInvoice) => void;
 }
 
 /** Строка счёта: номер и версия, дата, набор, комплект, сумма, статус, актуальность, действия. */
@@ -27,6 +28,7 @@ export const InvoiceRow = ({
     onCancel,
     onRestore,
     onRemove,
+    onPayLink,
 }: InvoiceRowProps) => (
     <li
         className={cn(
@@ -60,6 +62,7 @@ export const InvoiceRow = ({
                 {model.complectText || 'Комплект не указан'}
             </span>
             <InvoiceFreshnessBadge freshness={model.freshness} />
+            {model.payLink.note ? <span className="text-xs text-warning">{model.payLink.note}</span> : null}
         </div>
         <span className="text-sm font-medium tabular-nums text-foreground md:text-right">
             {model.sumText}
@@ -68,12 +71,14 @@ export const InvoiceRow = ({
         <InvoiceActions
             invoice={model.invoice}
             fileUrl={model.fileUrl}
+            payLink={model.payLink}
             busy={busy}
             canAct={canAct}
             disabledHint={disabledHint}
             onCancel={onCancel}
             onRestore={onRestore}
             onRemove={onRemove}
+            onPayLink={onPayLink}
         />
     </li>
 );

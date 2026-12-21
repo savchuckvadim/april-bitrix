@@ -19,6 +19,8 @@ export interface InvoiceActionDeps {
     reload: () => Promise<void>;
     notify: {
         success: (text: string) => void;
+        /** Предупреждение после принятого действия (например, о живой ссылке на оплату). */
+        warning: (text: string) => void;
         error: (title: string, description: string) => void;
     };
     /** Набор счетов, над которыми идут действия, изменился. */
@@ -44,7 +46,7 @@ export const createInvoiceActionController = (deps: InvoiceActionDeps): InvoiceA
     const busy = new Set<string>();
     const publish = () => deps.onBusyChange(new Set(busy));
 
-    const execute = async (action: DealInvoiceAction, invoice: DealInvoice): Promise<void> => {
+    const execute = async (action: DealInvoiceAction, invoice: DealInvoice): Promise<readonly string[]> => {
         const request = deps.getRequest();
         if (action === 'remove') {
             // версии номера смотрим до удаления: после него строка уже вне списка
@@ -52,13 +54,15 @@ export const createInvoiceActionController = (deps: InvoiceActionDeps): InvoiceA
             await deps.api.remove(invoice.id, request);
             deps.onRemoved(invoice.id);
             if (needsReload) await deps.reload();
-            return;
+            return [];
         }
-        const updated =
-            action === 'cancel'
-                ? await deps.api.cancel(invoice.id, request)
-                : await deps.api.restore(invoice.id, request);
-        deps.onUpdated(updated);
+        if (action === 'cancel') {
+            const { warnings, ...updated } = await deps.api.cancel(invoice.id, request);
+            deps.onUpdated(updated);
+            return warnings ?? [];
+        }
+        deps.onUpdated(await deps.api.restore(invoice.id, request));
+        return [];
     };
 
     return {
@@ -68,8 +72,10 @@ export const createInvoiceActionController = (deps: InvoiceActionDeps): InvoiceA
             publish();
             const messages = invoiceActionMessages(action, invoice.number);
             try {
-                await execute(action, invoice);
+                const warnings = await execute(action, invoice);
                 deps.notify.success(messages.ok);
+                // предупреждения идут после тоста успеха и сбоем действия не делают
+                for (const text of warnings) deps.notify.warning(text);
                 return true;
             } catch (failure) {
                 deps.notify.error(messages.fail, requestErrorText(failure, 'Ошибка сервера'));

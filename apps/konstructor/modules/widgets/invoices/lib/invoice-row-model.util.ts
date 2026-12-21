@@ -2,11 +2,14 @@ import {
     invoiceSetLabel,
     invoiceStatusView,
     invoiceVersionLabel,
+    payLinkRowView,
     formatInvoiceDate,
     type DealInvoice,
     type InvoiceStatusView,
+    type PayLinkRowView,
 } from '@/modules/entities/deal-invoice';
 import { formatRub } from '@/modules/shared/lib/money';
+import { safeWebUrl } from '@/modules/shared/lib/safe-url.util';
 import type { InvoiceGroup } from './group-invoices.util';
 import type { InvoiceFreshness } from './is-invoice-current.util';
 
@@ -27,6 +30,8 @@ export interface InvoiceRowModel {
     status: InvoiceStatusView;
     freshness: InvoiceFreshness;
     fileUrl: string | null;
+    /** Кнопка и пометка ссылки на оплату. */
+    payLink: PayLinkRowView;
 }
 
 /** Группа счетов вместе со строками в готовом для показа виде. */
@@ -50,16 +55,7 @@ export const invoiceComplectText = (
         .join(' · ');
 
 /** Ссылка на файл счёта открывается только по http и https: другие схемы (javascript:, data:) отбрасываются. */
-export const safeInvoiceFileUrl = (url: string | null | undefined): string | null => {
-    const trimmed = url?.trim();
-    if (!trimmed) return null;
-    try {
-        const { protocol } = new URL(trimmed);
-        return protocol === 'http:' || protocol === 'https:' ? trimmed : null;
-    } catch {
-        return null;
-    }
-};
+export const safeInvoiceFileUrl = (url: string | null | undefined): string | null => safeWebUrl(url);
 
 export const toInvoiceRowModel = ({
     invoice,
@@ -77,4 +73,5 @@ export const toInvoiceRowModel = ({
     status: invoiceStatusView(invoice),
     freshness,
     fileUrl: safeInvoiceFileUrl(invoice.fileUrl),
+    payLink: payLinkRowView(invoice),
 });

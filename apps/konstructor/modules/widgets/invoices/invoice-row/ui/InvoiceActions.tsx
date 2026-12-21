@@ -1,12 +1,14 @@
 'use client';
 
-import { ExternalLink, RotateCcw, Trash2, Ban } from 'lucide-react';
+import { Ban, ExternalLink, Link2, RotateCcw, Trash2 } from 'lucide-react';
 import { Button } from '@workspace/ui/components/button';
-import type { DealInvoice } from '@/modules/entities/deal-invoice';
+import type { DealInvoice, PayLinkRowView } from '@/modules/entities/deal-invoice';
 
 export interface InvoiceActionsProps {
     invoice: DealInvoice;
     fileUrl: string | null;
+    /** Кнопка ссылки на оплату; `none` — кнопки нет. */
+    payLink: PayLinkRowView;
     /** Над счётом сейчас идёт действие. */
     busy: boolean;
     /** Действия доступны: известен сотрудник, от чьего имени они делаются. */
@@ -16,18 +18,21 @@ export interface InvoiceActionsProps {
     onCancel: (invoice: DealInvoice) => void;
     onRestore: (invoice: DealInvoice) => void;
     onRemove: (invoice: DealInvoice) => void;
+    onPayLink: (invoice: DealInvoice) => void;
 }
 
 /** Действия над счётом по флагам бэка: открыть файл, аннулировать, вернуть, удалить. */
 export const InvoiceActions = ({
     invoice,
     fileUrl,
+    payLink,
     busy,
     canAct,
     disabledHint,
     onCancel,
     onRestore,
     onRemove,
+    onPayLink,
 }: InvoiceActionsProps) => {
     const disabled = busy || !canAct;
     return (
@@ -43,6 +48,12 @@ export const InvoiceActions = ({
                     </a>
                 </Button>
             ) : null}
+            {payLink.kind !== 'none' ? (
+                <Button variant="outline" size="sm" disabled={busy} onClick={() => onPayLink(invoice)}>
+                    <Link2 aria-hidden />
+                    {payLink.buttonLabel}
+                </Button>
+            ) : null}
             {invoice.canCancel ? (
                 <Button variant="ghost" size="sm" disabled={disabled} onClick={() => onCancel(invoice)}>
                     <Ban aria-hidden />
@@ -55,7 +66,8 @@ export const InvoiceActions = ({
                     Вернуть в работу
                 </Button>
             ) : null}
-            {invoice.canRemove ? (
+            {/* со ссылкой на оплату счёт удалить нельзя: только аннулировать */}
+            {invoice.canRemove && !invoice.payLink ? (
                 <Button
                     variant="ghost"
                     size="sm"

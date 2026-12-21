@@ -13,6 +13,7 @@ export interface InvoiceGroupSectionProps {
     onCancel: (invoice: DealInvoice) => void;
     onRestore: (invoice: DealInvoice) => void;
     onRemove: (invoice: DealInvoice) => void;
+    onPayLink: (invoice: DealInvoice) => void;
 }
 
 /** Группа счетов одного варианта: заголовок с пометкой «текущий» и список строк. */
@@ -24,6 +25,7 @@ export const InvoiceGroupSection = ({
     onCancel,
     onRestore,
     onRemove,
+    onPayLink,
 }: InvoiceGroupSectionProps) => (
     <section className="flex flex-col gap-2">
         {group.title ? (
@@ -47,6 +49,7 @@ export const InvoiceGroupSection = ({
                     onCancel={onCancel}
                     onRestore={onRestore}
                     onRemove={onRemove}
+                    onPayLink={onPayLink}
                 />
             ))}
         </ul>

@@ -33,6 +33,7 @@ export function ComplectInfoblocksForm({
         totalWeight,
         complectWeight,
         weightMatches,
+        weightCheckApplies,
         weightDifference,
         getActivePackages,
         handleSubmit
@@ -68,7 +69,7 @@ export function ComplectInfoblocksForm({
                         )}
                         <Button
                             type="submit"
-                            disabled={setInfoblocksMutation.isPending || !weightMatches}
+                            disabled={setInfoblocksMutation.isPending}
                         >
                             {setInfoblocksMutation.isPending
                                 ? 'Сохранение...'
@@ -79,12 +80,12 @@ export function ComplectInfoblocksForm({
             >
                 <div className="space-y-6">
                     {/* Информация о весе */}
-                    <WeightAlert
+                    {weightCheckApplies && <WeightAlert
                         totalWeight={totalWeight}
                         complectWeight={complectWeight}
                         weightMatches={weightMatches}
                         weightDifference={weightDifference}
-                    />
+                    />}
 
                     {/* Группы инфоблоков */}
                     <div className="space-y-6">

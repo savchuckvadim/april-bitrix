@@ -10,7 +10,10 @@ import {
 } from '@workspace/ui/components/table';
 import { Button } from '@workspace/ui/components/button';
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
-import { type FinanceClosedDeal } from '@/modules/entities/finance';
+import {
+    SALE_SOURCE_TEXT,
+    type FinanceClosedDeal,
+} from '@/modules/entities/finance';
 import { ClosedDealRow } from './ClosedDealRow';
 
 /** Сколько строк рендерим за раз (инкрементально — не грузим DOM сотнями). */
@@ -42,6 +45,7 @@ export const FinanceDealsSubTable: React.FC<FinanceDealsSubTableProps> = ({
                         <TableHead>Компания</TableHead>
                         <TableHead>Закрыта</TableHead>
                         <TableHead>Договор</TableHead>
+                        <TableHead>{SALE_SOURCE_TEXT.column}</TableHead>
                         <TableHead className="text-right">Аванс</TableHead>
                         <TableHead className="text-right">Месячная</TableHead>
                         <TableHead className="text-right">Мес. договора</TableHead>

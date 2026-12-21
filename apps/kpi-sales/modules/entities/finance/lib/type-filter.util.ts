@@ -8,6 +8,7 @@ import {
     FINANCE_TYPE_FILTER_ALL,
     type FinanceTypeFilters,
 } from '../model/finance-slice';
+import { dealMatchesSaleSourceFilter } from './sale-source-filter.util';
 
 /** Опция фильтра по типу (значения собираются из данных отчёта). */
 export interface FinanceTypeOption {
@@ -64,19 +65,25 @@ const employeeFromDeals = (
 });
 
 /**
- * Отчёт закрытых продаж под клиентскими фильтрами типов: сделки
- * отфильтрованы, итоги сотрудников пересчитаны, сотрудники без сделок
- * скрыты. Без активных фильтров возвращается исходный отчёт (та же
- * ссылка — мемоизация потребителей не ломается).
+ * Отчёт закрытых продаж под клиентскими фильтрами типов и источника
+ * продажи: сделки отфильтрованы, итоги сотрудников пересчитаны, сотрудники
+ * без сделок скрыты. Без активных фильтров возвращается исходный отчёт (та
+ * же ссылка — мемоизация потребителей не ломается).
+ *
+ * Источник продажи — только здесь, у закрытых продаж: горячие клиенты его
+ * не знают, и общий {@link dealMatchesTypeFilters} его не читает.
  */
 export const filterClosedReportByTypes = (
     report: FinanceClosedReport,
     filters: FinanceTypeFilters,
+    saleSources: readonly string[] = [],
 ): FinanceClosedReport => {
-    if (!hasActiveFilter(filters)) return report;
+    if (!hasActiveFilter(filters) && !saleSources.length) return report;
     const employees = report.employees.flatMap(employee => {
-        const deals = employee.deals.filter(deal =>
-            dealMatchesTypeFilters(deal, filters),
+        const deals = employee.deals.filter(
+            deal =>
+                dealMatchesTypeFilters(deal, filters) &&
+                dealMatchesSaleSourceFilter(deal, saleSources),
         );
         return deals.length ? [employeeFromDeals(employee, deals)] : [];
     });

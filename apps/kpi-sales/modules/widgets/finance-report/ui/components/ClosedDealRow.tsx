@@ -3,7 +3,11 @@
 import React, { memo } from 'react';
 import { format } from 'date-fns';
 import { TableCell, TableRow } from '@workspace/ui/components/table';
-import { formatMoney, type FinanceClosedDeal } from '@/modules/entities/finance';
+import {
+    formatMoney,
+    saleSourceCaption,
+    type FinanceClosedDeal,
+} from '@/modules/entities/finance';
 import { DealCompanyCell } from './DealCompanyCell';
 import { DealContractCell } from './DealContractCell';
 
@@ -39,6 +43,11 @@ export const ClosedDealRow = memo<ClosedDealRowProps>(({ deal, domain }) => (
                 contractStart={deal.contractStart}
                 contractEnd={deal.contractEnd}
             />
+        </TableCell>
+        <TableCell className="max-w-48 text-xs">
+            <span className="line-clamp-2" title={saleSourceCaption(deal)}>
+                {saleSourceCaption(deal)}
+            </span>
         </TableCell>
         <TableCell className="text-right">
             {formatMoney(deal.advanceAmount)}

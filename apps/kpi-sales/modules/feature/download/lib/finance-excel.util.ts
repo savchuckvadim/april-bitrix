@@ -1,6 +1,7 @@
 import { format } from 'date-fns';
 import {
     computeHotTotals,
+    dealSaleSources,
     filterClosedReportByTypes,
     filterHotDealsByTypes,
     financeEmployeeName,
@@ -9,6 +10,7 @@ import {
     type FinanceClosedEmployee,
     type FinanceClosedReport,
     type FinanceClosedTotals,
+    type FinanceExcelSaleSourceFields,
     type FinanceHotDeal,
 } from '@/modules/entities/finance';
 import { getBlockState } from '@/modules/entities/report';
@@ -32,7 +34,8 @@ export type FinanceExcelPayload = FinanceExcelDto;
 type FinanceExcelTotalsPayload = FinanceExcelTotalsDto;
 type FinanceExcelEmployeeRowPayload = FinanceExcelEmployeeRowDto;
 type FinanceExcelSectionPayload = FinanceExcelSectionDto;
-type FinanceExcelDealRowPayload = FinanceExcelDealRowDto;
+type FinanceExcelDealRowPayload = FinanceExcelDealRowDto &
+    FinanceExcelSaleSourceFields;
 
 const EXCEL_DATE_FORMAT = 'dd.MM.yyyy';
 
@@ -79,6 +82,8 @@ const closedDealPayload = (
     paidMonths: deal.paidMonths,
     quantity: deal.quantity,
     expectedContractAmount: deal.expectedContractAmount,
+    // Источник продажи — только у строк листа «Продажи» (у горячих его нет).
+    saleSourceNames: dealSaleSources(deal).map(source => source.name),
 });
 
 const hotDealPayload = (
@@ -184,12 +189,17 @@ export const buildFinanceExcelPayload = (
             ? (clientTypeItems.find(item => item.code === code)?.name ?? code)
             : null;
     const typeFilters = state.finance.typeFilters;
+    const saleSourceFilter = state.finance.saleSourceFilter;
     const finance: FinanceExcelPayload = {};
 
     const closedReport = state.finance.closed.report;
     if (closedReport && getBlockState('finance-closed').isVisible) {
         finance.closed = buildFinanceClosedPayload(
-            filterClosedReportByTypes(closedReport, typeFilters),
+            filterClosedReportByTypes(
+                closedReport,
+                typeFilters,
+                saleSourceFilter,
+            ),
             state.department.items,
             buildConversionSectionSources(
                 state.department.departments,

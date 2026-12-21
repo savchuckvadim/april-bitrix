@@ -41,19 +41,32 @@ export const FinanceReport: React.FC = () => {
         state => state.finance.closed,
     );
     const typeFilters = useAppSelector(state => state.finance.typeFilters);
-    // Фильтры по типу договора/клиента: сделки отфильтрованы, итоги
-    // сотрудников пересчитаны (без активных фильтров — исходная ссылка).
+    const saleSourceFilter = useAppSelector(
+        state => state.finance.saleSourceFilter,
+    );
+    // Фильтры по типу договора/клиента и источнику продажи: сделки
+    // отфильтрованы, итоги сотрудников пересчитаны (без активных фильтров —
+    // исходная ссылка).
     const report = React.useMemo(
-        () => (rawReport ? filterClosedReportByTypes(rawReport, typeFilters) : null),
-        [rawReport, typeFilters],
+        () =>
+            rawReport
+                ? filterClosedReportByTypes(
+                      rawReport,
+                      typeFilters,
+                      saleSourceFilter,
+                  )
+                : null,
+        [rawReport, typeFilters, saleSourceFilter],
     );
     const comparison = useAppSelector(state => state.finance.comparison);
     // Сравнение фильтруется теми же типами — иначе дельты обманывают.
     const comparisonReport = React.useMemo(() => {
         const base =
             comparison.mode !== 'off' ? comparison.report : null;
-        return base ? filterClosedReportByTypes(base, typeFilters) : null;
-    }, [comparison.mode, comparison.report, typeFilters]);
+        return base
+            ? filterClosedReportByTypes(base, typeFilters, saleSourceFilter)
+            : null;
+    }, [comparison.mode, comparison.report, typeFilters, saleSourceFilter]);
     const comparisonLabel = COMPARISON_MODE_LABELS[comparison.mode];
 
     // Вкладка монтируется только когда она активна — здесь и грузим данные
@@ -154,7 +167,7 @@ export const FinanceReport: React.FC = () => {
                         </span>
                     </HintTooltip>
                     <div className="flex flex-wrap items-center gap-3">
-                        <FinanceTypeFilters />
+                        <FinanceTypeFilters withSaleSource />
                         <Button
                             variant="outline"
                             size="sm"

@@ -307,6 +307,18 @@ export const FLOW_PARTIAL_SYNCS: readonly FlowPartialSync[] = [
             },
         ],
     },
+    // Кто пишет на прямом пути (ревью 21.12.2026, поправка к заданию «при
+    // прямой доставке сделку пишет пакет» — это неверно): при дефолтной карте
+    // прав (allowKpiWrites / allowPresDealWrites / allowXoDealWrites = false,
+    // apps/event-sales direct-capability.ts) основную сделку, её поле
+    // op_sale_source и записи KPI / «ОП История» пишет отложенный исполнитель
+    // СЕРВЕРА кодом бэка; пакет пишет только поля сущностей (entity-flow),
+    // задачу, историю/таймлайн и прочее ядро. Снятые здесь saleFields и
+    // kpiRecordTags на проде не исполняются. Писатели сделки и KPI пакета
+    // отстают от бэка (pendingUpdate/BaseDealUpdateWriter,
+    // newBaseDealClientFields, контакт сценария, toBatchSafeText, гейты ТМЦ,
+    // uniqueRecordTags, признаки по истории) — перед включением этих прав
+    // нужен полный синк их с бэка.
     {
         commit: 'ae1b9ead3dfa58ce2a84323f60936ede35c3a11a',
         scope:

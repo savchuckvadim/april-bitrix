@@ -1,6 +1,7 @@
 import {
     AUTO_EVENT_TAG_CODES,
     EVENT_TAG_CODE_PATTERN,
+    EVENT_TAG_SALE_TYPE,
     EVENT_TAG_ERROR,
     EVENT_TAG_LIMITS,
     EVENT_TAG_PREFILL_ENTITY,
@@ -222,6 +223,32 @@ export const prefillFieldOptions = (
         options.unshift({ value: current, label: current, hint: '' });
     }
     return options;
+};
+
+/** Признак — источник продажи: в `types` есть `sale`. */
+export const isSaleSourceRow = (row: Pick<EventTagRow, 'types'>): boolean =>
+    row.types.includes(EVENT_TAG_SALE_TYPE);
+
+/** Только источник продажи: кроме `sale` типов нет — в событиях не показывается. */
+export const isSaleOnlyRow = (row: Pick<EventTagRow, 'types'>): boolean =>
+    isSaleSourceRow(row) &&
+    row.types.every(type => type === EVENT_TAG_SALE_TYPE);
+
+/**
+ * Поставить «Источник продажи» молча нельзя: признак «для всех событий»
+ * (пустые типы) с одним `sale` стал бы только источником — нужно явно
+ * выбрать события или подтвердить «только источник».
+ */
+export const saleSourceNeedsChoice = (row: Pick<EventTagRow, 'types'>): boolean =>
+    !isSaleSourceRow(row) && row.types.length === 0;
+
+/**
+ * Отметка «Источник продажи»: добавляет `sale` в типы (в конец) или
+ * убирает его; прочие типы, в том числе незнакомые, остаются как были.
+ */
+export const withSaleSource = (row: EventTagRow, isSource: boolean): EventTagRow => {
+    const rest = row.types.filter(type => type !== EVENT_TAG_SALE_TYPE);
+    return { ...row, types: isSource ? [...rest, EVENT_TAG_SALE_TYPE] : rest };
 };
 
 /** Пустая строка для «Добавить». */

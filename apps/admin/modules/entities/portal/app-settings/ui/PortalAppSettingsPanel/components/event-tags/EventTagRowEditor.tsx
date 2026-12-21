@@ -8,6 +8,7 @@ import { EVENT_TAGS_TEXT } from '../../../../consts/event-tags.const';
 import { type EventTagRow, withEventTagTitle } from '../../../../lib/event-tags';
 import { EventTagPrefillField } from './EventTagPrefillField';
 import { EventTagTypesPicker } from './EventTagTypesPicker';
+import { EventTagSaleSourceToggle } from './EventTagSaleSourceToggle';
 
 interface EventTagRowEditorProps {
     row: EventTagRow;
@@ -95,6 +96,10 @@ export const EventTagRowEditor = ({
                 onChange={types => onChange({ ...row, types })}
             />
         </div>
+
+        {/* Источник продажи (21.12.2026): тип «sale» — не событие, а
+            отметка; правится отдельно от галочек событий. */}
+        <EventTagSaleSourceToggle row={row} onChange={onChange} />
 
         <EventTagPrefillField
             portalId={portalId}

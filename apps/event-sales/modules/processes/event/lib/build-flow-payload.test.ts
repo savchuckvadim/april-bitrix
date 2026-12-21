@@ -690,3 +690,92 @@ describe('payload: признаки события', () => {
         expect(tagsOf(makeState())).toBeUndefined();
     });
 });
+
+/**
+ * Источник продажи (21.12.2026): отмеченные источники уезжают в
+ * sale.sources — не в report.tags, только при продаже и только если блок
+ * был на экране (не постпродажа). Признак с двумя ролями, отмеченный
+ * чипом признака, источником не становится.
+ */
+describe('payload: источники продажи', () => {
+    const CATALOG = JSON.stringify([
+        { code: 'law_forum', title: 'Юрфорум', types: ['presentation', 'sale'] },
+        { code: 'sale_src_xo', title: 'ХО', types: ['sale'] },
+        { code: 'vip', title: 'VIP', types: [] },
+    ]);
+    const withSources = (input: {
+        workStatus?: string;
+        sources?: Record<string, boolean>;
+        tags?: Record<string, boolean>;
+        planCode?: string;
+    }): RootState => {
+        const state = makeState({ workStatus: input.workStatus });
+        return {
+            ...state,
+            app: {
+                ...state.app,
+                config: { ...state.app.config, eventTags: CATALOG },
+            },
+            eventPlan: {
+                ...state.eventPlan,
+                [EV_PLAN_PROP.TYPE]: {
+                    items: [],
+                    current: input.planCode ? { code: input.planCode } : null,
+                },
+            },
+            eventTags: { eventKey: 'new::10:', overrides: input.tags ?? {} },
+            eventSale: {
+                presDeals: { items: [], current: null },
+                presRecords: { items: [], status: 'idle' },
+            },
+            saleSource: {
+                eventKey: 'new::10:',
+                overrides: input.sources ?? {},
+            },
+        } as unknown as RootState;
+    };
+    const sourcesOf = (state: RootState) =>
+        (buildFlowPayload(state).sale as { sources?: string[] }).sources;
+    const tagsOf = (state: RootState) =>
+        (buildFlowPayload(state).report as unknown as { tags?: string[] }).tags;
+
+    it('продажа — отмеченные источники в sale.sources в порядке каталога', () => {
+        const state = withSources({
+            sources: { sale_src_xo: true, law_forum: true },
+        });
+        expect(sourcesOf(state)).toEqual(['law_forum', 'sale_src_xo']);
+        expect(tagsOf(state)).toBeUndefined();
+    });
+
+    it('чип признака «Юрфорум» источником не становится', () => {
+        const state = withSources({ tags: { law_forum: true, vip: true } });
+        expect(sourcesOf(state)).toBeUndefined();
+        expect(tagsOf(state)).toEqual(['vip']);
+    });
+
+    it('не продажа — источников нет, даже если отмечались', () => {
+        expect(
+            sourcesOf(
+                withSources({
+                    workStatus: 'fail',
+                    sources: { sale_src_xo: true },
+                }),
+            ),
+        ).toBeUndefined();
+    });
+
+    it('постпродажа — блока нет, источники не уходят', () => {
+        expect(
+            sourcesOf(
+                withSources({
+                    planCode: 'supply',
+                    sources: { sale_src_xo: true },
+                }),
+            ),
+        ).toBeUndefined();
+    });
+
+    it('ничего не отмечено — поля нет', () => {
+        expect(sourcesOf(withSources({}))).toBeUndefined();
+    });
+});

@@ -114,6 +114,17 @@ const eventHistorySlice = createSlice({
             group.isLoadingMore = false;
             absorbRecords(state, records);
         },
+        /**
+         * Признаки записи после «Изменить признаки»: строка истории
+         * обновляется сразу, без перезагрузки ленты. Записи нет — молча.
+         */
+        setRecordTags: (
+            state: EVHistoryState,
+            action: PayloadAction<{ id: number; tags: string[] }>,
+        ) => {
+            const record = state.records[action.payload.id];
+            if (record) record.tags = [...action.payload.tags];
+        },
         setError: (state: EVHistoryState) => {
             state.status = 'error';
         },

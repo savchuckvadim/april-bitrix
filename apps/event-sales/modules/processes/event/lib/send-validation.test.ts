@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { RootState } from '@/modules/app/model/store';
 import { checkPresentationData } from '@/modules/features/AfterPresentation/data/check-presentation';
 import { validateSend } from './send-validation';
+import { getSendPreflight } from './send-preflight';
 import { EV_ERROR_CODE } from '../types/event-types';
 
 /** Поле «Тип Клиента» компании в слепке портала. */
@@ -490,6 +491,90 @@ describe('validateSend — обязательный тип клиента', () =
         for (const state of cases) {
             expect(
                 validateSend(state).result.errors[EV_ERROR_CODE.CLIENT_TYPE],
+            ).toBeFalsy();
+        }
+    });
+});
+
+/*
+ * Обязательный источник продажи (requireSaleSource, 21.12.2026): при
+ * продаже нужен хотя бы один источник из каталога; постпродажа и ТМЦ —
+ * без требования.
+ */
+describe('validateSend — обязательный источник продажи', () => {
+    const CATALOG = JSON.stringify([
+        { code: 'sale_src_xo', title: 'ХО', types: ['sale'] },
+    ]);
+    const saleState = (over: {
+        require?: boolean;
+        checked?: boolean;
+        planCode?: string;
+    }): RootState => {
+        const base = makeState({
+            isPlanActive: false,
+            workStatus: 'success',
+            bitrix: { company: { ID: '5' } },
+        }) as unknown as Record<string, Record<string, unknown>>;
+        return {
+            ...base,
+            app: {
+                ...base.app,
+                config: {
+                    ...(base.app?.config as object),
+                    eventTags: CATALOG,
+                    requireSaleSource: over.require ?? true,
+                },
+            },
+            eventPlan: {
+                ...base.eventPlan,
+                type: {
+                    items: [],
+                    current: over.planCode ? { code: over.planCode } : null,
+                },
+            },
+            eventTask: { current: null, tasks: [] },
+            eventSale: {
+                presDeals: { items: [], current: null },
+                presRecords: { items: [], status: 'idle' },
+            },
+            saleSource: {
+                eventKey: 'new:5::',
+                overrides: over.checked ? { sale_src_xo: true } : {},
+            },
+        } as unknown as RootState;
+    };
+
+    it('не отмечен ни один — ошибка и отправка стоит', () => {
+        const { result } = validateSend(saleState({}));
+        expect(result.errors[EV_ERROR_CODE.SALE_SOURCE]).toBe(
+            'Выберите источник продажи',
+        );
+        expect(result.isError).toBe(true);
+    });
+
+    it('отмечен — ошибки нет', () => {
+        const { result } = validateSend(saleState({ checked: true }));
+        expect(result.errors[EV_ERROR_CODE.SALE_SOURCE]).toBeFalsy();
+        expect(result.isError).toBe(false);
+    });
+
+    it('пропуск — пункт «Источник продажи» в окне «Осталось заполнить»', () => {
+        const state = {
+            ...saleState({}),
+            leadMarks: { status: 'idle', byId: {} },
+        } as unknown as RootState;
+        expect(getSendPreflight(state).items.map(item => item.kind)).toContain(
+            'saleSource',
+        );
+    });
+
+    it('постпродажа и выключенная настройка — не требуется', () => {
+        for (const state of [
+            saleState({ planCode: 'supply' }),
+            saleState({ require: false }),
+        ]) {
+            expect(
+                validateSend(state).result.errors[EV_ERROR_CODE.SALE_SOURCE],
             ).toBeFalsy();
         }
     });

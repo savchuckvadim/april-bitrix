@@ -30,6 +30,7 @@ import { LeadRequestNotCaSelect } from '@/modules/features/LeadRequestCard/ui/Le
 import { ChecklistInlineCard } from '@/modules/features/CallChecklist/ui/ChecklistInlineCard';
 import { PreflightPresentationReport } from '@/modules/features/AfterPresentation';
 import { ClientTypeChip } from '@/modules/features/ClientType';
+import { SaleSourceField } from '@/modules/features/SaleSource';
 import { PlanTypeField } from './PlanTypeField';
 
 /**
@@ -172,6 +173,10 @@ export const PreflightItemControl: FC<{ kind: PreflightItemKind }> = ({
             // Тот же выбор, что чип в шапке: пишет тип в компанию и
             // открытую сделку сразу, значение общее с шапкой.
             return <ClientTypeChip />;
+        case 'saleSource':
+            // Те же чипы, что в пульте и в окне быстрого итога: отметки
+            // общие, отметил здесь — отмечено и в форме.
+            return <SaleSourceField />;
         case 'companyColor':
             // В окне места хватает: шкала во всю ширину и подпись
             // «Сейчас: X → Y» — видно и что стоит, и что даст клик.

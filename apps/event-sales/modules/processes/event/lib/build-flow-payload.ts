@@ -1,11 +1,9 @@
 import type { RootState } from '@/modules/app/model/store';
 import { EV_REPORT_PROP } from '@/modules/entities/EventReport/type/event-report-type';
 import { WORK_STATUS_ITEMS } from '@/modules/entities/EventReport/lib/report-catalog';
-import {
-    EV_PLAN_CODE,
-    EV_PLAN_PROP,
-} from '@/modules/entities/EventPlan/type/event-plan-type';
+import { EV_PLAN_PROP } from '@/modules/entities/EventPlan/type/event-plan-type';
 import { toPlanDeadline } from '@/modules/entities/EventPlan/lib/plan-deadline';
+import { selectIsPostSale } from '@/modules/entities/EventPlan/lib/post-sale';
 import {
     EV_TYPE,
     EventTask,
@@ -36,6 +34,9 @@ import { selectQuickOutcomeSender } from '@/modules/widgets/QuickOutcome/model/s
 // Прямые пути: барель признаков тянет UI блока.
 import { selectReportTags } from '@/modules/features/EventTags/lib/event-tags-selectors';
 import { toReportTagsDto } from '@/modules/features/EventTags/lib/report-tags-dto';
+// Прямые пути: барель источника продажи тянет UI блока.
+import { selectReportSaleSources } from '@/modules/features/SaleSource/lib/sale-source-selectors';
+import { toSaleSourcesDto } from '@/modules/features/SaleSource/lib/sale-sources-dto';
 import { EvFlowDto } from '../model';
 
 /**
@@ -224,9 +225,7 @@ export const buildFlowPayload = (
         }
     }
 
-    const isPostSale =
-        planType.current?.code === EV_PLAN_CODE.SUPPLY ||
-        currentTask?.eventType === 'supply';
+    const isPostSale = selectIsPostSale(state);
 
     const returnToTmc = state.returnToTmc;
     const searchedTmcItem =
@@ -329,6 +328,10 @@ export const buildFlowPayload = (
                       opportunity: toSaleAmount(dtoAnswers['sale.opportunity']),
                       firstPayDate:
                           dtoAnswers['sale.firstPayDate'] || undefined,
+                      // Источники продажи (21.12.2026): только отмеченные в
+                      // блоке «Источник продажи» — отдельно от report.tags.
+                      // Поле DTO — локальным типом; не отмечено — поля нет.
+                      ...toSaleSourcesDto(selectReportSaleSources(state)),
                   }
                 : {}),
         },

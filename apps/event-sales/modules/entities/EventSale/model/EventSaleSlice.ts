@@ -1,5 +1,9 @@
 import { PayloadAction, createSlice } from '@reduxjs/toolkit';
 import { BXDeal, BXList } from '@workspace/bx';
+import type {
+    PresentationDoneRecord,
+    PresentationRecordsStatus,
+} from '../lib/presentation-records';
 
 export type SaleState = typeof initialState;
 
@@ -21,6 +25,17 @@ const initialState = {
         show: null as null | BXDeal,
         isItemsFetched: false as boolean,
     },
+
+    /**
+     * Записи «Презентация состоялась» клиента — для предвыбора источников
+     * продажи; читаются той же пачкой, что сделки презентаций.
+     */
+    presRecords: {
+        items: [] as PresentationDoneRecord[],
+        status: 'idle' as PresentationRecordsStatus,
+    },
+    /** Пачка «сделки + записи презентаций» в пути — второй не отправляем. */
+    isPresFetching: false as boolean,
 
     presList: {
         items: [] as Array<BXList>,
@@ -48,6 +63,22 @@ const eventSaleSlice = createSlice({
             state.presDeals.isItemsFetched = true;
             state.isFetched = true;
             state.isLoading = false;
+        },
+        setPresFetching: (
+            state: SaleState,
+            action: PayloadAction<{ status: boolean }>,
+        ) => {
+            state.isPresFetching = action.payload.status;
+        },
+        setPresRecords: (
+            state: SaleState,
+            action: PayloadAction<{
+                items: PresentationDoneRecord[];
+                status: PresentationRecordsStatus;
+            }>,
+        ) => {
+            state.presRecords.items = action.payload.items;
+            state.presRecords.status = action.payload.status;
         },
         setCurrentPresShowStatus: (
             state: SaleState,
@@ -87,6 +118,7 @@ const eventSaleSlice = createSlice({
         clean: (state: SaleState) => {
             state.isFetched = false;
             state.presDeals.isItemsFetched = false;
+            state.presRecords = { items: [], status: 'idle' };
         },
     },
 });

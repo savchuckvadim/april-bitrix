@@ -33,6 +33,7 @@ export type PreflightItemKind =
     | 'presentationReport'
     | 'companyColor'
     | 'clientType'
+    | 'saleSource'
     | 'leadMarks'
     /** Исправить в окне нельзя — только объяснить (продажа без компании). */
     | 'blocked';
@@ -114,6 +115,12 @@ export const PREFLIGHT_ITEMS: Record<PreflightItemKind, PreflightItem> = {
         section: 'beforeSend',
         hint: 'Портал требует тип клиента в отчёте по компании: он запишется в компанию и сделку и попадёт в отчётность.',
     },
+    saleSource: {
+        kind: 'saleSource',
+        label: 'Источник продажи',
+        section: 'beforeSend',
+        hint: 'Портал требует отметить, откуда пришла продажа: хотя бы один источник, можно несколько.',
+    },
     companyColor: {
         kind: 'companyColor',
         label: 'Прогноз по компании',
@@ -134,6 +141,7 @@ const ERROR_TO_ITEM: Partial<Record<EV_ERROR_CODE, PreflightItem>> = {
     [EV_ERROR_CODE.PRESENTATION_REPORT]: PREFLIGHT_ITEMS.presentationReport,
     [EV_ERROR_CODE.COMMENT]: PREFLIGHT_ITEMS.comment,
     [EV_ERROR_CODE.CLIENT_TYPE]: PREFLIGHT_ITEMS.clientType,
+    [EV_ERROR_CODE.SALE_SOURCE]: PREFLIGHT_ITEMS.saleSource,
 };
 
 export interface PreflightResult {

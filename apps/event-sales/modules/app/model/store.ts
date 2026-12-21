@@ -68,6 +68,7 @@ import { clientTakeoverReducer } from '@/modules/features/ClientTakeover/model/C
 import { taskLeadLinksReducer } from '@/modules/features/TaskLeadLinks/model/TaskLeadLinksSlice';
 // Прямой путь: барель фичи тянет UI блока «Признаки».
 import { eventTagsReducer } from '@/modules/features/EventTags/model/EventTagsSlice';
+import { saleSourceReducer } from '@/modules/features/SaleSource/model/SaleSourceSlice';
 import { eventItemReducer } from '@/modules/widgets/EventItem/model/EventItemSlice';
 import { quickOutcomeReducer } from '@/modules/widgets/QuickOutcome/model/QuickOutcomeSlice';
 import { preloaderReducer } from '@/modules/shared/Preloader';
@@ -187,6 +188,7 @@ const rootReducer = combineReducers({
     clientTakeover: clientTakeoverReducer,
     taskLeadLinks: taskLeadLinksReducer,
     eventTags: eventTagsReducer,
+    saleSource: saleSourceReducer,
     purchaseSignals: purchaseSignalsReducer,
     xvostFields: xvostFieldsReducer,
     callChecklist: callChecklistReducer,

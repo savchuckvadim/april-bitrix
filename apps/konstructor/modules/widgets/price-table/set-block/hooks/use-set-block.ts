@@ -1,6 +1,7 @@
 'use client';
 
 import { useAppDispatch, useAppSelector } from '@/modules/app';
+import { selectCatalog } from '@/modules/entities/catalog';
 import {
     buildTotalRow,
     rowSetActions,
@@ -18,6 +19,7 @@ import { formatSetSummary } from '../../lib/format-set-summary.util';
 export const useSetBlock = (set: RowSet) => {
     const dispatch = useAppDispatch();
     const context = useAppSelector(selectRowSetContext);
+    const catalog = useAppSelector(selectCatalog);
     const editingSetId = useAppSelector(selectEditingSetId);
 
     const total = buildTotalRow(set);
@@ -43,7 +45,7 @@ export const useSetBlock = (set: RowSet) => {
     return {
         total,
         garantCount,
-        summary: formatSetSummary(set, context.withTax),
+        summary: formatSetSummary(set, context.withTax, catalog),
         canMerge: set.rows.length > 1,
         isEditing: editingSetId === set.id,
         isBlurred: editingSetId !== null && editingSetId !== set.id,

@@ -40,8 +40,8 @@ export const useBuildSummary = (collapsible = false) => {
         [catalog, context, mainRow, comparisonCount, hasAcademyRow],
     );
     const total = useMemo(
-        () => buildSummaryTotal(general, context.withTax),
-        [general, context.withTax],
+        () => buildSummaryTotal(general, context.withTax, catalog),
+        [general, context.withTax, catalog],
     );
 
     const collapse = useSummaryCollapse(collapsible);

@@ -3,10 +3,13 @@ import liveInit from '../../../catalog/lib/__fixtures__/init-v2.live.json';
 import oldInit from '../../../catalog/lib/__fixtures__/oldinit.json';
 import { catalogFromInitV2, catalogFromOldInit, type Catalog, type InitV2Data } from '../../../catalog';
 import { defaultComposition, type Composition, type CompositionCtx } from '../../model/types';
+import { compositionWeight } from '../weight';
 import {
+    BBB_INCLUDED_LIBRARIES,
     fitUniversalComplect,
     hasMarkedBlocks,
     isCompositionCustomized,
+    maximumSet,
     shouldKeepCompositionOnComplectChange,
 } from '../universal-fit';
 
@@ -21,38 +24,83 @@ const compositionOf = (catalog: Catalog, code: string, patch: Partial<Compositio
     ...defaultComposition(catalog.complects.byCode[code]!),
     ...patch,
 });
-/** Все блоки каталога, ЭР и пакеты ЭР: заведомо тяжелее самого тяжёлого обычного комплекта */
-const allBlocks = (catalog: Catalog): Partial<Composition> => ({
-    infoblocks: Object.keys(catalog.infoblocks),
-    regions: [],
-});
+/** Набор «Максимума» из каталога: платные блоки без библиотек внутри bbb и отдельные ЭР */
+const fullSet = (catalog: Catalog): Partial<Composition> => {
+    const set = maximumSet(catalog);
+    return { infoblocks: set.infoblocks, ers: set.ers, regions: [] };
+};
 
-describe('боевые данные init v2: подсказка не опирается на Максимум', () => {
+describe('боевые данные init v2: «Максимум» по набору блоков', () => {
     it('у Максимума вес 0 и пустое наполнение, как отдаёт прод', () => {
         const maximum = live.complects.byCode['maximum']!;
         expect(maximum.weight).toBe(0);
         expect(maximum.defaults.infoblocks).toEqual([]);
     });
 
-    it('все блоки и выбран Максимум — подсказки нет', () => {
-        const composition = compositionOf(live, 'maximum', allBlocks(live));
+    it('набор: bbb внутри, его библиотеки, пакеты ЭР, бесплатные блоки, консалтинг, LT и СТАР снаружи', () => {
+        const set = maximumSet(live);
+        expect(set.infoblocks).toContain('bbb');
+        expect(set.infoblocks).toContain('bbu');
+        for (const code of [...BBB_INCLUDED_LIBRARIES, 'perbuh', 'praim', 'sovex', 'pkpremium', 'ltdisk', 'starpack']) {
+            expect([...set.infoblocks, ...set.ers]).not.toContain(code);
+        }
+        expect(set.ers).toEqual(
+            expect.arrayContaining(['erprov', 'ergos', 'erxs', 'erzakupki', 'erwroks', 'ertax', 'ercontracts', 'ercorp']),
+        );
+        expect(set.ers).not.toContain('erbuh');
+    });
+
+    it('полный набор и выбран Классик — предлагает Максимум', () => {
+        const composition = compositionOf(live, 'classic', fullSet(live));
+        expect(fitUniversalComplect(composition, ctxFor(live, 'classic'))?.code).toBe('maximum');
+    });
+
+    it('полный набор плюс библиотеки bbb, LT, СТАР и консалтинг — всё равно Максимум', () => {
+        const extra = { ...fullSet(live) };
+        const composition = compositionOf(live, 'classic', {
+            ...extra,
+            infoblocks: [...extra.infoblocks!, ...BBB_INCLUDED_LIBRARIES],
+            erPackets: ['perbuh'],
+            lt: ['ltdisk'],
+            ltInPacket: ['ltsut'],
+            star: true,
+            consalting: 'pkpremium',
+        });
+        expect(fitUniversalComplect(composition, ctxFor(live, 'classic'))?.code).toBe('maximum');
+    });
+
+    it('без одной ЭР это не Максимум', () => {
+        const full = fullSet(live);
+        const composition = compositionOf(live, 'classic', { ...full, ers: full.ers!.slice(1) });
+        expect(fitUniversalComplect(composition, ctxFor(live, 'classic'))?.code).not.toBe('maximum');
+    });
+
+    it('без одного блока набора это не Максимум', () => {
+        const full = fullSet(live);
+        const composition = compositionOf(live, 'classic', { ...full, infoblocks: full.infoblocks!.slice(1) });
+        expect(fitUniversalComplect(composition, ctxFor(live, 'classic'))?.code).not.toBe('maximum');
+    });
+
+    it('выбран Максимум и набор полный — тишина', () => {
+        const composition = compositionOf(live, 'maximum', fullSet(live));
         expect(fitUniversalComplect(composition, ctxFor(live, 'maximum'))).toBeNull();
     });
 
-    it('все блоки и выбран Классик — предлагает самый тяжёлый обычный, не Максимум', () => {
-        const composition = compositionOf(live, 'classic', allBlocks(live));
-        const heaviest = [...live.complects.universal]
-            .filter(complect => complect.code !== 'maximum')
-            .sort((a, b) => b.weight - a.weight)[0]!;
-        const target = fitUniversalComplect(composition, ctxFor(live, 'classic'));
-        expect(target?.code).toBe(heaviest.code);
-        expect(target?.code).not.toBe('maximum');
+    it('выбран Максимум, набор неполный и вес не меньше самого тяжёлого обычного — тишина', () => {
+        const full = fullSet(live);
+        const composition = compositionOf(live, 'maximum', { ...full, ers: [] });
+        expect(compositionWeight(composition, ctxFor(live, 'maximum'))).toBeGreaterThanOrEqual(12);
+        expect(fitUniversalComplect(composition, ctxFor(live, 'maximum'))).toBeNull();
     });
 
     it('выбран Максимум, а блоков явно мало — предлагает обычный комплект по весу', () => {
         const composition = compositionOf(live, 'maximum', { infoblocks: ['rus', 'pr', 'ot'], regions: [] });
-        const target = fitUniversalComplect(composition, ctxFor(live, 'maximum'));
-        expect(target?.code).toBe('universal');
+        expect(fitUniversalComplect(composition, ctxFor(live, 'maximum'))?.code).toBe('universal');
+    });
+
+    it('выбран обычный комплект, набор неполный — комплект по весу, Максимум не предлагается', () => {
+        const composition = compositionOf(live, 'classic', { infoblocks: ['rus', 'pr', 'ot'], regions: [] });
+        expect(fitUniversalComplect(composition, ctxFor(live, 'classic'))?.code).toBe('universal');
     });
 
     it('блоков нет — подсказывать нечего (счёт без наполнения)', () => {
@@ -62,7 +110,7 @@ describe('боевые данные init v2: подсказка не опира�
     });
 
     it('ПРОФ-комплект подсказки не даёт', () => {
-        const composition = compositionOf(live, 'buh', allBlocks(live));
+        const composition = compositionOf(live, 'buh', fullSet(live));
         expect(fitUniversalComplect(composition, ctxFor(live, 'buh'))).toBeNull();
     });
 });

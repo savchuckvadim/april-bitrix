@@ -36,7 +36,9 @@ function setupOpenVariantSyncListener(
 ) {
     typed(listenerMiddleware)({
         actionCreator: snapshotActions.saveDone,
-        effect: (_action, listenerApi) => {
+        effect: (action, listenerApi) => {
+            // форма «Выставить счёт» пишет вариант сама и ждёт запись: вторая запись не нужна
+            if (action.payload?.variantsWrittenByCaller) return;
             void listenerApi.dispatch(syncOpenComplectVariant());
         },
     });

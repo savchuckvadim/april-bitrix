@@ -290,6 +290,8 @@ const rowSetSlice = createSlice({
             state.alternative = action.payload.alternative;
             state.selectedRowKey = null;
             state.editingSetId = null;
+            // признак «наполнение по умолчанию» в слепке не хранится: восстановленная сборка его не несёт
+            delete state.context.compositionReviewed;
         },
         reset() {
             return initialState;
@@ -304,6 +306,7 @@ const rowSetSlice = createSlice({
             state.alternative = [];
             state.selectedRowKey = null;
             state.editingSetId = null;
+            delete state.context.compositionReviewed;
         },
     },
 });

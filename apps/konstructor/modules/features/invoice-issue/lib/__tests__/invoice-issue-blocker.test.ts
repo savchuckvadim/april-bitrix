@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest';
+import { RQ_TYPE } from '@/modules/entities/bx-rq/model/types';
+import { CLIENT_TYPE_REQUIRED_BLOCKER } from '@/modules/entities/offer-document/lib/client-type.util';
+import {
+    INVOICE_INN_INVALID_BLOCKER,
+    INVOICE_INN_REQUIRED_BLOCKER,
+} from '@/modules/entities/offer-document/lib/invoice-inn.util';
+import {
+    DEAL_SENDING_BLOCKER,
+    invoiceIssueBlocker,
+    NO_COMPANY_BLOCKER,
+    NO_DEAL_BLOCKER,
+    SNAPSHOT_FAILED_BLOCKER,
+    VARIANTS_FAILED_BLOCKER,
+    NO_MAIN_ROW_BLOCKER,
+    NO_PROVIDER_BLOCKER,
+    NO_REGION_BLOCKER,
+    NO_SETS_BLOCKER,
+    VARIANTS_BUSY_BLOCKER,
+    type InvoiceIssueBlockerInput,
+} from '../invoice-issue-blocker.util';
+
+const ready = (patch: Partial<InvoiceIssueBlockerInput> = {}): InvoiceIssueBlockerInput => ({
+    hasDomain: true,
+    dealId: 37844,
+    companyId: 501,
+    hasMainRow: true,
+    regionCode: 'stv',
+    hasProvider: true,
+    clientType: RQ_TYPE.ORGANIZATION,
+    requisiteInn: '7707083893',
+    isNothingChosen: false,
+    isVariantsBusy: false,
+    isVariantsFailed: false,
+    isSnapshotFailed: false,
+    isDealSending: false,
+    ...patch,
+});
+
+describe('блокеры формы «Выставить счёт»', () => {
+    it('всё есть: можно', () => {
+        expect(invoiceIssueBlocker(ready())).toBeNull();
+    });
+
+    it.each([
+        [{ dealId: null }, NO_DEAL_BLOCKER],
+        [{ hasDomain: false }, NO_DEAL_BLOCKER],
+        [{ hasMainRow: false }, NO_MAIN_ROW_BLOCKER],
+        [{ regionCode: null }, NO_REGION_BLOCKER],
+        [{ hasProvider: false }, NO_PROVIDER_BLOCKER],
+        [{ isNothingChosen: true }, NO_SETS_BLOCKER],
+        [{ isVariantsBusy: true }, VARIANTS_BUSY_BLOCKER],
+        [{ companyId: 0 }, NO_COMPANY_BLOCKER],
+        [{ isVariantsFailed: true }, VARIANTS_FAILED_BLOCKER],
+        [{ isDealSending: true }, DEAL_SENDING_BLOCKER],
+        [{ isSnapshotFailed: true, hasMainRow: false }, SNAPSHOT_FAILED_BLOCKER],
+        [{ clientType: null }, CLIENT_TYPE_REQUIRED_BLOCKER],
+        [{ requisiteInn: null }, INVOICE_INN_REQUIRED_BLOCKER],
+        [{ requisiteInn: '123' }, INVOICE_INN_INVALID_BLOCKER],
+    ] as Array<[Partial<InvoiceIssueBlockerInput>, string]>)('%j: понятная причина', (patch, text) => {
+        expect(invoiceIssueBlocker(ready(patch))).toBe(text);
+    });
+
+    it('порядок: сначала сделка и сборка, потом реквизиты клиента', () => {
+        expect(invoiceIssueBlocker(ready({ hasMainRow: false, clientType: null, requisiteInn: null }))).toBe(
+            NO_MAIN_ROW_BLOCKER,
+        );
+        expect(invoiceIssueBlocker(ready({ clientType: null, requisiteInn: null }))).toBe(
+            CLIENT_TYPE_REQUIRED_BLOCKER,
+        );
+    });
+});

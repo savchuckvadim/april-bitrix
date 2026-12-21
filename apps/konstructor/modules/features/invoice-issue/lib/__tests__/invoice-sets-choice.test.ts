@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { createSet, type RowSet } from '@/modules/entities/row-set';
+import {
+    alternativeSetTitle,
+    invoiceSetTitle,
+    isSelectableSet,
+    initialSetsChoice,
+    isNothingChosen,
+    issuedSetsSelection,
+    selectedAlternatives,
+    toggleAlternative,
+    toggleGeneral,
+} from '../invoice-sets-choice.util';
+
+// у набора есть строка: пустые наборы для сравнения в выборе недоступны
+const alt = (id: string): RowSet => ({ ...createSet(id, 'alternative'), rows: [{ key: id } as RowSet['rows'][number]] });
+const alternative = [alt('a1'), alt('a2'), alt('a3')];
+
+describe('отметки наборов', () => {
+    it('по умолчанию отмечен только основной блок', () => {
+        const choice = initialSetsChoice();
+        expect(choice).toEqual({ includeGeneral: true, alternativeIds: [] });
+        expect(isNothingChosen(choice, alternative)).toBe(false);
+    });
+
+    it('снять основной и ничего не отметить: выставлять нечего', () => {
+        expect(isNothingChosen(toggleGeneral(initialSetsChoice()), alternative)).toBe(true);
+    });
+
+    it('набор для сравнения отмечается и снимается', () => {
+        const on = toggleAlternative(initialSetsChoice(), 'a2');
+        expect(selectedAlternatives(on, alternative).map(set => set.id)).toEqual(['a2']);
+        expect(selectedAlternatives(toggleAlternative(on, 'a2'), alternative)).toEqual([]);
+    });
+
+    it('набор, удалённый из сборки, не считается отмеченным', () => {
+        const choice = toggleAlternative(toggleGeneral(initialSetsChoice()), 'gone');
+        expect(isNothingChosen(choice, alternative)).toBe(true);
+    });
+
+    it('для журнала счетов номера наборов считаются по полной сборке', () => {
+        const choice = toggleAlternative(toggleAlternative(initialSetsChoice(), 'a3'), 'a1');
+        expect(issuedSetsSelection(choice, alternative)).toEqual({ includeGeneral: true, alternativeIndexes: [0, 2] });
+    });
+
+    it('пустой набор для сравнения выставить нельзя, даже если он был отмечен', () => {
+        const withEmpty = [alt('a1'), { ...alt('a2'), rows: [] }];
+        expect(isSelectableSet(withEmpty[1]!)).toBe(false);
+        const choice = toggleAlternative(toggleGeneral(initialSetsChoice()), 'a2');
+        expect(isNothingChosen(choice, withEmpty)).toBe(true);
+        expect(issuedSetsSelection(choice, withEmpty).alternativeIndexes).toEqual([]);
+    });
+
+    it('одна функция называет набор и для выбора, и для списка прежних счетов', () => {
+        expect(alternativeSetTitle(1)).toBe('Набор 2 для сравнения');
+        expect(invoiceSetTitle({ setKind: 'general', setIndex: null })).toBe('Основной блок');
+        expect(invoiceSetTitle({ setKind: 'alternative', setIndex: 1 })).toBe('Набор 2 для сравнения');
+    });
+});

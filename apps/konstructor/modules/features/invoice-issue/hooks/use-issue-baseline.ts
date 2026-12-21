@@ -1,0 +1,158 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useStore } from 'react-redux';
+import { toast } from 'sonner';
+import { useAppDispatch, useAppSelector } from '@/modules/app';
+import type { RootState } from '@/modules/app/model/store';
+import { isSameBuild, type BuildLike } from '@/modules/entities/complect-variant';
+import { setCurrentProvider } from '@/modules/entities/provider';
+import { findMainRow, rowSetActions } from '@/modules/entities/row-set';
+import { selectSnapshotStatus } from '@/modules/entities/snapshot';
+import { selectHasVariantSmart } from '../model/invoice-issue.selectors';
+
+/**
+ * Сборка на момент открытия формы: с неё менеджер правит строки, к ней возвращает
+ * «Отменить изменения». Хранит и поставщика с налогом: смена поставщика
+ * пересчитывает цены, и откат начинается с неё.
+ */
+export interface IssueBaseline extends BuildLike {
+    providerId: string | null;
+    withTax: boolean;
+}
+
+/** Сборки у сделки нет — null. */
+const captureBuild = (state: RootState): IssueBaseline | null => {
+    const { general, alternative, context } = state.rowSet;
+    if (!findMainRow(general)) return null;
+    return {
+        regionCode: context.regionCode,
+        general,
+        alternative,
+        providerId: state.documentProvider.current?.id ?? null,
+        withTax: context.withTax,
+    };
+};
+
+type Guard = 'flight' | 'done' | null;
+
+export const LEAVE_REVERT_TEXT = 'Правки формы не сохранены';
+
+/**
+ * Сборка при открытии формы и отличие от неё. Базовая сборка снимается один раз,
+ * когда загружены слепок, список вариантов с их стадиями и поставщик и не идёт
+ * сохранение сделки. Уход со страницы без счёта возвращает правки к базовой
+ * сборке (кроме плана first: в пустой сделке строки формы и есть сборка сделки)
+ * и говорит об этом тостом. Пока запрос счёта в полёте или счёт выдан, откат не
+ * делается; если экран ушёл раньше ответа, откат выполняет `finishFlight`.
+ */
+export const useIssueBaseline = () => {
+    const dispatch = useAppDispatch();
+    const store = useStore<RootState>();
+    const snapshotStatus = useAppSelector(selectSnapshotStatus);
+    const dealId = useAppSelector(state => state.app.dealId);
+    const variantStatus = useAppSelector(state => state.complectVariant.status);
+    const stagesStatus = useAppSelector(state => state.complectVariant.itemsStatus);
+    // стадии нужны только для сопоставления: открытого варианта нет, а записи есть
+    const needsStages = useAppSelector(
+        state =>
+            state.complectVariant.openVariantSmartId === null &&
+            state.complectVariant.records.length > 0 &&
+            !state.complectVariant.isNewVariantPending,
+    );
+    const providerStatus = useAppSelector(state => state.documentProvider.status);
+    const isDealSending = useAppSelector(state => state.dealSend.status === 'sending');
+    const hasVariantSmart = useAppSelector(selectHasVariantSmart);
+    const general = useAppSelector(state => state.rowSet.general);
+    const alternative = useAppSelector(state => state.rowSet.alternative);
+    const regionCode = useAppSelector(state => state.rowSet.context.regionCode);
+
+    // undefined: сборка ещё поднимается, null: сборки у сделки нет
+    const [baseline, setBaseline] = useState<IssueBaseline | null | undefined>(undefined);
+    const baselineRef = useRef<IssueBaseline | null | undefined>(undefined);
+    const hasDeal = dealId !== null;
+    const isLoading = (status: string) => status === 'idle' || status === 'loading';
+    const isPreparing =
+        snapshotStatus === 'loading' ||
+        (hasDeal && snapshotStatus === 'idle') ||
+        (hasVariantSmart && hasDeal && (isLoading(variantStatus) || (needsStages && isLoading(stagesStatus)))) ||
+        providerStatus === 'loading' ||
+        isDealSending;
+
+    useEffect(() => {
+        if (isPreparing || baseline !== undefined) return;
+        const captured = captureBuild(store.getState());
+        baselineRef.current = captured;
+        setBaseline(captured);
+    }, [isPreparing, baseline, store]);
+
+    const isDirty = baseline ? !isSameBuild(baseline, { regionCode, general, alternative }) : false;
+
+    const revert = useCallback(() => {
+        const base = baselineRef.current;
+        if (!base) return;
+        const state = store.getState();
+        // порядок важен: поставщик и регион пересчитывают цены, строки базовой сборки ложатся поверх
+        if (base.providerId && state.documentProvider.current?.id !== base.providerId) {
+            void dispatch(setCurrentProvider(base.providerId));
+        }
+        if (state.rowSet.context.regionCode !== base.regionCode) {
+            dispatch(rowSetActions.setContext({ regionCode: base.regionCode }));
+        }
+        dispatch(rowSetActions.restore({ general: base.general, alternative: base.alternative }));
+        dispatch(rowSetActions.setWithTax(base.withTax));
+        dispatch(rowSetActions.selectRow(findMainRow(base.general)?.key ?? null));
+    }, [dispatch, store]);
+
+    const guardRef = useRef<Guard>(null);
+    /** Откат при уходе нужен всем планам, кроме first */
+    const revertOnLeaveRef = useRef(true);
+
+    // последний откат: правки, не ставшие частью сделки, не должны остаться в памяти
+    const leave = useCallback(() => {
+        const base = baselineRef.current;
+        if (!revertOnLeaveRef.current || !base || guardRef.current === 'done') return;
+        const { general: liveGeneral, alternative: liveAlternative, context } = store.getState().rowSet;
+        const live = { regionCode: context.regionCode, general: liveGeneral, alternative: liveAlternative };
+        if (isSameBuild(base, live)) return;
+        revert();
+        toast.info(LEAVE_REVERT_TEXT);
+    }, [revert, store]);
+
+    useEffect(
+        () => () => {
+            if (guardRef.current === null) leave();
+        },
+        [leave],
+    );
+
+    return {
+        isReady: baseline !== undefined,
+        hadBuild: Boolean(baseline),
+        isDirty,
+        revert,
+        revertOnLeaveRef,
+        /** Правки стали частью сделки (слепок или вариант записаны): базовая сборка — нынешняя */
+        commit: () => {
+            const captured = captureBuild(store.getState());
+            baselineRef.current = captured;
+            setBaseline(captured);
+        },
+        /** Запрос в полёте: откат при уходе со страницы ждёт его конца */
+        startFlight: () => {
+            if (guardRef.current !== 'done') guardRef.current = 'flight';
+        },
+        /**
+         * Запрос закончился. Экран уже закрыт, а счёт не выдан — последний откат
+         * и тост; счёт выдан или экран открыт — ничего.
+         */
+        finishFlight: (isMounted: boolean) => {
+            if (guardRef.current === 'flight') guardRef.current = null;
+            if (!isMounted && guardRef.current === null) leave();
+        },
+        /** Счёт выдан: откатывать при уходе нечего */
+        markDone: () => {
+            guardRef.current = 'done';
+        },
+    };
+};

@@ -6,7 +6,7 @@ import { parseSnapshotV2, restoreV2, serializeV2 } from '../lib/v2/serialize';
 import type { RestoredState, SnapshotV2 } from './types';
 import type { V1Record } from '../lib/v1/types';
 import { SnapshotHelper, hasSnapshotApi } from '../lib/api/snapshot-helper';
-import { snapshotActions } from './SnapshotSlice';
+import { snapshotActions, type SaveDonePayload } from './SnapshotSlice';
 import { selectServiceSmartId } from '../../service-offer/model/ServiceOfferSlice';
 // утилита напрямую, мимо барреля: offer-pdf сам зовёт saveSnapshot перед генерацией
 import { offerPdfForSnapshot } from '../../offer-pdf/lib/offer-pdf-snapshot.util';
@@ -169,7 +169,8 @@ export const buildCurrentSnapshotV2 = (
  * v1-запись перезаписывается v2-форматом; чтение поддерживает оба.
  */
 export const saveSnapshot =
-    (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
+    (options: SaveDonePayload = {}): AppThunk<Promise<boolean>> =>
+    async (dispatch, getState) => {
         const state = getState();
         const { dealId, domain } = state.app;
 
@@ -186,7 +187,7 @@ export const saveSnapshot =
         dispatch(snapshotActions.saveStarted());
         try {
             await snapshotHelper.saveSnapshot(snapshot);
-            dispatch(snapshotActions.saveDone());
+            dispatch(snapshotActions.saveDone(options.variantsWrittenByCaller ? options : undefined));
             return true;
         } catch (error) {
             dispatch(

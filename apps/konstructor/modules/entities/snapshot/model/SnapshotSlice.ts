@@ -1,6 +1,12 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import type { OfferPdfSnapshot } from '../../offer-pdf/model/types';
 
+/** Сохранение слепка закончено; без данных — обычное сохранение. */
+export interface SaveDonePayload {
+    /** Открытый вариант записывает сам вызывающий (и ждёт запись): слушатель его не пишет */
+    variantsWrittenByCaller?: boolean;
+}
+
 /**
  * Состояние восстановления слепка сделки («вспоминание»).
  * idle → loading → restored | none | error.
@@ -75,7 +81,8 @@ const snapshotSlice = createSlice({
             state.saveStatus = 'saving';
             state.saveError = null;
         },
-        saveDone(state) {
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars -- тип нужен слушателю saveDone
+        saveDone(state, _action: PayloadAction<SaveDonePayload | undefined>) {
             state.saveStatus = 'saved';
         },
         saveFailed(state, action: PayloadAction<string>) {

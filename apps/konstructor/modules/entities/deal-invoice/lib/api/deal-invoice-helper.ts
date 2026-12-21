@@ -3,6 +3,8 @@ import type {
     DealInvoice,
     DealInvoiceActionRequest,
     DealInvoiceListRequest,
+    InvoiceGenerateRequest,
+    InvoiceGenerateResponse,
 } from '../../model';
 
 /**
@@ -20,6 +22,14 @@ export class DealInvoiceHelper {
             ...(request.variantSmartId ? { variantSmartId: request.variantSmartId } : {}),
         });
         return response.items;
+    }
+
+    /**
+     * Выдать счёт без КП. Повтор с тем же `operationId` не выдаёт второй счёт:
+     * пока первый запрос в работе, сервер отвечает 409, потом возвращает прежний ответ.
+     */
+    generate(request: InvoiceGenerateRequest): Promise<InvoiceGenerateResponse> {
+        return this.api.konstructorInvoiceApiGenerate(request);
     }
 
     /** Аннулировать счёт: он остаётся в списке со статусом «Аннулирован». */

@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
     cancel: vi.fn(),
     restore: vi.fn(),
     remove: vi.fn(),
+    generate: vi.fn(),
 }));
 
 vi.mock('@workspace/nest-konstructor-api', () => ({
@@ -14,6 +15,7 @@ vi.mock('@workspace/nest-konstructor-api', () => ({
         konstructorInvoiceApiCancel: mocks.cancel,
         konstructorInvoiceApiRestore: mocks.restore,
         konstructorInvoiceApiRemove: mocks.remove,
+        konstructorInvoiceApiGenerate: mocks.generate,
     }),
 }));
 
@@ -53,5 +55,13 @@ describe('DealInvoiceHelper', () => {
         mocks.remove.mockResolvedValue({ removed: true });
         expect(await new DealInvoiceHelper().remove('inv-1', action)).toBeUndefined();
         expect(mocks.remove).toHaveBeenCalledWith('inv-1', action);
+    });
+
+    it('выдача счёта: тело уходит как есть, ответ возвращается без изменений', async () => {
+        const response = { invoiceNumber: '121', savedToDeal: true, warnings: [], invoices: [], durationMs: 5 };
+        mocks.generate.mockResolvedValue(response);
+        const body = { operationId: 'op-1', dealId: 37844 } as never;
+        expect(await new DealInvoiceHelper().generate(body)).toBe(response);
+        expect(mocks.generate).toHaveBeenCalledWith(body);
     });
 });

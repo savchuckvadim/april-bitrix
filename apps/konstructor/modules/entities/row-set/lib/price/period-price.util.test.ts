@@ -40,3 +40,18 @@ describe('цена за период договора', () => {
         expect(price.month).toBe(0);
     });
 });
+
+describe('академия «на срок» и налог поставщика', () => {
+    const abon = { ...contract(12), kind: 'abon' } as KContract;
+    const input = { monthBase: 2400, academyMonthQuantity: 12 };
+
+    it('поставщик с налогом: ×1.05', () => {
+        expect(calcPeriodPrice({ ...input, contract: abon, withTax: true }).base).toBe(2520);
+    });
+    it('поставщик без налога: без налога', () => {
+        expect(calcPeriodPrice({ ...input, contract: abon, withTax: false }).base).toBe(2400);
+    });
+    it('лицензионный договор: без налога', () => {
+        expect(calcPeriodPrice({ ...input, contract: contract(12), withTax: true }).base).toBe(2400);
+    });
+});

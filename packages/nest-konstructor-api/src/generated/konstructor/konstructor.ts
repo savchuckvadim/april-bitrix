@@ -34,58 +34,6 @@ import { customAxios } from '../../lib/konstructor-api';
 
 export const getKonstructor = () => {
     /**
-     * Ставит генерацию в очередь ZAKUPKI_OFFER; результат уходит в Битрикс (ссылка в таймлайн). Ручки статуса нет.
-     * @summary Сформировать «3 КП для торгов»
-     */
-    const zakupkiOfferCreateZakupkiOffer = (
-        zakupkiOfferCreateDto: ZakupkiOfferCreateDto,
-    ) => {
-        return customAxios<string>({
-            url: `/api/zakupki-offer/create`,
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            data: zakupkiOfferCreateDto,
-        });
-    };
-    /**
-     * Собирает DOCX договора по шаблону поставщика, кладёт ссылку в таймлайн компании и сделки. Один договор за вызов.
-     * @summary Сформировать договор
-     */
-    const contractGenerateGenerateContract = (
-        contractGenerateDto: ContractGenerateDto,
-    ) => {
-        return customAxios<ContractGenerateResponseDto>({
-            url: `/api/contract/generate`,
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            data: contractGenerateDto,
-        });
-    };
-    /**
-     * Нужен Bearer сессии портала (POST auth/portal-session), домен сессии должен совпадать с domain тела.
-     * @summary Инициализационные данные для констркутора
-     */
-    const konstructorInitInit = (getInitDataDto: GetInitDataDto) => {
-        return customAxios<KonstructorInitDataDto>({
-            url: `/api/konstructor/init/data`,
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            data: getInitDataDto,
-        });
-    };
-    /**
-     * Создаёт или обновляет элемент RPA «Поставка», кладёт договор и счёт в сделку, пишет таймлайн на каждого участника.
-     * @summary Запустить процесс поставки (RPA)
-     */
-    const initSupplyInitSupply = (initSupplyDto: InitSupplyDto) => {
-        return customAxios<InitSupplyResponseDto>({
-            url: `/api/konstructor/init-supply`,
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            data: initSupplyDto,
-        });
-    };
-    /**
      * Ответ: operationId джобы (строка) либо при withoutQueue — результат генерации. Новый фронт использует generate-multi.
      * @deprecated
      * @summary Generate offer word by template (легаси)
@@ -149,30 +97,6 @@ export const getKonstructor = () => {
         });
     };
     /**
-     * @summary Init deal
-     */
-    const initDealInitDeal = (initDealDto: InitDealDto) => {
-        return customAxios<void>({
-            url: `/api/supply/init-deal`,
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            data: initDealDto,
-        });
-    };
-    /**
-     * @summary Задача бухгалтеру по заявке на поставку (вебхук робота RPA)
-     */
-    const initTaskAccountantInitTaskAccountant = (
-        initTaskAccountantDto: InitTaskAccountantDto,
-    ) => {
-        return customAxios<void>({
-            url: `/api/supply/init-task-accountant`,
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            data: initTaskAccountantDto,
-        });
-    };
-    /**
      * Встроенные стили: код, название, описание, есть ли титульник, гаммы и какие настройки стиль задаёт сам.
      * @summary Список PDF-шаблонов КП
      */
@@ -222,50 +146,100 @@ export const getKonstructor = () => {
             data: offerPdfGenerateDto,
         });
     };
+    /**
+     * Ставит генерацию в очередь ZAKUPKI_OFFER; результат уходит в Битрикс (ссылка в таймлайн). Ручки статуса нет.
+     * @summary Сформировать «3 КП для торгов»
+     */
+    const zakupkiOfferCreateZakupkiOffer = (
+        zakupkiOfferCreateDto: ZakupkiOfferCreateDto,
+    ) => {
+        return customAxios<string>({
+            url: `/api/zakupki-offer/create`,
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            data: zakupkiOfferCreateDto,
+        });
+    };
+    /**
+     * Собирает DOCX договора по шаблону поставщика, кладёт ссылку в таймлайн компании и сделки. Один договор за вызов.
+     * @summary Сформировать договор
+     */
+    const contractGenerateGenerateContract = (
+        contractGenerateDto: ContractGenerateDto,
+    ) => {
+        return customAxios<ContractGenerateResponseDto>({
+            url: `/api/contract/generate`,
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            data: contractGenerateDto,
+        });
+    };
+    /**
+     * Нужен Bearer сессии портала (POST auth/portal-session), домен сессии должен совпадать с domain тела.
+     * @summary Инициализационные данные для констркутора
+     */
+    const konstructorInitInit = (getInitDataDto: GetInitDataDto) => {
+        return customAxios<KonstructorInitDataDto>({
+            url: `/api/konstructor/init/data`,
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            data: getInitDataDto,
+        });
+    };
+    /**
+     * Создаёт или обновляет элемент RPA «Поставка», кладёт договор и счёт в сделку, пишет таймлайн на каждого участника.
+     * @summary Запустить процесс поставки (RPA)
+     */
+    const initSupplyInitSupply = (initSupplyDto: InitSupplyDto) => {
+        return customAxios<InitSupplyResponseDto>({
+            url: `/api/konstructor/init-supply`,
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            data: initSupplyDto,
+        });
+    };
+    /**
+     * @summary Init deal
+     */
+    const initDealInitDeal = (initDealDto: InitDealDto) => {
+        return customAxios<void>({
+            url: `/api/supply/init-deal`,
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            data: initDealDto,
+        });
+    };
+    /**
+     * @summary Задача бухгалтеру по заявке на поставку (вебхук робота RPA)
+     */
+    const initTaskAccountantInitTaskAccountant = (
+        initTaskAccountantDto: InitTaskAccountantDto,
+    ) => {
+        return customAxios<void>({
+            url: `/api/supply/init-task-accountant`,
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            data: initTaskAccountantDto,
+        });
+    };
     return {
-        zakupkiOfferCreateZakupkiOffer,
-        contractGenerateGenerateContract,
-        konstructorInitInit,
-        initSupplyInitSupply,
         offerWordGenerateGenerateOfferWord,
         offerWordPdfPreviewStartPreview,
         offerWordPdfPreviewGetPreviewStatus,
         offerWordPdfPreviewStopPreview,
         offerWordMultiGenerateGenerateOfferWordMulti,
-        initDealInitDeal,
-        initTaskAccountantInitTaskAccountant,
         offerPdfListTemplates,
         offerPdfStylePreview,
         offerPdfPreview,
         offerPdfGenerate,
+        zakupkiOfferCreateZakupkiOffer,
+        contractGenerateGenerateContract,
+        konstructorInitInit,
+        initSupplyInitSupply,
+        initDealInitDeal,
+        initTaskAccountantInitTaskAccountant,
     };
 };
-export type ZakupkiOfferCreateZakupkiOfferResult = NonNullable<
-    Awaited<
-        ReturnType<
-            ReturnType<typeof getKonstructor>['zakupkiOfferCreateZakupkiOffer']
-        >
-    >
->;
-export type ContractGenerateGenerateContractResult = NonNullable<
-    Awaited<
-        ReturnType<
-            ReturnType<
-                typeof getKonstructor
-            >['contractGenerateGenerateContract']
-        >
-    >
->;
-export type KonstructorInitInitResult = NonNullable<
-    Awaited<
-        ReturnType<ReturnType<typeof getKonstructor>['konstructorInitInit']>
-    >
->;
-export type InitSupplyInitSupplyResult = NonNullable<
-    Awaited<
-        ReturnType<ReturnType<typeof getKonstructor>['initSupplyInitSupply']>
-    >
->;
 export type OfferWordGenerateGenerateOfferWordResult = NonNullable<
     Awaited<
         ReturnType<
@@ -307,18 +281,6 @@ export type OfferWordMultiGenerateGenerateOfferWordMultiResult = NonNullable<
         >
     >
 >;
-export type InitDealInitDealResult = NonNullable<
-    Awaited<ReturnType<ReturnType<typeof getKonstructor>['initDealInitDeal']>>
->;
-export type InitTaskAccountantInitTaskAccountantResult = NonNullable<
-    Awaited<
-        ReturnType<
-            ReturnType<
-                typeof getKonstructor
-            >['initTaskAccountantInitTaskAccountant']
-        >
-    >
->;
 export type OfferPdfListTemplatesResult = NonNullable<
     Awaited<
         ReturnType<ReturnType<typeof getKonstructor>['offerPdfListTemplates']>
@@ -334,4 +296,42 @@ export type OfferPdfPreviewResult = NonNullable<
 >;
 export type OfferPdfGenerateResult = NonNullable<
     Awaited<ReturnType<ReturnType<typeof getKonstructor>['offerPdfGenerate']>>
+>;
+export type ZakupkiOfferCreateZakupkiOfferResult = NonNullable<
+    Awaited<
+        ReturnType<
+            ReturnType<typeof getKonstructor>['zakupkiOfferCreateZakupkiOffer']
+        >
+    >
+>;
+export type ContractGenerateGenerateContractResult = NonNullable<
+    Awaited<
+        ReturnType<
+            ReturnType<
+                typeof getKonstructor
+            >['contractGenerateGenerateContract']
+        >
+    >
+>;
+export type KonstructorInitInitResult = NonNullable<
+    Awaited<
+        ReturnType<ReturnType<typeof getKonstructor>['konstructorInitInit']>
+    >
+>;
+export type InitSupplyInitSupplyResult = NonNullable<
+    Awaited<
+        ReturnType<ReturnType<typeof getKonstructor>['initSupplyInitSupply']>
+    >
+>;
+export type InitDealInitDealResult = NonNullable<
+    Awaited<ReturnType<ReturnType<typeof getKonstructor>['initDealInitDeal']>>
+>;
+export type InitTaskAccountantInitTaskAccountantResult = NonNullable<
+    Awaited<
+        ReturnType<
+            ReturnType<
+                typeof getKonstructor
+            >['initTaskAccountantInitTaskAccountant']
+        >
+    >
 >;

@@ -29,5 +29,7 @@ export const makeInvoice = (patch: Partial<DealInvoice> = {}): DealInvoice => ({
     canCancel: true,
     canRestore: false,
     canRemove: false,
+    payLink: null,
+    payLinkAvailable: false,
     ...patch,
 });

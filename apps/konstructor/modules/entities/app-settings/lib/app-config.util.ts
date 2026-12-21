@@ -12,4 +12,9 @@ export const toAppConfig = (settings: KonstructorAppSettings): KonstructorAppCon
         settings.konstructorInvoicesEnabled,
         DEFAULT_KONSTRUCTOR_APP_CONFIG.invoicesEnabled,
     ),
+    // ключ реестра requisites_lookup_enabled приходит как requisitesLookupEnabled
+    requisitesLookupEnabled: asBoolean(
+        settings.requisitesLookupEnabled,
+        DEFAULT_KONSTRUCTOR_APP_CONFIG.requisitesLookupEnabled,
+    ),
 });

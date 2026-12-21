@@ -12,6 +12,7 @@ import {
 import { getResolvedType } from '../lib/rq-util';
 import { filterFieldItems } from '../lib/field-items-util';
 import { getCurrentRq, getCurrentRqByType } from '../lib/current-rq-util';
+import type { RqPendingAddress } from '../lib/rq-lookup.util';
 
 export interface BXRQState {
     rqs: RqBundle | null;
@@ -26,6 +27,11 @@ export interface BXRQState {
         address: AddressRqItem | null;
         bank: BankRqItem | null;
         simpleBankComment: string;
+        /**
+         * Юридический адрес, найденный по ИНН: пишется в адрес реквизита
+         * сразу после сохранения основных полей.
+         */
+        lookupAddress: RqPendingAddress | null;
     };
     settings: {
         isSimpleBankCommentMode: boolean;
@@ -45,7 +51,7 @@ export interface BXRQState {
 const initialState: BXRQState = {
     rqs: null,
     current: { items: [], item: null },
-    creating: { base: null, address: null, bank: null, simpleBankComment: '' },
+    creating: { base: null, address: null, bank: null, simpleBankComment: '', lookupAddress: null },
     settings: { isSimpleBankCommentMode: true },
     errors: null,
     push: { reqired: [], isUnderstanding: false },
@@ -53,6 +59,13 @@ const initialState: BXRQState = {
     isLoading: false,
     isCreatingLoading: false,
     caseLoading: [],
+};
+
+/** Ошибка сохранения относится к окну, где её получили: новое окно начинает без неё. */
+const dropSaveError = (state: BXRQState) => {
+    if (!state.errors?.save) return;
+    const rest = Object.entries(state.errors).filter(([code]) => code !== 'save');
+    state.errors = rest.length > 0 ? Object.fromEntries(rest) : null;
 };
 
 /** Записать значение в поле черновика (селекты и файлы — не текстовый ввод). */
@@ -100,6 +113,7 @@ const dropStaleDrafts = (
     if (isStale) {
         state.creating.base = null;
         state.creating.simpleBankComment = '';
+        state.creating.lookupAddress = null;
     }
 };
 
@@ -167,6 +181,8 @@ export const bxrqSlice = createSlice({
             const base = { ...state.current.item };
             base.fields = filterFieldItems(base.fields, action.payload.currentClientType);
             state.creating.base = base;
+            state.creating.lookupAddress = null;
+            dropSaveError(state);
         },
         /**
          * Черновик нового реквизита типа клиента из шаблона бэка, даже если у
@@ -183,6 +199,8 @@ export const bxrqSlice = createSlice({
                 fields: filterFieldItems(group.default.fields, action.payload.clientType),
             };
             state.creating.simpleBankComment = '';
+            state.creating.lookupAddress = null;
+            dropSaveError(state);
         },
         /**
          * Реквизит сохранён на бэке: новый встаёт в список вместо заготовки,
@@ -206,10 +224,33 @@ export const bxrqSlice = createSlice({
             }
             state.creating.base = null;
             state.creating.simpleBankComment = '';
+            state.creating.lookupAddress = null;
         },
         cancelBaseCreating(state: BXRQState) {
             state.creating.base = null;
             state.creating.simpleBankComment = '';
+            state.creating.lookupAddress = null;
+            dropSaveError(state);
+        },
+        /** Адрес, найденный по ИНН, ждёт сохранения реквизита; null снимает его. */
+        setLookupAddress(state: BXRQState, action: PayloadAction<{ value: RqPendingAddress | null }>) {
+            state.creating.lookupAddress = action.payload.value;
+        },
+        /** Адрес записан на бэке без окна (найденный по ИНН): встаёт в текущий реквизит. */
+        saveAddressDirect(
+            state: BXRQState,
+            action: PayloadAction<{ address: AddressRqItem; clientType: RQ_TYPE }>,
+        ) {
+            const { address, clientType } = action.payload;
+            if (!state.current.item) return;
+            state.current.item.address.items = state.current.item.address.items.map(item =>
+                item.type_id === address.type_id ? address : item,
+            );
+            syncCurrentItem(state, clientType);
+        },
+        /** Найденный адрес не записался: показываем окно адреса с этими значениями. */
+        openAddressDraft(state: BXRQState, action: PayloadAction<{ address: AddressRqItem }>) {
+            state.creating.address = action.payload.address;
         },
         setSimpleBankCommentMode(
             state: BXRQState,
@@ -229,6 +270,7 @@ export const bxrqSlice = createSlice({
                 address => address.type_id === action.payload.typeId,
             );
             if (found) state.creating.address = { ...found };
+            dropSaveError(state);
         },
         /** Черновик адреса типа typeId из другого адреса реквизита. */
         initCopyAddressCreating(
@@ -260,6 +302,7 @@ export const bxrqSlice = createSlice({
         },
         cancelAddressCreating(state: BXRQState) {
             state.creating.address = null;
+            dropSaveError(state);
         },
 
         initBankCreating(state: BXRQState) {
@@ -286,6 +329,7 @@ export const bxrqSlice = createSlice({
         },
         cancelBankCreating(state: BXRQState) {
             state.creating.bank = null;
+            dropSaveError(state);
         },
 
         setBaseProp(state: BXRQState, action: PayloadAction<{ code: string; value: string }>) {

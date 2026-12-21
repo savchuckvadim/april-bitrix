@@ -6,6 +6,10 @@ import type {
     Erqdto,
     RqCaseRequestDto,
     RqStoreRq200,
+    RequisitesAddressPartsDto,
+    RequisitesBankDto,
+    RequisitesErrorDtoCode,
+    RequisitesPartyDto,
     StoreRqRequestDto,
 } from '@workspace/nest-konstructor-api';
 
@@ -25,3 +29,9 @@ export type RqCaseRequest = RqCaseRequestDto;
 export type RqCaseKind = NonNullable<RqCaseRequestDto['kind']>;
 /** Падеж: genitive — реквизиты и договор («в лице»), dative — адресат КП («Кому»). */
 export type RqGrammaticalCase = NonNullable<RqCaseRequestDto['grammaticalCase']>;
+
+/** Ответы поиска реквизитов по открытым реестрам (DaData на бэке). */
+export type RqLookupParty = RequisitesPartyDto;
+export type RqLookupAddressParts = RequisitesAddressPartsDto;
+export type RqLookupBank = RequisitesBankDto;
+export type RqLookupErrorCode = RequisitesErrorDtoCode;

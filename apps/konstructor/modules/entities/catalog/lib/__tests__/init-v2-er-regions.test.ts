@@ -32,6 +32,7 @@ const packetGroup = {
         weight: 1,
         isFree: false,
         isLa: false,
+        isShowing: true,
         parent: [],
         children: [],
     })),

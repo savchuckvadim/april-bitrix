@@ -146,6 +146,7 @@ export const catalogFromInitV2 = (data: InitV2Data): Catalog => {
                 groupType: group.type,
                 isFree: block.isFree,
                 isLa: block.isLa,
+                isShowing: block.isShowing !== false,
                 parents: block.parent ?? [],
                 children: block.children ?? [],
                 description: block.description || null,

@@ -7,6 +7,7 @@ import {
     buildCompositionSections,
     describeSection,
 } from '../lib/composition-sections.util';
+import { catalogOfferedFor } from '../lib/showing-filter.util';
 
 /**
  * Категории наполнения для всех видов: отметки и метки веса, сворачивание
@@ -22,7 +23,10 @@ export const useCompositionSections = (
     showWeights: boolean,
     defaultOpen: boolean,
 ) => {
-    const sections = useMemo(() => buildCompositionSections(catalog), [catalog]);
+    const sections = useMemo(
+        () => buildCompositionSections(catalogOfferedFor(catalog, composition)),
+        [catalog, composition],
+    );
     const [toggled, setToggled] = useState<{ base: boolean; codes: string[] }>({
         base: defaultOpen,
         codes: [],

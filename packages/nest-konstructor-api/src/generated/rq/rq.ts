@@ -7,9 +7,9 @@
  */
 import type {
     GetRqRequestDto,
+    GetRqResponseDto,
     RqCaseRequestDto,
     RqCaseResponseDto,
-    RqResponseDto,
     RqStoreRq200,
     StoreRqRequestDto,
     UpdateAddressRequestDto,
@@ -23,7 +23,7 @@ export const getRq = () => {
      * @summary Реквизиты компании по типам (org/ip/fiz) и текущий
      */
     const rqGetRq = (getRqRequestDto: GetRqRequestDto) => {
-        return customAxios<RqResponseDto>({
+        return customAxios<GetRqResponseDto>({
             url: `/api/rq/get_rq`,
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

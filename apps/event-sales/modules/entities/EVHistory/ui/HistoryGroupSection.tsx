@@ -1,6 +1,6 @@
 'use client';
 
-import { FC } from 'react';
+import { FC, ReactNode } from 'react';
 import { Building2, Handshake, UserRound, Contact } from 'lucide-react';
 import { Badge } from '@workspace/ui/components/badge';
 import { useAppDispatch } from '@/modules/app/lib/hooks/redux';
@@ -27,6 +27,8 @@ interface HistoryGroupSectionProps {
     item: HistoryEntityGroup;
     resolveResponsible: (id: number | null) => HistoryResponsible | null;
     resolveStatus: (record: EVHistoryRecord) => HistoryStatusView;
+    /** Действия строки (см. HistoryRecordRow.actions). */
+    renderActions?: (record: EVHistoryRecord) => ReactNode;
 }
 
 /**
@@ -37,6 +39,7 @@ export const HistoryGroupSection: FC<HistoryGroupSectionProps> = ({
     item,
     resolveResponsible,
     resolveStatus,
+    renderActions,
 }) => {
     const dispatch = useAppDispatch();
     const { group, records, hiddenDuplicates } = item;
@@ -87,6 +90,7 @@ export const HistoryGroupSection: FC<HistoryGroupSectionProps> = ({
                         record={record}
                         responsible={resolveResponsible(record.responsibleId)}
                         status={resolveStatus(record)}
+                        actions={renderActions?.(record)}
                     />
                 ))}
             </ul>

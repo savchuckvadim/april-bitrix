@@ -1,6 +1,6 @@
 'use client';
 
-import { FC } from 'react';
+import { FC, ReactNode } from 'react';
 import { SectionCard } from '@workspace/april-ui/surfaces';
 import { Tabs, TabsList, TabsTrigger } from '@workspace/ui/components/tabs';
 import { cn } from '@workspace/ui/lib/utils';
@@ -19,6 +19,7 @@ import { useHistoryResponsible } from '../lib/hooks/use-history-responsible';
 import { useHistoryStatus } from '../lib/hooks/use-history-status';
 import { HistoryGroupSection } from './HistoryGroupSection';
 import { HistoryRecordRow } from './HistoryRecordRow';
+import type { EVHistoryRecord } from '../model/history-record.type';
 
 /** История из полей сущности — когда портального списка нет. */
 const FallbackHistory: FC<{ items: string[] }> = ({ items }) => {
@@ -70,10 +71,16 @@ interface EntityHistoryCardProps {
      * пустым телом.
      */
     fill?: boolean;
+    /**
+     * Действия строки записи — от вызывающего виджета (вкладка «История»
+     * даёт признаки и «Изменить признаки»); нет — строки без действий.
+     */
+    renderRecordActions?: (record: EVHistoryRecord) => ReactNode;
 }
 
 export const EntityHistoryCard: FC<EntityHistoryCardProps> = ({
     fill = false,
+    renderRecordActions,
 }) => {
     const dispatch = useAppDispatch();
     const view = useHistoryView();
@@ -187,6 +194,7 @@ export const EntityHistoryCard: FC<EntityHistoryCardProps> = ({
                                         item={item}
                                         resolveResponsible={resolveResponsible}
                                         resolveStatus={resolveStatus}
+                                        renderActions={renderRecordActions}
                                     />
                                 ))
                             ) : (
@@ -199,6 +207,9 @@ export const EntityHistoryCard: FC<EntityHistoryCardProps> = ({
                                                 record.responsibleId,
                                             )}
                                             status={resolveStatus(record)}
+                                            actions={renderRecordActions?.(
+                                                record,
+                                            )}
                                         />
                                     ))}
                                 </ul>

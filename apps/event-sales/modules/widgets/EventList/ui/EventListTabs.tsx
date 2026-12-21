@@ -44,6 +44,13 @@ const EntityHistoryCard = dynamic(
         ),
     { ssr: false },
 );
+const KpiRecordTagsRowActions = dynamic(
+    () =>
+        import(
+            '@/modules/features/KpiRecordTags/ui/KpiRecordTagsRowActions'
+        ).then(module => module.KpiRecordTagsRowActions),
+    { ssr: false },
+);
 const ContactsHubCard = dynamic(
     () =>
         import('@/modules/features/ContactsHub/ui/ContactsHubCard').then(
@@ -112,7 +119,13 @@ export const EventListTabs: FC = () => {
                 value="history"
                 className="flex min-h-0 flex-1 flex-col p-2"
             >
-                <EntityHistoryCard fill />
+                {/* У строк — признаки и «Изменить признаки» (21.12.2026). */}
+                <EntityHistoryCard
+                    fill
+                    renderRecordActions={record => (
+                        <KpiRecordTagsRowActions record={record} />
+                    )}
+                />
             </TabsContent>
             <TabsContent
                 value="contacts"

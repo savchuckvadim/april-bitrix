@@ -115,9 +115,21 @@ describe('подтверждение «включено»', () => {
 });
 
 describe('ошибки ручек по-русски', () => {
+    // Конверт ошибки бэка (GlobalExceptionFilter): { resultCode: 1, message }.
     const httpError = (status: number, message?: string) => ({
         message: `Request failed with status code ${status}`,
-        response: { status, data: message ? { message } : {} },
+        response: {
+            status,
+            data: message ? { resultCode: 1, message } : {},
+        },
+    });
+    // Отказ 400: причина — в errors, message — «Validation failed».
+    const validationError = (...errors: string[]) => ({
+        message: 'Request failed with status code 400',
+        response: {
+            status: 400,
+            data: { resultCode: 1, message: 'Validation failed', errors },
+        },
     });
 
     it('403 и 401 — понятной фразой, не текстом сервера', () => {
@@ -130,8 +142,19 @@ describe('ошибки ручек по-русски', () => {
     });
 
     it('русский текст сервера — как есть (неверный период, портал не найден)', () => {
-        const text = 'Период задан неверно: начало позже конца.';
-        expect(kpiDayStoreErrorText(httpError(400, text))).toBe(text);
+        const text = 'Начало периода (2026-12-10) позже конца (2026-12-01).';
+        expect(kpiDayStoreErrorText(validationError(text))).toBe(text);
+        expect(
+            kpiDayStoreErrorText(
+                httpError(404, 'Портал не найден по домену x.bitrix24.ru'),
+            ),
+        ).toBe('Портал не найден по домену x.bitrix24.ru');
+    });
+
+    it('400 без русской причины — общий текст про период', () => {
+        expect(
+            kpiDayStoreErrorText(validationError('from must be a string')),
+        ).toBe(KPI_DAY_STORE_ERROR_TEXT.badRequest);
     });
 
     it('английский текст сервера не показываем', () => {

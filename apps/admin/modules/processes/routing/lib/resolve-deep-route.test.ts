@@ -23,6 +23,7 @@ import {
     siteEntities,
     logsEntities,
     marketplaceEntities,
+    settingsEntities,
 } from '../consts/routes.consts';
 
 const PORTAL_ID = '42';
@@ -447,6 +448,20 @@ describe('resolveDeepRoute: вкладка «Расход на распозна�
         expect(portal.isPortalStatisticsTranscriptionSpend).toBe(true);
         expect(portal.isPortalStatisticsTranscription).toBe(false);
         expect(portal.isPortalStatistics).toBe(true);
+    });
+});
+
+describe('resolveDeepRoute: раздел «Настройки»', () => {
+    it('/settings/kpi-sheets — внутри «Настроек», пункт меню «Google-таблицы KPI»', () => {
+        const route = resolveDeepRoute('/settings/kpi-sheets', '');
+        const view = resolveSideBar(route);
+
+        expect(route.isSettings).toBe(true);
+        expect(route.isPortal).toBe(false);
+        expect(view).toEqual({ currentNavItems: settingsEntities, baseUrl: '' });
+        expect(
+            view.currentNavItems.map(entity => entity.item.get.url),
+        ).toEqual(['/settings', '/settings/kpi-sheets']);
     });
 });
 

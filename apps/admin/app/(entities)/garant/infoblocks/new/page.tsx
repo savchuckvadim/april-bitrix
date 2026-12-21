@@ -13,7 +13,7 @@ export default function NewInfoblockPage() {
     const handleSubmit = (data: InfoblockCreateDto) => {
         createInfoblock.mutate(data, {
             onSuccess: (response) => {
-                router.push(`${path}/edit/${response.id}`);
+                router.push(`${path}/${response.id}/edit`);
             },
             onError: (error: Error) => {
                 // Ошибка будет обработана через createInfoblock.error

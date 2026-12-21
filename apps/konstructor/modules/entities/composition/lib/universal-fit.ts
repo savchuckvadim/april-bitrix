@@ -68,18 +68,65 @@ const regularUniversals = (catalog: Catalog): KComplect[] =>
     catalog.complects.universal.filter(complect => !getComplectRuleFlags(complect).weightAtLeast);
 
 /**
- * Комплект универсальной линейки, под который подходят отмеченные блоки по
- * весу. «Максимум» никогда не предлагается и в подбор не входит: что такое его
- * «повторяющиеся блоки», каталог не говорит, а вес у него 0. Выбран «Максимум»:
- * подсказка только когда блоков явно мало, то есть вес меньше веса самого
- * тяжёлого обычного комплекта. Выбран обычный: ближайший меньший по весу.
- * null: блоков нет, вес меньше самого лёгкого комплекта или подсказывать нечего.
+ * Библиотеки, которые входят в «Большую библиотеку бухгалтера и кадрового
+ * работника» (bbb): Бухгалтерия предприятия, Бюджетные организации, Кадры. В
+ * «Максимум» считается только bbb, они нет. Решение владельца 21.12.2026. В
+ * каталоге связь «вмещает» не передаётся (parent и children у блоков пустые),
+ * поэтому список кодов задан здесь.
+ */
+export const BBB_INCLUDED_LIBRARIES: readonly string[] = ['bcompany', 'bb', 'bkk'];
+
+export interface MaximumSet {
+    infoblocks: string[];
+    ers: string[];
+}
+
+/**
+ * Набор «Максимума» (решение владельца 21.12.2026): все платные блоки каталога
+ * (группы типа infoblocks) минус библиотеки внутри bbb, плюс каждая платная ЭР
+ * отдельно. Не входят: пакеты ЭР (у них есть children), бесплатные блоки,
+ * консалтинг («Премиум», «Советы экспертов»), LT и СТАР: это другие группы
+ * каталога (consalting, lt, star) и отдельные поля состава.
+ */
+export const maximumSet = (catalog: Catalog): MaximumSet => {
+    const blocks = Object.values(catalog.infoblocks).filter(block => !block.isFree);
+    return {
+        infoblocks: blocks
+            .filter(block => block.groupType === 'infoblocks' && !BBB_INCLUDED_LIBRARIES.includes(block.code))
+            .map(block => block.code),
+        ers: blocks.filter(block => block.groupType === 'er' && !block.children.length).map(block => block.code),
+    };
+};
+
+/** Отмечен весь набор «Максимума»; лишнее сверх набора (входящие в bbb, LT, СТАР, консалтинг) не мешает */
+const coversMaximum = (composition: Composition, catalog: Catalog): boolean => {
+    const set = maximumSet(catalog);
+    if (!set.infoblocks.length) return false;
+    return (
+        set.infoblocks.every(code => composition.infoblocks.includes(code)) &&
+        set.ers.every(code => composition.ers.includes(code))
+    );
+};
+
+/**
+ * Комплект универсальной линейки, под который подходят отмеченные блоки.
+ * Отмечен весь набор «Максимума» (maximumSet): это «Максимум» (если он уже
+ * выбран, подсказки нет). Иначе вес решает среди обычных комплектов: ближайший
+ * меньший; выбран «Максимум» с неполным набором: подсказка только когда вес
+ * меньше веса самого тяжёлого обычного, иначе молчим. null: блоков нет, вес
+ * меньше самого лёгкого комплекта или подсказывать нечего.
  */
 export const fitUniversalComplect = (composition: Composition, ctx: CompositionCtx): KComplect | null => {
     if (ctx.complect.type !== 'universal' || !hasMarkedBlocks(composition)) return null;
-    const regular = regularUniversals(ctx.catalog);
+    const { catalog } = ctx;
+    const maximum = catalog.complects.universal.find(complect => getComplectRuleFlags(complect).weightAtLeast);
+    const isMaximumSelected = Boolean(maximum && ctx.complect.code === maximum.code);
+
+    if (maximum && coversMaximum(composition, catalog)) return isMaximumSelected ? null : maximum;
+
+    const regular = regularUniversals(catalog);
     const weight = compositionWeight(composition, ctx);
-    if (getComplectRuleFlags(ctx.complect).weightAtLeast) {
+    if (isMaximumSelected) {
         const heaviest = Math.max(0, ...regular.map(complect => complect.weight));
         if (weight >= heaviest) return null;
     }

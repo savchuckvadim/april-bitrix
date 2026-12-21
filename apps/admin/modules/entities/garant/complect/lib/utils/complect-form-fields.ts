@@ -12,6 +12,8 @@ export interface FormFieldConfig {
     placeholder?: string;
     helperText?: string;
     options?: { value: string; label: string }[];
+    /** Шаг числового поля (вес комплекта бывает дробным: 6.5). */
+    step?: number | 'any';
 }
 
 /**
@@ -76,6 +78,7 @@ export const complectFormFields: FormFieldConfig[] = [
         name: 'weight',
         label: 'Вес комплекта',
         type: 'number',
+        step: 0.5,
         required: true,
         placeholder: 'Введите вес',
     },

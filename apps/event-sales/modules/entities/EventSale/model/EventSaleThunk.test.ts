@@ -40,7 +40,7 @@ vi.mock('@/modules/app/lib/utills/bitrix-batch-queue', () => ({
 }));
 
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
-import { eventSaleActions } from './EventSaleSlice';
+import { eventSaleActions, eventSaleReducer } from './EventSaleSlice';
 import { fetchPresentationDeals } from './EventSaleThunk';
 
 const historyList = {
@@ -186,5 +186,42 @@ describe('fetchPresentationDeals — одна пачка', () => {
     it('всё уже прочитано — запроса нет', async () => {
         await run(makeState({ fetched: true, records: 'ready' }));
         expect(h.batches).toBe(0);
+    });
+});
+
+describe('предвыбор не залипает после сбоя', () => {
+    it('чтение упало — при следующем открытии продажи история читается снова', async () => {
+        h.raw = { result: { sale_pres_records: [] } };
+        const actions = await run(makeState({ fetched: true, records: 'error' }));
+        expect(h.commands.map(command => command.kind)).toEqual([
+            'lists.element.get',
+        ]);
+        expect(recordsOf(actions)).toEqual({ items: [], status: 'ready' });
+    });
+
+    it('⟳ сбрасывает прочитанное: сделки и записи читаются заново, выбор сделки остаётся', () => {
+        const loaded = eventSaleReducer(
+            eventSaleReducer(
+                undefined,
+                eventSaleActions.setPortalSale({
+                    presDeals: [{ ID: 77, TITLE: 'Презентация' }],
+                }),
+            ),
+            eventSaleActions.setPresRecords({
+                items: [{ id: 9, bindings: ['CO_700'], tags: ['law_forum'] }],
+                status: 'ready',
+            }),
+        );
+        const picked = eventSaleReducer(
+            loaded,
+            eventSaleActions.setCurrentPresItem({ dealId: 77, type: 'current' }),
+        );
+        const reset = eventSaleReducer(
+            picked,
+            eventSaleActions.resetPresentationReads(),
+        );
+        expect(reset.presDeals.isItemsFetched).toBe(false);
+        expect(reset.presRecords).toEqual({ items: [], status: 'idle' });
+        expect(reset.presDeals.current?.ID).toBe(77);
     });
 });

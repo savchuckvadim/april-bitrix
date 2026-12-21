@@ -34,6 +34,26 @@ describe('DIRECT_CAPABILITY_DEFAULTS — карта прав доктрины А
     });
 });
 
+describe('замок писателей сделки и KPI', () => {
+    it('KPI, «Презентации» и «ХО» выключены, пока писатели пакета не сняты с бэка полным синком', () => {
+        // Включить — только после полного синка писателей основной сделки
+        // и KPI / «ОП История» с бэка (см. комментарий у дефолтов). Пока
+        // их пишет отложенный исполнитель сервера.
+        const { allowKpiWrites, allowPresDealWrites, allowXoDealWrites } =
+            DIRECT_CAPABILITY_DEFAULTS;
+        expect({ allowKpiWrites, allowPresDealWrites, allowXoDealWrites }).toEqual({
+            allowKpiWrites: false,
+            allowPresDealWrites: false,
+            allowXoDealWrites: false,
+        });
+        expect(buildDirectFlowSettings(null).capabilities).toMatchObject({
+            allowKpiWrites: false,
+            allowPresDealWrites: false,
+            allowXoDealWrites: false,
+        });
+    });
+});
+
 describe('buildDirectFlowSettings — зеркало бэковых выражений', () => {
     it('без настроек: чек-листы выключены, политики полей — дефолты схемы (undefined)', () => {
         const settings = buildDirectFlowSettings(null);

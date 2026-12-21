@@ -112,7 +112,7 @@ export const KpiRecordTagsDialog: FC<KpiRecordTagsDialogProps> = ({
                 {ui.isPartial && (
                     <Button
                         className={PRIMARY}
-                        disabled={ui.isBusy || edit.isImpersonation}
+                        disabled={!ui.canSaveAgain}
                         onClick={edit.saveAgain}
                     >
                         {phase === 'saving' ? TEXT.saving : TEXT.saveAgain}

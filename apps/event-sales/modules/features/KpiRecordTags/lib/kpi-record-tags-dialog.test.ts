@@ -71,6 +71,71 @@ describe('окно «Изменить признаки»', () => {
         expect(ui.readOnly).toBe(true);
     });
 
+    it('все строки записаны, но сервер просит повтор (сделка) — «Сохранить ещё раз» без изменённых отметок', () => {
+        const saved = {
+            kpiElementId: 900,
+            historyElementId: 901,
+            uniqElementIds: [],
+            tags: ['vip'],
+            rows: [{ list: 'kpi' as const, elementId: 900, written: true, error: null }],
+            storeUpdated: 1,
+            saleSourceDealId: null,
+            notice: 'Источник продажи в сделке не обновлён — сохраните ещё раз.',
+        };
+        const ui = kpiTagsDialogState({
+            ...base,
+            view: view(),
+            // После ответа 200 отметки совпадают с записью — «изменено» нет.
+            checked: ['vip'],
+            expected: ['vip'],
+            result: saved,
+        });
+        expect(ui.isPartial).toBe(true);
+        expect(ui.canSave).toBe(false);
+        expect(ui.canSaveAgain).toBe(true);
+    });
+
+    it('справочная подсказка повтора не просит — окно «сохранено»', () => {
+        const ui = kpiTagsDialogState({
+            ...base,
+            view: view(),
+            phase: 'saved',
+            result: {
+                kpiElementId: 900,
+                historyElementId: 901,
+                uniqElementIds: [],
+                tags: ['vip'],
+                rows: [{ list: 'kpi', elementId: 900, written: true, error: null }],
+                storeUpdated: 1,
+                saleSourceDealId: null,
+                notice:
+                    'Источник продажи в сделке не обновлён: не удалось однозначно определить сделку продажи В отчёте за ноябрь 2026 изменение будет видно после «Пересчитать».',
+            },
+        });
+        expect(ui.isPartial).toBe(false);
+        expect(ui.canSaveAgain).toBe(false);
+    });
+
+    it('«Работать как» — и повтор недоступен', () => {
+        expect(
+            kpiTagsDialogState({
+                ...base,
+                view: view(),
+                isImpersonation: true,
+                result: {
+                    kpiElementId: 900,
+                    historyElementId: 901,
+                    uniqElementIds: [],
+                    tags: [],
+                    rows: [{ list: 'history', elementId: null, written: false, error: 'x' }],
+                    storeUpdated: 0,
+                    saleSourceDealId: null,
+                    notice: null,
+                },
+            }).canSaveAgain,
+        ).toBe(false);
+    });
+
     it('правка закрыта — без подписи срока и роли', () => {
         expect(
             kpiTagsDialogState({
@@ -82,8 +147,8 @@ describe('окно «Изменить признаки»', () => {
 });
 
 describe('ошибки ручек', () => {
-    const httpError = (status: number, message?: unknown) => ({
-        response: { status, data: { message } },
+    const httpError = (status: number, message?: unknown, errors?: unknown) => ({
+        response: { status, data: { resultCode: 1, message, errors } },
     });
 
     it('409 — словами сервера и «обновить»', () => {
@@ -103,20 +168,56 @@ describe('ошибки ручек', () => {
         expect(toKpiTagsErrorView(httpError(502)).action).toBe('retry');
     });
 
-    it('400 последнего источника — текст сервера, без кнопки', () => {
+    it('400 — фильтр бэка кладёт текст в errors[], «Validation failed» не показываем', () => {
         expect(
             toKpiTagsErrorView(
-                httpError(400, 'Нельзя снять последний источник продажи.'),
+                httpError(400, 'Validation failed', [
+                    'Нельзя снять последний источник продажи: по настройке портала он обязателен.',
+                ]),
             ),
         ).toEqual({
-            text: 'Нельзя снять последний источник продажи.',
+            text: 'Нельзя снять последний источник продажи: по настройке портала он обязателен.',
             action: null,
         });
     });
 
-    it('ответ валидатора (массив) — человеческий текст вместо кодов', () => {
+    it('400 от валидатора полей (по-английски) — свой текст', () => {
         expect(
-            toKpiTagsErrorView(httpError(400, ['tags must be an array'])).text,
+            toKpiTagsErrorView(
+                httpError(400, 'Validation failed', ['tags must be an array']),
+            ).text,
         ).toBe('Так сохранить нельзя — проверьте отметки.');
+    });
+
+    it('401, 500 и технический 403 гарда — свои тексты, без сырых сообщений', () => {
+        expect(
+            toKpiTagsErrorView(
+                httpError(
+                    401,
+                    'Нужен portal-context токен (Bearer) — получите его через POST auth/portal-session',
+                ),
+            ).text,
+        ).toMatch(/откройте приложение заново/);
+        expect(
+            toKpiTagsErrorView(
+                httpError(500, "Cannot read properties of undefined (reading 'ID')"),
+            ).text,
+        ).toBe('Не получилось — повторите через минуту.');
+        expect(
+            toKpiTagsErrorView(
+                httpError(403, 'requesterUserId запроса не совпадает с сессией'),
+            ).text,
+        ).toBe('Нет права менять признаки этой записи.');
+    });
+
+    it('403 права — текст сервера для человека', () => {
+        expect(
+            toKpiTagsErrorView(
+                httpError(
+                    403,
+                    'Срок правки своей записи — 3 дня после отчёта. Попросите руководителя.',
+                ),
+            ).text,
+        ).toBe('Срок правки своей записи — 3 дня после отчёта. Попросите руководителя.');
     });
 });

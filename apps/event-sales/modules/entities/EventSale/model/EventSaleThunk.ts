@@ -151,7 +151,11 @@ export const fetchPresentationDeals =
 
         const historyRef = getHistoryListRef(state.portal.portal);
         const historyParams =
-            options.withPresentationTags && sale.presRecords.status === 'idle'
+            // Не читали или чтение упало — читаем (упавшее — повторяем при
+            // следующем открытии продажи); прочитанное и идущее — нет.
+            options.withPresentationTags &&
+            (sale.presRecords.status === 'idle' ||
+                sale.presRecords.status === 'error')
                 ? buildPresentationHistoryParams(
                       historyRef,
                       presentationHistoryBinding({

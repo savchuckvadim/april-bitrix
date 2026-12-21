@@ -42,6 +42,7 @@ export const KPI_TAGS_ROLE_TEXT: Record<KpiRecordTagsRole, string | null> = {
 export const KPI_TAGS_ERROR_TEXT = {
     badRequest: 'Так сохранить нельзя — проверьте отметки.',
     forbidden: 'Нет права менять признаки этой записи.',
+    session: 'Вход в приложение устарел — закройте окно и откройте приложение заново.',
     notFound: 'Запись не найдена — возможно, её удалили.',
     conflict: 'Признаки уже изменили — обновите и отметьте заново.',
     config:

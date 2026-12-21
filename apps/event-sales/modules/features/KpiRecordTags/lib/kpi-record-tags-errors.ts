@@ -16,27 +16,57 @@ export interface KpiTagsErrorView {
     action: KpiTagsErrorAction;
 }
 
-const STATUS_VIEW: Record<number, KpiTagsErrorView> = {
-    400: { text: TEXT.badRequest, action: null },
-    403: { text: TEXT.forbidden, action: null },
-    404: { text: TEXT.notFound, action: null },
+interface StatusView extends KpiTagsErrorView {
+    /** Бэк пишет на этот код текст для человека — его можно показать. */
+    serverText: boolean;
+}
+
+const STATUS_VIEW: Record<number, StatusView> = {
+    400: { text: TEXT.badRequest, action: null, serverText: true },
+    // Сессия портала не открылась или устарела: текст гарда технический.
+    401: { text: TEXT.session, action: null, serverText: false },
+    403: { text: TEXT.forbidden, action: null, serverText: true },
+    404: { text: TEXT.notFound, action: null, serverText: true },
     // Признаки изменил кто-то другой или строку сейчас пишут: обновить
     // запись — и честный выбор заново, и повтор после «занято».
-    409: { text: TEXT.conflict, action: 'reload' },
-    422: { text: TEXT.config, action: null },
-    502: { text: TEXT.bitrix, action: 'retry' },
-    503: { text: TEXT.unavailable, action: 'retry' },
+    409: { text: TEXT.conflict, action: 'reload', serverText: true },
+    422: { text: TEXT.config, action: null, serverText: true },
+    502: { text: TEXT.bitrix, action: 'retry', serverText: true },
+    503: { text: TEXT.unavailable, action: 'retry', serverText: true },
 };
 
+const CYRILLIC = /[а-яё]/i;
 /**
- * Причина от сервера — как есть: бэк пишет её для человека («Нельзя
- * снять последний источник продажи…», «Строку сейчас пишут…»). Массив —
- * это ответ валидатора полей, человеку он не говорит ничего.
+ * Латинское слово от четырёх букв — признак технического текста
+ * («Validation failed», «requesterUserId…», «Bearer»). «KPI» в текстах для
+ * людей встречается — его пропускаем.
+ */
+const TECHNICAL_WORD = /[A-Za-z]{4,}/;
+
+/** Текст для человека: по-русски и без технических слов. */
+const isHumanText = (value: unknown): value is string =>
+    typeof value === 'string' &&
+    CYRILLIC.test(value) &&
+    !TECHNICAL_WORD.test(value);
+
+/**
+ * Причина от сервера для человека. Глобальный фильтр бэка отдаёт любой
+ * 400 как `{ message: 'Validation failed', errors: [текст] }`, остальные —
+ * текстом в `message` (бывает и массивом). Берём первый русский текст без
+ * технических слов: сначала `errors`, потом `message`.
  */
 const serverText = (error: unknown): string | null => {
-    const message = (error as { response?: { data?: { message?: unknown } } })
-        ?.response?.data?.message;
-    return typeof message === 'string' && message.trim() ? message : null;
+    const data = (
+        error as {
+            response?: { data?: { message?: unknown; errors?: unknown } };
+        }
+    )?.response?.data;
+    const candidates: unknown[] = [
+        ...(Array.isArray(data?.errors) ? data.errors : []),
+        ...(Array.isArray(data?.message) ? data.message : [data?.message]),
+    ];
+    const text = candidates.find(isHumanText);
+    return text ? text.trim() : null;
 };
 
 /** Ошибка ручки «Изменить признаки» → текст и что предложить. */
@@ -46,7 +76,8 @@ export const toKpiTagsErrorView = (error: unknown): KpiTagsErrorView => {
     }
     const status = getResponseStatus(error);
     const known = status !== undefined ? STATUS_VIEW[status] : undefined;
-    const text = serverText(error);
-    if (known) return { text: text ?? known.text, action: known.action };
-    return { text: text ?? TEXT.unknown, action: 'retry' };
+    // 500 и прочее: сырой текст исключения людям не показываем.
+    if (!known) return { text: TEXT.unknown, action: 'retry' };
+    const text = known.serverText ? serverText(error) : null;
+    return { text: text ?? known.text, action: known.action };
 };

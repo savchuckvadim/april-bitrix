@@ -80,6 +80,15 @@ const eventSaleSlice = createSlice({
             state.presRecords.items = action.payload.items;
             state.presRecords.status = action.payload.status;
         },
+        /**
+         * Сброс прочитанного на ⟳: сделки презентаций и записи для
+         * предвыбора источника читаются заново (одной пачкой). Выбранная
+         * «Сделка презентации» — часть формы отчёта и остаётся.
+         */
+        resetPresentationReads: (state: SaleState) => {
+            state.presDeals.isItemsFetched = false;
+            state.presRecords = { items: [], status: 'idle' };
+        },
         setCurrentPresShowStatus: (
             state: SaleState,
             action: PayloadAction<{ status: boolean }>,

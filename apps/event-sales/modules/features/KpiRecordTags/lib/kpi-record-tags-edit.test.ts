@@ -188,6 +188,19 @@ describe('сохранение', () => {
         expect(savedHistoryTags(lockLost, 901)).toBeNull();
     });
 
+    it('все строки записаны, но сервер просит «сохраните ещё раз» — тоже повтор', () => {
+        const dealNotSynced = {
+            ...result([{ list: 'kpi', elementId: 900, written: true, error: null }]),
+            notice: 'Источник продажи в сделке не обновлён — сохраните ещё раз.',
+        };
+        expect(isPartialSave(dealNotSynced)).toBe(true);
+        const info = {
+            ...dealNotSynced,
+            notice: 'В отчёте за ноябрь 2026 изменение будет видно после «Пересчитать».',
+        };
+        expect(isPartialSave(info)).toBe(false);
+    });
+
     it('строка истории записана — её признаки обновляются; нет — не трогаем', () => {
         const ok = result([
             { list: 'history', elementId: 901, written: true, error: null },

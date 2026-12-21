@@ -31,6 +31,11 @@ export interface KpiTagsDialogState {
     /** «Можно изменить до …», «как руководитель» — одной строкой; null — нет. */
     meta: string | null;
     canSave: boolean;
+    /**
+     * «Сохранить ещё раз» доступна: сервер просил повтор. Шлёт ТОТ ЖЕ
+     * запрос и не смотрит, менялись ли отметки.
+     */
+    canSaveAgain: boolean;
     /** Подсказка выключенной кнопки «Сохранить». */
     saveHint: string | null;
 }
@@ -67,6 +72,7 @@ export const kpiTagsDialogState = (
             isPartial ||
             phase === 'saved',
         meta,
+        canSaveAgain: isPartial && !isBusy && !input.isImpersonation,
         canSave:
             block === null &&
             !isBusy &&

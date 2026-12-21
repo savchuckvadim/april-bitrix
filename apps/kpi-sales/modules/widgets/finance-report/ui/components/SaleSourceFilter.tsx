@@ -31,7 +31,7 @@ export const SaleSourceFilter: React.FC<SaleSourceFilterProps> = ({
     return (
         <div
             className="flex items-center gap-1.5 text-xs"
-            title={SALE_SOURCE_TEXT.caption}
+            title={SALE_SOURCE_TEXT.captionHint}
         >
             <span className="text-muted-foreground">
                 {SALE_SOURCE_TEXT.column}:

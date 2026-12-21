@@ -8,7 +8,10 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@workspace/ui/components/select';
-import { FINANCE_TYPE_FILTER_ALL } from '@/modules/entities/finance';
+import {
+    FINANCE_TYPE_FILTER_ALL,
+    shouldShowSaleSourceFilter,
+} from '@/modules/entities/finance';
 import type { FinanceTypeOption } from '@/modules/entities/finance';
 import { useFinanceTypeFilters } from '../../hooks/use-finance-type-filters';
 import { SaleSourceFilter } from './SaleSourceFilter';
@@ -69,7 +72,11 @@ export const FinanceTypeFilters: React.FC<FinanceTypeFiltersProps> = ({
         saleSourceFilter,
         setSaleSourceFilter,
     } = useFinanceTypeFilters();
-    const showSaleSource = withSaleSource && saleSources.length > 0;
+    // Выбор остался, а в новом отчёте источников нет — контрол не прячем:
+    // по нему видно, что фильтр действует, и им же он сбрасывается.
+    const showSaleSource =
+        withSaleSource &&
+        shouldShowSaleSourceFilter(saleSources, saleSourceFilter);
 
     if (!contractTypes.length && !clientTypes.length && !showSaleSource) {
         return null;

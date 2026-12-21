@@ -4,6 +4,7 @@ import {
     collectSaleSourceOptions,
     matchesSaleSourceFilter,
     saleSourceCaption,
+    shouldShowSaleSourceFilter,
 } from '../lib/sale-source-filter.util';
 import {
     filterClosedReportByTypes,
@@ -140,5 +141,30 @@ describe('колонка и пункты фильтра', () => {
     it('ни у одной продажи источника нет — фильтра нет', () => {
         expect(collectSaleSourceOptions([NONE])).toEqual([]);
         expect(collectSaleSourceOptions([{}])).toEqual([]);
+    });
+});
+
+describe('фильтр не прячется, пока выбор действует', () => {
+    it('в новом отчёте источников нет, а выбор остался — контрол виден', () => {
+        expect(shouldShowSaleSourceFilter([], ['law_forum'])).toBe(true);
+        expect(shouldShowSaleSourceFilter([], [SALE_SOURCE_FILTER_NONE])).toBe(true);
+    });
+
+    it('выбирать нечего и ничего не выбрано — фильтра нет', () => {
+        expect(shouldShowSaleSourceFilter([], [])).toBe(false);
+        expect(
+            shouldShowSaleSourceFilter([{ code: 'law_forum', name: 'Юрфорум' }], []),
+        ).toBe(true);
+    });
+
+    it('итоги отчёта фильтр не меняет — как у фильтров типов (подпись это говорит)', () => {
+        const all = report([XO_FORUM, FORUM, NONE]);
+        const filtered = filterClosedReportByTypes(all, NO_TYPES, ['law_forum']);
+        expect(filtered.totals).toBe(all.totals);
+        const byType = filterClosedReportByTypes(all, {
+            ...NO_TYPES,
+            contractType: 'abon',
+        });
+        expect(byType.totals).toBe(all.totals);
     });
 });

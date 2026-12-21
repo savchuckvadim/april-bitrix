@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { EV_REPORT_PROP } from '@/modules/entities/EventReport';
+// Прямой путь: барель источника продажи тянет UI блока.
+import { selectIsSaleSourceRequired } from '@/modules/features/SaleSource/lib/sale-source-selectors';
 import { EventItemResultType } from '../../model/EventItemSlice';
 import { usePresentationDone } from './use-presentation-done';
 import { shouldShowPresentationChip } from '../presentation-chip';
@@ -39,6 +41,7 @@ export const useReportPult = (
     const report = useAppSelector(s => s.eventReport.report);
     const resultType = useAppSelector(s => s.eventItemMenu.type);
     const { isDone: isPresentationDone, isPresTask } = usePresentationDone();
+    const isSaleSourceRequired = useAppSelector(selectIsSaleSourceRequired);
 
     const workStatus = report[EV_REPORT_PROP.WORK_STATUS].current;
     const isFail = workStatus.code === 'fail';
@@ -66,6 +69,7 @@ export const useReportPult = (
             resultType,
         }),
         withNoresult,
-        hasRequired: withFail || withNoresult || isNotCa,
+        hasRequired:
+            withFail || withNoresult || isNotCa || isSaleSourceRequired,
     };
 };

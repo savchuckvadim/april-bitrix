@@ -31,6 +31,16 @@ import { parseEventTags } from '@/modules/features/EventTags/lib/event-tags-cata
  * Напрямую исполняется только ядро: entity-flow, company-backfill,
  * task-flow с чек-листами, history/timeline, return-to-tmc, post-fail,
  * lead-relation. Включение любого права — осознанным конфигом, не здесь.
+ *
+ * ЗАМОК (ревью 21.12.2026): allowKpiWrites, allowPresDealWrites и
+ * allowXoDealWrites НЕ включать, пока писатели основной сделки и KPI /
+ * «ОП История» пакета не сняты с бэка ПОЛНЫМ синком (pendingUpdate +
+ * BaseDealUpdateWriter, newBaseDealClientFields, контакт сценария,
+ * toBatchSafeText, гейты ТМЦ, uniqueRecordTags, признаки по истории). Сейчас
+ * пакет отстаёт от бэка, и тот же отчёт записался бы иначе. С этими
+ * дефолтами основную сделку (в том числе «ОП Источник продажи») и записи
+ * KPI / «ОП История» пишет отложенный исполнитель сервера, а не пакет.
+ * Тест direct-capability.test.ts падает, если флаг включён здесь.
  */
 export const DIRECT_CAPABILITY_DEFAULTS: DirectCapabilityMap = {
     allowSmartWrites: false,

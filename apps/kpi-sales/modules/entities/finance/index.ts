@@ -22,8 +22,10 @@ export * from './lib/month-buckets.util';
 export * from './lib/finance-calc.util';
 export * from './lib/employee-name.util';
 export * from './lib/type-filter.util';
+export * from './lib/sale-source-filter.util';
 export * from './lib/hot-thresholds.data';
 export {
     FINANCE_TYPE_FILTER_ALL,
+    type FinanceSaleSourceFilter,
     type FinanceTypeFilters,
 } from './model/finance-slice';

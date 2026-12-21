@@ -14,6 +14,7 @@ import { Input } from '@workspace/ui/components/input';
 import { eventSaleActions } from '@/modules/entities/EventSale';
 import { eventPostFailActions } from '@/modules/entities/EVPostFail';
 import { LeadRequestNotCaSelect } from '@/modules/features/LeadRequestCard/ui/LeadRequestNotCaSelect';
+import { SaleSourceField } from '@/modules/features/SaleSource';
 import { useReportPult } from '../../lib/hooks/use-report-pult';
 import { usePresentationDeals } from '../../lib/hooks/use-presentation-deals';
 import { PresentationDoneChip } from './PresentationDoneChip';
@@ -195,6 +196,11 @@ export const ReportPult: FC<ReportPultProps> = ({
                                 : 'ищем презентации…'}
                         </span>
                     ))}
+
+                {/* Продажа: источник продажи — сразу после сделки
+                    презентации (предвыбор зависит от неё). Источников много
+                    — блок встаёт рядом под пультом (ReportColumn). */}
+                {withSale && <SaleSourceField place="pult" />}
 
                 {/* Пост-отказ: дата следующего звонка тем же кеглем. */}
                 {withPostFail && (

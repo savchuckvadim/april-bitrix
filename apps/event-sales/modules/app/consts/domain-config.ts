@@ -89,6 +89,12 @@ export interface DomainFeatureConfig {
      * недозвона) — как обязательный прогноз (`require_client_type`).
      */
     requireClientType: boolean;
+    /**
+     * Источник продажи обязателен (`require_sale_source`, 21.12.2026): при
+     * «Продаже» нужен хотя бы один, если в каталоге признаков есть
+     * источники. Постпродажа и ТМЦ — без требования.
+     */
+    requireSaleSource: boolean;
     /** Показывать переключатель режима отдела ОП/ТМЦ (legacy: gsr, april-dev). */
     withDepartmentModeToggle: boolean;
     /**
@@ -187,6 +193,8 @@ const DEFAULT_CONFIG: DomainFeatureConfig = {
     // владелец из админки, доменных значений нет.
     eventTags: '',
     requireClientType: false,
+    // Обязательный источник продажи (21.12.2026) — тоже только из админки.
+    requireSaleSource: false,
     withDepartmentModeToggle: false,
     withChecklistRefine: false,
     withChecklistPay: false,

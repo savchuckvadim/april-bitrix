@@ -62,6 +62,7 @@ const EXPECTED_RESET_SLICES = [
     'eventCallingRecord',
     'eventLead',
     'planSchedule',
+    'eventSale',
 ];
 
 const initialOf = <S>(reducer: (state: S | undefined, action: never) => S): S =>

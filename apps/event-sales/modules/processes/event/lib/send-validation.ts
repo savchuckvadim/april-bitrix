@@ -15,6 +15,9 @@ import {
 import { PRESENTATION_REPORT_TEXT } from '@/modules/features/AfterPresentation/data/presentation-report.texts';
 // Прямой путь: барель типа клиента тянет UI чипа.
 import { selectClientTypeView } from '@/modules/features/ClientType/lib/client-type-selectors';
+// Прямой путь: барель источника продажи тянет UI блока.
+import { selectIsSaleSourceMissing } from '@/modules/features/SaleSource/lib/sale-source-selectors';
+import { SALE_SOURCE_TEXT } from '@/modules/features/SaleSource/lib/sale-source-texts';
 import { COMMENT_MAX_LENGTH, PLAN_NAME_MAX_LENGTH } from './text-limits';
 import { emptyErrors } from '../model/EventSlice';
 import { EV_ERROR_CODE, SetErrorsPayload } from '../types/event-types';
@@ -151,6 +154,13 @@ export const validateSend = (state: RootState): SendValidationResult => {
 
     if (isClientTypeMissing(state, isNoResult)) {
         result.errors[EV_ERROR_CODE.CLIENT_TYPE] = 'Выберите тип клиента';
+    }
+
+    // Источник продажи (настройка портала requireSaleSource, 21.12.2026):
+    // при продаже нужен хотя бы один, если в каталоге есть источники;
+    // постпродажа и ТМЦ — без требования (блока там нет).
+    if (selectIsSaleSourceMissing(state)) {
+        result.errors[EV_ERROR_CODE.SALE_SOURCE] = SALE_SOURCE_TEXT.missing;
     }
 
     result.isError = Object.values(result.errors).some(Boolean);

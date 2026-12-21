@@ -25,6 +25,7 @@ export const emptyErrors: EventCurrentErrors = {
     [EV_ERROR_CODE.PRESENTATION_REPORT]: '',
     [EV_ERROR_CODE.WORK_STATUS]: '',
     [EV_ERROR_CODE.CLIENT_TYPE]: '',
+    [EV_ERROR_CODE.SALE_SOURCE]: '',
     [EV_ERROR_CODE.CONTACT_NAME]: '',
     [EV_ERROR_CODE.CONTACT_PHONE]: '',
     [EV_ERROR_CODE.CONTACT_EMAIL]: '',

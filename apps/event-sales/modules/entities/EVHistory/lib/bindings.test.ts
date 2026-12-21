@@ -90,6 +90,7 @@ describe('collectDiscoveredBindings', () => {
             eventAction: null,
             resultStatus: null,
             bindings,
+            tags: [] as string[],
         }) as const;
 
     it('открывает незнакомые L_/D_/C_ из записей, чужие CO_ и мусор пропускает', () => {

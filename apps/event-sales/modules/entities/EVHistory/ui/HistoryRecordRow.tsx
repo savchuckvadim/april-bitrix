@@ -1,6 +1,6 @@
 'use client';
 
-import { FC } from 'react';
+import { FC, ReactNode } from 'react';
 import { Badge } from '@workspace/ui/components/badge';
 import { EVHistoryRecord } from '../model/history-record.type';
 import { HistoryResponsible } from '../lib/hooks/use-history-responsible';
@@ -12,6 +12,11 @@ interface HistoryRecordRowProps {
     responsible: HistoryResponsible | null;
     /** Исход записи: кружок слева от бэйджей. */
     status: HistoryStatusView;
+    /**
+     * Действия строки от вызывающего (признаки и «Изменить признаки» во
+     * вкладке «История»); нет — строка как раньше.
+     */
+    actions?: ReactNode;
 }
 
 /**
@@ -23,6 +28,7 @@ export const HistoryRecordRow: FC<HistoryRecordRowProps> = ({
     record,
     responsible,
     status,
+    actions,
 }) => (
     <li className="border-l-2 border-border pl-2">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -73,6 +79,9 @@ export const HistoryRecordRow: FC<HistoryRecordRowProps> = ({
                 </span>
             )}
         </div>
+        {actions && (
+            <div className="mt-0.5 flex min-w-0 items-center">{actions}</div>
+        )}
         {responsible && (
             <div className="mt-0.5 text-xs">
                 <span

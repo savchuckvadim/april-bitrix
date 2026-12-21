@@ -8,8 +8,17 @@
  * портала их нет, в форме они не показываются.
  */
 
+/**
+ * Признаки, которые ставит только сервер, с названиями (зеркало
+ * AUTO_EVENT_TAGS бэка): в форме их нет, в строке истории — подписью.
+ */
+export const AUTO_EVENT_TAG_TITLES: Readonly<Record<string, string>> = {
+    taken_to_work: 'Взят в работу',
+    sent_to_decision: 'На решение',
+};
+
 /** Коды признаков, которые ставит только сервер. */
-const AUTO_EVENT_TAG_CODES: readonly string[] = ['taken_to_work', 'sent_to_decision'];
+const AUTO_EVENT_TAG_CODES: readonly string[] = Object.keys(AUTO_EVENT_TAG_TITLES);
 
 /** Сущности, из полей которых признак предзаполняется. */
 const EVENT_TAG_PREFILL_ENTITIES = ['company'] as const;
@@ -117,9 +126,52 @@ export const parseEventTags = (raw: unknown): EventTagDefinition[] => {
     return out;
 };
 
-/** Признак действует хотя бы для одного из типов события отчёта. */
+/**
+ * Признак действует хотя бы для одного из типов события отчёта. Псевдотип
+ * `sale` ни с одним типом события не совпадает, поэтому «чистый» источник
+ * продажи (`types: ['sale']`) чипом признака не показывается никогда.
+ */
 export const eventTagAppliesToAny = (
     tag: EventTagDefinition,
     eventTypes: readonly string[],
 ): boolean =>
     tag.types.length === 0 || eventTypes.some(type => tag.types.includes(type));
+
+/**
+ * Псевдотип «продажа» (21.12.2026): запись каталога с ним в `types` —
+ * источник продажи. Зеркало EVENT_TAG_SALE_TYPE бэка и пакета.
+ */
+export const EVENT_TAG_SALE_TYPE = 'sale' as const;
+
+/** Источник продажи: в `types` есть {@link EVENT_TAG_SALE_TYPE}. */
+export const isSaleSourceTag = (tag: EventTagDefinition): boolean =>
+    tag.types.includes(EVENT_TAG_SALE_TYPE);
+
+/**
+ * Признак события (чип в «Признаках»): `types` пусты или в них есть
+ * настоящий тип события, кроме `sale`. Источник с двумя ролями («Юрфорум»:
+ * `presentation` и `sale`) — и признак, и источник.
+ */
+export const isEventSignTag = (tag: EventTagDefinition): boolean =>
+    tag.types.length === 0 ||
+    tag.types.some(type => type !== EVENT_TAG_SALE_TYPE);
+
+/** Источники продажи каталога — в порядке настройки. */
+export const saleSourceTags = (
+    catalog: readonly EventTagDefinition[],
+): EventTagDefinition[] => catalog.filter(isSaleSourceTag);
+
+/**
+ * Названия признаков записи: из каталога портала и автоматических; код,
+ * которого нет ни там ни там (признак удалили из каталога), не показывается
+ * — коды людям не показываем.
+ */
+export const eventTagTitlesOf = (
+    catalog: readonly EventTagDefinition[],
+    codes: readonly string[],
+): string[] => {
+    const titles = new Map(catalog.map(tag => [tag.code, tag.title]));
+    return codes
+        .map(code => titles.get(code) ?? AUTO_EVENT_TAG_TITLES[code])
+        .filter((title): title is string => Boolean(title));
+};

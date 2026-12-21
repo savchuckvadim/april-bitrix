@@ -11,6 +11,7 @@ import {
 import { ContactDetailsDialog } from './contact';
 import { ChecklistInlineCard } from '@/modules/features/CallChecklist';
 import { EventTagsBlock } from '@/modules/features/EventTags';
+import { SaleSourceField } from '@/modules/features/SaleSource';
 import { ReportPult } from './ReportPult';
 import { ReportSideMinis } from './ReportSideMinis';
 import { RequestDialog } from './RequestDialog';
@@ -68,6 +69,11 @@ export const ReportColumn: FC<ReportColumnProps> = ({
         {/* Признаки события по каталогу портала («Юрфорум» и др.): уходят
             в записи отчётности. Каталог пуст — блока нет. */}
         <EventTagsBlock />
+
+        {/* Источник продажи, когда источников больше, чем влезает в
+            строку пульта; иначе он стоит в пульте рядом со сделкой
+            презентации. Не продажа — блока нет. */}
+        {visibility.sale && <SaleSourceField place="row" />}
 
         {records}
 

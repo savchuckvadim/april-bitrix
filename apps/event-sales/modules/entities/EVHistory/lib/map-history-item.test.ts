@@ -30,6 +30,7 @@ const ref: HistoryListRef = {
             key: 'PROPERTY_107',
             items: [item(31, 'op_call_result_yes', 'Да')],
         },
+        tags: { key: 'PROPERTY_108', items: [] },
     },
 };
 
@@ -46,6 +47,8 @@ const element = {
     PROPERTY_105: { '7': '11' },
     PROPERTY_106: { '8': '21' },
     PROPERTY_107: { '9': '31' },
+    // Множественная строка: коды признаков, повтор и пустое — мимо.
+    PROPERTY_108: { '10': 'law_forum', '11': ' taken_to_work ', '12': 'law_forum', '13': '' },
 } as unknown as IBXListItem;
 
 describe('mapHistoryElement', () => {
@@ -67,6 +70,8 @@ describe('mapHistoryElement', () => {
         });
         // Привязки — верхним регистром, порядок сохранён.
         expect(record.bindings).toEqual(['CO_431', 'L_318051']);
+        // Признаки — кодами, как лежат (регистр не трогаем), без повторов.
+        expect(record.tags).toEqual(['law_forum', 'taken_to_work']);
     });
 
     it('без event_date падает на DATE_CREATE; неизвестный enum отдаёт сырое значение', () => {
@@ -81,6 +86,7 @@ describe('mapHistoryElement', () => {
         expect(record.date).toBe('01.01.2026 09:00:00');
         expect(record.eventType).toEqual({ code: '999', name: '999' });
         expect(record.bindings).toEqual([]);
+        expect(record.tags).toEqual([]);
     });
 });
 

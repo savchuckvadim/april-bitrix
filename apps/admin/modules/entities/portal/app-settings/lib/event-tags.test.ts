@@ -4,6 +4,10 @@ import {
     type EventTagRow,
     emptyEventTagRow,
     eventTagCodeFromTitle,
+    isSaleOnlyRow,
+    isSaleSourceRow,
+    saleSourceNeedsChoice,
+    withSaleSource,
     eventTagRowError,
     moveEventTagRow,
     parseEventTagRows,
@@ -172,5 +176,54 @@ describe('event-tags: порядок, значения «да», поля ком
             { value: 'UF_CRM_GONE', label: 'UF_CRM_GONE', hint: '' },
             { value: 'UF_CRM_1', label: 'Юрфорум', hint: 'UF_CRM_1' },
         ]);
+    });
+});
+
+/**
+ * Источник продажи (21.12.2026): отметка добавляет или убирает тип «sale»;
+ * он сохраняется в JSON и при разборе; у признака «для всех событий»
+ * молча не ставится.
+ */
+describe('event-tags: источник продажи', () => {
+    it('«sale» переживает разбор и сохранение', () => {
+        const value = serializeEventTagRows([
+            row({ code: 'law_forum', title: 'Юрфорум', types: ['presentation', 'sale'] }),
+            row({ code: 'sale_src_xo', title: 'ХО', types: ['sale'] }),
+        ]);
+        expect(JSON.parse(value as string)).toEqual([
+            { code: 'law_forum', title: 'Юрфорум', types: ['presentation', 'sale'] },
+            { code: 'sale_src_xo', title: 'ХО', types: ['sale'] },
+        ]);
+        expect(parseEventTagRows(value)?.map(item => item.types)).toEqual([
+            ['presentation', 'sale'],
+            ['sale'],
+        ]);
+    });
+
+    it('отметка добавляет «sale» в конец и убирает его, прочие типы на месте', () => {
+        const forum = row({ code: 'law_forum', title: 'Юрфорум', types: ['presentation'] });
+        const source = withSaleSource(forum, true);
+        expect(source.types).toEqual(['presentation', 'sale']);
+        expect(isSaleSourceRow(source)).toBe(true);
+        expect(withSaleSource(source, false).types).toEqual(['presentation']);
+        expect(withSaleSource(source, true).types).toEqual(['presentation', 'sale']);
+    });
+
+    it('только «sale» — только источник, в событиях не показывается', () => {
+        expect(isSaleOnlyRow(row({ types: ['sale'] }))).toBe(true);
+        expect(isSaleOnlyRow(row({ types: ['presentation', 'sale'] }))).toBe(false);
+        expect(isSaleOnlyRow(row({ types: [] }))).toBe(false);
+    });
+
+    it('признак «для всех событий» — нужен явный выбор, а не молчаливое «только источник»', () => {
+        expect(saleSourceNeedsChoice(row({ types: [] }))).toBe(true);
+        expect(saleSourceNeedsChoice(row({ types: ['presentation'] }))).toBe(false);
+        expect(saleSourceNeedsChoice(row({ types: ['sale'] }))).toBe(false);
+    });
+
+    it('строка с «sale» годна — ошибки нет', () => {
+        expect(
+            eventTagRowError([row({ code: 'sale_src_xo', title: 'ХО', types: ['sale'] })], 0),
+        ).toBeNull();
     });
 });

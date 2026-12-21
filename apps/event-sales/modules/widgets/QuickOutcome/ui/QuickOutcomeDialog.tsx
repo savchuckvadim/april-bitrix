@@ -20,6 +20,8 @@ import {
 import { useLeadRequestSendBlock } from '@/modules/features/LeadRequestCard/lib/hooks/use-lead-request-send-block';
 import { COMMENT_MAX_LENGTH } from '@/modules/processes/event/lib/text-limits';
 import { SendPreflightDialog } from '@/modules/widgets/EventItem/ui/plan/SendPreflightDialog';
+import { usePresentationDeals } from '@/modules/widgets/EventItem/lib/hooks/use-presentation-deals';
+import { SaleSourceField } from '@/modules/features/SaleSource';
 import {
     QUICK_OUTCOME,
     QUICK_OUTCOME_TEXT,
@@ -73,6 +75,10 @@ export const QuickOutcomeDialog: FC = () => {
     const acceptBlock = useLeadRequestSendBlock();
     // Ответственный сделки может работать вне отдела продаж — имя доспросим.
     useEnsureUsers([isForOther ? ownerId : null]);
+    // Предвыбор источника продажи — по проведённым презентациям клиента:
+    // читаются той же пачкой, что сделки презентаций (и без воронки
+    // презентаций, когда поле «Сделка презентации» не рисуется).
+    usePresentationDeals(isOpen && kind === QUICK_OUTCOME.sale);
 
     if (!kind || !isOpen) return null;
 
@@ -104,7 +110,13 @@ export const QuickOutcomeDialog: FC = () => {
                 {kind === QUICK_OUTCOME.fail ? (
                     <QuickOutcomeFailFields />
                 ) : (
-                    <QuickOutcomeSaleFields />
+                    <>
+                        <QuickOutcomeSaleFields />
+                        {/* Рядом, а не внутри: поле сделки презентации
+                            прячется без компании или воронки презентаций,
+                            а источник от них не зависит. */}
+                        <SaleSourceField />
+                    </>
                 )}
 
                 <div className="space-y-1.5">

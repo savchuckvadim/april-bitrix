@@ -127,6 +127,11 @@ const FILE_OVERRIDES = new Map([
         'apps/event-sales/src/client-type/lib/client-type-snapshot.ts'],
     ['src/shared/client-type/__tests__/client-type-snapshot.spec.ts',
         'apps/event-sales/src/client-type/__tests__/client-type-snapshot.spec.ts'],
+    // источники продажи (21.12.2026): формат поля сделки «ОП Источник продажи»
+    ['src/shared/lib/deal-finance/sale-source-field.ts',
+        'libs/shared/src/lib/deal-finance/sale-source-field.ts'],
+    ['src/shared/lib/deal-finance/__tests__/sale-source-field.spec.ts',
+        'libs/shared/src/lib/deal-finance/__tests__/sale-source-field.spec.ts'],
     // исполнитель А2: имя отражает форму (функция executeEventReportFlow),
     // донор — бэковый класс-оркестратор
     ['src/use-cases/execute-event-report.use-case.ts',
@@ -215,6 +220,13 @@ const PARTIAL_PORTS = new Map([
         'порт use-case минус серверное: pbx.init/appSettings → порты и FlowSettings параметрами, postFlow.dispatch → сборка deferred[] (side-flow с addedTaskId), Redis/WS/socketId — долой; порядок оркестрации и комментарии бэка сохранены'],
     ['src/__tests__/event-report-use-case-batch-seam.spec.ts',
         'golden-порт стыка: use-case-функция + dry-run-транспорт порта FlowTransport (flush ≡ callBatchWithConcurrency(1)), «координатор» — deferred[]; jest.mock → vi.mock, init-сервис тоже замокан (в пакете создаётся внутри); кейсы и ассерты стыка 1:1'],
+    // --- источники продажи (синк ae1b9ead, 21.12.2026) ---
+    ['src/services/sale-source/sale-source.ts',
+        'saleSourceDealFieldId через порт: getEntityFieldByCode(\'deal\') + getFieldBitrixId вместо PortalModel.getDealFieldBitrixIdByCode — то же правило'],
+    ['src/__tests__/event-report-sale-source.spec.ts',
+        'фейк портала — порт пакета вместо getDealFieldBitrixIdByCode; кейсы 1:1'],
+    ['src/__tests__/sales-base-deal.sale-source.spec.ts',
+        'jest→vi (vi.mock), поля из deal.update пачки (у пакета нет pendingUpdate), фейк портала — порт, toHaveProperty(\'\') → Object.keys; кейсы 1:1'],
 ]);
 
 const norm = p => p.split(sep).join('/');

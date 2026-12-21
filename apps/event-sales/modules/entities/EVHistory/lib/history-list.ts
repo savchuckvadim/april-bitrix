@@ -26,6 +26,12 @@ export const HISTORY_FIELD_CODES = {
     eventType: 'event_type',
     eventAction: 'event_action',
     resultStatus: 'op_result_status',
+    /**
+     * Признаки события (`sales_history_tags`, множественная строка кодов
+     * каталога `event_tags`): по ним предвыбираются источники продажи и
+     * правятся признаки записи («Изменить признаки»).
+     */
+    tags: 'tags',
 } as const;
 
 export type HistoryFieldKey = keyof typeof HISTORY_FIELD_CODES;

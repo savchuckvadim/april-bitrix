@@ -307,4 +307,81 @@ export const FLOW_PARTIAL_SYNCS: readonly FlowPartialSync[] = [
             },
         ],
     },
+    // Кто пишет на прямом пути (ревью 21.12.2026, поправка к заданию «при
+    // прямой доставке сделку пишет пакет» — это неверно): при дефолтной карте
+    // прав (allowKpiWrites / allowPresDealWrites / allowXoDealWrites = false,
+    // apps/event-sales direct-capability.ts) основную сделку, её поле
+    // op_sale_source и записи KPI / «ОП История» пишет отложенный исполнитель
+    // СЕРВЕРА кодом бэка; пакет пишет только поля сущностей (entity-flow),
+    // задачу, историю/таймлайн и прочее ядро. Снятые здесь saleFields и
+    // kpiRecordTags на проде не исполняются. Писатели сделки и KPI пакета
+    // отстают от бэка (pendingUpdate/BaseDealUpdateWriter,
+    // newBaseDealClientFields, контакт сценария, toBatchSafeText, гейты ТМЦ,
+    // uniqueRecordTags, признаки по истории) — перед включением этих прав
+    // нужен полный синк их с бэка.
+    {
+        commit: 'ae1b9ead3dfa58ce2a84323f60936ede35c3a11a',
+        scope:
+            'Источники продажи (21.12.2026, бэк 5c2571f7 и правки ревью до ' +
+            'ae1b9ead): несколько, псевдотип «sale» в каталоге признаков, ' +
+            'sale.sources отдельно от report.tags (разбор присланного — ' +
+            'toTagCodes), запись на финал «Продажа» и в поле основной сделки ' +
+            'op_sale_source',
+        files: [
+            {
+                path: 'src/shared/event-tags/event-tags.const.ts',
+                part:
+                    'целиком; вместе с источниками приехал и автопризнак ' +
+                    '«На решение» (sent_to_decision) из прошлых коммитов бэка',
+            },
+            {
+                path: 'src/shared/event-tags/__tests__/event-tags.const.spec.ts',
+                part: 'целиком; путь импорта ../event-tags.const',
+            },
+            { path: 'src/shared/lib/deal-finance/sale-source-field.ts', part: null },
+            {
+                path: 'src/shared/lib/deal-finance/__tests__/sale-source-field.spec.ts',
+                part: null,
+            },
+            {
+                path: 'src/services/sale-source/sale-source.ts',
+                part:
+                    'целиком; saleSourceDealFieldId — через порт ' +
+                    '(getEntityFieldByCode(\'deal\') + getFieldBitrixId) вместо ' +
+                    'PortalModel.getDealFieldBitrixIdByCode — то же правило',
+            },
+            {
+                path: 'src/services/kpi-list/event-report-kpi-signs.ts',
+                part:
+                    'только manualRecordTags, saleSourceRecordTags и сборка tags ' +
+                    'в kpiRecordTags (с дедупом); «Взят в работу» / «На решение» ' +
+                    'по истории (17.12.2026) не перенесены',
+            },
+            {
+                path: 'src/services/deal/sales-base-deal.service.ts',
+                part:
+                    'только источники в saleFields (reportSaleSources + ' +
+                    'saleSourceDealFields); обновление сделки у пакета — по-прежнему ' +
+                    'в пачку, без pendingUpdate',
+            },
+            { path: 'src/dto/event-sale-flow/sale.dto.ts', part: 'только поле sources' },
+            {
+                path: 'src/types/pbx-sales-event-field.type.ts',
+                part: 'одно поле реестра: op_sale_source',
+            },
+            {
+                path: 'src/__tests__/event-report-sale-source.spec.ts',
+                part:
+                    'целиком; пути импорта, фейк портала — порт пакета вместо ' +
+                    'getDealFieldBitrixIdByCode',
+            },
+            {
+                path: 'src/__tests__/sales-base-deal.sale-source.spec.ts',
+                part:
+                    'кейсы 1:1; jest → vi, поля читаются из deal.update пачки ' +
+                    '(у пакета нет pendingUpdate), фейк портала — порт пакета, ' +
+                    'toHaveProperty(\'\') → Object.keys (vitest не берёт пустой путь)',
+            },
+        ],
+    },
 ];

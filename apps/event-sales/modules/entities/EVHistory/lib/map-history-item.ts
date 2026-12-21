@@ -71,6 +71,15 @@ const readBindings = (
     ),
 ];
 
+/** Коды признаков записи: как лежат, без пустых и повторов. */
+const readTags = (element: IBXListItem, ref?: HistoryFieldRef): string[] => [
+    ...new Set(
+        rawValues(element, ref)
+            .map(value => String(value ?? '').trim())
+            .filter(Boolean),
+    ),
+];
+
 /** `DD.MM.YYYY HH:mm:ss` портала → timestamp; не распарсилось — null. */
 export const parseCrmDate = (raw: string): number | null => {
     const match = raw.match(
@@ -113,5 +122,6 @@ export const mapHistoryElement = (
         eventAction: readEnum(element, ref.properties.eventAction),
         resultStatus: readEnum(element, ref.properties.resultStatus),
         bindings: readBindings(element, ref.properties.crm),
+        tags: readTags(element, ref.properties.tags),
     };
 };

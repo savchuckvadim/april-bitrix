@@ -6,6 +6,7 @@ import { eventContactActions } from '@/modules/entities/EventContact/model/Event
 import { eventHistoryActions } from '@/modules/entities/EVHistory/model/EVHistorySlice';
 import { eventCallingRecordActions } from '@/modules/entities/EventCallingRecord/model/EventCallingRecordSlice';
 import { eventLeadActions } from '@/modules/entities/EVLid/model/EVLeadSlice';
+import { eventSaleActions } from '@/modules/entities/EventSale/model/EventSaleSlice';
 import { planScheduleActions } from '@/modules/entities/EventPlan/model/PlanScheduleSlice';
 import { purchaseSignalsActions } from '@/modules/features/PurchaseSignals/model/PurchaseSignalsSlice';
 import { callChecklistActions } from '@/modules/features/CallChecklist/model/CallChecklistSlice';
@@ -79,4 +80,7 @@ export const getReloadResetActions = (): UnknownAction[] => [
     eventCallingRecordActions.clean(),
     eventLeadActions.clean(),
     planScheduleActions.reset(),
+    // Сделки презентаций и записи для предвыбора источника продажи —
+    // кэш чтения; выбранная сделка презентации (часть формы) остаётся.
+    eventSaleActions.resetPresentationReads(),
 ];

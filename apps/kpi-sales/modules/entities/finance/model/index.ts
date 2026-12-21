@@ -8,12 +8,23 @@ import type {
     HotClientsRequestDtoThreshold,
     HotClientsTotalsDto,
 } from '@workspace/nest-kpi-report-sales-api';
+import type { FinanceSaleSourceFields } from './sale-source.types';
+
+export type {
+    FinanceExcelSaleSourceFields,
+    FinanceSaleSourceFields,
+} from './sale-source.types';
 
 /** Доменные алиасы generated DTO финансовой аналитики. */
-export type FinanceClosedDeal = ClosedSalesDealDto;
+/** Закрытая сделка + источники продажи (локальные поля поверх orval). */
+export type FinanceClosedDeal = ClosedSalesDealDto & FinanceSaleSourceFields;
 export type FinanceClosedTotals = ClosedSalesTotalsDto;
-export type FinanceClosedEmployee = ClosedSalesEmployeeDto;
-export type FinanceClosedReport = ClosedSalesReportDto;
+export type FinanceClosedEmployee = Omit<ClosedSalesEmployeeDto, 'deals'> & {
+    deals: FinanceClosedDeal[];
+};
+export type FinanceClosedReport = Omit<ClosedSalesReportDto, 'employees'> & {
+    employees: FinanceClosedEmployee[];
+};
 
 export type FinanceHotDeal = HotClientDealDto;
 export type FinanceHotTotals = HotClientsTotalsDto;

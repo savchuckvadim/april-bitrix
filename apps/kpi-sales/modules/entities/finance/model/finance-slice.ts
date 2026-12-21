@@ -45,11 +45,19 @@ export interface FinanceTypeFilters {
 
 export const FINANCE_TYPE_FILTER_ALL = 'all';
 
+/**
+ * Фильтр «Источник продажи» (21.12.2026): коды источников и «Не указан»
+ * (SALE_SOURCE_FILTER_NONE); пусто — все. Только закрытые продажи: у
+ * горячих клиентов источника ещё нет.
+ */
+export type FinanceSaleSourceFilter = string[];
+
 export interface FinanceState {
     closed: ClosedSection;
     comparison: ClosedSection & { mode: ComparisonMode };
     /** Фильтры по типу договора / типу клиента (закрытые + горячие). */
     typeFilters: FinanceTypeFilters;
+    saleSourceFilter: FinanceSaleSourceFilter;
     hot: {
         threshold: FinanceHotThreshold;
         status: FinanceStatus;
@@ -89,6 +97,7 @@ const initialState: FinanceState = {
         contractType: FINANCE_TYPE_FILTER_ALL,
         clientType: FINANCE_TYPE_FILTER_ALL,
     },
+    saleSourceFilter: [],
     hot: {
         threshold: 'presentation',
         status: 'idle',
@@ -226,6 +235,12 @@ const financeSlice = createSlice({
             }>,
         ) => {
             state.typeFilters[action.payload.key] = action.payload.value;
+        },
+        setSaleSourceFilter: (
+            state: FinanceState,
+            action: PayloadAction<FinanceSaleSourceFilter>,
+        ) => {
+            state.saleSourceFilter = [...action.payload];
         },
 
         setHotThreshold: (

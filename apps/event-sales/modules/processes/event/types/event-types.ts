@@ -28,6 +28,8 @@ export enum EV_ERROR_CODE {
     WORK_STATUS = 'workStatus',
     /** Тип клиента не выбран, а портал его требует (requireClientType). */
     CLIENT_TYPE = 'clientType',
+    /** Источник продажи не выбран, а портал его требует (requireSaleSource). */
+    SALE_SOURCE = 'saleSource',
     CONTACT_NAME = 'contactName',
     CONTACT_PHONE = 'contactPhone',
     CONTACT_EMAIL = 'contactEmail',

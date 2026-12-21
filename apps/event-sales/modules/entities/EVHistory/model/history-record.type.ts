@@ -59,6 +59,8 @@ export interface EVHistoryRecord {
     resultStatus: HistoryEnumValue | null;
     /** Значения привязок записи (`CO_431`, `L_7`, ...). */
     bindings: string[];
+    /** Коды признаков события записи (каталог `event_tags` и автоматические). */
+    tags: string[];
 }
 
 /** Лента одной привязки: свои записи и своя пагинация. */

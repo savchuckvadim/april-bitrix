@@ -1,5 +1,32 @@
 import { InfoblockListItem } from '@/modules/entities/garant/infoblock/model';
 
+/** Минимум полей группы, нужный для решения «входит ли блок в вес» */
+export interface WeightGroupInfo {
+    id: string;
+    code?: string | null;
+    type?: string | null;
+    productType?: string | null;
+}
+
+/** Группы, блоки которых конструктор не учитывает в весе комплекта */
+const NON_WEIGHT_GROUP_KINDS = new Set(['lt', 'consalting', 'star', 'free']);
+
+/**
+ * Блок не участвует в весе комплекта (правило конструктора compositionWeight):
+ * бесплатные блоки, LT-сервисы, консалтинг и СТАР весят 0.
+ */
+export const isNonWeightInfoblock = (
+    infoblock: InfoblockListItem,
+    groups: WeightGroupInfo[] = []
+): boolean => {
+    if (infoblock.isFree) return true;
+    const group = groups.find((g) => g.id === infoblock.group_id);
+    if (!group) return false;
+    return [group.type, group.productType, group.code].some(
+        (kind) => !!kind && NON_WEIGHT_GROUP_KINDS.has(kind.toLowerCase())
+    );
+};
+
 /**
  * Вычисляет вес инфоблока с учетом того, входит ли он в пакет
  */
@@ -30,7 +57,8 @@ export const getInfoblockWeight = (
  */
 export const calculateTotalWeight = (
     selectedInfoblockIds: Set<string>,
-    allInfoblocks: InfoblockListItem[]
+    allInfoblocks: InfoblockListItem[],
+    groups: WeightGroupInfo[] = []
 ): number => {
     let totalWeight = 0;
     const processedInfoblocks = new Set<string>();
@@ -40,6 +68,10 @@ export const calculateTotalWeight = (
 
         const infoblock = allInfoblocks.find(ib => ib.id === id);
         if (infoblock) {
+            if (isNonWeightInfoblock(infoblock, groups)) {
+                processedInfoblocks.add(id);
+                return;
+            }
             // Если это пакет, берем его вес
             if (infoblock.isPackage) {
                 totalWeight += parseFloat(infoblock.weight?.toString() || '0');

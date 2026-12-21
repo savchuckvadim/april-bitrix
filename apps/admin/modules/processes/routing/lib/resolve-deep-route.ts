@@ -70,7 +70,10 @@ export interface DeepRoute {
     isLogs: boolean;
     /** Раздел «База данных» (`/database`): размеры таблиц и очистка мёртвых. */
     isDatabase: boolean;
-    /** Раздел «Настройки приложения» (`/settings`): прокси за рубеж и ключи AI. */
+    /**
+     * Раздел «Настройки приложения» (`/settings`): прокси за рубеж и ключи
+     * AI, Google-таблицы KPI порталов (`/settings/kpi-sheets`).
+     */
     isSettings: boolean;
     /** Раздел «КП на год» (`/renewal-offer`): персональные ссылки клиентам. */
     isRenewalOffer: boolean;

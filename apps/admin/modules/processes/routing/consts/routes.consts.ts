@@ -349,6 +349,19 @@ export const settingsEntities: Entity[] = [
             }
         },
     },
+    {
+        // Порталы с Google-таблицей KPI клиента: запись, последняя дата и ошибка
+        id: 57,
+        item: {
+            name: 'kpi-sheets',
+            title: 'Google-таблицы KPI',
+            type: ENTITY_QUANTITY.ENTITY,
+            get: {
+                url: '/settings/kpi-sheets',
+                method: API_METHOD.GET
+            }
+        },
+    },
 ];
 
 

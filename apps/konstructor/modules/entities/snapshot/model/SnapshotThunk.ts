@@ -104,6 +104,32 @@ export const restoreSnapshotRecord =
             restored = mapV1(parsed, catalog);
         }
 
+        // Налог, запечённый в цены слепка, ставим в контекст ДО restore. Без
+        // него слушатель налога сравнивал бы нового поставщика с чужим
+        // значением и умножал уже посчитанные цены второй раз. Слепок без
+        // признака (v1, старый v2): налог неизвестен, слушатель примет налог
+        // поставщика без пересчёта строк.
+        dispatch(
+            rowSetActions.setContext(
+                typeof restored.withTax === 'boolean'
+                    ? {
+                          withTax: restored.withTax,
+                          taxUnknown: false,
+                          taxUnknownBases: undefined,
+                      }
+                    : {
+                          taxUnknown: true,
+                          // нетронутым строкам налог примется как есть, строки,
+                          // собранные или пересобранные до прихода поставщика,
+                          // пересчитаются
+                          taxUnknownBases: Object.fromEntries(
+                              [restored.general, ...restored.alternative].flatMap(set =>
+                                  set.rows.map(row => [row.key, row.price.base] as const),
+                              ),
+                          ),
+                      },
+            ),
+        );
         if (restored.regionCode) {
             dispatch(
                 rowSetActions.setContext({
@@ -153,6 +179,8 @@ export const buildCurrentSnapshotV2 = (
             templateId: state.snapshot.templateId,
             rqId: state.snapshot.rqId,
             pdf: offerPdfForSnapshot(state.offerPdf),
+            // «неизвестный» налог (слепок без признака) не пишем как false
+            withTax: context.taxUnknown ? null : context.withTax,
         },
         dealId,
         domain,

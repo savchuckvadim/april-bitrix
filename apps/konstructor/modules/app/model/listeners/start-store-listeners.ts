@@ -256,7 +256,7 @@ function setupComplectVariantsListener(
  * Портал загружен (известен ключ поля `document_provider`) или список
  * поставщиков пришёл → поставщик из сделки сильнее настройки пользователя.
  */
-function setupDealProviderListener(
+export function setupDealProviderListener(
     listenerMiddleware: ListenerMiddlewareInstance,
 ) {
     typed(listenerMiddleware)({

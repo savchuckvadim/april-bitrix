@@ -13,6 +13,7 @@ const toVariantsInput = (
     general: VariantsPayloadInput['live']['general'],
     alternative: VariantsPayloadInput['live']['alternative'],
     serviceDepartment: boolean,
+    providerWithTax: boolean | null,
 ): VariantsPayloadInput => ({
     catalog,
     participants,
@@ -20,10 +21,21 @@ const toVariantsInput = (
     openVariantSmartId,
     live: { general, alternative },
     serviceDepartment,
+    providerWithTax,
 });
 
 /** Сервисный отдел из контекста набора: от него зависит, какие пакеты LT собраны. */
 const selectServiceDepartment = (state: RootState): boolean => Boolean(state.rowSet.context.serviceDepartment);
+
+/**
+ * Налог, с которым посчитаны живые строки (context.withTax): к нему
+ * выравниваются неоткрытые варианты. Налог неизвестен (запись без признака,
+ * поставщик ещё не определился): null, цены записей не выравниваются.
+ */
+const selectProviderWithTax = (state: RootState): boolean | null => {
+    const { withTax, taxUnknown } = state.rowSet.context;
+    return taxUnknown ? null : withTax;
+};
 
 /**
  * Вход сборки участников КП (Word, PDF, оба превью) из состояния приложения.
@@ -40,6 +52,7 @@ export const selectOfferVariantsInput = createSelector(
         (state: RootState) => state.rowSet.general,
         (state: RootState) => state.rowSet.alternative,
         selectServiceDepartment,
+        selectProviderWithTax,
     ],
     toVariantsInput,
 );
@@ -60,6 +73,7 @@ export const selectModeVariantsInput = createSelector(
         (state: RootState) => state.rowSet.general,
         (state: RootState) => state.rowSet.alternative,
         selectServiceDepartment,
+        selectProviderWithTax,
     ],
     toVariantsInput,
 );

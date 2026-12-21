@@ -1,11 +1,8 @@
 import { resolveSwrCache, SWR_DAY_MS } from '@workspace/api';
-import { readFieldValue } from '@workspace/pbx';
-// Глубокий импорт файла-констант: баррель pbx-data тянет class-энтити
-// (так же делают event-sales и client-card).
-import { PBX_SALES_KONSTRUCTOR_FIELD_CODES } from '@workspace/pbx-data/entities/field/type/sales/konstructor/pbx-sales-konstructor-field.type';
 import type { AppThunk } from '@/modules/app/model/store';
 import { ProviderHelper } from '../lib/api/provider-helper';
 import { ProviderSettingsHelper } from '../lib/api/provider-settings-helper';
+import { readDealProviderName } from '../lib/deal-provider-name.util';
 import { resolveCurrentProvider } from '../lib/resolve-current-provider.util';
 import type { Provider } from './dto';
 import { documentProvidertAC } from './DocumentProviderSlice';
@@ -77,14 +74,9 @@ export const applyDealProvider = (): AppThunk => (dispatch, getState) => {
     const { items, current } = state.documentProvider;
     if (!items.length) return;
 
-    const dealProviderName = readFieldValue(
-        state.portal.current?.bitrixDeal?.bitrixfields,
-        state.app.bitrix.deal as Record<string, unknown> | null,
-        PBX_SALES_KONSTRUCTOR_FIELD_CODES.document_provider,
-    );
     const resolved = resolveCurrentProvider(
         items,
-        typeof dealProviderName === 'string' ? dealProviderName : null,
+        readDealProviderName(state),
         current?.id ?? null,
     );
     if (resolved && resolved.id !== current?.id) {

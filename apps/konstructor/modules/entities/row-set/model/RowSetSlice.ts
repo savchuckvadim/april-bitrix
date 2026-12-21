@@ -236,6 +236,8 @@ const rowSetSlice = createSlice({
         /** Налог поставщика: только контекст; массовый пересчёт — listener */
         setWithTax(state, action: PayloadAction<boolean>) {
             state.context.withTax = action.payload;
+            if (state.context.taxUnknown) state.context.taxUnknown = false;
+            delete state.context.taxUnknownBases;
         },
         /** Явный «пересчитать по текущим ценам» — триггер для sync-listener */
         resyncSet(_state, _action: PayloadAction<{ setId: string }>) {

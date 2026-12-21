@@ -10,6 +10,17 @@ import { academyRowFor } from './sync-academy.util';
 export interface RowSetContext {
     regionCode: string | null;
     withTax: boolean;
+    /**
+     * Слепок открыт без признака налога: с каким налогом посчитаны строки,
+     * неизвестно. Слушатель налога принимает налог поставщика без пересчёта.
+     */
+    taxUnknown?: boolean;
+    /**
+     * Строки слепка, открытого без признака налога: ключ → base при раскладке.
+     * Строка с прежней ценой нетронута, ей налог поставщика принимается как
+     * есть; пересобранные и добавленные позже пересчитываются.
+     */
+    taxUnknownBases?: Record<string, number>;
     /** Сервисный отдел — ему доступен средний пакет LT-other (вес 4) */
     serviceDepartment?: boolean;
     /**

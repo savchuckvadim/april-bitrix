@@ -4,7 +4,7 @@ import type { ComplectVariantItem } from '../../complect-variant/lib/api/complec
 import type { ComplectVariantRecordDto } from '../../complect-variant/model/dto';
 import type { LtAudience } from '../../contract-document/lib/contract-lt.util';
 import { buildDocVariant, type DocVariant } from '../../document-payload';
-import type { RowSet } from '../../row-set';
+import { applySetTaxChange, type RowSet } from '../../row-set';
 import { parseSnapshotV2, restoreV2 } from '../../snapshot';
 
 export interface VariantsPayloadInput {
@@ -25,6 +25,12 @@ export interface VariantsPayloadInput {
     serviceDepartment?: boolean;
     /** Для кого `lt` участников: внутренним документам бесплатная часть без пакета идёт с пометкой */
     ltAudience?: LtAudience;
+    /**
+     * Налог текущего поставщика. Цены неоткрытых вариантов запечены с налогом,
+     * записанным в их слепке; при расхождении они выравниваются на этот налог.
+     * Не передан или поставщика нет: цены записей берутся как есть.
+     */
+    providerWithTax?: boolean | null;
 }
 
 /**
@@ -57,12 +63,22 @@ interface VariantSource {
     alternative: RowSet[];
 }
 
-const fromRecord = (record: ComplectVariantRecordDto): VariantSource | null => {
+const fromRecord = (
+    record: ComplectVariantRecordDto,
+    catalog: Catalog,
+    providerWithTax: boolean | null | undefined,
+): VariantSource | null => {
     const snapshot = parseSnapshotV2(record.rows);
     if (!snapshot) return null;
     // наполнения слепка приводятся к текущей форме: слепок мог быть записан до новых полей
     const restored = restoreV2(snapshot);
-    return { general: restored.general, alternative: restored.alternative };
+    const savedWithTax = restored.withTax;
+    // запись без признака налога берётся как есть (налог неизвестен)
+    if (typeof savedWithTax !== 'boolean' || typeof providerWithTax !== 'boolean' || savedWithTax === providerWithTax) {
+        return { general: restored.general, alternative: restored.alternative };
+    }
+    const align = (set: RowSet) => applySetTaxChange(set, catalog, savedWithTax, providerWithTax);
+    return { general: align(restored.general), alternative: restored.alternative.map(align) };
 };
 
 /**
@@ -115,7 +131,7 @@ export const buildVariantEntries = (input: VariantsPayloadInput): VariantEntries
         const item = input.items.find(candidate => candidate.id === Number(record.variantSmartId));
         const title = item?.title || `Вариант ${record.variantSmartId ?? record.id}`;
         const isOpen = record.variantSmartId !== null && record.variantSmartId === input.openVariantSmartId;
-        const source = isOpen ? input.live : fromRecord(record);
+        const source = isOpen ? input.live : fromRecord(record, input.catalog, input.providerWithTax);
         if (!source) {
             skipped.push({ variantSmartId: record.variantSmartId, title, reason: 'snapshotUnreadable' });
             continue;

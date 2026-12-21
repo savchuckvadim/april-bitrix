@@ -1,5 +1,5 @@
 import type { Catalog } from '../../../catalog';
-import type { RowSet } from '../../model/types';
+import type { KRow, RowSet } from '../../model/types';
 import { applyTaxChange } from '../price';
 
 /**
@@ -14,16 +14,33 @@ export const applySetTaxChange = (
     catalog: Catalog,
     wasTaxed: boolean,
     nowTaxed: boolean,
-): RowSet => ({
-    ...set,
-    totalPrice: null,
-    rows: set.rows.map(row => {
-        if (row.isFree) return row;
+    /** Строки, которым налог не меняем (нетронутые строки слепка с неизвестным налогом) */
+    skipRow: ((row: KRow) => boolean) | null = null,
+): RowSet => {
+    let changed = false;
+    const rows = set.rows.map(row => {
+        if (row.isFree || skipRow?.(row)) return row;
         const contract = catalog.contracts.byCode[row.refs.contractCode];
         if (!contract) return row;
-        return {
-            ...row,
-            price: applyTaxChange(row.price, contract, wasTaxed, nowTaxed),
-        };
-    }),
-});
+        const price = applyTaxChange(row.price, contract, wasTaxed, nowTaxed);
+        if (price === row.price) return row;
+        changed = true;
+        return { ...row, price };
+    });
+    // ни одна цена не изменилась: набор остаётся тем же объектом, ручной итог цел
+    return changed ? { ...set, totalPrice: null, rows } : set;
+};
+
+/**
+ * Сумма строк, в которых сидит налог поставщика: без бесплатных и без
+ * лицензионных договоров (у них ×1.05 нет). От неё считается «в том числе НДС 5%».
+ */
+export const taxedRowsSum = (set: RowSet, catalog: Catalog): number =>
+    set.rows.reduce((sum, row) => (isTaxedRow(row, catalog) ? sum + row.price.sum : sum), 0);
+
+/** В строке сидит налог поставщика: не бесплатная и не лицензионный договор. */
+export const isTaxedRow = (row: KRow, catalog: Catalog): boolean => {
+    if (row.isFree) return false;
+    const contract = catalog.contracts.byCode[row.refs.contractCode];
+    return contract !== undefined && contract.kind !== 'lic';
+};

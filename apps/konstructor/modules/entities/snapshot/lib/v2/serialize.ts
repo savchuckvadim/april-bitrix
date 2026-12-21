@@ -33,7 +33,10 @@ export interface SerializeV2Input {
         | 'templateId'
         | 'rqId'
         | 'pdf'
-    >;
+    > & {
+        /** Налог, с которым посчитаны строки (context.withTax) */
+        withTax?: boolean | null;
+    };
     dealId: number | null;
     domain: string;
     userId: number | null;
@@ -57,6 +60,7 @@ export const serializeV2 = (input: SerializeV2Input): SnapshotV2 => ({
     rqId: input.state.rqId,
     // нетронутые умолчания не пишем: сделка пойдёт за выбором менеджера
     ...(input.state.pdf ? { pdf: input.state.pdf } : {}),
+    ...(typeof input.state.withTax === 'boolean' ? { withTax: input.state.withTax } : {}),
     savedAt: input.savedAt,
 });
 
@@ -71,6 +75,7 @@ export const restoreV2 = (snapshot: SnapshotV2): RestoredState => ({
     templateId: snapshot.templateId,
     rqId: snapshot.rqId ?? null,
     pdf: snapshot.pdf ?? null,
+    withTax: typeof snapshot.withTax === 'boolean' ? snapshot.withTax : null,
     warnings: [],
 });
 

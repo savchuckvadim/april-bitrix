@@ -9,6 +9,8 @@ import {
 import {
     TAX_COEFFICIENT,
     buildTotalRow,
+    isTaxedRow,
+    taxedRowsSum,
     type KRow,
     type RowSet,
     type RowSetContext,
@@ -136,19 +138,31 @@ export const buildSummaryFacts = (
     return facts;
 };
 
+/**
+ * НДС 5% сидит только в строках с налогом (без лицензионных договоров и
+ * бесплатных). Все строки с налогом: от итога как есть, так ручная правка
+ * итога учитывается; иначе от суммы налоговых строк.
+ */
+const vatOf = (set: RowSet, sum: number, catalog: Catalog): number | null => {
+    const allTaxed = set.rows.every(row => row.isFree || isTaxedRow(row, catalog));
+    const base = allTaxed ? sum : taxedRowsSum(set, catalog);
+    // облагаемой базы нет (одни лицензии): строки про НДС не показываем
+    return base > 0 ? base - base / TAX_COEFFICIENT : null;
+};
+
 /** Итог основного набора: сумма и НДС (легаси format-set-block-summary). */
 export const buildSummaryTotal = (
     general: RowSet,
     withTax: boolean,
+    catalog: Catalog,
 ): SummaryTotal | null => {
     const total = buildTotalRow(general);
     if (!total) return null;
     const sum = total.price.sum;
+    const vat = withTax ? vatOf(general, sum, catalog) : null;
     return {
         sum: formatRub(sum),
-        note: withTax
-            ? `в том числе НДС 5% — ${formatRub(sum - sum / TAX_COEFFICIENT)}`
-            : null,
+        note: vat !== null ? `в том числе НДС 5% — ${formatRub(vat)}` : null,
         itemsCount: general.rows.length,
     };
 };

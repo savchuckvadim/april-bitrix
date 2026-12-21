@@ -14,6 +14,10 @@ import {
     detectEventFromBaseStage,
     getSalesBaseTargetStageCode,
 } from './deal-target-stage.calculator';
+import {
+    reportSaleSources,
+    saleSourceDealFields,
+} from '../sale-source/sale-source';
 
 /**
  * Обновление/создание сделки воронки ОП Основная (sales_base).
@@ -119,7 +123,9 @@ export class SalesBaseDealService {
      * Поля продажи из чек-листа (SaleDto): сумма → штатный OPPORTUNITY
      * (+ IS_MANUAL_OPPORTUNITY, иначе Bitrix пересчитает её из товарных
      * позиций), дата первой оплаты → pbx-поле `first_pay_date`
-     * (konstructor-реестр; не установлено — молча пропускаем, graceful).
+     * (konstructor-реестр; не установлено — молча пропускаем, graceful),
+     * источники продажи → `op_sale_source` (коды через запятую; не
+     * выбраны — поле не трогаем, поля нет — пропуск).
      */
     private saleFields(ctx: EventReportContext): Record<string, string> {
         if (!ctx.isSuccessSale) return {};
@@ -139,6 +145,14 @@ export class SalesBaseDealService {
             if (field) {
                 fields[this.portal.getFieldBitrixId(field)] = sale.firstPayDate;
             }
+        }
+
+        const saleSources = reportSaleSources(ctx);
+        if (saleSources.length) {
+            Object.assign(
+                fields,
+                saleSourceDealFields(this.portal, saleSources),
+            );
         }
 
         return fields;

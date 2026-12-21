@@ -127,6 +127,11 @@ const FILE_OVERRIDES = new Map([
         'apps/event-sales/src/client-type/lib/client-type-snapshot.ts'],
     ['src/shared/client-type/__tests__/client-type-snapshot.spec.ts',
         'apps/event-sales/src/client-type/__tests__/client-type-snapshot.spec.ts'],
+    // источники продажи (21.12.2026): формат поля сделки «ОП Источник продажи»
+    ['src/shared/lib/deal-finance/sale-source-field.ts',
+        'libs/shared/src/lib/deal-finance/sale-source-field.ts'],
+    ['src/shared/lib/deal-finance/__tests__/sale-source-field.spec.ts',
+        'libs/shared/src/lib/deal-finance/__tests__/sale-source-field.spec.ts'],
     // исполнитель А2: имя отражает форму (функция executeEventReportFlow),
     // донор — бэковый класс-оркестратор
     ['src/use-cases/execute-event-report.use-case.ts',

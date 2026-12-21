@@ -1,5 +1,4 @@
 import type { Catalog, KComplect } from '../../catalog';
-import { getComplectRuleFlags } from '../../catalog';
 import type { Composition, CompositionCtx } from '../model/types';
 import { REGION_ROOT_CODE } from './rules/infoblock-links';
 
@@ -82,22 +81,21 @@ export const regionWeightSurplus = (
     ) / 100;
 
 /**
- * Вес сходится с эталоном комплекта. Флаг weightAtLeast (Максимум): допустим
- * вес не меньше эталона. ПРОФ с тяжёлым региональным блоком (Москва): вес
+ * Вес сходится с эталоном комплекта. ПРОФ с тяжёлым региональным блоком (Москва): вес
  * может быть больше эталона на надбавку блока, ошибкой это не считается
  * (решение владельца 27.11.2026: эталоны ПРОФ рассчитаны с блоком 0.5, в легаси
- * вес Москвы 1 не учитывался). У Универсала надбавка входит в общий вес:
- * комплект линейки назван по весу, и подсказка предлагает следующий.
+ * вес Москвы 1 не учитывался). Универсальная линейка (`type === 'universal'`)
+ * вес не проверяет: «Максимум» означает все блоки кроме повторяющихся, и
+ * расхождение веса там не ошибка (решение владельца 21.12.2026). Вес на
+ * экране остаётся справкой.
  */
 export const isWeightMatching = (
     weight: number,
     complect: KComplect,
     regionSurplus = 0,
 ): boolean => {
-    if (getComplectRuleFlags(complect).weightAtLeast) {
-        return weight >= complect.weight - WEIGHT_TOLERANCE;
-    }
-    const allowedAbove = complect.type === 'prof' ? regionSurplus : 0;
+    if (complect.type === 'universal') return true;
+    const allowedAbove = regionSurplus;
     return (
         weight >= complect.weight - WEIGHT_TOLERANCE &&
         weight <= complect.weight + allowedAbove + WEIGHT_TOLERANCE

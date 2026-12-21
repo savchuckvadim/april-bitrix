@@ -8,12 +8,14 @@ export interface FlowLayoutProps {
     children: ReactNode;
     /** Вкладка карточки CRM: компактный степпер (решает каркас фрейма, не стор) */
     compact?: boolean;
+    /** Показывать степпер; false: экран внимания, объявление остаётся без шагов */
+    showNav?: boolean;
     /** Объявление в липкой плашке шагов: рамка не знает, откуда оно */
     notice?: ReactNode;
 }
 
 /** Рамка шагов сборки: цвет комплекта + степпер над экраном шага. */
-export const FlowLayout = ({ children, compact = false, notice }: FlowLayoutProps) => {
+export const FlowLayout = ({ children, compact = false, showNav = true, notice }: FlowLayoutProps) => {
     const flow = useFlowLayout();
 
     return (
@@ -22,7 +24,7 @@ export const FlowLayout = ({ children, compact = false, notice }: FlowLayoutProp
             style={flow.complectStyle}
             className="flex flex-1 flex-col"
         >
-            <FlowNav compact={compact} notice={notice} />
+            {showNav ? <FlowNav compact={compact} notice={notice} /> : notice}
             <div className="flex flex-1 flex-col">{children}</div>
         </div>
     );

@@ -126,6 +126,37 @@ describe('noChanged и неизменяемый комплект', () => {
     });
 });
 
+describe('универсальная линейка: ложные предупреждения', () => {
+    const universals = catalog.complects.universal;
+
+    it('в каталоге есть комплекты универсальной линейки', () => {
+        expect(universals.length).toBeGreaterThan(1);
+    });
+
+    it('неизменяемость из каталога у универсальных комплектов не даёт предупреждения', () => {
+        for (const base of universals) {
+            const complect = { ...base, isChanging: false };
+            const ctx: CompositionCtx = { complect, catalog };
+            const composition = { ...defaultComposition(complect), infoblocks: ['rus', 'ot'] };
+            expect(codes(validateComposition(composition, ctx))).not.toContain('complect/not-changing');
+        }
+    });
+
+    it('вес универсального комплекта не даёт weight/mismatch', () => {
+        for (const base of universals) {
+            const ctx: CompositionCtx = { complect: base, catalog };
+            const empty = { ...defaultComposition(base), infoblocks: [], ers: [], erPackets: [] };
+            expect(codes(validateComposition(empty, ctx))).not.toContain('weight/mismatch');
+        }
+    });
+
+    it('ПРОФ с неверным весом по-прежнему получает weight/mismatch', () => {
+        const ctx = ctxFor('buh');
+        const empty = { ...compositionFor('buh'), infoblocks: [], ers: [], erPackets: [] };
+        expect(codes(validateComposition(empty, ctx))).toContain('weight/mismatch');
+    });
+});
+
 describe('регионы', () => {
     it('тумблер рутового блока кладёт регион клиента в «считать вес»', () => {
         const on = applyAction(

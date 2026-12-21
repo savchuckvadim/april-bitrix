@@ -11,8 +11,7 @@ import { useCompositionEditor } from './use-composition-editor';
  */
 export const useRowCompositionDraft = (row: KRow, onDone: () => void) => {
     const draft = useCompositionDraft(row);
-    // переход на другой комплект Универсала записывает черновик в строку — окно закрывается
-    const editor = useCompositionEditor(draft.row, draft.write, onDone);
+    const editor = useCompositionEditor(draft.row, draft.write);
 
     return {
         editor,

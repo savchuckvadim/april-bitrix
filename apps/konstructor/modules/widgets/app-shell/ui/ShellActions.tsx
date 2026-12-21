@@ -3,23 +3,30 @@
 import { House, Landmark, RefreshCcw, Settings, UsersRound } from 'lucide-react';
 import { IconAction } from '@workspace/april-ui/actions';
 import { ThemeTogglePanel } from '@workspace/theme';
+import { cn } from '@workspace/ui/lib/utils';
 import { useAppShell } from '../hooks/use-app-shell';
+
+export interface ShellActionsProps {
+    /** Мельче кнопки (24 вместо 32 px) */
+    slim?: boolean;
+}
 
 /**
  * Правый край шапки: «домой», служебные разделы, обновление, оформление.
- * Один угол на всё приложение — как в «Звонках».
+ * Один угол на всё приложение — как в «Звонках». `slim` — мельче кнопки (24 вместо 32 px).
  */
-export const ShellActions = () => {
+export const ShellActions = ({ slim = false }: ShellActionsProps) => {
     const shell = useAppShell();
+    const size = slim ? 'sm' : 'md';
 
     return (
-        <div className="ml-auto flex shrink-0 items-center gap-1">
+        <div className={cn('ml-auto flex shrink-0 items-center', slim ? 'gap-0.5' : 'gap-1')}>
             <IconAction
                 icon={House}
                 label="К сделке"
                 hint="Варианты КП или документы сделки"
                 onClick={shell.toHome}
-                size="md"
+                size={size}
                 side="bottom"
             />
             <IconAction
@@ -28,7 +35,7 @@ export const ShellActions = () => {
                 hint="Реквизиты клиента для договора и счёта"
                 pressed={shell.isRequisites}
                 onClick={shell.toRequisites}
-                size="md"
+                size={size}
                 side="bottom"
             />
             <IconAction
@@ -37,7 +44,7 @@ export const ShellActions = () => {
                 hint="Контакты сделки и компании: карточки, таблица, новый контакт"
                 pressed={shell.isContacts}
                 onClick={shell.toContacts}
-                size="md"
+                size={size}
                 side="bottom"
             />
             <IconAction
@@ -46,7 +53,7 @@ export const ShellActions = () => {
                 hint="Шаблоны документов"
                 pressed={shell.isSettings}
                 onClick={shell.toSettings}
-                size="md"
+                size={size}
                 side="bottom"
             />
             <IconAction
@@ -55,10 +62,13 @@ export const ShellActions = () => {
                 hint="Перечитать сделку и каталог"
                 disabled={shell.isReloading}
                 onClick={shell.reload}
-                size="md"
+                size={size}
                 side="bottom"
             />
-            <ThemeTogglePanel />
+            {/* панель оформления без своих 4 px отступа: в тонкой шапке она не выше кнопок */}
+            <div className={cn(slim && '[&>div]:p-0')}>
+                <ThemeTogglePanel />
+            </div>
         </div>
     );
 };

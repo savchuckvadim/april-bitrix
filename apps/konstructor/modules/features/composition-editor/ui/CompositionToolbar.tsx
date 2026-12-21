@@ -16,16 +16,22 @@ export interface CompositionToolbarProps {
 export const CompositionToolbar = ({ editor }: CompositionToolbarProps) => {
     const { composition, weightCheck, sections, view } = editor;
     if (!composition) return null;
+    // вес универсальной линейки справочный: эталона у комплекта нет
+    const isUniversal = editor.complectType === 'universal';
 
     return (
         <div className="flex flex-wrap items-center gap-2">
             {weightCheck ? (
                 <ToneBadge
-                    tone={weightCheck.matches ? 'success' : 'destructive'}
+                    tone={isUniversal ? 'neutral' : weightCheck.matches ? 'success' : 'destructive'}
                     variant="soft"
-                    title="Вес наполнения против эталона комплекта"
+                    title={
+                        isUniversal
+                            ? 'Вес отмеченных блоков'
+                            : 'Вес наполнения против эталона комплекта'
+                    }
                 >
-                    Вес {weightCheck.weight} / {weightCheck.expected}
+                    {isUniversal ? `Вес ${weightCheck.weight}` : `Вес ${weightCheck.weight} / ${weightCheck.expected}`}
                 </ToneBadge>
             ) : null}
             <Button variant="outline" size="sm" onClick={editor.toggleMode}>

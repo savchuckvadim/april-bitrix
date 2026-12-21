@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import oldInit from '../../../catalog/lib/__fixtures__/oldinit.json';
 import { catalogFromOldInit } from '../../../catalog';
-import { defaultComposition } from '../../../composition';
+import { defaultComposition, defaultCompositionFor } from '../../../composition';
 import { buildGarantRow } from '../row';
 import { buildMainRowWithRefs, rebuildRowWithRefs } from '../row/rebuild-row-refs.util';
 
@@ -65,5 +65,34 @@ describe('регион клиента в составе строки', () => {
         })!;
         const rebuilt = rebuildRowWithRefs(catalog, context, garant, { complectCode: 'ur' });
         expect(rebuilt?.composition?.regions).not.toContain('spb');
+    });
+});
+
+describe('смена комплекта универсальной линейки', () => {
+    const universalRefs = { complectCode: 'classic', supplyCode: 'internet_1', contractCode: 'internet' };
+    const universalRow = (patch: Record<string, unknown>) => {
+        const main = buildMainRowWithRefs(catalog, context, null, universalRefs)!;
+        return { ...main, composition: { ...main.composition!, ...patch } };
+    };
+
+    it('по умолчанию (карточка на «Ценах», наборы сравнения) состав пересобирается, как раньше', () => {
+        const row = universalRow({ infoblocks: ['rus', 'pr', 'ot'] });
+        const rebuilt = rebuildRowWithRefs(catalog, context, row, { complectCode: 'universal' });
+        expect(rebuilt?.composition).toEqual(
+            defaultCompositionFor(base.complects.byCode['universal']!, context.regionCode),
+        );
+    });
+
+    it('экран «Комплект» просит keepComposition: собранный состав остаётся, меняется только комплект', () => {
+        const row = universalRow({ infoblocks: ['rus', 'pr', 'ot'] });
+        const rebuilt = rebuildRowWithRefs(catalog, context, row, { complectCode: 'universal' }, { keepComposition: true });
+        expect(rebuilt?.refs.complectCode).toBe('universal');
+        expect(rebuilt?.composition).toEqual({ ...row.composition, complectCode: 'universal' });
+    });
+
+    it('keepComposition: false даёт наполнение нового комплекта по умолчанию', () => {
+        const row = universalRow({ infoblocks: ['rus', 'pr', 'ot'] });
+        const rebuilt = rebuildRowWithRefs(catalog, context, row, { complectCode: 'universal' }, { keepComposition: false });
+        expect(rebuilt?.composition?.infoblocks).toEqual(base.complects.byCode['universal']!.defaults.infoblocks);
     });
 });

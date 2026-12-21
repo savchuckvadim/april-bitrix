@@ -37,4 +37,6 @@ export interface InfoblockDto {
     isFree: boolean;
     /** Is La */
     isLa: boolean;
+    /** Отображается в выборе блоков. false — блок предлагается только у комплектов, в чьём составе по умолчанию он есть (например «Интернет-семинары» только у Юриста) */
+    isShowing: boolean;
 }

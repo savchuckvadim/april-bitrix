@@ -22,6 +22,8 @@ export interface FormFieldConfig<TEntity = any> {
     helperText?: string;
     options?: { value: string; label: string }[];
     disabled?: boolean;
+    /** Шаг числового поля: без него браузер принимает только целые (вес 6.5 не сохранить). */
+    step?: number | 'any';
     entityType?: EntityType; // Для типа 'entity-select'
     isMultiple?: boolean; // Для типа 'entity-select'
     filterFn?: EntityFilterFn<TEntity>; // Для типа 'entity-select' - функция фильтрации (generic)
@@ -71,6 +73,7 @@ export function FormFieldRenderer<T extends Record<string, any>, TEntity = any>(
                     <Input
                         id={fieldConfig.name}
                         type="number"
+                        step={fieldConfig.step}
                         placeholder={fieldConfig.placeholder}
                         disabled={fieldConfig.disabled}
                         {...register(fieldName as any, {

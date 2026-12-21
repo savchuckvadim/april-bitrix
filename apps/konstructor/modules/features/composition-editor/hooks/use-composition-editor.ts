@@ -15,13 +15,12 @@ import {
     type RuleViolation,
 } from '@/modules/entities/composition';
 import { rowSetActions, setTermMonths, type KRow } from '@/modules/entities/row-set';
-import { hideUniversalWeightMismatch } from '../lib/composition-messages.util';
 import { toggleSectionItem, type SectionKind } from '../lib/composition-sections.util';
 import { describeLtPacketLines } from '../lib/lt-packet-line.util';
 import { useCompositionRegions } from './use-composition-regions';
 import { useCompositionSections } from './use-composition-sections';
 import { useCompositionView } from './use-composition-view';
-import { useUniversalComplectHint } from './use-universal-complect-hint';
+import { useComplectFitHint } from './use-complect-fit-hint';
 
 /**
  * Редактор наполнения ПЕРЕДАННОЙ строки — любой garant-строки любого сета
@@ -32,13 +31,10 @@ import { useUniversalComplectHint } from './use-universal-complect-hint';
  *
  * `write` — куда писать результат: без него сразу в сборку (панель шага
  * «Комплект»), с ним — в черновик окна (use-composition-draft).
- * `onComplectSwitched` — после перехода на другой комплект Универсала (окно
- * наполнения закрывается: переход записал черновик в строку).
  */
 export const useCompositionEditor = (
     row: KRow | null,
     write?: (next: NonNullable<KRow['composition']>) => void,
-    onComplectSwitched?: () => void,
 ) => {
     const dispatch = useAppDispatch();
     const catalog = useAppSelector(selectCatalog);
@@ -139,12 +135,7 @@ export const useCompositionEditor = (
             ? checkComplectWeight(composition, { complect, catalog, regionCode })
             : null;
     const regions = useCompositionRegions(catalog, composition, regionCode);
-    const universal = useUniversalComplectHint(row, composition, ctx, onComplectSwitched);
-    // плашка Универсала уже говорит про вес — жёлтая строка weight/mismatch её не дублирует
-    const shownViolations = useMemo(
-        () => hideUniversalWeightMismatch(violations, Boolean(universal.text)),
-        [violations, universal.text],
-    );
+    const complectFit = useComplectFitHint(row, composition, ctx);
 
     return {
         row,
@@ -153,7 +144,10 @@ export const useCompositionEditor = (
         /** Регион клиента: носитель регионального блока по умолчанию */
         clientRegionCode: regionCode,
         regions,
-        universal,
+        /** Линейка выбранного комплекта: у универсальной вес только справка */
+        complectType: complect?.type ?? null,
+        /** Отмеченные блоки подходят другому комплекту универсальной линейки: тихая подсказка */
+        complectFit,
         sections,
         view,
         ltPackets,
@@ -166,11 +160,8 @@ export const useCompositionEditor = (
         toggleItem: (kind: SectionKind, code: string, next: boolean) =>
             applyComposition(toggleSectionItem(kind, code, next)),
         toggleMode,
-        /**
-         * Что сказать менеджеру: живые нарушения (без строки веса, пока видна
-         * плашка Универсала) + отказ последнего действия + автоправки
-         */
-        messages: { violations: shownViolations, blocked, autoFixes },
+        /** Что сказать менеджеру: живые нарушения + отказ последнего действия + автоправки */
+        messages: { violations, blocked, autoFixes },
         weightCheck,
     };
 };

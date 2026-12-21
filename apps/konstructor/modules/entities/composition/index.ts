@@ -3,6 +3,7 @@ export * from './lib/apply';
 export * from './lib/merge';
 export * from './lib/regions-edit';
 export * from './lib/weight';
+export * from './lib/universal-fit';
 export * from './lib/rules/registry';
 export * from './lib/rules/lt';
 export * from './lib/rules/academy';

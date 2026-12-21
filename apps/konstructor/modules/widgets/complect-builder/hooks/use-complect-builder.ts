@@ -9,6 +9,7 @@ import {
     getComplectTone,
     selectCatalog,
 } from '@/modules/entities/catalog';
+import { shouldKeepCompositionOnComplectChange } from '@/modules/entities/composition';
 import {
     explainRefsRebuildFailure,
     rebuildRowWithRefs,
@@ -24,7 +25,9 @@ import {
 /**
  * Шаг «Комплект»: комплекты линейки главной строки чипами (узко, внимание —
  * на наполнении) и наполнение главной строки. Смена комплекта — пересборка
- * строки с наполнением нового комплекта по умолчанию (rebuildRowWithRefs).
+ * строки (rebuildRowWithRefs): наполнение нового комплекта по умолчанию, а в
+ * универсальной линейке собранный менеджером состав остаётся, меняется только
+ * комплект (решение только этого экрана, остальные места пересобирают состав).
  */
 export const useComplectBuilder = () => {
     const dispatch = useAppDispatch();
@@ -54,9 +57,14 @@ export const useComplectBuilder = () => {
 
     const selectComplect = (complectCode: string) => {
         if (!mainRow) return;
-        const row = rebuildRowWithRefs(catalog, context, mainRow, {
-            complectCode,
-        });
+        const target = catalog.complects.byCode[complectCode];
+        if (!target) {
+            toast.error(explainRefsRebuildFailure(catalog, context, mainRow, { complectCode }));
+            return;
+        }
+        // на этом экране собранный в универсальной линейке состав не сбрасывается
+        const keepComposition = shouldKeepCompositionOnComplectChange(mainRow.composition, current, target);
+        const row = rebuildRowWithRefs(catalog, context, mainRow, { complectCode }, { keepComposition });
         if (!row) {
             toast.error(explainRefsRebuildFailure(catalog, context, mainRow, { complectCode }));
             return;

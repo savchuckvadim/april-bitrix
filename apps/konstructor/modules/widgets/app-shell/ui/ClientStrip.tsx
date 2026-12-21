@@ -2,7 +2,9 @@
 
 import { InnChip, ProspectScaleBar } from '@workspace/april-ui/entity';
 import { ChipSelect } from '@workspace/april-ui/fields';
+import { cn } from '@workspace/ui/lib/utils';
 import type { useClientHeader } from '../hooks/use-client-header';
+import { ProspectChip } from './ProspectChip';
 
 type ClientHeader = ReturnType<typeof useClientHeader>;
 
@@ -11,6 +13,8 @@ export interface ClientStripProps {
     status: ClientHeader['status'];
     clientType: ClientHeader['clientType'];
     inn: ClientHeader['inn'];
+    /** Тонкая шапка: чипы в одну строку с прокруткой (полоса скрыта), прогноз чипом со шкалой во всплывающем слое */
+    slim?: boolean;
 }
 
 /**
@@ -18,9 +22,16 @@ export interface ClientStripProps {
  * на портале — его блок не рисуется. ИНН ведёт на экран реквизитов: там его
  * записывают и правят.
  */
-export const ClientStrip = ({ prospect, status, clientType, inn }: ClientStripProps) => (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
-        {prospect ? <ProspectScaleBar {...prospect} /> : null}
+export const ClientStrip = ({ prospect, status, clientType, inn, slim = false }: ClientStripProps) => (
+    <div
+        className={cn(
+            'flex min-w-0 items-center gap-x-4 gap-y-1',
+            slim
+                ? 'max-w-full flex-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:shrink-0'
+                : 'flex-wrap',
+        )}
+    >
+        {prospect ? slim ? <ProspectChip prospect={prospect} /> : <ProspectScaleBar {...prospect} /> : null}
         {status ? (
             <ChipSelect
                 value={status.value}

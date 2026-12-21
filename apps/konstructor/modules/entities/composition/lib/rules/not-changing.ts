@@ -6,13 +6,15 @@ const sameSet = (a: readonly string[], b: readonly string[]): boolean =>
 /**
  * Неизменяемый комплект (legacy current-complect-reducer: `isChanging === false`
  * → warning «Внесены изменения в неизменяемый комплект»). Не блокирует —
- * предупреждение, пока состав отличается от дефолта комплекта.
+ * предупреждение, пока состав отличается от дефолта комплекта. Все комплекты
+ * универсальной линейки изменяемые (решение владельца 21.12.2026): признак
+ * каталога там не смотрим.
  */
 export const notChangingRule: Rule = {
     code: 'not-changing',
     actions: [],
     validate: (composition, ctx) => {
-        if (ctx.complect.isChanging) return [];
+        if (ctx.complect.type === 'universal' || ctx.complect.isChanging) return [];
         const defaults = defaultComposition(ctx.complect);
         const untouched =
             sameSet(composition.infoblocks, defaults.infoblocks) &&

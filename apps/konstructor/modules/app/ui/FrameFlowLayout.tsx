@@ -3,18 +3,23 @@
 import type { ReactNode } from 'react';
 import { DealSaveFailureNotice } from '@/modules/features/deal-send';
 import { FlowLayout } from '@/modules/processes/konstructor';
-import { useSmallDisplay } from '../lib/hooks/use-small-display';
+import { useShellChrome } from '../lib/hooks/use-shell-chrome';
 
 /**
  * Шаги сборки во фрейме Битрикса: во вкладке карточки CRM степпер компактный.
- * Над экранами документов стоит объявление «Сделка не сохранена», если
+ * Тонкий степпер во вкладке карточки, на экране выбора комплекта он скрыт
+ * (решает resolveShellChrome). Над экранами документов стоит объявление «Сделка не сохранена», если
  * фоновое сохранение после «Далее: Документ» не удалось. Публичная версия
  * подключает FlowLayout сама — о встройке и сделке она не знает.
  */
 export const FrameFlowLayout = ({ children }: { children: ReactNode }) => {
-    const { isSmall } = useSmallDisplay();
+    const chrome = useShellChrome();
     return (
-        <FlowLayout compact={isSmall} notice={<DealSaveFailureNotice />}>
+        <FlowLayout
+            compact={chrome.stepper === 'slim'}
+            showNav={chrome.stepper !== 'hidden'}
+            notice={<DealSaveFailureNotice />}
+        >
             {children}
         </FlowLayout>
     );

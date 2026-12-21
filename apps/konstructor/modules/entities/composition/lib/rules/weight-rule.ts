@@ -4,7 +4,7 @@ import { checkComplectWeight } from '../weight';
 /** Код нарушения «вес состава не сходится с комплектом» */
 export const WEIGHT_MISMATCH_CODE = 'weight/mismatch';
 
-/** Вес состава должен сходиться с эталоном комплекта (Максимум — не меньше). */
+/** Вес состава ПРОФ-комплекта должен сходиться с эталоном; универсальная линейка вес не проверяет. */
 export const weightRule: Rule = {
     code: 'weight',
     actions: [],

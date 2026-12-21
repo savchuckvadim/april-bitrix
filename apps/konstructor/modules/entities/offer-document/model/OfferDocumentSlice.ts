@@ -32,6 +32,12 @@ export interface OfferDocumentState {
     invoicePeek: OfferInvoicePeek;
     /** Дата или номер счёта не записались в сделку; null — записалось или писать нечего */
     invoiceSaveError: string | null;
+    /**
+     * Номер последнего счёта, выданного формой «Выставить счёт» в этой сессии. Лежит
+     * отдельно от `invoice`: умолчания экрана КП его не перезаписывают, а форма читает
+     * его, открывали экран КП или нет.
+     */
+    lastIssuedInvoiceNumber: string | null;
     /** Презентации сделки и ответ «Документы в продолжение презентации?» */
     presentation: OfferPresentationState;
     generate: OfferGenerateResult;
@@ -54,6 +60,7 @@ const initialState: OfferDocumentState = {
     invoiceWithoutInn: false,
     invoicePeek: INITIAL_INVOICE_PEEK,
     invoiceSaveError: null,
+    lastIssuedInvoiceNumber: null,
     presentation: INITIAL_PRESENTATION,
     generate: initialGenerate,
 };
@@ -105,6 +112,9 @@ export const offerDocumentSlice = createSlice({
         },
         setInvoiceDate(state: OfferDocumentState, action: PayloadAction<string>) {
             state.invoice.invoiceDate = action.payload;
+        },
+        setLastIssuedInvoiceNumber(state: OfferDocumentState, action: PayloadAction<string>) {
+            state.lastIssuedInvoiceNumber = action.payload;
         },
         setInvoiceNumber(state: OfferDocumentState, action: PayloadAction<string>) {
             state.invoice.invoiceNumber = action.payload;

@@ -1,0 +1,54 @@
+/**
+ * Как форма «Выставить счёт» обходится со сборкой сделки.
+ *  - first: у сделки нет варианта, в котором сборка живёт (быстрый счёт в пустой
+ *    сделке или старая сделка без вариантов): слепок, первый вариант, счёт,
+ *    товары сделки фоном.
+ *  - current: счёт по набору открытого варианта «как есть», вариант не меняется.
+ *    Если сборка в памяти разошлась с записью варианта, перед счётом пишется слепок.
+ *  - new-variant: правки уходят в новый вариант, счёт привязан к нему; прежний
+ *    вариант остаётся нетронутым.
+ */
+export type InvoiceIssuePlan = 'first' | 'current' | 'new-variant';
+
+export interface InvoiceIssuePlanInput {
+    /** Главная строка была в сборке при открытии формы */
+    hadBuild: boolean;
+    /** На портале есть смарт «Варианты комплекта» */
+    hasVariantSmart: boolean;
+    openVariantSmartId: number | null;
+    /**
+     * Незавершённый вариант, чья запись равна живой сборке: когда открытого
+     * варианта нет, счёт привязывается к нему.
+     */
+    matchedVariantSmartId: number | null;
+    variantRecordsCount: number;
+    /** Менеджер начал «Новый вариант» и ещё не сохранил новую сборку */
+    isNewVariantPending: boolean;
+    /** Строки в форме отличаются от сборки на момент открытия */
+    isDirty: boolean;
+}
+
+/**
+ * Решение по сборке. Без смарта вариантов правки счёту не мешают: он выставляется
+ * как есть, без вариантов. Варианты есть, но ни один не открыт: счёт идёт к
+ * совпавшему варианту, а без совпадения сборка становится новым вариантом.
+ */
+export const decideIssuePlan = (input: InvoiceIssuePlanInput): InvoiceIssuePlan => {
+    if (!input.hadBuild) return 'first';
+    if (!input.hasVariantSmart) return 'current';
+    if (input.openVariantSmartId !== null) return input.isDirty ? 'new-variant' : 'current';
+    if (input.variantRecordsCount === 0 || input.isNewVariantPending) return 'first';
+    return input.matchedVariantSmartId !== null ? 'current' : 'new-variant';
+};
+
+/** Вариант, к которому привязывается счёт при плане current; null — счёт без варианта. */
+export const currentTargetVariant = (input: InvoiceIssuePlanInput): number | null =>
+    input.openVariantSmartId ?? input.matchedVariantSmartId;
+
+/** Подпись главной кнопки по решению. */
+export const issueSubmitLabel = (plan: InvoiceIssuePlan): string =>
+    plan === 'new-variant' ? 'Сохранить как новый вариант и выставить' : 'Выставить счёт';
+
+/** Правки в форме можно отменить: есть к чему вернуться и они есть. */
+export const canRevertChanges = (plan: InvoiceIssuePlan, hadBuild: boolean, isDirty: boolean): boolean =>
+    hadBuild && isDirty && plan !== 'first';

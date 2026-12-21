@@ -23,8 +23,10 @@ export interface PriceTableWidgetProps {
     /** Между шапкой и наборами: варианты комплекта */
     beforeSets?: ReactNode;
     header?: TableHeaderSlots;
+    /** Под основным блоком: подсказки к собранному набору (быстрый счёт: «Входит бесплатно: LT …») */
+    afterGeneral?: ReactNode;
     /** Карточка «Итог»: блоки под суммой, показ «Далее» и действие перед переходом (по умолчанию — только «Далее») */
-    summary?: Pick<FlowSummaryProps, 'actions' | 'showNext' | 'onNext'>;
+    summary?: Pick<FlowSummaryProps, 'actions' | 'showBack' | 'showNext' | 'onNext'>;
 }
 
 /**
@@ -41,6 +43,7 @@ export const PriceTableWidget = ({
     notice,
     beforeSets,
     header,
+    afterGeneral,
     summary,
 }: PriceTableWidgetProps) => {
     const table = usePriceTable();
@@ -84,6 +87,7 @@ export const PriceTableWidget = ({
                         <RowBuilderPanel target="general" onDone={table.closeBuilder} />
                     ) : null}
                     <SetBlock set={table.general} label="Основной блок" />
+                    {afterGeneral}
 
                     <PriceSectionHeading
                         title="Для сравнения"

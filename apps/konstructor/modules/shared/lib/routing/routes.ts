@@ -20,6 +20,8 @@ export enum ROUTE_KONSTRUCTOR {
     CONTACTS = 'contacts',
     /** Счета сделки: журнал выданных счетов по вариантам комплекта */
     INVOICES = 'invoices',
+    /** Форма «Выставить счёт»: счёт без КП, в том числе быстрый счёт в пустой сделке */
+    INVOICE_ISSUE = 'invoice-issue',
 }
 
 export const KONSTRUCTOR_ROUTE_PATH: Record<ROUTE_KONSTRUCTOR, string> = {
@@ -37,6 +39,7 @@ export const KONSTRUCTOR_ROUTE_PATH: Record<ROUTE_KONSTRUCTOR, string> = {
     [ROUTE_KONSTRUCTOR.REQUISITES]: '/requisites',
     [ROUTE_KONSTRUCTOR.CONTACTS]: '/contacts',
     [ROUTE_KONSTRUCTOR.INVOICES]: '/invoices',
+    [ROUTE_KONSTRUCTOR.INVOICE_ISSUE]: '/invoices/new',
 };
 
 export type FlowRoute =

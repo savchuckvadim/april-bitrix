@@ -1,4 +1,14 @@
-export type { DealInvoice, DealInvoiceAction } from './model';
+export type {
+    DealInvoice,
+    DealInvoiceAction,
+    InvoiceFileFormat,
+    InvoiceGenerateRequest,
+    InvoiceGenerateResponse,
+    InvoiceGenerateSets,
+    InvoiceGeneratedItem,
+} from './model';
+export { generateDealInvoice } from './lib/generate-invoice';
+export { cancelableInvoices, type IssuedSetsSelection } from './lib/cancelable-invoices.util';
 export { useDealInvoices, useDealInvoiceActions } from './lib/hooks';
 export { formatInvoiceDate } from './lib/invoice-date.util';
 export { invoiceStatusView, type InvoiceStatusView } from './lib/invoice-status.util';

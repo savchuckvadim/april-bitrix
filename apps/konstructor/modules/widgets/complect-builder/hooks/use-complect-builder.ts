@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { toast } from 'sonner';
 import type { ChoiceChipOption } from '@workspace/april-ui/fields';
 import { useAppDispatch, useAppSelector } from '@/modules/app';
@@ -31,6 +32,12 @@ export const useComplectBuilder = () => {
     const catalog = useAppSelector(selectCatalog);
     const context = useAppSelector(selectRowSetContext);
     const mainRow = useAppSelector(selectMainRow);
+
+    // экран наполнения открыт: пометка «наполнение по умолчанию» (быстрый счёт) снимается
+    const isReviewPending = context.compositionReviewed === false;
+    useEffect(() => {
+        if (isReviewPending) dispatch(rowSetActions.setContext({ compositionReviewed: true }));
+    }, [dispatch, isReviewPending]);
 
     const current = mainRow?.refs.complectCode
         ? (catalog.complects.byCode[mainRow.refs.complectCode] ?? null)

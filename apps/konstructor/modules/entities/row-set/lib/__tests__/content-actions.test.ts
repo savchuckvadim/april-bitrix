@@ -19,6 +19,7 @@ const CONTENT: RowSetActionName[] = [
     'setRowComposition',
     'writeSyncedSet',
     'restore',
+    'resetBuildKeepContext',
 ];
 
 /** Действия экрана и вспомогательные: документы от них не устаревают. */

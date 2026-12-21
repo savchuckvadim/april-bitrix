@@ -4,6 +4,7 @@ import { Files, Plus } from 'lucide-react';
 import { ActionTile } from '@workspace/april-ui/actions';
 import { ToneBadge } from '@workspace/april-ui/badges';
 import { Button } from '@workspace/ui/components/button';
+import { NewVariantConfirmDialog } from '@/modules/features/complect-variant-select';
 import { Screen, ScreenHeader } from '@/modules/shared';
 import { useVariantPicker } from '../hooks/use-variant-picker';
 import { VariantTileLoading } from './VariantTileLoading';
@@ -19,21 +20,26 @@ export const VariantPicker = () => {
                 description={`У сделки вариантов: ${picker.items.length}. Выберите, с каким работать, или начните новый.`}
                 actions={
                     <>
-                        {picker.hasCurrentBuild ? (
+                        {picker.hasUnboundBuild ? (
                             <Button
                                 variant="outline"
+                                title="Сборка не привязана ни к одному варианту: правки сохранятся только в сделке"
                                 onClick={picker.continueCurrent}
                             >
-                                Последняя сборка сделки
+                                Продолжить без варианта
                             </Button>
                         ) : null}
-                        <Button onClick={picker.startNew} disabled={picker.isBusy}>
+                        <Button
+                            onClick={picker.newVariant.request}
+                            disabled={picker.isBusy || !picker.newVariant.isReady}
+                        >
                             <Plus aria-hidden />
                             Новый вариант
                         </Button>
                     </>
                 }
             />
+            <NewVariantConfirmDialog newVariant={picker.newVariant} />
             {picker.error ? (
                 <p className="text-sm text-destructive">{picker.error}</p>
             ) : null}

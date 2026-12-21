@@ -8,7 +8,7 @@ export interface ComplectVariantCreateFormProps {
     variants: ComplectVariantsState;
 }
 
-/** Название и кнопка: текущая сборка сохраняется как новый вариант. */
+/** Название и кнопка: текущая сборка копируется в отдельный вариант. */
 export const ComplectVariantCreateForm = ({ variants }: ComplectVariantCreateFormProps) => (
     <div className="flex flex-wrap items-center gap-2">
         <Input
@@ -23,9 +23,16 @@ export const ComplectVariantCreateForm = ({ variants }: ComplectVariantCreateFor
             size="sm"
             variant="outline"
             disabled={variants.isBusy}
+            title={
+                variants.openVariantSmartId === null
+                    ? 'Сборка не относится ни к одному варианту: она сохранится как вариант'
+                    : 'Текущая сборка сохранится отдельным вариантом'
+            }
             onClick={() => void variants.create()}
         >
-            Сохранить как вариант
+            {variants.openVariantSmartId === null
+                ? 'Сохранить сборку как вариант'
+                : 'Создать копию варианта'}
         </Button>
     </div>
 );

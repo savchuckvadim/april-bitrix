@@ -16,6 +16,11 @@ import {
 
 export type ComplectVariantStatus = 'idle' | 'loading' | 'ready' | 'error';
 
+export interface ComplectVariantNotice {
+    kind: 'error' | 'warning';
+    text: string;
+}
+
 export interface ComplectVariantState {
     /** Слепки вариантов сделки, в порядке создания. */
     records: ComplectVariantRecordDto[];
@@ -47,6 +52,25 @@ export interface ComplectVariantState {
     /** Идёт запись (создание, стадия, настройки) — кнопки заблокированы. */
     isBusy: boolean;
     /**
+     * Менеджер нажал «Новый вариант»: сборка сброшена, открытого варианта нет.
+     * Первое сохранение сделки с главной строкой создаёт для неё новый вариант
+     * и снимает признак.
+     */
+    isNewVariantPending: boolean;
+    /**
+     * Вариант, который вход открыл сам (слепок сделки совпал с записью). Пока
+     * указатель стоит на нём и менеджер ничего не выбирал явно, закрытую стадию
+     * варианта, пришедшую позже, можно разобрать: указатель снимается.
+     */
+    autoOpenedVariantSmartId: number | null;
+    /**
+     * Элемент смарта, созданный автосозданием, но без записи (запись не
+     * сохранилась): следующая попытка берёт его же, а не создаёт новый.
+     */
+    orphanItem: ComplectVariantItem | null;
+    /** Сообщение менеджеру (тост), которое ставит автоматика; экран показывает и сбрасывает. */
+    notice: ComplectVariantNotice | null;
+    /**
      * Текст последней ошибки. Его ставят сбой загрузки (`failed`, список
      * скрыт) и сбой действия (`actionFailed`, список остаётся на экране).
      */
@@ -70,6 +94,10 @@ const initialState: ComplectVariantState = {
     status: 'idle',
     itemsStatus: 'idle',
     isBusy: false,
+    isNewVariantPending: false,
+    autoOpenedVariantSmartId: null,
+    orphanItem: null,
+    notice: null,
     error: null,
 };
 
@@ -165,8 +193,76 @@ const complectVariantSlice = createSlice({
                 state.records[index] = action.payload;
             }
         },
+        /**
+         * Явная смена открытого варианта (открыли, создали, закрыли). Открытие
+         * существующего варианта отменяет «новый вариант в работе», закрытие
+         * забывает подсказку «открывали в прошлый раз»: иначе «Домой» вернул бы
+         * закрытый вариант.
+         */
         setOpenVariant(state, action: PayloadAction<number | null>) {
             state.openVariantSmartId = action.payload;
+            state.autoOpenedVariantSmartId = null;
+            if (action.payload !== null) {
+                state.isNewVariantPending = false;
+            } else {
+                state.lastOpenVariantSmartId = null;
+            }
+        },
+        /**
+         * Вход открыл вариант сам: указатель и настройки сделки в сторе
+         * согласуются без запроса (запросы КП читают openVariantSmartId из
+         * настроек). Запись на сервере обновит первое явное действие.
+         */
+        autoOpenVariant(state, action: PayloadAction<number>) {
+            state.openVariantSmartId = action.payload;
+            state.autoOpenedVariantSmartId = action.payload;
+            state.composition = {
+                ...(state.composition ?? DEFAULT_COMPLECT_COMPOSITION),
+                openVariantSmartId: action.payload,
+            };
+        },
+        /** Вариант, открытый входом, оказался закрытым: указатель снимается, сборка остаётся. */
+        autoCloseVariant(state, action: PayloadAction<string>) {
+            state.openVariantSmartId = null;
+            state.autoOpenedVariantSmartId = null;
+            state.lastOpenVariantSmartId = null;
+            if (state.composition) {
+                state.composition = { ...state.composition, openVariantSmartId: null };
+            }
+            state.notice = {
+                kind: 'warning',
+                text: `Вариант «${action.payload}» закрыт: выберите вариант`,
+            };
+        },
+        /** Созданный автосозданием элемент ещё без записи (null — запись есть или элемента нет). */
+        setOrphanItem(state, action: PayloadAction<ComplectVariantItem | null>) {
+            state.orphanItem = action.payload;
+        },
+        /** Запись и элемент нового варианта в список без перечитывания: статус списка не меняется. */
+        addCreatedVariant(
+            state,
+            action: PayloadAction<{ record: ComplectVariantRecordDto; item: ComplectVariantItem }>,
+        ) {
+            if (state.status === 'error') return;
+            const { record, item } = action.payload;
+            const index = state.records.findIndex(
+                candidate => candidate.variantSmartId === record.variantSmartId,
+            );
+            if (index === -1) state.records.push(record);
+            else state.records[index] = record;
+            if (!state.items.some(candidate => candidate.id === item.id)) {
+                state.items.push(item);
+            }
+            state.orphanItem = null;
+        },
+        notify(state, action: PayloadAction<ComplectVariantNotice>) {
+            state.notice = action.payload;
+        },
+        clearNotice(state) {
+            state.notice = null;
+        },
+        setNewVariantPending(state, action: PayloadAction<boolean>) {
+            state.isNewVariantPending = action.payload;
         },
         setComposition(
             state,
@@ -191,6 +287,13 @@ const {
     busy,
     upsertRecord,
     setOpenVariant,
+    autoOpenVariant,
+    autoCloseVariant,
+    setOrphanItem,
+    addCreatedVariant,
+    notify,
+    clearNotice,
+    setNewVariantPending,
     setComposition,
     reset,
 } = complectVariantSlice.actions;
@@ -205,6 +308,13 @@ export const complectVariantActions = {
     busy,
     upsertRecord,
     setOpenVariant,
+    autoOpenVariant,
+    autoCloseVariant,
+    setOrphanItem,
+    addCreatedVariant,
+    notify,
+    clearNotice,
+    setNewVariantPending,
     setComposition,
     reset,
 };

@@ -294,6 +294,17 @@ const rowSetSlice = createSlice({
         reset() {
             return initialState;
         },
+        /**
+         * Пустая сборка с прежним контекстом: регион, налог и сервисный отдел
+         * остаются. Для нового варианта сделки: менеджер продолжает в тех же
+         * условиях и не вводит их заново (в отличие от `reset`).
+         */
+        resetBuildKeepContext(state) {
+            state.general = createSet('general', 'general');
+            state.alternative = [];
+            state.selectedRowKey = null;
+            state.editingSetId = null;
+        },
     },
 });
 
@@ -320,6 +331,7 @@ const {
     writeSyncedSet,
     restore,
     reset,
+    resetBuildKeepContext,
 } = rowSetSlice.actions;
 
 export const rowSetActions = {
@@ -343,6 +355,7 @@ export const rowSetActions = {
     writeSyncedSet,
     restore,
     reset,
+    resetBuildKeepContext,
 };
 export const rowSetReducer = rowSetSlice.reducer;
 

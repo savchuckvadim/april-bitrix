@@ -576,6 +576,19 @@ describe('варианты: правки не пропадают при пере
             expect(state.isBusy).toBe(false);
         });
 
+        it('создание снимает признак «новый вариант в работе»', async () => {
+            mocks.createItem.mockResolvedValue({ id: 33, title: 'В', stageId: 'DT5_1:NEW' });
+            mocks.listRecords.mockResolvedValue([recordA, makeRecord(33, 'В')]);
+            mocks.listItems.mockResolvedValue([]);
+            mocks.getComposition.mockResolvedValue(null);
+            const store = makeOpenedStore([recordA], null);
+            store.dispatch(complectVariantActions.setNewVariantPending(true));
+
+            await store.dispatch(createComplectVariant('В'));
+
+            expect(store.getState().complectVariant.isNewVariantPending).toBe(false);
+        });
+
         it('Битрикс не создал элемент: слепок сделки не трогается', async () => {
             mocks.createItem.mockResolvedValue(null);
             const store = makeOpenedStore([recordA]);

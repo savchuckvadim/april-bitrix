@@ -6,9 +6,6 @@
  * OpenAPI spec version: 1.0
  */
 
-/**
- * ContractType of the FormFieldDto
- */
 export type ContractLtype = (typeof ContractLtype)[keyof typeof ContractLtype];
 
 // eslint-disable-next-line @typescript-eslint/no-redeclare

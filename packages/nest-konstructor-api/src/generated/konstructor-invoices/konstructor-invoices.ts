@@ -6,7 +6,10 @@
  * OpenAPI spec version: 1.0
  */
 import type {
+    InvoicePayLinkCreateDto,
+    InvoicePayLinkResponseDto,
     KonstructorInvoiceActionDto,
+    KonstructorInvoiceCancelResponseDto,
     KonstructorInvoiceGenerateDto,
     KonstructorInvoiceGenerateResponseDto,
     KonstructorInvoiceItemDto,
@@ -47,14 +50,14 @@ export const getKonstructorInvoices = () => {
         });
     };
     /**
-     * Счёт получает статус `cancelled`. Нельзя, если по нему есть оплата (`paid`, `partial`) или активные доли платежей 1С: 409. В таймлайн сделки уходит комментарий.
+     * Счёт получает статус `cancelled`. Нельзя, если по нему есть оплата (`paid`, `partial`) или активные доли платежей 1С: 409. В таймлайн сделки уходит комментарий. Если по счёту выдана ссылка на оплату, она продолжает работать: об этом предупреждение в `warnings` и строка в комментарии.
      * @summary Аннулировать счёт
      */
     const konstructorInvoiceApiCancel = (
         id: string,
         konstructorInvoiceActionDto: KonstructorInvoiceActionDto,
     ) => {
-        return customAxios<KonstructorInvoiceItemDto>({
+        return customAxios<KonstructorInvoiceCancelResponseDto>({
             url: `/api/konstructor/invoices/${id}/cancel`,
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -77,7 +80,7 @@ export const getKonstructorInvoices = () => {
         });
     };
     /**
-     * Строка журнала удаляется совсем, файл счёта помечается удалённым на Диске Битрикса (сбой Диска удаление не отменяет), в таймлайн сделки уходит комментарий. Только аннулированный счёт без истории оплат (доли платежей, в том числе снятые, и операции 1С по счёту): иначе 409.
+     * Строка журнала удаляется совсем, файл счёта помечается удалённым на Диске Битрикса (сбой Диска удаление не отменяет), в таймлайн сделки уходит комментарий. Только аннулированный счёт без истории оплат (доли платежей, в том числе снятые, и операции 1С по счёту): иначе 409. Счёт, по которому выдана ссылка на оплату, удалить нельзя (400): только аннулировать.
      * @summary Удалить аннулированный счёт
      */
     const konstructorInvoiceApiRemove = (
@@ -91,12 +94,28 @@ export const getKonstructorInvoices = () => {
             data: konstructorInvoiceActionDto,
         });
     };
+    /**
+     * Сервер оплат выдаёт постоянную ссылку на оплату счёта; `email` нужен для чека (54-ФЗ). Условия: настройка портала «Ссылка на оплату счёта для физлиц» включена, счёт этого портала, тип клиента — физлицо, статус «выдан» или «частично оплачен», версия счёта актуальная, поставщик сопоставлен с организацией сервера оплат по ИНН. Сумма к оплате: у выданного счёта вся сумма, у частично оплаченного остаток. Повтор для счёта с уже выданной ссылкой возвращает сохранённую ссылку без обращения к сервису (чек уходит на почту первой выдачи, при другой почте в `warnings` предупреждение); если сумма к оплате с тех пор изменилась, отказ `PAY_LINK_AMOUNT_CHANGED`. Первая выдача пишет комментарий в таймлайн сделки (не пишется, если сервис сообщает, что ссылка уже оплачена); не записался — ссылка всё равно отдаётся, причина в `warnings`. Сбой сервиса оплат не меняет счёт и журнал. Ошибки приходят с кодом `PAY_LINK_*`. Нужен Bearer сессии портала (POST auth/portal-session).
+     * @summary Ссылка на оплату счёта физлица (СБП)
+     */
+    const invoicePayLinkCreate = (
+        id: string,
+        invoicePayLinkCreateDto: InvoicePayLinkCreateDto,
+    ) => {
+        return customAxios<InvoicePayLinkResponseDto>({
+            url: `/api/konstructor/invoices/${id}/pay-link`,
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            data: invoicePayLinkCreateDto,
+        });
+    };
     return {
         konstructorInvoiceApiList,
         konstructorInvoiceApiGenerate,
         konstructorInvoiceApiCancel,
         konstructorInvoiceApiRestore,
         konstructorInvoiceApiRemove,
+        invoicePayLinkCreate,
     };
 };
 export type KonstructorInvoiceApiListResult = NonNullable<
@@ -141,6 +160,13 @@ export type KonstructorInvoiceApiRemoveResult = NonNullable<
             ReturnType<
                 typeof getKonstructorInvoices
             >['konstructorInvoiceApiRemove']
+        >
+    >
+>;
+export type InvoicePayLinkCreateResult = NonNullable<
+    Awaited<
+        ReturnType<
+            ReturnType<typeof getKonstructorInvoices>['invoicePayLinkCreate']
         >
     >
 >;

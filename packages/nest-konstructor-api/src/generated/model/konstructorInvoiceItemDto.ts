@@ -8,6 +8,7 @@
 import type { KonstructorInvoiceItemDtoSetKind } from './konstructorInvoiceItemDtoSetKind';
 import type { KonstructorInvoiceRowDto } from './konstructorInvoiceRowDto';
 import type { KonstructorInvoiceItemDtoStatus } from './konstructorInvoiceItemDtoStatus';
+import type { KonstructorInvoiceItemDtoPayLink } from './konstructorInvoiceItemDtoPayLink';
 
 export interface KonstructorInvoiceItemDto {
     /** Id строки журнала (uuid): им вызываются действия. */
@@ -106,4 +107,11 @@ export interface KonstructorInvoiceItemDto {
     canRestore: boolean;
     /** Счёт можно удалить: он аннулирован и без истории оплат (нет долей платежей 1С, в том числе снятых, и операций 1С по счёту). */
     canRemove: boolean;
+    /**
+     * Ссылка на оплату счёта, если её уже создавали; иначе null. Поле заполнено, пока на портале включена настройка «Ссылка на оплату счёта для физлиц».
+     * @nullable
+     */
+    payLink: KonstructorInvoiceItemDtoPayLink;
+    /** Можно ли показать кнопку «Ссылка на оплату»: настройка портала включена, клиент — физлицо, статус «выдан» или «частично оплачен», версия актуальная, поставщик сопоставлен с организацией сервера оплат, остаток больше нуля. */
+    payLinkAvailable: boolean;
 }

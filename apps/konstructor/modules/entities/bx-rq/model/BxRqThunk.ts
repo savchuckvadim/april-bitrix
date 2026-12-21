@@ -1,4 +1,5 @@
 import type { AppThunk } from '@/modules/app/model/store';
+import { digitsOf } from '@/modules/shared/lib/inn-validate.util';
 import { RqHelper } from '../lib/api/rq-helper';
 import { filterFieldItems, getFullName } from '../lib/field-items-util';
 import { getResolvedType } from '../lib/rq-util';
@@ -6,8 +7,8 @@ import {
     BANK_RQ_ITEM_CODE,
     RQ_ITEM_CODE,
     RQ_TYPE,
+    BX_ADDRESS_TYPE,
     type BankRqItem,
-    type BX_ADDRESS_TYPE,
     type RqItem,
     type RqRecord,
 } from './types';
@@ -156,6 +157,57 @@ export const saveBXRQ =
 
             dispatch(saveBaseCreating({ item, clientType: currentClientType }));
         } catch (error) {
+            dispatch(setError({ code: 'save', value: getSaveErrorMessage(error) }));
+        } finally {
+            dispatch(setCreatingLoadingStatus(false));
+        }
+    };
+
+/**
+ * Сохранить основные поля, а затем юридический адрес, найденный по ИНН.
+ * Адрес пишется, только если ИНН сохраняемого реквизита тот же, для которого
+ * его нашли. Он идёт на бэк без окна (`storeAddress` и замена в реквизите),
+ * поэтому второе окно не мелькает. Адрес не записался: открывается обычное
+ * окно адреса с найденными значениями и текстом ошибки, менеджер сохранит их
+ * сам или поправит. Реквизит к этому моменту уже сохранён, сбой адреса его не
+ * откатывает. Основные поля не сохранились: адрес ждёт в сторе вместе с окном.
+ */
+export const saveBaseWithLookupAddress =
+    (
+        domain: string,
+        companyId: number,
+        currentClientType: RQ_TYPE,
+    ): AppThunk<Promise<void>> =>
+    async (dispatch, getState) => {
+        const before = getState().bxrq.creating;
+        const pending = before.lookupAddress;
+        const innField = before.base?.fields.find(field => field.code === RQ_ITEM_CODE.INN);
+        const innDigits = innField && typeof innField.value === 'string' ? digitsOf(innField.value) : '';
+        const matches = pending !== null && innDigits !== '' && digitsOf(pending.inn) === innDigits;
+
+        await dispatch(saveBXRQ(domain, companyId, currentClientType));
+        if (!matches || !pending || getState().bxrq.creating.base) return;
+
+        const rq = getState().bxrq.current.item;
+        const target = rq?.address.items.find(item => item.type_id === BX_ADDRESS_TYPE.REGISTERED);
+        if (!rq || !target) {
+            console.warn('bx-rq: у реквизита нет юридического адреса, найденный адрес не записан');
+            return;
+        }
+        const address = {
+            ...target,
+            fields: Object.entries(pending.values).reduce(
+                (fields, [code, value]) => setFieldValue(fields, code, value),
+                target.fields,
+            ),
+        };
+
+        dispatch(setCreatingLoadingStatus(true));
+        try {
+            await helper.storeAddress(domain, companyId, rq.bx_id, address);
+            dispatch(bxrqActions.saveAddressDirect({ address, clientType: currentClientType }));
+        } catch (error) {
+            dispatch(bxrqActions.openAddressDraft({ address }));
             dispatch(setError({ code: 'save', value: getSaveErrorMessage(error) }));
         } finally {
             dispatch(setCreatingLoadingStatus(false));

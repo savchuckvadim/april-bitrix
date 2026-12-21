@@ -8,11 +8,14 @@ export interface KonstructorAppConfig {
     zakupkiEnabled: boolean;
     /** Вкладка «Счета»: журнал выданных счетов сделки (ключ реестра konstructor_invoices_enabled) */
     invoicesEnabled: boolean;
+    /** Кнопки «Заполнить по ИНН» и «Найти по БИК» в окнах реквизитов (ключ реестра requisites_lookup_enabled) */
+    requisitesLookupEnabled: boolean;
 }
 
 export const DEFAULT_KONSTRUCTOR_APP_CONFIG: KonstructorAppConfig = {
     zakupkiEnabled: false,
     invoicesEnabled: false,
+    requisitesLookupEnabled: false,
 };
 
 export type AppSettingsStatus = 'idle' | 'loading' | 'ready' | 'error';

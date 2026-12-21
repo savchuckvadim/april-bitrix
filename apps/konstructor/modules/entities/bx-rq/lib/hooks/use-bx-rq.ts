@@ -5,6 +5,7 @@ import {
     fetchBXRQ,
     saveAddress,
     saveBank,
+    saveBaseWithLookupAddress,
     saveBXRQ,
 } from '../../model/BxRqThunk';
 import {
@@ -62,8 +63,9 @@ export const useBxRqEditBase = () => {
             dispatch(bxrqActions.setSimpleBankCommentMode({ enabled })),
         setSimpleBankComment: (value: string) =>
             dispatch(bxrqActions.setSimpleBankComment({ value })),
+        /** Основные поля, а затем адрес, найденный по ИНН, если он есть. */
         saveBase: (domain: string, companyId: number, currentClientType: RQ_TYPE) =>
-            dispatch(saveBXRQ(domain, companyId, currentClientType)),
+            dispatch(saveBaseWithLookupAddress(domain, companyId, currentClientType)),
         setBaseProp: (code: string, value: string) =>
             dispatch(bxrqActions.setBaseProp({ code, value })),
         blurCase: (code: string, value: string) => dispatch(blurCase(code, value)),
@@ -87,6 +89,7 @@ export const useBxRqEditAddress = () => {
         registredPercent: getAddressFillPercent(ofType(BX_ADDRESS_TYPE.REGISTERED)),
         primaryPercent: getAddressFillPercent(ofType(BX_ADDRESS_TYPE.PRIMARY)),
         creating: state.creating.address,
+        saveError: state.errors?.save ?? null,
         isCreatingLoading: state.isCreatingLoading,
         initAddressCreating: (typeId: AddressTypeId) =>
             dispatch(bxrqActions.initAddressCreating({ typeId })),

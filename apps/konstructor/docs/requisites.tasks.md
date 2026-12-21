@@ -348,3 +348,10 @@ Chrome не подключалось.
 (форма как у `POST /api/inn/set` event-sales: `domain, inn, dealId?, companyId?, userId?` →
 `inn, entity, warnings`). Ручки в `back/apps/konstructor` ещё нет: нужен тонкий контроллер поверх
 `InnManualSetService`. Пока её нет, ответ 404 запоминается, запись не повторяется, шапка работает.
+
+## 11. Заполнение по ИНН и по БИК (этап E счетов)
+
+Кнопки «Заполнить по ИНН» (окно основных данных) и «Найти по БИК» (окно банка) работают через ручки
+`konstructor/requisites/lookup` и `konstructor/requisites/bank` и включаются настройкой портала
+`requisites_lookup_enabled`. Подробности и правила «не затирать введённое» в `invoices.tasks.md`, раздел 4а.
+Код: `entities/bx-rq/lib/rq-lookup.util.ts`, хуки `use-inn-lookup`, `use-bic-lookup`, окна `RqInnLookup`, `RqBicLookup`.

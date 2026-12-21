@@ -15,4 +15,11 @@ describe('toAppConfig', () => {
         expect(toAppConfig({ konstructorInvoicesEnabled: 'false' }).invoicesEnabled).toBe(false);
         expect(toAppConfig({}).invoicesEnabled).toBe(false);
     });
+
+    it('поиск реквизитов: ключ requisitesLookupEnabled, boolean или строка; нет ключа — выключено', () => {
+        expect(toAppConfig({ requisitesLookupEnabled: true }).requisitesLookupEnabled).toBe(true);
+        expect(toAppConfig({ requisitesLookupEnabled: 'true' }).requisitesLookupEnabled).toBe(true);
+        expect(toAppConfig({ requisitesLookupEnabled: 'false' }).requisitesLookupEnabled).toBe(false);
+        expect(toAppConfig({}).requisitesLookupEnabled).toBe(false);
+    });
 });

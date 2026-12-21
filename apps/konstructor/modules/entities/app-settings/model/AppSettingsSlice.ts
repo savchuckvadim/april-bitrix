@@ -29,6 +29,10 @@ export const appSettingsSlice = createSlice({
             state.config = action.payload;
             state.status = 'ready';
         },
+        /** Поиск реквизитов ответил «выключен»: до перезагрузки кнопок больше нет */
+        requisitesLookupDisabled(state: AppSettingsState) {
+            state.config = { ...state.config, requisitesLookupEnabled: false };
+        },
         /** Сеть упала и кэша нет — остаёмся на дефолтах реестра, экран работает как раньше */
         failed(state: AppSettingsState, action: PayloadAction<string>) {
             state.status = 'error';
@@ -47,3 +51,5 @@ interface WithAppSettings {
 export const selectAppConfig = (state: WithAppSettings) => state.appSettings.config;
 export const selectZakupkiEnabled = (state: WithAppSettings) => state.appSettings.config.zakupkiEnabled;
 export const selectInvoicesEnabled = (state: WithAppSettings) => state.appSettings.config.invoicesEnabled;
+export const selectRequisitesLookupEnabled = (state: WithAppSettings) =>
+    state.appSettings.config.requisitesLookupEnabled;

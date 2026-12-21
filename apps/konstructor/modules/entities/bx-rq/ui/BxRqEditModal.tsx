@@ -19,12 +19,14 @@ import {
     SelectValue,
 } from '@workspace/ui/components/select';
 import { Textarea } from '@workspace/ui/components/textarea';
-import { BANK_RQ_ITEM_CODE, RQ_ITEM_CODE, type RQ_TYPE, type RqItem } from '../model/types';
+import { BANK_RQ_ITEM_CODE, RQ_ITEM_CODE, RQ_TYPE, type RqItem } from '../model/types';
 import { Loader2 } from 'lucide-react';
 import { isFieldRequired } from '../lib/utils/is-field-required';
 import { useBxRqEditBase } from '../lib/hooks/use-bx-rq';
 import { checkRqInn, rqInnError } from '../lib/rq-inn-check.util';
 import { RqInnHint } from './RqInnHint';
+import { RqInnLookup } from './RqInnLookup';
+import { RqBicLookup } from './RqBicLookup';
 import { MicroPreloader } from '@/modules/shared/';
 import { ComponentPreloader } from '@/modules/shared';
 import { createPortal } from 'react-dom';
@@ -91,6 +93,9 @@ export const BxRqEditModal = ({
         localValues[field.code] ||
         (typeof field.value === 'string' ? field.value : '') ||
         '';
+
+    /** Значения полей окна с учётом ввода менеджера: по ним поиск решает, что уже заполнено. */
+    const currentValues = Object.fromEntries(fields.map(field => [field.code, getFieldValue(field)]));
 
     const validateBeforeSave = () => {
         const nextErrors: Record<string, string> = {};
@@ -254,6 +259,24 @@ export const BxRqEditModal = ({
                         ) : (
                             <RqInnHint check={innCheck} />
                         )}
+                        {type === 'base' && field.code === RQ_ITEM_CODE.INN && recordType !== RQ_TYPE.FIZ ? (
+                            <RqInnLookup
+                                inn={value}
+                                recordType={recordType}
+                                fields={fields}
+                                values={currentValues}
+                                onChange={handleFieldChange}
+                                onBlur={handleFieldBlur}
+                            />
+                        ) : null}
+                        {type === 'bank' && field.code === BANK_RQ_ITEM_CODE.BANK_BIK ? (
+                            <RqBicLookup
+                                bic={value}
+                                fields={fields}
+                                values={currentValues}
+                                onChange={handleFieldChange}
+                            />
+                        ) : null}
                     </div>
                 );
             }

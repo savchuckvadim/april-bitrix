@@ -35,8 +35,14 @@ export const invoiceConfirmText = ({ action, invoice }: InvoiceConfirm): Invoice
     if (action === 'cancel') {
         return {
             title: `Аннулировать счёт ${invoice.number}?`,
-            description:
+            description: [
                 'Счёт останется в списке со статусом «Аннулирован». Оплаты из 1С к нему больше не привяжутся. Вернуть счёт в работу можно из списка.',
+                invoice.payLink
+                    ? 'По счёту выдана ссылка на оплату: она продолжит работать после аннулирования, предупредите клиента.'
+                    : '',
+            ]
+                .filter(Boolean)
+                .join(' '),
             confirmLabel: 'Аннулировать',
             destructive: false,
         };

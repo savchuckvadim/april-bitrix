@@ -38,7 +38,7 @@ const setup = (items: DealInvoice[], api: Partial<InvoiceActionDeps['api']> = {}
         onUpdated: vi.fn(),
         onRemoved: vi.fn(),
         reload: vi.fn().mockResolvedValue(undefined),
-        notify: { success: vi.fn(), error: vi.fn() },
+        notify: { success: vi.fn(), warning: vi.fn(), error: vi.fn() },
         onBusyChange: (ids: ReadonlySet<string>) => busyLog.push([...ids].sort()),
     } satisfies InvoiceActionDeps;
     return { deps, controller: createInvoiceActionController(deps), busyLog };
@@ -53,6 +53,22 @@ describe('createInvoiceActionController', () => {
         expect(deps.onUpdated).toHaveBeenCalledWith(updated);
         expect(deps.notify.success).toHaveBeenCalledWith('Счёт 120 аннулирован');
         expect(deps.reload).not.toHaveBeenCalled();
+    });
+
+    it('аннулирование со ссылкой на оплату: предупреждения уходят после успеха, в список строка без них', async () => {
+        const updated = makeInvoice({ status: 'cancelled' });
+        const warning = 'По счёту № 120 выдана ссылка на оплату, она продолжает работать: предупредите клиента';
+        const { deps, controller } = setup([makeInvoice()], {
+            cancel: vi.fn().mockResolvedValue({ ...updated, warnings: [warning] }),
+        });
+        expect(await controller.run('cancel', makeInvoice())).toBe(true);
+        expect(deps.onUpdated).toHaveBeenCalledWith(updated);
+        expect(deps.notify.success).toHaveBeenCalledWith('Счёт 120 аннулирован');
+        expect(deps.notify.warning).toHaveBeenCalledWith(warning);
+        // сначала «аннулирован», потом предупреждение
+        expect(deps.notify.success.mock.invocationCallOrder[0]).toBeLessThan(
+            deps.notify.warning.mock.invocationCallOrder[0]!,
+        );
     });
 
     it('два действия подряд по разным счетам: занятость каждого держится до его собственного ответа', async () => {

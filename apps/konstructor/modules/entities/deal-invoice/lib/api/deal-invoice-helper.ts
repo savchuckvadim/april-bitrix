@@ -2,7 +2,10 @@ import { getKonstructorInvoices } from '@workspace/nest-konstructor-api';
 import type {
     DealInvoice,
     DealInvoiceActionRequest,
+    DealInvoiceCancelResult,
     DealInvoiceListRequest,
+    DealInvoicePayLinkRequest,
+    DealInvoicePayLinkResult,
 } from '../../model';
 
 /**
@@ -22,8 +25,8 @@ export class DealInvoiceHelper {
         return response.items;
     }
 
-    /** Аннулировать счёт: он остаётся в списке со статусом «Аннулирован». */
-    cancel(id: string, request: DealInvoiceActionRequest): Promise<DealInvoice> {
+    /** Аннулировать счёт: он остаётся в списке со статусом «Аннулирован». Ответ несёт предупреждения (живая ссылка на оплату). */
+    cancel(id: string, request: DealInvoiceActionRequest): Promise<DealInvoiceCancelResult> {
         return this.api.konstructorInvoiceApiCancel(id, this.body(request));
     }
 
@@ -35,6 +38,18 @@ export class DealInvoiceHelper {
     /** Удалить аннулированный счёт без следа. */
     async remove(id: string, request: DealInvoiceActionRequest): Promise<void> {
         await this.api.konstructorInvoiceApiRemove(id, this.body(request));
+    }
+
+    /**
+     * Ссылка на оплату счёта физлица. Повтор по счёту с выданной ссылкой отдаёт сохранённую.
+     * Отказ приходит ошибкой запроса с кодом `PAY_LINK_*` в теле.
+     */
+    createPayLink(id: string, request: DealInvoicePayLinkRequest): Promise<DealInvoicePayLinkResult> {
+        return this.api.invoicePayLinkCreate(id, {
+            domain: request.domain,
+            dealId: request.dealId,
+            email: request.email,
+        });
     }
 
     private body(request: DealInvoiceActionRequest): DealInvoiceActionRequest {

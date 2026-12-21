@@ -17,6 +17,7 @@ import { toInvoiceRowModel, type InvoiceGroupModel } from '../lib/invoice-row-mo
 import { resolveInvoiceFreshness } from '../lib/is-invoice-current.util';
 import { variantGroupTitle } from '../lib/variant-group-title.util';
 import { useCurrentSetResolver } from './use-current-set-resolver';
+import { usePayLinkScreen } from './use-pay-link-screen';
 
 /** Почему кнопки действий недоступны: подсказка для менеджера. */
 export const NO_USER_HINT = 'Действия недоступны: не определён сотрудник Битрикса, от имени которого они делаются';
@@ -50,6 +51,8 @@ export const useInvoicesScreen = () => {
         onRemoved: list.drop,
         reload: list.reload,
     });
+
+    const payLink = usePayLinkScreen({ items: list.items, onLinked: list.patchPayLink, reload: list.reload });
 
     const versionCounts = useMemo(() => countVersionsByNumber(list.items), [list.items]);
     const summary = useMemo(() => summarizeInvoices(list.items), [list.items]);
@@ -109,7 +112,9 @@ export const useInvoicesScreen = () => {
         // без id сотрудника сервер действие всё равно отклонит
         canAct: requesterUserId !== '',
         noActHint: requesterUserId === '' ? NO_USER_HINT : null,
-        busyIds: actions.busyIds,
+        // над счётом, по которому идёт выдача ссылки, действия тоже недоступны
+        busyIds: new Set([...actions.busyIds, ...payLink.submittingIds]),
+        payLink,
         request,
         confirm: {
             value: confirm,

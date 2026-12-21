@@ -1,5 +1,16 @@
-export type { DealInvoice, DealInvoiceAction } from './model';
-export { useDealInvoices, useDealInvoiceActions } from './lib/hooks';
+export type { DealInvoice, DealInvoiceAction, DealInvoicePayLink } from './model';
+export { useDealInvoices, useDealInvoiceActions, useInvoicePayLink } from './lib/hooks';
+export {
+    PAY_LINK_EMAIL_MAX_LENGTH,
+    isPayLinkEmailValid,
+    payLinkAmountDue,
+    payLinkDrift,
+    payLinkDriftText,
+    payLinkRowView,
+    payLinkStatusLabel,
+    pickContactEmail,
+    type PayLinkRowView,
+} from './lib/invoice-pay-link.util';
 export { formatInvoiceDate } from './lib/invoice-date.util';
 export { invoiceStatusView, type InvoiceStatusView } from './lib/invoice-status.util';
 export { invoiceSetLabel } from './lib/invoice-set-label.util';

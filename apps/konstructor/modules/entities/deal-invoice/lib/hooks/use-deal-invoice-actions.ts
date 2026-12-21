@@ -55,6 +55,9 @@ export const useDealInvoiceActions = (params: DealInvoiceActionsParams) => {
                 success: text => {
                     toast.success(text);
                 },
+                warning: text => {
+                    toast.warning(text, { duration: 10000 });
+                },
                 error: (title, description) => {
                     toast.error(title, { description });
                 },

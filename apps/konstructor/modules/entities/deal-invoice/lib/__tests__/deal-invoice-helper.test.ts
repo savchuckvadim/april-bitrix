@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
     cancel: vi.fn(),
     restore: vi.fn(),
     remove: vi.fn(),
+    payLink: vi.fn(),
 }));
 
 vi.mock('@workspace/nest-konstructor-api', () => ({
@@ -14,6 +15,7 @@ vi.mock('@workspace/nest-konstructor-api', () => ({
         konstructorInvoiceApiCancel: mocks.cancel,
         konstructorInvoiceApiRestore: mocks.restore,
         konstructorInvoiceApiRemove: mocks.remove,
+        invoicePayLinkCreate: mocks.payLink,
     }),
 }));
 
@@ -53,5 +55,35 @@ describe('DealInvoiceHelper', () => {
         mocks.remove.mockResolvedValue({ removed: true });
         expect(await new DealInvoiceHelper().remove('inv-1', action)).toBeUndefined();
         expect(mocks.remove).toHaveBeenCalledWith('inv-1', action);
+    });
+
+    it('ссылка на оплату: id счёта и тело с доменом, сделкой и e-mail; ответ отдаётся как есть', async () => {
+        const response = { payUrl: 'https://pay.example/abc', warnings: [] };
+        mocks.payLink.mockResolvedValue(response);
+        const result = await new DealInvoiceHelper().createPayLink('inv-1', {
+            domain: 'portal.test',
+            dealId: 37844,
+            email: 'client@example.com',
+        });
+        expect(result).toBe(response);
+        expect(mocks.payLink).toHaveBeenCalledWith('inv-1', {
+            domain: 'portal.test',
+            dealId: 37844,
+            email: 'client@example.com',
+        });
+    });
+
+    it('ссылка на оплату: отказ сервера уходит исключением без подмены', async () => {
+        const failure = new Error('400');
+        mocks.payLink.mockRejectedValue(failure);
+        await expect(
+            new DealInvoiceHelper().createPayLink('inv-1', { domain: 'p', dealId: 1, email: 'a@b.ru' }),
+        ).rejects.toBe(failure);
+    });
+
+    it('аннулирование: предупреждения доходят до вызывающего', async () => {
+        mocks.cancel.mockResolvedValue({ ...makeInvoice({ status: 'cancelled' }), warnings: ['живая ссылка'] });
+        const result = await new DealInvoiceHelper().cancel('inv-1', action);
+        expect(result.warnings).toEqual(['живая ссылка']);
     });
 });

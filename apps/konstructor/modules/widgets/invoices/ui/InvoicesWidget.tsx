@@ -6,6 +6,7 @@ import { EmptyState } from '@workspace/april-ui/feedback';
 import { Button } from '@workspace/ui/components/button';
 import { useInvoicesScreen } from '../hooks/use-invoices-screen';
 import { InvoiceConfirmDialog } from '../invoice-confirm';
+import { InvoicePayLinkDialog } from '../invoice-pay-link';
 import { InvoiceGroupSection } from '../invoices-group';
 import { InvoicesSummary } from '../invoices-summary';
 import { InvoicesHeader } from './InvoicesHeader';
@@ -91,8 +92,19 @@ export const InvoicesWidget = ({ actions }: InvoicesWidgetProps) => {
                     onCancel={invoice => screen.request('cancel', invoice)}
                     onRestore={invoice => screen.request('restore', invoice)}
                     onRemove={invoice => screen.request('remove', invoice)}
+                    onPayLink={screen.payLink.open}
                 />
             ))}
+            {screen.payLink.invoice ? (
+                <InvoicePayLinkDialog
+                    key={screen.payLink.invoice.id}
+                    invoice={screen.payLink.invoice}
+                    initialEmail={screen.payLink.initialEmail}
+                    state={screen.payLink.state}
+                    onSubmit={screen.payLink.submit}
+                    onClose={screen.payLink.close}
+                />
+            ) : null}
             <InvoiceConfirmDialog
                 confirm={screen.confirm.value}
                 onConfirm={screen.confirm.onConfirm}

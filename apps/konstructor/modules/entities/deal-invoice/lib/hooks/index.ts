@@ -3,3 +3,4 @@ export {
     useDealInvoiceActions,
     type DealInvoiceActionsParams,
 } from './use-deal-invoice-actions';
+export { useInvoicePayLink, type InvoicePayLinkParams } from './use-invoice-pay-link';

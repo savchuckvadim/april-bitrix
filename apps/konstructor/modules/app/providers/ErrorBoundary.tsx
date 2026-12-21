@@ -4,6 +4,7 @@ import React from 'react';
 // глубокий импорт: баррель pages тянет замороженный /offer (Google-шрифты) во все маршруты
 import { ErrorPage } from '@/modules/pages/error-page/ErrorPage';
 import { errorHandler } from '../lib/error-handler';
+import { isResizeObserverNoise } from '../lib/resize-observer-noise';
 // логгер на клиенте
 
 interface Props {
@@ -53,6 +54,9 @@ export class ErrorBoundary extends React.Component<Props, State> {
     }
 
     handleGlobalError = (event: ErrorEvent) => {
+        // Безвредное сообщение браузера, экран ошибки не нужен.
+        if (isResizeObserverNoise(event)) return;
+
         console.error('Global error caught:', event.error);
         this.setState({
             hasError: true,

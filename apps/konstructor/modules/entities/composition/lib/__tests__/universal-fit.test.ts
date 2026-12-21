@@ -158,3 +158,23 @@ describe('нажатие на комплект на экране «Компле�
         ).toBe(false);
     });
 });
+
+describe('maximumSet: скрытые и нулевые блоки не входят', () => {
+    it('блок с «Отображается = нет» и блок веса 0 в набор «Максимума» не попадают', () => {
+        const base = catalogFromInitV2(liveInit as unknown as InitV2Data);
+        const hidden = 'ntss';
+        const zero = 'sprom';
+        const catalog: Catalog = {
+            ...base,
+            infoblocks: {
+                ...base.infoblocks,
+                [hidden]: { ...base.infoblocks[hidden]!, isShowing: false },
+                [zero]: { ...base.infoblocks[zero]!, weight: 0 },
+            },
+        };
+        const set = maximumSet(catalog);
+        expect(set.infoblocks).not.toContain(hidden);
+        expect(set.infoblocks).not.toContain(zero);
+        expect(maximumSet(base).infoblocks).toContain(hidden);
+    });
+});

@@ -89,7 +89,12 @@ export interface MaximumSet {
  * каталога (consalting, lt, star) и отдельные поля состава.
  */
 export const maximumSet = (catalog: Catalog): MaximumSet => {
-    const blocks = Object.values(catalog.infoblocks).filter(block => !block.isFree);
+    // в набор не входят: бесплатные, «Отображается = нет» (их у универсальных
+    // не отметить, например «Интернет-семинары» Юриста) и блоки веса 0
+    // («... Дополнительные материалы» идут вместе со своим справочником)
+    const blocks = Object.values(catalog.infoblocks).filter(
+        block => !block.isFree && block.isShowing !== false && block.weight > 0,
+    );
     return {
         infoblocks: blocks
             .filter(block => block.groupType === 'infoblocks' && !BBB_INCLUDED_LIBRARIES.includes(block.code))

@@ -1,6 +1,4 @@
-import type { KComplect } from '../../catalog';
 import type { Composition, CompositionAction } from '../model/types';
-import { defaultComposition } from '../model/types';
 import { REGION_ROOT_CODE } from './rules/infoblock-links';
 import { addUnique, remove, union } from './utils';
 
@@ -103,12 +101,6 @@ export const withClientRegion = (
     if (!composition.infoblocks.includes(REGION_ROOT_CODE)) return composition;
     return { ...composition, regions: [regionCode] };
 };
-
-/** Состав комплекта по умолчанию с регионом клиента, если блок региона входит в умолчания */
-export const defaultCompositionFor = (
-    complect: KComplect,
-    regionCode: string | null | undefined,
-): Composition => withClientRegion(defaultComposition(complect), regionCode);
 
 /**
  * Смена региона клиента: старый код заменяется новым в том же списке, новый

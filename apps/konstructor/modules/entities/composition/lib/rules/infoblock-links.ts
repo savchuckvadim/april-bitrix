@@ -27,6 +27,17 @@ export const ARBITRATION_FREE = 'online2';
 export const GENERAL_FREE = 'online1';
 export const REGION_ROOT_CODE = 'reg';
 
+/**
+ * Онлайн-архивы-спутники для блоков судебной практики: арбитражная практика
+ * (lv/la/laa) — online2, практика судов общей юрисдикции (lgeneral) — online1.
+ * Отметка такого блока по правилам ставит его архив (applyInfoblockToggle);
+ * состав, собранный целым набором, получает те же архивы.
+ */
+export const courtArchivesFor = (codes: readonly string[]): string[] => [
+    ...(codes.some(code => ARBITRATION_CODES.includes(code)) ? [ARBITRATION_FREE] : []),
+    ...(codes.includes(GENERAL_COURT_CODE) ? [GENERAL_FREE] : []),
+];
+
 export const applyInfoblockToggle = (
     composition: Composition,
     code: string,

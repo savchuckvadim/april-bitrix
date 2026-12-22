@@ -100,7 +100,7 @@ export const useRowBuilder = (target: RowBuilderTarget, onDone: () => void) => {
             complectCode,
             supplyCode,
             contractCode,
-            composition: defaultCompositionFor(selectedComplect, context.regionCode),
+            composition: defaultCompositionFor(selectedComplect, catalog, context.regionCode),
         });
         if (!row) return false;
         dispatch(rowSetActions.upsertRow(row));

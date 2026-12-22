@@ -98,7 +98,7 @@ describe('takeInvoiceNumber', () => {
         expect(counter.next).toHaveBeenCalledTimes(1);
         expect(counter.next).toHaveBeenCalledWith(RQ_ID);
         expect(store.getState().offerDocument.invoice.invoiceNumber).toBe('INV-8');
-        expect(dealApi.updateDeal).toHaveBeenCalledWith(DEAL_ID, 'INV_NUMBER', 'INV-8');
+        expect(dealApi.updateDeal).toHaveBeenCalledWith(DEAL_ID, 'UF_CRM_INV_NUMBER', 'INV-8');
         expect(taken.error).toBeNull();
         expect(taken.invoice).toMatchObject({ needGeneralInvoice: true, invoiceNumber: 'INV-8', invoiceDate: '2026-12-01' });
     });
@@ -165,7 +165,7 @@ describe('saveOfferInvoiceField', () => {
     it('дата пишется в поле first_pay_date', async () => {
         const store = makeStore({ invoice: { needGeneralInvoice: true, invoiceDate: ' 2026-12-05 ' } });
         await store.dispatch(saveOfferInvoiceField('invoiceDate'));
-        expect(dealApi.updateDeal).toHaveBeenCalledWith(DEAL_ID, 'FIRST_PAY', '2026-12-05');
+        expect(dealApi.updateDeal).toHaveBeenCalledWith(DEAL_ID, 'UF_CRM_FIRST_PAY', '2026-12-05');
         expect(store.getState().offerDocument.invoiceSaveError).toBeNull();
     });
 

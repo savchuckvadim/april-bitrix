@@ -15,6 +15,9 @@ import { bootstrapPortalSession } from '../portal-session/portal-session';
 /** Код ошибки инициализации «не во фрейме Bitrix в PROD». */
 export const NON_AUTH_ERROR = 'nonauth';
 
+/** Код ошибки инициализации «во фрейме Битрикс не отдал пользователя или домен». */
+export const NO_FRAME_USER_ERROR = 'nouser';
+
 /**
  * Boot-последовательность (Alfacentr-паттерн: тонкий thunk + этот util).
  * `Bitrix.start` прозрачен: во фрейме — реальные domain/user, вне фрейма —
@@ -29,6 +32,8 @@ export const appInit = async (
     const bitrix = await Bitrix.start(
         TESTING_DOMAIN,
         TESTING_USER as unknown as BitrixStartUser,
+        // Во фрейме запасного пользователя не подставляем (см. NO_FRAME_USER_ERROR).
+        { strictUser: true },
     );
     const {
         domain: authDomain,
@@ -39,6 +44,15 @@ export const appInit = async (
     if (!inFrame && IS_PROD) {
         dispatch(
             appActions.setInitializedError({ errorMessage: NON_AUTH_ERROR }),
+        );
+        return;
+    }
+
+    // Во фрейме без пользователя или домена тестовые константы не нужны:
+    // иначе сервер отдал бы цифры тестового сотрудника. Они — только для dev вне фрейма.
+    if (inFrame && (!authUser || !authDomain)) {
+        dispatch(
+            appActions.setInitializedError({ errorMessage: NO_FRAME_USER_ERROR }),
         );
         return;
     }

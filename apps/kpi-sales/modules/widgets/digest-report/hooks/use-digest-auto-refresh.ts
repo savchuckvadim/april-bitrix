@@ -35,7 +35,7 @@ export const useDigestAutoRefresh = () => {
         const refresh = () => {
             if (document.visibilityState !== 'visible') return;
             lastRefreshRef.current = Date.now();
-            void dispatch(fetchDigest({ poll: true }));
+            void dispatch(fetchDigest({ poll: true, autoRefresh: true }));
         };
         const onVisible = () => {
             if (

@@ -9,7 +9,7 @@ export interface IGetBXServiceResult extends BXInitializedDto {
 }
 export const getBXService = async (): Promise<IGetBXServiceResult | undefined> => {
 
-    const bitrix: BitrixService = Bitrix.getService() || await Bitrix.start(TESTING_DOMAIN, TESTING_USER as unknown as IBXUser);
+    const bitrix: BitrixService = Bitrix.getService() || await Bitrix.start(TESTING_DOMAIN, TESTING_USER as unknown as IBXUser, { strictUser: true });
 
     const { domain, user, inFrame, initialized } = bitrix.api.getInitializedData();
 

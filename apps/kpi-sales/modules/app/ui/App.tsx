@@ -5,9 +5,13 @@ import LoadingScreen from './LoadingScreen/LoadingScreen';
 import { useApp } from '../lib/hooks/useApp';
 import { useAppLayoutKindSync } from '../lib/hooks/use-app-layout-kind-sync';
 import { useAppSelector } from '../lib/hooks/redux';
-import { NON_AUTH_ERROR } from '../lib/initialize/app-init.util';
+import {
+    NON_AUTH_ERROR,
+    NO_FRAME_USER_ERROR,
+} from '../lib/initialize/app-init.util';
 import { BOOT_PRELOADER_ID, BOOT_PRELOADER_HIDE_CLASS } from '@workspace/april-ui/feedback';
 import { NonAuthScreen } from './NonAuthScreen';
+import { NoFrameUserScreen } from './NoFrameUserScreen';
 
 export const App = ({ children }: { children: React.ReactNode }) => {
     // Каркас страницы — в стор до инициализации: на /calls цепочка отчёта
@@ -25,6 +29,10 @@ export const App = ({ children }: { children: React.ReactNode }) => {
         const timer = setTimeout(() => boot.remove(), 400);
         return () => clearTimeout(timer);
     }, [isMounted]);
+
+    if (isMounted && error.status && error.message === NO_FRAME_USER_ERROR) {
+        return <NoFrameUserScreen />;
+    }
 
     if (isMounted && error.status) {
         return error.message === NON_AUTH_ERROR ? (

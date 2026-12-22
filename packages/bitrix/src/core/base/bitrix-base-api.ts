@@ -121,7 +121,11 @@ export class BitrixBaseApi {
 
         // Шаг 2: тянем данные пользователя. Домен при этом выставляется сразу,
         // без сети: он берётся из auth-данных фрейма.
-        this.userReady = this.loadUser(domain, user);
+        this.userReady = this.loadUser(
+            domain,
+            user,
+            options.strictUser === true,
+        );
         // deferUser: приложение само дождётся пользователя через whenUser()
         if (!options.deferUser) await this.userReady;
     }
@@ -130,13 +134,19 @@ export class BitrixBaseApi {
      * Пользователь фрейма. Падение REST НЕ должно сбрасывать inFrame — иначе
      * приложение решает, что оно вне фрейма, и улетает в бесконечный редирект
      * на /none-auth. Не отклоняется: при сбое остаются запасные домен и
-     * пользователь из init.
+     * пользователь из init (кроме strictUser — тогда пользователя нет).
      */
-    private async loadUser(domain: string, user: IBXUser): Promise<void> {
+    private async loadUser(
+        domain: string,
+        user: IBXUser,
+        strict: boolean,
+    ): Promise<void> {
         try {
             await this.getInitialized();
         } catch (error) {
             this.logger.error(`Error fetching current user: ${error}`);
+            // strictUser: запасных значений во фрейме нет — решает приложение
+            if (strict) return;
             if (!this.user) this.user = user;
             if (!this.domain) this.domain = domain;
         }

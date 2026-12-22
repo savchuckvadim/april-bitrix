@@ -46,6 +46,7 @@ import {
     appInit,
     COMPANY_UNAVAILABLE_ERROR,
     NO_ENTITY_ERROR,
+    NO_FRAME_USER_ERROR,
 } from '../app-init.util';
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
@@ -86,7 +87,7 @@ describe('старт приложения: пользователь, сесси�
         expect(mocks.start).toHaveBeenCalledWith(
             'test.bitrix24.ru',
             { ID: 1 },
-            { deferUser: true },
+            { deferUser: true, strictUser: true },
         );
     });
 
@@ -149,8 +150,8 @@ describe('старт приложения: пользователь, сесси�
         ]);
     });
 
-    it('сбой обмена сессии старт не роняет; Битрикс не отдал пользователя — запасной', async () => {
-        startInFrame(Promise.resolve(null));
+    it('сбой обмена сессии старт не роняет', async () => {
+        startInFrame(Promise.resolve({ ID: 5 }));
         mocks.bootstrapPortalSession.mockRejectedValue(new Error('сеть'));
         mocks.bitrixInit.mockResolvedValue(DEAL);
         const dispatch = vi.fn();
@@ -161,7 +162,60 @@ describe('старт приложения: пользователь, сесси�
             appActions.portalSessionReady.type,
             appActions.setAppData.type,
         ]);
-        expect(dispatch.mock.calls[1]?.[0]).toMatchObject({ payload: { user: { ID: 1 } } });
+    });
+
+    it('во фрейме Битрикс не отдал пользователя — ошибка, тестовый не подставляется', async () => {
+        startInFrame(Promise.resolve(null));
+        mocks.bootstrapPortalSession.mockResolvedValue(true);
+        mocks.bitrixInit.mockResolvedValue(DEAL);
+        const dispatch = vi.fn();
+
+        await appInit(dispatch);
+
+        expect(typesOf(dispatch)).not.toContain(appActions.setAppData.type);
+        expect(dispatch).toHaveBeenLastCalledWith(
+            appActions.setInitializedError({ errorMessage: NO_FRAME_USER_ERROR }),
+        );
+    });
+
+    it('во фрейме нет домена — ошибка до любых запросов', async () => {
+        mocks.start.mockResolvedValue({
+            api: {
+                getInitializedData: () => ({ domain: '', inFrame: true }),
+                getPlacement: () => DEAL_PLACEMENT,
+                whenUser: () => Promise.resolve({ ID: 5 }),
+            },
+        });
+        const dispatch = vi.fn();
+
+        await appInit(dispatch);
+
+        expect(dispatch).toHaveBeenCalledTimes(1);
+        expect(dispatch).toHaveBeenCalledWith(
+            appActions.setInitializedError({ errorMessage: NO_FRAME_USER_ERROR }),
+        );
+        expect(mocks.bootstrapPortalSession).not.toHaveBeenCalled();
+    });
+
+    it('вне фрейма (dev): тестовый пользователь из констант', async () => {
+        mocks.start.mockResolvedValue({
+            api: {
+                getInitializedData: () => ({ domain: '', inFrame: false }),
+                getPlacement: () => null,
+                whenUser: () => Promise.resolve(null),
+            },
+        });
+        mocks.bootstrapPortalSession.mockResolvedValue(true);
+        mocks.bitrixInit.mockResolvedValue(DEAL);
+        const dispatch = vi.fn();
+        vi.spyOn(console, 'info').mockImplementation(() => undefined);
+
+        await appInit(dispatch);
+
+        expect(dispatch.mock.calls.at(-1)?.[0]).toMatchObject({
+            type: appActions.setAppData.type,
+            payload: { user: { ID: 1 } },
+        });
     });
 });
 

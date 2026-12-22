@@ -136,4 +136,45 @@ describe('BitrixBaseApi.init', () => {
             domain: 'fallback.ru',
         });
     });
+
+    it('strictUser: сбой user.current во фрейме — пользователя нет, запасной не подставляется', async () => {
+        const user = deferredUser();
+        enterFrame(user.promise);
+        const api = createApi();
+
+        await api.init('fallback.ru', FALLBACK_USER, {
+            deferUser: true,
+            strictUser: true,
+        });
+        user.fail();
+
+        await expect(api.whenUser()).resolves.toBeNull();
+        expect(api.getInitializedData()).toMatchObject({
+            inFrame: true,
+            domain: 'april.bitrix24.ru',
+        });
+    });
+
+    it('strictUser: пользователь пришёл — как обычно', async () => {
+        const user = deferredUser();
+        enterFrame(user.promise);
+        const api = createApi();
+
+        const starting = api.init('fallback.ru', FALLBACK_USER, {
+            strictUser: true,
+        });
+        user.answer();
+        await starting;
+
+        await expect(api.whenUser()).resolves.toEqual(FRAME_USER);
+    });
+
+    it('strictUser вне фрейма: запасной пользователь для dev остаётся', async () => {
+        initFrame.mockRejectedValue(new Error('не во фрейме'));
+        const api = createApi();
+
+        await api.init('fallback.ru', FALLBACK_USER, { strictUser: true });
+
+        await expect(api.whenUser()).resolves.toEqual(FALLBACK_USER);
+    });
 });

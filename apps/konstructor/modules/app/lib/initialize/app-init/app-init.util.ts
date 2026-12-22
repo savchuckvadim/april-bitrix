@@ -20,6 +20,9 @@ import { resolvePlacementEntity } from './placement-entity.util';
 /** Код ошибки инициализации «не во фрейме Bitrix в PROD». */
 export const NON_AUTH_ERROR = 'nonauth';
 
+/** Код ошибки инициализации «во фрейме Битрикс не отдал пользователя или домен». */
+export const NO_FRAME_USER_ERROR = 'nouser';
+
 /** Код ошибки инициализации «в сделке не указана компания». */
 export const NO_COMPANY_ERROR = 'nocompany';
 
@@ -45,6 +48,8 @@ export const appInit = async (dispatch: AppDispatch) => {
     // user.current идёт рядом, его ждёт только setAppData
     const bitrix = await Bitrix.start(TESTING_DOMAIN, TESTING_USER, {
         deferUser: true,
+        // Во фрейме запасного пользователя не подставляем (см. NO_FRAME_USER_ERROR).
+        strictUser: true,
     });
     const { domain: authDomain, inFrame } = bitrix.api.getInitializedData();
 
@@ -55,6 +60,14 @@ export const appInit = async (dispatch: AppDispatch) => {
     // Вне фрейма без тестового портала/сделки в env — не угадываем, а просим настроить.
     if (!inFrame && !HAS_DEV_PLACEMENT) {
         dispatch(appActions.setInitializedError({ errorMessage: DEV_PLACEMENT_HINT }));
+        return;
+    }
+
+    // Во фрейме без домена тестовый не подставляем: нужна перезагрузка.
+    if (inFrame && !authDomain) {
+        dispatch(
+            appActions.setInitializedError({ errorMessage: NO_FRAME_USER_ERROR }),
+        );
         return;
     }
 
@@ -133,6 +146,13 @@ export const appInit = async (dispatch: AppDispatch) => {
     // после setAppData уходят запросы к бэку — токен должен быть уже выставлен;
     // пользователь нужен самому setAppData
     const [authUser] = await Promise.all([userReady, sessionReady]);
+    // Во фрейме Битрикс не отдал пользователя — тестового не подставляем.
+    if (inFrame && !authUser) {
+        dispatch(
+            appActions.setInitializedError({ errorMessage: NO_FRAME_USER_ERROR }),
+        );
+        return;
+    }
     const user = authUser ?? TESTING_USER;
 
     dispatch(

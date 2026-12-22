@@ -28,6 +28,7 @@ import { ensureBadgeCatalog } from '@/modules/entities/BadgeCatalog/model/BadgeC
 import { connectBitrixServerMode } from '@/modules/shared/bitrix-server-mode';
 // Прямой путь: барель «работать как» тянет UI.
 import { resolveBootUser } from '@/modules/features/Impersonation/lib/impersonation.util';
+import { NO_FRAME_USER_ERROR } from '../../consts/init-errors';
 import { markBootPhase } from '../diagnostics/boot-phases';
 import { armBootMetricsWatchdog } from '../diagnostics/boot-metrics';
 
@@ -51,7 +52,10 @@ export const appInit = async (dispatch: AppDispatch, getState: AppGetState) => {
     // вообще ничего — мерились одни выжившие. Домен читается лениво: сейчас
     // он ещё неизвестен, а к моменту срабатывания обычно уже в сторе.
     armBootMetricsWatchdog(() => getState().app.domain);
-    const bitrix = await Bitrix.start(TESTING_DOMAIN, TESTING_USER);
+    const bitrix = await Bitrix.start(TESTING_DOMAIN, TESTING_USER, {
+        // Во фрейме запасного пользователя не подставляем (см. NO_FRAME_USER_ERROR).
+        strictUser: true,
+    });
     markBootPhase('bitrix-started');
     // fitWindow здесь НЕ зовём: на старте ещё нечего мерить, а во встройке
     // таймлайна он вообще запрещён. Подгонкой занимается useFitWindow —
@@ -62,6 +66,16 @@ export const appInit = async (dispatch: AppDispatch, getState: AppGetState) => {
         user: authUser,
         inFrame,
     } = bitrix.api.getInitializedData();
+    // Во фрейме без пользователя или домена тестовые константы не нужны: иначе
+    // приложение работало бы от имени тестового сотрудника. Они — только для
+    // dev вне фрейма.
+    if (inFrame && (!authUser || !authDomain)) {
+        dispatch(
+            appActions.setInitializedError({ errorMessage: NO_FRAME_USER_ERROR }),
+        );
+        return;
+    }
+
     const domain = authDomain || TESTING_DOMAIN;
     const realUser = (authUser ?? TESTING_USER) as unknown as BXUser;
     // «Работать как»: дальше весь бут идёт под сотрудником — отдел, дела,

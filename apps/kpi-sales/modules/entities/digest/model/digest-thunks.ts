@@ -37,6 +37,11 @@ interface DigestFetchOptions {
     forceRefresh?: boolean;
     /** Повторный POST поллинга/WS-done: без pending и дедуп-гейта. */
     poll?: boolean;
+    /**
+     * Тихое автообновление открытого дня (хук useDigestAutoRefresh): уходит
+     * в запросе как `autoRefresh: true`. Опрос очереди (`poll`) — не оно.
+     */
+    autoRefresh?: boolean;
 }
 
 let pollTimer: ReturnType<typeof setTimeout> | null = null;
@@ -101,6 +106,7 @@ export const fetchDigest =
                 socketId: safeSocketId(),
                 // Поллинг не форсит: forceRefresh только на явном действии.
                 forceRefresh: options.poll ? undefined : options.forceRefresh,
+                ...(options.autoRefresh ? { autoRefresh: true } : {}),
             });
 
             if (envelope.status === 'queued') {

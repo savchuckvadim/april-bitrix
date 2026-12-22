@@ -133,6 +133,7 @@ import type { AppDispatch, AppGetState } from '../../model/store';
 import { appActions } from '../../model/slice/AppSlice';
 import { APP_DISPLAY_MODE } from '../../types/app/app-type';
 import { TESTING_DOMAIN } from '../../consts/app-global';
+import { NO_FRAME_USER_ERROR } from '../../consts/init-errors';
 import { appInit } from './app-init.util';
 
 /** Все независимые цепочки, чей старт поднят до резолва сущностей. */
@@ -283,6 +284,30 @@ describe('appInit — ранний старт независимых цепоч�
             const action = h.actions.find(row => row.type === chain);
             expect(action?.payload, chain).toBe(TESTING_DOMAIN);
         }
+    });
+
+    it('во фрейме Битрикс не отдал пользователя: ошибка, цепочки не стартуют, тестовый не подставляется', async () => {
+        h.auth = { domain: 'gsr.bitrix24.ru', user: null, inFrame: true };
+
+        await appInit(dispatch, getState);
+
+        expect(h.actions).toEqual([
+            appActions.setInitializedError({ errorMessage: NO_FRAME_USER_ERROR }),
+        ]);
+        for (const chain of CHAINS) {
+            expect(countOf(chain), chain).toBe(0);
+        }
+        expect(countOf(appActions.setDomain.type)).toBe(0);
+    });
+
+    it('во фрейме нет домена: ошибка', async () => {
+        h.auth = { domain: undefined, user: { ID: 7 }, inFrame: true };
+
+        await appInit(dispatch, getState);
+
+        expect(h.actions).toEqual([
+            appActions.setInitializedError({ errorMessage: NO_FRAME_USER_ERROR }),
+        ]);
     });
 
     it('гвард noTaskEntity: цепочки уже в пути, но сущности приложения не инициализируются', async () => {

@@ -5,11 +5,13 @@ import {
     NON_AUTH_ERROR,
     NO_COMPANY_ERROR,
     NO_ENTITY_ERROR,
+    NO_FRAME_USER_ERROR,
 } from '../lib/initialize/app-init/app-init.util';
 import { CompanyUnavailableScreen } from './CompanyUnavailableScreen';
 import { DevPlacementScreen } from './DevPlacementScreen';
 import { NoCompanyScreen } from './NoCompanyScreen';
 import { NoEntityScreen } from './NoEntityScreen';
+import { NoFrameUserScreen } from './NoFrameUserScreen';
 import { NonAuthScreen } from './NonAuthScreen';
 
 /**
@@ -23,6 +25,7 @@ export const GATE_SCREENS: ReadonlyMap<string, ComponentType> = new Map<
     [NON_AUTH_ERROR, NonAuthScreen],
     [NO_COMPANY_ERROR, NoCompanyScreen],
     [NO_ENTITY_ERROR, NoEntityScreen],
+    [NO_FRAME_USER_ERROR, NoFrameUserScreen],
     [COMPANY_UNAVAILABLE_ERROR, CompanyUnavailableScreen],
     [DEV_PLACEMENT_HINT, DevPlacementScreen],
 ]);

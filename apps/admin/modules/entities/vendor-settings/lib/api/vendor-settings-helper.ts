@@ -1,5 +1,6 @@
 import { getAdminVendorSettings } from '@workspace/nest-admin-api';
 import type {
+    AprilConnectHealthReport,
     VendorSetting,
     VendorSettingKey,
     VendorSettings,
@@ -39,5 +40,14 @@ export class VendorSettingsHelper {
         chatId?: string,
     ): Promise<VendorTelegramBotTestResult> {
         return this.api.vendorSettingsTestTelegramBot(key, chatId ? { chatId } : {});
+    }
+
+    /**
+     * Проверка сервера ссылок на оплату: бэк опрашивает /api/health и
+     * /api/ready, всегда отвечает 200, сбой виден в отчёте. Ответ идёт до
+     * ~20 с, общий таймаут клиента admin-api (30 с) это покрывает.
+     */
+    checkAprilConnect(): Promise<AprilConnectHealthReport> {
+        return this.api.vendorSettingsCheckAprilConnect();
     }
 }

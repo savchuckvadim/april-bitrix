@@ -1,5 +1,9 @@
 import {
     VendorSettingGroupDtoGroup,
+    type AprilConnectHealthProbeDto,
+    type AprilConnectHealthReportDto,
+    type AprilConnectReadyCheckDto,
+    type AprilConnectReadyProbeDto,
     type UpdateVendorSettingDto,
     type VendorSettingDto,
     type VendorSettingDtoKey,
@@ -106,3 +110,52 @@ export const TELEGRAM_BOT_STATUS_TONE: Readonly<
     'not-set': 'muted',
     error: 'destructive',
 };
+
+/**
+ * Проверка сервера ссылок на оплату (april-connect): отчёт бэка о /api/health
+ * и /api/ready. Ключа в отчёте нет никогда.
+ */
+export type AprilConnectHealthReport = AprilConnectHealthReportDto;
+export type AprilConnectHealthProbe = AprilConnectHealthProbeDto;
+export type AprilConnectReadyProbe = AprilConnectReadyProbeDto;
+export type AprilConnectReadyCheck = AprilConnectReadyCheckDto;
+
+/** Группа сервера оплат: в ней кнопка «Проверить связь» и отчёт. */
+export const APRIL_CONNECT_GROUP = VendorSettingGroupDtoGroup['april-connect'];
+
+/** Подписи известных проверок /api/ready; остальные показываются как прислал сервер. */
+export const APRIL_CONNECT_READY_CHECK_LABELS: Readonly<Record<string, string>> = {
+    config: 'Настройки магазина',
+    db: 'База данных',
+    yookassa: 'ЮKassa',
+};
+
+export const APRIL_CONNECT_CHECK_TEXT = {
+    run: 'Проверить связь',
+    running: 'Проверяю…',
+    pendingHint: 'Если сервер завис, ответ идёт до 20 с.',
+    hint: 'Сервер проверяется и автоматически раз в день в 09:00 МСК, при сбое приходит сообщение в Телеграм.',
+    requestError: 'Проверка не выполнена',
+    timeout: 'Ответ не пришёл за 30 с. Повторите проверку позже.',
+    network: 'Запрос не дошёл до сервера админки. Проверьте сеть и повторите.',
+    verdictOk: 'в порядке',
+    verdictFail: 'есть сбой',
+    verdictNoKey: 'ключ не задан',
+    server: 'Сервер',
+    serverUnknown: 'адрес не прочитан',
+    checkedAt: (at: string, duration: string): string => `проверено ${at}, заняло ${duration}`,
+    notPolled: 'Сервер не опрашивался',
+    noKeyReason: 'ключ сервера не задан, ссылки на оплату выключены',
+    healthTitle: 'Связь и ключ',
+    healthPath: '/api/health',
+    readyTitle: 'Готовность к оплате',
+    readyPath: '/api/ready',
+    probeOk: 'в порядке',
+    probeFail: 'сбой',
+    checkOk: 'ок',
+    checkFail: 'сбой',
+    version: (version: string): string => `версия ${version}`,
+    serverTime: (time: string): string => `время сервера ${time}`,
+    httpStatus: (status: number): string => `HTTP ${status}`,
+    noAnswer: 'ответа нет',
+} as const;

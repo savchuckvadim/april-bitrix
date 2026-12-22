@@ -43,6 +43,15 @@ export const useTestTelegramBot = () =>
             }),
     });
 
+/**
+ * Проверка сервера ссылок на оплату. Сбой сервера приходит в отчёте (200),
+ * ошибка мутации — только сбой самого запроса; её показывает блок проверки.
+ */
+export const useCheckAprilConnect = () =>
+    useMutation({
+        mutationFn: () => helper.checkAprilConnect(),
+    });
+
 /** Сохранить одну настройку (пусто/null — снять, маска — оставить секрет). */
 export const useSaveVendorSetting = () => {
     const qc = useQueryClient();

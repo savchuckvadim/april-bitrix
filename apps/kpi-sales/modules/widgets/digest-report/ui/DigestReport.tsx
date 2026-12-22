@@ -24,6 +24,7 @@ export const DigestReport = () => {
                 status={digest.status}
                 hasData={!!digest.data}
                 generatedAt={digest.data?.generatedAt}
+                dataAsOf={digest.data?.dataAsOf}
                 autoRefresh={autoRefreshEnabled}
                 warnings={digest.data?.warnings ?? []}
                 truncated={!!digest.data?.truncated}

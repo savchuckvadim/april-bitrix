@@ -5,6 +5,7 @@ import { SectionCard } from '@workspace/april-ui/surfaces';
 import { Badge } from '@workspace/ui/components/badge';
 import { Button } from '@workspace/ui/components/button';
 import { BxRqDraftModals } from '@/modules/entities/bx-rq';
+import { RqFromInnDialog, RqFromInnOffer } from '@/modules/features/rq-from-inn';
 import { PagePreloader } from '@/modules/shared';
 import { useRequisites } from '../hooks/use-requisites';
 import { RequisiteSelect } from './RequisiteSelect';
@@ -14,10 +15,12 @@ import { RequisitesTabs } from './RequisitesTabs';
 /**
  * Реквизиты клиента: выбор, новый реквизит, основные поля, адреса, банк. Окна
  * правки (новый реквизит, основные поля, адрес, банк) открываются здесь, на
- * уровне экрана, поверх любой вкладки.
+ * уровне экрана, поверх любой вкладки. У компании без реквизитов, но с ИНН —
+ * блок «Создать реквизиты по ИНН» и его окно.
  */
 export const RequisitesWidget = () => {
     const rq = useRequisites();
+    const { fromInn } = rq;
 
     if (!rq.hasCompany) {
         return (
@@ -33,6 +36,9 @@ export const RequisitesWidget = () => {
 
     return (
         <div id="modal-root" className="space-y-4">
+            {fromInn.offer ? (
+                <RqFromInnOffer inn={fromInn.offer.inn} searching={fromInn.searching} onStart={fromInn.start} />
+            ) : null}
             <SectionCard
                 title="Реквизиты клиента"
                 description={
@@ -67,6 +73,7 @@ export const RequisitesWidget = () => {
             <RequisitesTabs detailsEnabled={rq.isSaved} tab={rq.tab} onTabChange={rq.setTab} />
 
             <BxRqDraftModals />
+            {fromInn.dialog ? <RqFromInnDialog dialog={fromInn.dialog} /> : null}
         </div>
     );
 };

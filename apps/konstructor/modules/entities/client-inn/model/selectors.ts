@@ -16,6 +16,19 @@ type Entity = Record<string, unknown> | null;
 export const selectCurrentRequisiteInn = (state: RootState): string | null =>
     getRqInn(state.bxrq.current.item);
 
+/**
+ * `op_inn` компании как есть, без сверки с реквизитами. Только чтение: пишет
+ * это поле один бэк (`syncCurrentInn` и event-sales).
+ */
+export const selectCompanyInn = createSelector(
+    [
+        (state: RootState) => state.app.bitrix.company,
+        (state: RootState) => state.portal.current?.company?.bitrixfields ?? null,
+    ],
+    (company, companyFields): string | null =>
+        readCompanyInn(company as unknown as Entity, companyFields),
+);
+
 /** ИНН остальных сохранённых реквизитов компании (любого типа клиента). */
 export const selectOtherRequisiteInns = createSelector(
     [(state: RootState) => state.bxrq.rqs, (state: RootState) => state.bxrq.current.item],
@@ -31,15 +44,15 @@ export const selectCurrentInn = createSelector(
     [
         selectCurrentRequisiteInn,
         selectOtherRequisiteInns,
-        (state: RootState) => state.app.bitrix.company,
-        (state: RootState) => state.portal.current?.company?.bitrixfields ?? null,
+        selectCompanyInn,
+        (state: RootState) => Boolean(state.app.bitrix.company),
     ],
-    (requisiteInn, otherRequisiteInns, company, companyFields): string | null | undefined =>
+    (requisiteInn, otherRequisiteInns, companyInn, hasCompany): string | null | undefined =>
         resolveCurrentInn({
             requisiteInn,
             otherRequisiteInns,
-            companyInn: readCompanyInn(company as unknown as Entity, companyFields),
-            canRecord: Boolean(company),
+            companyInn,
+            canRecord: hasCompany,
         }).value,
 );
 

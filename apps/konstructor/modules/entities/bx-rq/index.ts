@@ -6,7 +6,15 @@ export type {
     RqRecordDto,
 } from './model/dto';
 export { bxrqActions, bxrqReducer, bxrqSlice, type BXRQState } from './model/BxRqSlice';
-export { blurCase, fetchBXRQ, saveAddress, saveBank, saveBXRQ } from './model/BxRqThunk';
+export {
+    blurCase,
+    fetchBXRQ,
+    openCurrentBaseEdit,
+    saveAddress,
+    saveBank,
+    saveBXRQ,
+    takeInnEditRequest,
+} from './model/BxRqThunk';
 export { RqHelper } from './lib/api/rq-helper';
 export * from './lib/rq-util';
 export * from './lib/field-items-util';

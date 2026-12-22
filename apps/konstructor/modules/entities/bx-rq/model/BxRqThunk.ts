@@ -2,6 +2,7 @@ import type { AppThunk } from '@/modules/app/model/store';
 import { digitsOf } from '@/modules/shared/lib/inn-validate.util';
 import { RqHelper } from '../lib/api/rq-helper';
 import { filterFieldItems, getFullName } from '../lib/field-items-util';
+import { getBankCommentValue } from '../lib/get-bank-comment-value-util';
 import { getResolvedType } from '../lib/rq-util';
 import {
     BANK_RQ_ITEM_CODE,
@@ -56,6 +57,29 @@ const setFieldValue = (fields: RqItem[], code: string, value: string): RqItem[] 
             ? { ...field, value }
             : field,
     );
+
+/**
+ * Окно правки основных полей текущего реквизита (там же ИНН). «Прочие
+ * реквизиты» берутся из комментария банка, как при нажатии «Редактировать».
+ */
+export const openCurrentBaseEdit =
+    (clientType: RQ_TYPE): AppThunk =>
+    (dispatch, getState) => {
+        const current = getState().bxrq.current.item;
+        dispatch(bxrqActions.setSimpleBankComment({ value: getBankCommentValue(current) }));
+        dispatch(bxrqActions.initBaseCreating({ currentClientType: clientType }));
+    };
+
+/**
+ * Забрать запрос шапки «открыть правку ИНН»: true — запрос был и снят.
+ * Снимается одним действием, поэтому повторный вызов (StrictMode, второй
+ * подписчик) его уже не видит.
+ */
+export const takeInnEditRequest = (): AppThunk<boolean> => (dispatch, getState) => {
+    if (!getState().bxrq.innEditRequested) return false;
+    dispatch(bxrqActions.innEditRequestHandled());
+    return true;
+};
 
 export const fetchBXRQ =
     (domain: string, companyId: number, currentRqId?: number): AppThunk<Promise<void>> =>

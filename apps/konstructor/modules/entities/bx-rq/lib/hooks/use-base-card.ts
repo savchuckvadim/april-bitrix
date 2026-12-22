@@ -2,7 +2,7 @@
 
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { useClientType } from '@/modules/entities/deal/lib/hooks/use-client-type';
-import { bxrqActions } from '../../model/BxRqSlice';
+import { openCurrentBaseEdit } from '../../model/BxRqThunk';
 import { filterFieldItems, isFieldsEmpty } from '../field-items-util';
 import { getBankCommentValue } from '../get-bank-comment-value-util';
 import { rqFieldNotes } from '../rq-inn-check.util';
@@ -33,9 +33,6 @@ export const useBaseCard = () => {
         isLoading: state.isLoading,
         isSimpleBankCommentMode: state.settings.isSimpleBankCommentMode,
         bankComment,
-        startEdit: () => {
-            dispatch(bxrqActions.setSimpleBankComment({ value: bankComment }));
-            dispatch(bxrqActions.initBaseCreating({ currentClientType: clientType }));
-        },
+        startEdit: () => dispatch(openCurrentBaseEdit(clientType)),
     };
 };

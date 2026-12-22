@@ -34,6 +34,10 @@ const RQ_TYPE_TO_ITEM_CODE: Record<RQ_TYPE, string> = {
 /** Код значения `op_client_type` для типа реквизита. */
 export const getClientTypeItemCode = (type: RQ_TYPE): string => RQ_TYPE_TO_ITEM_CODE[type];
 
+/** Тип реквизита по коду значения `op_client_type`; код без пресета — null. */
+export const getRqTypeByClientTypeCode = (code: string): RQ_TYPE | null =>
+    ITEM_CODE_TO_RQ_TYPE[code] ?? null;
+
 type PortalFields = PBXField[] | null | undefined;
 /** Сделка или компания Bitrix: интерфейсы без индексной сигнатуры тоже подходят. */
 type Entity = object | null | undefined;

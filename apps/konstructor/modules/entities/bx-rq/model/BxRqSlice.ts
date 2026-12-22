@@ -1,4 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { appActions } from '@/modules/app/model/AppSlice';
 import {
     addressMap,
     RQ_TYPE,
@@ -32,7 +33,17 @@ export interface BXRQState {
          * сразу после сохранения основных полей.
          */
         lookupAddress: RqPendingAddress | null;
+        /**
+         * Черновик основных полей собирает сценарий без окна («Реквизиты по
+         * ИНН»): окно правки показывается, только если сохранить не вышло.
+         */
+        baseInBackground: boolean;
     };
+    /**
+     * Шапка просит открыть правку ИНН (нажатие на ИНН): экран реквизитов
+     * исполняет запрос, когда реквизиты загружены, и снимает его.
+     */
+    innEditRequested: boolean;
     settings: {
         isSimpleBankCommentMode: boolean;
     };
@@ -51,7 +62,15 @@ export interface BXRQState {
 const initialState: BXRQState = {
     rqs: null,
     current: { items: [], item: null },
-    creating: { base: null, address: null, bank: null, simpleBankComment: '', lookupAddress: null },
+    creating: {
+        base: null,
+        address: null,
+        bank: null,
+        simpleBankComment: '',
+        lookupAddress: null,
+        baseInBackground: false,
+    },
+    innEditRequested: false,
     settings: { isSimpleBankCommentMode: true },
     errors: null,
     push: { reqired: [], isUnderstanding: false },
@@ -114,6 +133,7 @@ const dropStaleDrafts = (
         state.creating.base = null;
         state.creating.simpleBankComment = '';
         state.creating.lookupAddress = null;
+        state.creating.baseInBackground = false;
     }
 };
 
@@ -182,13 +202,18 @@ export const bxrqSlice = createSlice({
             base.fields = filterFieldItems(base.fields, action.payload.currentClientType);
             state.creating.base = base;
             state.creating.lookupAddress = null;
+            state.creating.baseInBackground = false;
             dropSaveError(state);
         },
         /**
          * Черновик нового реквизита типа клиента из шаблона бэка, даже если у
-         * компании уже есть реквизиты этого типа.
+         * компании уже есть реквизиты этого типа. `inBackground`: черновик
+         * заполняет и сохраняет сценарий, окно правки не открывается.
          */
-        startNewRecord(state: BXRQState, action: PayloadAction<{ clientType: RQ_TYPE }>) {
+        startNewRecord(
+            state: BXRQState,
+            action: PayloadAction<{ clientType: RQ_TYPE; inBackground?: boolean }>,
+        ) {
             const type = getResolvedType(action.payload.clientType);
             const group = state.rqs?.[type];
             if (!group) return;
@@ -200,7 +225,12 @@ export const bxrqSlice = createSlice({
             };
             state.creating.simpleBankComment = '';
             state.creating.lookupAddress = null;
+            state.creating.baseInBackground = Boolean(action.payload.inBackground);
             dropSaveError(state);
+        },
+        /** Черновик, собранный без окна, не сохранился: показываем его в окне вместе с ошибкой. */
+        showBaseDraft(state: BXRQState) {
+            state.creating.baseInBackground = false;
         },
         /**
          * Реквизит сохранён на бэке: новый встаёт в список вместо заготовки,
@@ -225,11 +255,13 @@ export const bxrqSlice = createSlice({
             state.creating.base = null;
             state.creating.simpleBankComment = '';
             state.creating.lookupAddress = null;
+            state.creating.baseInBackground = false;
         },
         cancelBaseCreating(state: BXRQState) {
             state.creating.base = null;
             state.creating.simpleBankComment = '';
             state.creating.lookupAddress = null;
+            state.creating.baseInBackground = false;
             dropSaveError(state);
         },
         /** Адрес, найденный по ИНН, ждёт сохранения реквизита; null снимает его. */
@@ -387,6 +419,20 @@ export const bxrqSlice = createSlice({
         setRequired(state: BXRQState, action: PayloadAction<{ required: string[] }>) {
             state.push.reqired = action.payload.required;
         },
+        /** Нажали на ИНН в шапке: правку откроет экран реквизитов. */
+        requestInnEdit(state: BXRQState) {
+            state.innEditRequested = true;
+        },
+        innEditRequestHandled(state: BXRQState) {
+            state.innEditRequested = false;
+        },
+    },
+    extraReducers: builder => {
+        // другая сделка или компания: неисполненный запрос шапки к ней не относится
+        // и не должен сам открыть правку при следующем заходе на «Реквизиты»
+        builder.addCase(appActions.setAppData, (state: BXRQState) => {
+            state.innEditRequested = false;
+        });
     },
 });
 

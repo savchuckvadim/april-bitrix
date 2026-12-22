@@ -9,21 +9,27 @@ import {
     getRqShowName,
 } from '@/modules/entities/bx-rq';
 import { useClientType } from '@/modules/entities/deal';
+import { useRqFromInn } from '@/modules/features/rq-from-inn';
 import {
     isRequisitesTab,
     resolveRequisitesTab,
     type RequisitesTab,
 } from '../lib/requisites-tab.util';
+import { useInnEditRequest } from './use-inn-edit-request';
 
 /**
  * Экран реквизитов: реквизиты компании под тип клиента из шапки, выбор
  * текущего, новый реквизит из шаблона. Адреса и банк доступны только у
  * сохранённого реквизита: Bitrix привязывает их к его id. Вкладка живёт здесь:
  * «Новый реквизит» возвращает на основную, а у шаблона адреса и банк недоступны.
+ * Реквизитов нет, а ИНН в компании есть: блок «Создать реквизиты по ИНН».
+ * Нажатие на ИНН в шапке исполняется здесь же (`useInnEditRequest`).
  */
 export const useRequisites = () => {
     const dispatch = useAppDispatch();
     const { clientType, resolved, source } = useClientType();
+    const fromInn = useRqFromInn();
+    useInnEditRequest(fromInn.start);
     const hasCompany = useAppSelector(state => Boolean(state.app.bitrix.company?.ID));
     const bxrq = useAppSelector(state => state.bxrq);
     const current = bxrq.current.item;
@@ -59,5 +65,6 @@ export const useRequisites = () => {
             setRequestedTab('base');
             dispatch(bxrqActions.startNewRecord({ clientType: resolved }));
         },
+        fromInn,
     };
 };

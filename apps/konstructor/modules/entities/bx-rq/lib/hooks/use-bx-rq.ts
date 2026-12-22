@@ -49,6 +49,8 @@ export const useBxRqEditBase = () => {
     return {
         caseLoading: state.caseLoading,
         creating: state.creating.base,
+        /** Черновик собирает сценарий без окна: окно не показываем. */
+        inBackground: state.creating.baseInBackground,
         isCreatingLoading: state.isCreatingLoading,
         saveError: state.errors?.save ?? null,
         simpleBankComment: state.creating.simpleBankComment,

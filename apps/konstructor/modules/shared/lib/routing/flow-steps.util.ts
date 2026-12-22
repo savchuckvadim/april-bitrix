@@ -1,9 +1,21 @@
 import type { StepNavItem } from '@workspace/april-ui/navigation';
 import { BITRIX_FLOW_SURFACE, type FlowSurface } from './flow-surface';
-import { KONSTRUCTOR_ROUTE_PATH, type FlowRoute, type FlowStep } from './routes';
+import {
+    KONSTRUCTOR_ROUTE_PATH,
+    type FlowRoute,
+    type FlowStep,
+    type ROUTE_KONSTRUCTOR,
+} from './routes';
 
 const isUnder = (pathname: string, path: string): boolean =>
     pathname === path || pathname.startsWith(`${path}/`);
+
+/** Адрес на экране маршрута (или внутри него) с учётом префикса поверхности. */
+export const isAtRoute = (
+    pathname: string,
+    route: ROUTE_KONSTRUCTOR,
+    surface: Pick<FlowSurface, 'basePath'> = BITRIX_FLOW_SURFACE,
+): boolean => isUnder(pathname, `${surface.basePath}${KONSTRUCTOR_ROUTE_PATH[route]}`);
 
 /** Шаг, которому принадлежит адрес (`/document/offer` — шагу «Документ»). */
 export const findCurrentFlowRoute = (

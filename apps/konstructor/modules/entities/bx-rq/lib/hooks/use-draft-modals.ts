@@ -10,7 +10,8 @@ import { useBxRqEditAddress, useBxRqEditBank, useBxRqEditBase } from './use-bx-r
  * банк. Открыто то окно, чей черновик лежит в сторе, и вкладка экрана на это
  * не влияет: окна не принадлежат содержимому вкладки (Radix снимает с экрана
  * неактивную вкладку вместе с окном, а черновик остаётся в сторе).
- * Возвращает готовые пропсы окна или null, если черновика нет.
+ * Возвращает готовые пропсы окна или null, если черновика нет. Черновик,
+ * который сценарий сохраняет без окна, окна не открывает.
  */
 export const useDraftModals = () => {
     const { domain, companyId } = useApp();
@@ -19,7 +20,7 @@ export const useDraftModals = () => {
     const address = useBxRqEditAddress();
     const bank = useBxRqEditBank();
 
-    const baseDraft = base.creating;
+    const baseDraft = base.inBackground ? null : base.creating;
     const addressDraft = address.creating;
     const bankDraft = bank.creating;
 

@@ -83,6 +83,8 @@ export type DigestReport = Omit<KpiDigestReportDto, 'employees' | 'summary'> & {
     employees: DigestEmployee[];
     summary: DigestSummary;
     tasksMeta?: DigestTasksMeta;
+    /** Самая ранняя сборка частей ответа (ISO); нет поля или null — старый бэк. */
+    dataAsOf?: string | null;
 };
 export type DigestFilters = KpiDigestFiltersDto;
 export type DigestRequest = KpiDigestRequestDto;

@@ -4,6 +4,7 @@ import { RefreshCw } from 'lucide-react';
 import { Button } from '@workspace/ui/components/button';
 import type { DigestStatus } from '@/modules/entities/digest';
 import { DigestDayNav } from '@/modules/feature/digest-day-nav';
+import { DigestDataAsOf } from './DigestDataAsOf';
 import { DigestStatusBadge } from './DigestStatusBadge';
 import { DigestWarnings } from './DigestWarnings';
 
@@ -12,6 +13,9 @@ interface DigestToolbarProps {
     /** Данные уже на экране — обновление идёт тихо, без прелоадера. */
     hasData: boolean;
     generatedAt?: string;
+    dataAsOf?: string | null;
+    /** Открыт сегодняшний день (подпись «Данные на…» только для него). */
+    isToday: boolean;
     /** Сегодняшний день обновляется автоматически. */
     autoRefresh: boolean;
     warnings: string[];
@@ -24,6 +28,8 @@ export const DigestToolbar = ({
     status,
     hasData,
     generatedAt,
+    dataAsOf,
+    isToday,
     autoRefresh,
     warnings,
     truncated,
@@ -51,6 +57,7 @@ export const DigestToolbar = ({
                 </Button>
             </div>
         </div>
+        <DigestDataAsOf dataAsOf={dataAsOf} generatedAt={generatedAt} isToday={isToday} />
         <DigestWarnings warnings={warnings} truncated={truncated} />
     </div>
 );

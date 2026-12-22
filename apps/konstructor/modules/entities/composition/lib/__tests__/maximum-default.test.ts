@@ -225,6 +225,21 @@ describe('переход на «Максимум» с сохранённым с�
         expect(after.regions).toEqual(['stv']);
     });
 
+    it('режим «Без правил»: архивы не ставятся, как при ручной отметке без правил', () => {
+        const before = managerComposition({ mode: 'free', freeBlocks: [] });
+        const after = keptCompositionFor(before, maximum, catalog, 'stv');
+        expect(after.freeBlocks).toEqual([]);
+        expect(after.infoblocks).toEqual(expect.arrayContaining(SET_INFOBLOCKS));
+
+        const ctx = { complect: maximum, catalog, regionCode: 'stv' };
+        const manual = ['lv', 'lgeneral'].reduce(
+            (composition, code) => applyAction(composition, { kind: 'toggleInfoblock', code, checked: true }, ctx).composition,
+            before,
+        );
+        expect(manual.freeBlocks).toEqual([]);
+        expect(reselectedComplectComposition(before, maximum, catalog, 'stv')?.freeBlocks).toEqual([]);
+    });
+
     it('практика уже в составе, архивы менеджер снял: архивы не возвращаются', () => {
         const before = managerComposition({ infoblocks: ['rus', 'lv', 'la', 'lgeneral'], freeBlocks: [] });
         expect(keptCompositionFor(before, maximum, catalog, 'stv').freeBlocks).toEqual([]);

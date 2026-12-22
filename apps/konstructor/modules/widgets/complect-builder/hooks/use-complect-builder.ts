@@ -74,6 +74,11 @@ export const useComplectBuilder = () => {
                 ? reselectedComplectComposition(mainRow.composition, target, catalog, context.regionCode)
                 : null;
         if (reselected) {
+            // без региона состав не трогаем: тот же тост, что у обычной смены комплекта
+            if (!context.regionCode) {
+                toast.error(explainRefsRebuildFailure(catalog, context, mainRow, { complectCode }));
+                return;
+            }
             dispatch(rowSetActions.setRowComposition({ setId: mainRow.setId, key: mainRow.key, composition: reselected }));
             return;
         }

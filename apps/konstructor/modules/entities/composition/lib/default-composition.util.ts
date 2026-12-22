@@ -14,8 +14,9 @@ const linkedZeroWeightChildren = (codes: readonly string[], catalog: Catalog): s
 /**
  * Весь набор «Максимума» в составе: блоки набора вместе с их «Доп. материалами»
  * и каждая ЭР набора отдельно. Добавленные блоки практики ставят свои
- * онлайн-архивы (courtArchivesFor), как при ручной отметке тех же блоков;
- * архив ставится, только если он есть в каталоге. Остальное в составе
+ * онлайн-архивы (courtArchivesFor), как при ручной отметке тех же блоков по
+ * правилам: в режиме «Без правил» ручная отметка архивов не ставит, здесь
+ * тоже. Архив ставится, только если он есть в каталоге. Остальное в составе
  * остаётся как было: LT, СТАР, консалтинг, прочие бесплатные блоки, регионы,
  * блоки сверх набора, пакеты ЭР. ЭР, которую уже покрывает активный пакет, в
  * отдельные не дублируется (вес считался бы дважды).
@@ -23,7 +24,10 @@ const linkedZeroWeightChildren = (codes: readonly string[], catalog: Catalog): s
 export const withMaximumSet = (composition: Composition, catalog: Catalog): Composition => {
     const set = maximumSet(catalog);
     const added = set.infoblocks.filter(code => !composition.infoblocks.includes(code));
-    const archives = courtArchivesFor(added).filter(code => Boolean(catalog.infoblocks[code]));
+    const archives =
+        composition.mode === 'free'
+            ? []
+            : courtArchivesFor(added).filter(code => Boolean(catalog.infoblocks[code]));
     return {
         ...composition,
         infoblocks: union(composition.infoblocks, set.infoblocks, linkedZeroWeightChildren(set.infoblocks, catalog)),

@@ -1,4 +1,5 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
+import { findUfKey } from '@workspace/pbx';
 import { updateDeal } from '../lib/service/deal-update.service';
 // import { IDealFieldsData } from '../type/deal-field.type';
 // import { BxDealDataKeys } from '@alfa/entities';
@@ -27,12 +28,14 @@ export const updateDealField = createAsyncThunk(
             if (!portal) {
                 return rejectWithValue('Portal is required');
             }
-            const field = portal.bitrixDeal?.bitrixfields.find(item => item.code === payload.fieldCode)
-            if (!field) {
+            // Полный ключ UF_CRM_<bitrixId>: в слепке портала bitrixId без
+            // префикса, а поле с голым bitrixId Битрикс молча пропускает —
+            // значение не сохранялось, ошибки не было (22.12.2026).
+            const fieldKey = findUfKey(portal.bitrixDeal?.bitrixfields, payload.fieldCode);
+            if (!fieldKey) {
                 return rejectWithValue('Field not found');
             }
-            // Вызываем сервис обновления сделки
-            const res = await updateDeal(dealId, field.bitrixId, value);
+            await updateDeal(dealId, fieldKey, value);
 
             // Возвращаем данные для обновления состояния
             return {

@@ -57,8 +57,9 @@ describe('useDigestAutoRefresh', () => {
 
     it('по таймеру шлёт fetchDigest с autoRefresh: true', () => {
         useDigestAutoRefresh();
+        expect(h.effects).toHaveLength(2);
         // второй эффект — таймер и слушатель видимости
-        h.effects[1]?.();
+        h.effects[1]!();
 
         vi.advanceTimersByTime(DIGEST_AUTO_REFRESH_MS);
 
@@ -71,7 +72,8 @@ describe('useDigestAutoRefresh', () => {
 
     it('скрытая вкладка не обновляется', () => {
         useDigestAutoRefresh();
-        h.effects[1]?.();
+        expect(h.effects).toHaveLength(2);
+        h.effects[1]!();
         vi.stubGlobal('document', {
             visibilityState: 'hidden',
             addEventListener: vi.fn(),
@@ -81,5 +83,32 @@ describe('useDigestAutoRefresh', () => {
         vi.advanceTimersByTime(DIGEST_AUTO_REFRESH_MS);
 
         expect(h.fetchDigest).not.toHaveBeenCalled();
+    });
+
+    it('возврат на вкладку после периода обновляет дайджест', () => {
+        const addEventListener = vi.fn();
+        vi.stubGlobal('document', {
+            visibilityState: 'visible',
+            addEventListener,
+            removeEventListener: vi.fn(),
+        });
+        useDigestAutoRefresh();
+        expect(h.effects).toHaveLength(2);
+        h.effects[1]!();
+
+        const call = addEventListener.mock.calls.find(
+            ([name]) => name === 'visibilitychange',
+        );
+        expect(call).toBeDefined();
+        const onVisible = call![1] as () => void;
+
+        vi.setSystemTime(Date.now() + DIGEST_AUTO_REFRESH_MS + 1);
+        h.fetchDigest.mockClear();
+        onVisible();
+
+        expect(h.fetchDigest).toHaveBeenCalledWith({
+            poll: true,
+            autoRefresh: true,
+        });
     });
 });

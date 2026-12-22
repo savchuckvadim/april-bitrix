@@ -4,7 +4,7 @@ import { AlertTriangle } from 'lucide-react';
 import { EmptyState } from '@workspace/april-ui/feedback';
 import { Button } from '@workspace/ui/components/button';
 
-/** Во фрейме Битрикс24 не отдал текущего пользователя: чужих цифр не показываем. */
+/** Во фрейме Битрикс24 не отдал текущего пользователя: работать от чужого имени не даём. */
 export const NoFrameUserScreen = () => (
     <EmptyState
         layout="screen"

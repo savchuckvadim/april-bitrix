@@ -159,7 +159,7 @@ export const appInit = async (dispatch: AppDispatch, getState: AppGetState) => {
 
     initAppEntities(dispatch, entities, domain, user, placement, display);
 
-    const userId = Number(user?.ID || TESTING_USER.ID);
+    const userId = Number(user?.ID) || 0;
     const companyId = Number(entities.currentCompany?.ID || 0);
     const leadId = Number(entities.currentLead?.ID || 0);
     const dealId = Number(entities.currentDeal?.ID || 0);

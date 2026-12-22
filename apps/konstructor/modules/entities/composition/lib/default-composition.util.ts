@@ -2,6 +2,7 @@ import type { Catalog, KComplect } from '../../catalog';
 import { defaultComposition, type Composition } from '../model/types';
 import { isMaximumComplect, maximumSet } from './maximum-set.util';
 import { withClientRegion } from './regions-edit';
+import { courtArchivesFor } from './rules/infoblock-links';
 import { union } from './utils';
 
 /** «... Дополнительные материалы» (вес 0) идут вместе со своим справочником, как при отметке блока */
@@ -12,13 +13,17 @@ const linkedZeroWeightChildren = (codes: readonly string[], catalog: Catalog): s
 
 /**
  * Весь набор «Максимума» в составе: блоки набора вместе с их «Доп. материалами»
- * и каждая ЭР набора отдельно. Остальное в составе остаётся как было: LT, СТАР,
- * консалтинг, бесплатные блоки, регионы, блоки сверх набора, пакеты ЭР. ЭР,
- * которую уже покрывает активный пакет, в отдельные не дублируется (вес
- * считался бы дважды).
+ * и каждая ЭР набора отдельно. Добавленные блоки практики ставят свои
+ * онлайн-архивы (courtArchivesFor), как при ручной отметке тех же блоков;
+ * архив ставится, только если он есть в каталоге. Остальное в составе
+ * остаётся как было: LT, СТАР, консалтинг, прочие бесплатные блоки, регионы,
+ * блоки сверх набора, пакеты ЭР. ЭР, которую уже покрывает активный пакет, в
+ * отдельные не дублируется (вес считался бы дважды).
  */
 export const withMaximumSet = (composition: Composition, catalog: Catalog): Composition => {
     const set = maximumSet(catalog);
+    const added = set.infoblocks.filter(code => !composition.infoblocks.includes(code));
+    const archives = courtArchivesFor(added).filter(code => Boolean(catalog.infoblocks[code]));
     return {
         ...composition,
         infoblocks: union(composition.infoblocks, set.infoblocks, linkedZeroWeightChildren(set.infoblocks, catalog)),
@@ -26,6 +31,7 @@ export const withMaximumSet = (composition: Composition, catalog: Catalog): Comp
             composition.ers,
             set.ers.filter(code => !composition.ersInPacket.includes(code)),
         ),
+        freeBlocks: union(composition.freeBlocks, archives),
     };
 };
 
@@ -66,3 +72,16 @@ export const keptCompositionFor = (
     const moved = { ...composition, complectCode: complect.code };
     return isMaximumComplect(complect) ? withClientRegion(withMaximumSet(moved, catalog), regionCode) : moved;
 };
+
+/**
+ * Повторное нажатие на уже выбранный комплект. «Максимум» снова отмечает весь
+ * набор тем же объединением, что при переходе (keptCompositionFor). null:
+ * состав не меняется, нажатие идёт прежним путём (остальные комплекты).
+ */
+export const reselectedComplectComposition = (
+    composition: Composition,
+    complect: KComplect,
+    catalog: Catalog,
+    regionCode: string | null | undefined,
+): Composition | null =>
+    isMaximumComplect(complect) ? keptCompositionFor(composition, complect, catalog, regionCode) : null;

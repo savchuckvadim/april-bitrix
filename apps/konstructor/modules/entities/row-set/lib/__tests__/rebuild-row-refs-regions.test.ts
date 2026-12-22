@@ -118,7 +118,8 @@ describe('нажатие на «Максимум» отмечает весь е�
         expect(composition.ers).toEqual(expect.arrayContaining(set.ers));
         expect(composition.infoblocks).not.toContain('sprom');
         expect(composition.infoblocks).not.toContain('buildspec');
-        expect(composition.freeBlocks).toEqual(maximum.defaults.freeBlocks);
+        // из бесплатных только онлайн-архивы-спутники практики, как при ручной отметке
+        expect([...composition.freeBlocks].sort()).toEqual([...new Set([...maximum.defaults.freeBlocks, 'online1', 'online2'])].sort());
     });
 
     it('«Универсал+» с собранным составом → «Максимум»: состав менеджера плюс весь набор', () => {
@@ -141,7 +142,7 @@ describe('нажатие на «Максимум» отмечает весь е�
         expect(composition.infoblocks).toEqual(expect.arrayContaining([...manager.infoblocks, ...set.infoblocks]));
         expect(composition.ers).toEqual(expect.arrayContaining(set.ers));
         expect(composition.lt).toEqual(['ltdisk']);
-        expect(composition.freeBlocks).toEqual(['online2']);
+        expect(composition.freeBlocks).toEqual(['online2', 'online1']);
         expect(composition.consalting).toBe('pkpremium');
         expect(composition.star).toBe(true);
         // набор покрыт: подсказки о несоответствии нет

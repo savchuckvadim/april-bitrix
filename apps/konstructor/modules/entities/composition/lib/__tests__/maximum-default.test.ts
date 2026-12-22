@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { emptyCatalog, type Catalog, type KComplect, type KInfoblock } from '../../../catalog/model/types';
 import { defaultComposition, type Composition } from '../../model/types';
+import { applyAction } from '../apply';
 import {
     complectDefaultComposition,
     defaultCompositionFor,
     keptCompositionFor,
+    reselectedComplectComposition,
 } from '../default-composition.util';
 import { MAXIMUM_EXCLUDED_BLOCKS, isMaximumComplect, maximumSet } from '../maximum-set.util';
 import { withClientRegion } from '../regions-edit';
@@ -70,13 +72,16 @@ const blocks: KInfoblock[] = [
     block('reg'),
     block('lv', { weight: 1, groupCode: 'la' }),
     block('la', { weight: 1, groupCode: 'la' }),
+    block('lgeneral', { weight: 1, groupCode: 'la' }),
     block('bbb', { groupCode: 'c' }),
     block('bcompany', { groupCode: 'c' }),
     block('ntss', { weight: 1, groupCode: 'sp', children: ['ntss_dop'] }),
     block('ntss_dop', { weight: 0, groupCode: 'sp', parents: ['ntss'] }),
     block('sprom', { weight: 3, groupCode: 'sp' }),
     block('buildspec', { weight: 2, groupCode: 'sp' }),
+    block('online1', { weight: 0, groupCode: 'freeBlocks', groupType: 'free', isFree: true }),
     block('online2', { weight: 0, groupCode: 'freeBlocks', groupType: 'free', isFree: true }),
+    block('archives', { weight: 0, groupCode: 'freeBlocks', groupType: 'free', isFree: true }),
     block('erprov', { groupCode: 'er', groupType: 'er', parents: ['perbuh'] }),
     block('erxs', { groupCode: 'er', groupType: 'er', parents: ['perbuh'] }),
     block('ercorp', { groupCode: 'er', groupType: 'er' }),
@@ -98,7 +103,7 @@ const catalog: Catalog = {
     },
 };
 
-const SET_INFOBLOCKS = ['rus', 'reg', 'lv', 'la', 'bbb', 'ntss'];
+const SET_INFOBLOCKS = ['rus', 'reg', 'lv', 'la', 'lgeneral', 'bbb', 'ntss'];
 const SET_ERS = ['erprov', 'erxs', 'ercorp'];
 
 describe('maximumSet: исключения по правилам Гаранта', () => {
@@ -132,11 +137,32 @@ describe('состав «Максимума» по умолчанию', () => {
         expect(composition.regions).toEqual(['stv']);
     });
 
-    it('бесплатные блоки, консалтинг и СТАР сами не добавляются', () => {
+    it('онлайн-архивы встают вместе с практикой, как при ручной отметке; прочие бесплатные, консалтинг и СТАР нет', () => {
         const composition = defaultCompositionFor(maximum, catalog, 'stv');
-        expect(composition.freeBlocks).toEqual([]);
+        expect([...composition.freeBlocks].sort()).toEqual(['online1', 'online2']);
+        expect(composition.freeBlocks).not.toContain('archives');
         expect(composition.consalting).toBeNull();
         expect(composition.star).toBe(false);
+    });
+
+    it('тот же состав, что ручная отметка блоков набора по правилам', () => {
+        const ctx = { complect: maximum, catalog, regionCode: 'stv' };
+        const manual = maximumSet(catalog).infoblocks.reduce(
+            (composition, code) => applyAction(composition, { kind: 'toggleInfoblock', code, checked: true }, ctx).composition,
+            defaultComposition(maximum),
+        );
+        const auto = defaultCompositionFor(maximum, catalog, 'stv');
+        expect([...auto.infoblocks].sort()).toEqual([...manual.infoblocks].sort());
+        expect([...auto.freeBlocks].sort()).toEqual([...manual.freeBlocks].sort());
+        expect(auto.regions).toEqual(manual.regions);
+    });
+
+    it('архива нет в каталоге: он не ставится', () => {
+        const withoutOnline1: Catalog = {
+            ...catalog,
+            infoblocks: Object.fromEntries(Object.entries(catalog.infoblocks).filter(([code]) => code !== 'online1')),
+        };
+        expect(defaultCompositionFor(maximum, withoutOnline1, 'stv').freeBlocks).toEqual(['online2']);
     });
 
     it('остальные комплекты: умолчания из БД как раньше', () => {
@@ -191,11 +217,17 @@ describe('переход на «Максимум» с сохранённым с�
         expect(after.ers).toEqual(['ercorp']);
         expect(after.lt).toEqual(before.lt);
         expect(after.ltInPacket).toEqual(before.ltInPacket);
-        expect(after.freeBlocks).toEqual(before.freeBlocks);
+        // бесплатные менеджера остаются, добавленная практика судов общей юрисдикции ставит свой архив
+        expect(after.freeBlocks).toEqual(['online2', 'online1']);
         expect(after.consalting).toBe('pkpremium');
         expect(after.star).toBe(true);
         // блок региона пришёл с набором: регион клиента встаёт в состав
         expect(after.regions).toEqual(['stv']);
+    });
+
+    it('практика уже в составе, архивы менеджер снял: архивы не возвращаются', () => {
+        const before = managerComposition({ infoblocks: ['rus', 'lv', 'la', 'lgeneral'], freeBlocks: [] });
+        expect(keptCompositionFor(before, maximum, catalog, 'stv').freeBlocks).toEqual([]);
     });
 
     it('регионы, собранные менеджером, не меняются', () => {
@@ -211,5 +243,32 @@ describe('переход на «Максимум» с сохранённым с�
             ...before,
             complectCode: 'universalPlus',
         });
+    });
+});
+
+describe('повторное нажатие на уже выбранный комплект', () => {
+    it('«Максимум» с частью снятых блоков снова отмечает весь набор тем же объединением', () => {
+        const full = defaultCompositionFor(maximum, catalog, 'stv');
+        const trimmed: Composition = {
+            ...full,
+            infoblocks: full.infoblocks.filter(code => !['lv', 'la', 'lgeneral', 'ntss', 'ntss_dop'].includes(code)),
+            ers: ['erprov'],
+            freeBlocks: [],
+            lt: ['ltdisk'],
+        };
+        const reselected = reselectedComplectComposition(trimmed, maximum, catalog, 'stv');
+        expect(reselected).toEqual(keptCompositionFor(trimmed, maximum, catalog, 'stv'));
+        expect([...reselected!.infoblocks].sort()).toEqual([...full.infoblocks].sort());
+        expect([...reselected!.ers].sort()).toEqual([...SET_ERS].sort());
+        // вернувшаяся практика ставит свои архивы, собранное менеджером остаётся
+        expect([...reselected!.freeBlocks].sort()).toEqual(['online1', 'online2']);
+        expect(reselected!.lt).toEqual(['ltdisk']);
+        expect(fitUniversalComplect(reselected!, { complect: maximum, catalog })).toBeNull();
+    });
+
+    it('остальные комплекты: состав не трогается, нажатие идёт прежним путём', () => {
+        const composition = { ...defaultComposition(universalPlus), infoblocks: ['rus'] };
+        expect(reselectedComplectComposition(composition, universalPlus, catalog, 'stv')).toBeNull();
+        expect(reselectedComplectComposition(defaultComposition(buh), buh, catalog, 'stv')).toBeNull();
     });
 });

@@ -9,7 +9,10 @@ import {
     getComplectTone,
     selectCatalog,
 } from '@/modules/entities/catalog';
-import { shouldKeepCompositionOnComplectChange } from '@/modules/entities/composition';
+import {
+    reselectedComplectComposition,
+    shouldKeepCompositionOnComplectChange,
+} from '@/modules/entities/composition';
 import {
     explainRefsRebuildFailure,
     rebuildRowWithRefs,
@@ -29,7 +32,8 @@ import {
  * универсальной линейке собранный менеджером состав остаётся, меняется только
  * комплект (решение только этого экрана, остальные места пересобирают состав).
  * Нажатие на «Максимум» всегда отмечает весь его набор: с собранным составом —
- * добавлением к нему, без него — умолчаниями «Максимума».
+ * добавлением к нему, без него — умолчаниями «Максимума», повторное нажатие на
+ * уже выбранный «Максимум» — тем же добавлением.
  */
 export const useComplectBuilder = () => {
     const dispatch = useAppDispatch();
@@ -62,6 +66,15 @@ export const useComplectBuilder = () => {
         const target = catalog.complects.byCode[complectCode];
         if (!target) {
             toast.error(explainRefsRebuildFailure(catalog, context, mainRow, { complectCode }));
+            return;
+        }
+        // повторное нажатие на выбранный «Максимум» снова отмечает весь набор
+        const reselected =
+            current?.code === target.code && mainRow.composition
+                ? reselectedComplectComposition(mainRow.composition, target, catalog, context.regionCode)
+                : null;
+        if (reselected) {
+            dispatch(rowSetActions.setRowComposition({ setId: mainRow.setId, key: mainRow.key, composition: reselected }));
             return;
         }
         // на этом экране собранный в универсальной линейке состав не сбрасывается

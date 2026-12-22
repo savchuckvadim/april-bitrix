@@ -28,6 +28,8 @@ import {
  * строки (rebuildRowWithRefs): наполнение нового комплекта по умолчанию, а в
  * универсальной линейке собранный менеджером состав остаётся, меняется только
  * комплект (решение только этого экрана, остальные места пересобирают состав).
+ * Нажатие на «Максимум» всегда отмечает весь его набор: с собранным составом —
+ * добавлением к нему, без него — умолчаниями «Максимума».
  */
 export const useComplectBuilder = () => {
     const dispatch = useAppDispatch();
@@ -63,7 +65,7 @@ export const useComplectBuilder = () => {
             return;
         }
         // на этом экране собранный в универсальной линейке состав не сбрасывается
-        const keepComposition = shouldKeepCompositionOnComplectChange(mainRow.composition, current, target);
+        const keepComposition = shouldKeepCompositionOnComplectChange(mainRow.composition, current, target, catalog);
         const row = rebuildRowWithRefs(catalog, context, mainRow, { complectCode }, { keepComposition });
         if (!row) {
             toast.error(explainRefsRebuildFailure(catalog, context, mainRow, { complectCode }));

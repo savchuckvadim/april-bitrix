@@ -5,9 +5,9 @@ import type { Composition, CompositionCtx } from '../../model/types';
 import { defaultComposition, normalizeComposition } from '../../model/types';
 import { applyAction } from '../apply';
 import { mergeCompositions } from '../merge';
+import { defaultCompositionFor } from '../default-composition.util';
 import {
     compositionRegionCodes,
-    defaultCompositionFor,
     replaceClientRegion,
     withClientRegion,
 } from '../regions-edit';
@@ -260,7 +260,7 @@ describe('состав по умолчанию с регионом клиент�
             ...complect.defaults,
             infoblocks: ['rus', 'reg'],
         };
-        const composition = defaultCompositionFor(complect, 'stv');
+        const composition = defaultCompositionFor(complect, catalog, 'stv');
         expect(composition.regions).toEqual(['stv']);
         expect(composition.regionsUnweighted).toEqual([]);
     });
@@ -268,7 +268,7 @@ describe('состав по умолчанию с регионом клиент�
     it('без блока региона в умолчаниях регионов нет', () => {
         const complect = { ...complectOf('classic') };
         complect.defaults = { ...complect.defaults, infoblocks: ['rus'] };
-        expect(defaultCompositionFor(complect, 'stv').regions).toEqual([]);
+        expect(defaultCompositionFor(complect, catalog, 'stv').regions).toEqual([]);
     });
 
     it('withClientRegion не трогает состав, где регионы уже есть', () => {

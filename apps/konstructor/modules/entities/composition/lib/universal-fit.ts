@@ -1,6 +1,7 @@
 import type { Catalog, KComplect } from '../../catalog';
-import { getComplectRuleFlags } from '../../catalog';
-import { defaultComposition, type Composition, type CompositionCtx } from '../model/types';
+import type { Composition, CompositionCtx } from '../model/types';
+import { complectDefaultComposition } from './default-composition.util';
+import { isMaximumComplect, maximumSet } from './maximum-set.util';
 import { compositionWeight, pickUniversalComplect } from './weight';
 
 const sameSet = (a: readonly string[], b: readonly string[]): boolean =>
@@ -25,10 +26,11 @@ const isCompositionEmpty = (composition: Composition): boolean =>
 /**
  * Состав отличается от наполнения комплекта по умолчанию хоть одним полем:
  * блоки, ЭР, пакеты ЭР, LT, пакеты LT-other, бесплатные блоки, СТАР, академия,
- * консалтинг. Регионы не считаются: их задаёт клиент, а не комплект.
+ * консалтинг. Регионы не считаются: их задаёт клиент. У
+ * «Максимума» умолчание — весь его набор (complectDefaultComposition).
  */
-export const isCompositionCustomized = (composition: Composition, complect: KComplect): boolean => {
-    const defaults = defaultComposition(complect);
+export const isCompositionCustomized = (composition: Composition, complect: KComplect, catalog: Catalog): boolean => {
+    const defaults = complectDefaultComposition(complect, catalog);
     return !(
         sameSet(composition.infoblocks, defaults.infoblocks) &&
         sameSet(composition.ers, defaults.ers) &&
@@ -49,11 +51,14 @@ export const isCompositionCustomized = (composition: Composition, complect: KCom
  * оба комплекта универсальной линейки и менеджер что-то собрал сверх умолчаний
  * прежнего комплекта. Пустой или умолчательный состав, а также переход между
  * линейками (ПРОФ и Универсал): наполнение нового комплекта по умолчанию.
+ * Переход на «Максимум» с сохранённым составом добавляет к нему весь набор
+ * «Максимума» (keptCompositionFor в rebuildRowWithRefs).
  */
 export const shouldKeepCompositionOnComplectChange = (
     composition: Composition | null | undefined,
     from: KComplect | null | undefined,
     to: KComplect,
+    catalog: Catalog,
 ): boolean =>
     Boolean(
         composition &&
@@ -61,47 +66,11 @@ export const shouldKeepCompositionOnComplectChange = (
             from.type === 'universal' &&
             to.type === 'universal' &&
             !isCompositionEmpty(composition) &&
-            isCompositionCustomized(composition, from),
+            isCompositionCustomized(composition, from, catalog),
     );
 
 const regularUniversals = (catalog: Catalog): KComplect[] =>
-    catalog.complects.universal.filter(complect => !getComplectRuleFlags(complect).weightAtLeast);
-
-/**
- * Библиотеки, которые входят в «Большую библиотеку бухгалтера и кадрового
- * работника» (bbb): Бухгалтерия предприятия, Бюджетные организации, Кадры. В
- * «Максимум» считается только bbb, они нет. Решение владельца 21.12.2026. В
- * каталоге связь «вмещает» не передаётся (parent и children у блоков пустые),
- * поэтому список кодов задан здесь.
- */
-export const BBB_INCLUDED_LIBRARIES: readonly string[] = ['bcompany', 'bb', 'bkk'];
-
-export interface MaximumSet {
-    infoblocks: string[];
-    ers: string[];
-}
-
-/**
- * Набор «Максимума» (решение владельца 21.12.2026): все платные блоки каталога
- * (группы типа infoblocks) минус библиотеки внутри bbb, плюс каждая платная ЭР
- * отдельно. Не входят: пакеты ЭР (у них есть children), бесплатные блоки,
- * консалтинг («Премиум», «Советы экспертов»), LT и СТАР: это другие группы
- * каталога (consalting, lt, star) и отдельные поля состава.
- */
-export const maximumSet = (catalog: Catalog): MaximumSet => {
-    // в набор не входят: бесплатные, «Отображается = нет» (их у универсальных
-    // не отметить, например «Интернет-семинары» Юриста) и блоки веса 0
-    // («... Дополнительные материалы» идут вместе со своим справочником)
-    const blocks = Object.values(catalog.infoblocks).filter(
-        block => !block.isFree && block.isShowing !== false && block.weight > 0,
-    );
-    return {
-        infoblocks: blocks
-            .filter(block => block.groupType === 'infoblocks' && !BBB_INCLUDED_LIBRARIES.includes(block.code))
-            .map(block => block.code),
-        ers: blocks.filter(block => block.groupType === 'er' && !block.children.length).map(block => block.code),
-    };
-};
+    catalog.complects.universal.filter(complect => !isMaximumComplect(complect));
 
 /** Отмечен весь набор «Максимума»; лишнее сверх набора (входящие в bbb, LT, СТАР, консалтинг) не мешает */
 const coversMaximum = (composition: Composition, catalog: Catalog): boolean => {
@@ -124,7 +93,7 @@ const coversMaximum = (composition: Composition, catalog: Catalog): boolean => {
 export const fitUniversalComplect = (composition: Composition, ctx: CompositionCtx): KComplect | null => {
     if (ctx.complect.type !== 'universal' || !hasMarkedBlocks(composition)) return null;
     const { catalog } = ctx;
-    const maximum = catalog.complects.universal.find(complect => getComplectRuleFlags(complect).weightAtLeast);
+    const maximum = catalog.complects.universal.find(isMaximumComplect);
     const isMaximumSelected = Boolean(maximum && ctx.complect.code === maximum.code);
 
     if (maximum && coversMaximum(composition, catalog)) return isMaximumSelected ? null : maximum;

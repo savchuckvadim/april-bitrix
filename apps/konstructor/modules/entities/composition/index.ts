@@ -3,6 +3,8 @@ export * from './lib/apply';
 export * from './lib/merge';
 export * from './lib/regions-edit';
 export * from './lib/weight';
+export * from './lib/maximum-set.util';
+export * from './lib/default-composition.util';
 export * from './lib/universal-fit';
 export * from './lib/rules/registry';
 export * from './lib/rules/lt';

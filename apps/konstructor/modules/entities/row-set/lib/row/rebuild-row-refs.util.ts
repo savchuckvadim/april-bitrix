@@ -5,7 +5,7 @@ import {
     resolveRefsForComplectChange,
     type Catalog,
 } from '../../../catalog';
-import { defaultCompositionFor } from '../../../composition';
+import { defaultCompositionFor, keptCompositionFor } from '../../../composition';
 import type { KRow } from '../../model/types';
 import type { RowSetContext } from '../set';
 import { buildGarantRow } from './build-garant-row.util';
@@ -20,10 +20,12 @@ export interface RowRefsPatch {
  * Смена комплекта/ОД/договора garant-строки: цепочки сброса по матрице
  * совместимости + пересборка строки по каталогу (легаси
  * changeCurrentProductAndPrice). Смена комплекта даёт новое дефолтное
- * наполнение и сбрасывает пользовательское имя; количество сохраняется.
+ * наполнение (defaultCompositionFor: у «Максимума» весь его набор) и
+ * сбрасывает пользовательское имя; количество сохраняется.
  * null = комбинация без цены (правку не применять).
  * keepComposition: при смене комплекта наполнение остаётся прежним (меняется
- * только его комплект). Не задан: наполнение нового комплекта по умолчанию.
+ * только его комплект; на «Максимуме» к нему добавляется весь набор,
+ * keptCompositionFor). Не задан: наполнение нового комплекта по умолчанию.
  * Сохранять состав просит только экран «Комплект» (shouldKeepCompositionOnComplectChange),
  * карточка строки на «Ценах» и наборы сравнения пересобирают его.
  */
@@ -76,8 +78,8 @@ export const rebuildRowWithRefs = (
         contractCode,
         composition: isComplectChange
             ? options.keepComposition && row.composition
-                ? { ...row.composition, complectCode: targetComplect.code }
-                : defaultCompositionFor(targetComplect, context.regionCode)
+                ? keptCompositionFor(row.composition, targetComplect, catalog, context.regionCode)
+                : defaultCompositionFor(targetComplect, catalog, context.regionCode)
             : row.composition,
         quantity: row.price.quantity,
     });
@@ -146,6 +148,6 @@ export const buildMainRowWithRefs = (
         setId: 'general',
         role: 'main',
         ...refs,
-        composition: defaultCompositionFor(complect, context.regionCode),
+        composition: defaultCompositionFor(complect, catalog, context.regionCode),
     });
 };

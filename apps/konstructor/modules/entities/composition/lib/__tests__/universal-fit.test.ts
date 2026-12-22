@@ -4,12 +4,11 @@ import oldInit from '../../../catalog/lib/__fixtures__/oldinit.json';
 import { catalogFromInitV2, catalogFromOldInit, type Catalog, type InitV2Data } from '../../../catalog';
 import { defaultComposition, type Composition, type CompositionCtx } from '../../model/types';
 import { compositionWeight } from '../weight';
+import { BBB_INCLUDED_LIBRARIES, maximumSet } from '../maximum-set.util';
 import {
-    BBB_INCLUDED_LIBRARIES,
     fitUniversalComplect,
     hasMarkedBlocks,
     isCompositionCustomized,
-    maximumSet,
     shouldKeepCompositionOnComplectChange,
 } from '../universal-fit';
 
@@ -41,7 +40,7 @@ describe('боевые данные init v2: «Максимум» по набо�
         const set = maximumSet(live);
         expect(set.infoblocks).toContain('bbb');
         expect(set.infoblocks).toContain('bbu');
-        for (const code of [...BBB_INCLUDED_LIBRARIES, 'perbuh', 'praim', 'sovex', 'pkpremium', 'ltdisk', 'starpack']) {
+        for (const code of [...BBB_INCLUDED_LIBRARIES, 'sprom', 'perbuh', 'praim', 'sovex', 'pkpremium', 'ltdisk', 'starpack']) {
             expect([...set.infoblocks, ...set.ers]).not.toContain(code);
         }
         expect(set.ers).toEqual(
@@ -123,19 +122,19 @@ describe('нажатие на комплект на экране «Компле�
 
     it('отмеченные блоки остаются', () => {
         const composition = compositionOf(old, 'classic', { infoblocks: ['rus', 'pr', 'ot'] });
-        expect(isCompositionCustomized(composition, classic)).toBe(true);
-        expect(shouldKeepCompositionOnComplectChange(composition, classic, universal)).toBe(true);
+        expect(isCompositionCustomized(composition, classic, old)).toBe(true);
+        expect(shouldKeepCompositionOnComplectChange(composition, classic, universal, old)).toBe(true);
     });
 
     it('СТАР без блоков остаётся', () => {
         const composition = compositionOf(old, 'classic', { ...empty, star: true });
-        expect(shouldKeepCompositionOnComplectChange(composition, classic, universal)).toBe(true);
+        expect(shouldKeepCompositionOnComplectChange(composition, classic, universal, old)).toBe(true);
     });
 
     it('LT, бесплатные блоки и академия без блоков остаются', () => {
         for (const patch of [{ lt: ['ltdisk'] }, { ltInPacket: ['ltsut'] }, { freeBlocks: ['kb'] }, { academy: 'academy1' }]) {
             const composition = compositionOf(old, 'classic', { ...empty, ...patch });
-            expect(shouldKeepCompositionOnComplectChange(composition, classic, universal)).toBe(true);
+            expect(shouldKeepCompositionOnComplectChange(composition, classic, universal, old)).toBe(true);
         }
     });
 
@@ -143,18 +142,18 @@ describe('нажатие на комплект на экране «Компле�
         const composition = compositionOf(old, 'classic', {
             ...empty, ersInPacket: [], lt: [], ltInPacket: [], freeBlocks: [], star: false,
         });
-        expect(shouldKeepCompositionOnComplectChange(composition, classic, universal)).toBe(false);
+        expect(shouldKeepCompositionOnComplectChange(composition, classic, universal, old)).toBe(false);
     });
 
     it('всё по умолчанию прежнего комплекта — наполнение нового комплекта', () => {
-        expect(shouldKeepCompositionOnComplectChange(compositionOf(old, 'classic'), classic, universal)).toBe(false);
+        expect(shouldKeepCompositionOnComplectChange(compositionOf(old, 'classic'), classic, universal, old)).toBe(false);
     });
 
     it('между линейками наполнение всегда новое', () => {
         const composition = compositionOf(old, 'classic', { infoblocks: ['rus', 'pr', 'ot'] });
-        expect(shouldKeepCompositionOnComplectChange(composition, classic, buh)).toBe(false);
+        expect(shouldKeepCompositionOnComplectChange(composition, classic, buh, old)).toBe(false);
         expect(
-            shouldKeepCompositionOnComplectChange(compositionOf(old, 'buh', { infoblocks: ['rus'] }), buh, universal),
+            shouldKeepCompositionOnComplectChange(compositionOf(old, 'buh', { infoblocks: ['rus'] }), buh, universal, old),
         ).toBe(false);
     });
 });
@@ -163,7 +162,7 @@ describe('maximumSet: скрытые и нулевые блоки не вход�
     it('блок с «Отображается = нет» и блок веса 0 в набор «Максимума» не попадают', () => {
         const base = catalogFromInitV2(liveInit as unknown as InitV2Data);
         const hidden = 'ntss';
-        const zero = 'sprom';
+        const zero = 'infarm';
         const catalog: Catalog = {
             ...base,
             infoblocks: {
@@ -176,5 +175,6 @@ describe('maximumSet: скрытые и нулевые блоки не вход�
         expect(set.infoblocks).not.toContain(hidden);
         expect(set.infoblocks).not.toContain(zero);
         expect(maximumSet(base).infoblocks).toContain(hidden);
+        expect(maximumSet(base).infoblocks).toContain(zero);
     });
 });

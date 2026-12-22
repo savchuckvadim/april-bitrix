@@ -42,11 +42,17 @@ type PortalFields = PBXField[] | null | undefined;
 /** Сделка или компания Bitrix: интерфейсы без индексной сигнатуры тоже подходят. */
 type Entity = object | null | undefined;
 
+/** Выбранный пункт поля «Тип клиента»: стабильный код и подпись на портале. */
+export interface ClientTypeItem {
+    code: string;
+    name: string;
+}
+
 /**
- * Тип клиента из enumeration-поля сущности: значение в сущности — bitrixId
- * пункта этого портала, пункт даёт стабильный код.
+ * Пункт enumeration-поля «Тип клиента» сущности: значение в сущности —
+ * bitrixId пункта этого портала, пункт даёт стабильный код. Не выбран — null.
  */
-export const readClientType = (fields: PortalFields, entity: Entity): RQ_TYPE | null => {
+export const readClientTypeItem = (fields: PortalFields, entity: Entity): ClientTypeItem | null => {
     const field = findPortalField(fields, CLIENT_TYPE_FIELD_CODE);
     const selected = readFieldValue(
         fields,
@@ -55,6 +61,12 @@ export const readClientType = (fields: PortalFields, entity: Entity): RQ_TYPE | 
     );
     if (!field || selected === undefined || selected === null || selected === '') return null;
     const item = findFieldItemByBitrixId(field, String(selected));
+    return item ? { code: item.code, name: item.name } : null;
+};
+
+/** Тип клиента (тип реквизита) из enumeration-поля сущности. */
+export const readClientType = (fields: PortalFields, entity: Entity): RQ_TYPE | null => {
+    const item = readClientTypeItem(fields, entity);
     return item ? (ITEM_CODE_TO_RQ_TYPE[item.code] ?? null) : null;
 };
 

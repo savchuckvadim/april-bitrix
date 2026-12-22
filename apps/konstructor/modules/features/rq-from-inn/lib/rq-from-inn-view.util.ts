@@ -88,7 +88,7 @@ export const buildRqFromInnView = (session: RqFromInnSession, context: RqFromInn
         types,
         typeValue: selected?.code ?? '',
         innHint: types.some(type => type.disabled) ? innTypeHint(inn) : null,
-        mismatchNote: typeMismatchNote({ options, party, current }),
+        mismatchNote: typeMismatchNote({ party, current }),
         personNote: party && selected && isPersonRqType(selected.rqType) ? PERSON_NOTE : null,
         submitLabel: party ? 'Создать' : 'Продолжить',
         canSubmit: selectedFits,

@@ -21,6 +21,7 @@ export { BITRIX_FLOW_SURFACE, type FlowSurface } from './flow-surface';
 export {
     findCurrentFlowRoute,
     findFlowNeighbours,
+    isAtRoute,
     resolveFlowSteps,
     type FlowNeighbours,
 } from './flow-steps.util';

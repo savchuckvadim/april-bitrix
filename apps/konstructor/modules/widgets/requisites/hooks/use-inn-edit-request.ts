@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { bxrqActions, openCurrentBaseEdit, takeInnEditRequest } from '@/modules/entities/bx-rq';
 import { useClientType } from '@/modules/entities/deal';
 import { selectRqFromInnOffer } from '@/modules/features/rq-from-inn';
-import { resolveInnEditAction } from '../lib/inn-edit-action.util';
+import { resolveInnEditAction, type InnEditAction } from '../lib/inn-edit-action.util';
 
 /**
  * Нажатие на ИНН в шапке (с любого экрана, и с этого тоже) ведёт в правку:
@@ -27,10 +27,17 @@ export const useInnEditRequest = (startFromInn: () => void) => {
         }),
     );
 
+    const perform = useCallback(
+        (next: InnEditAction) => {
+            if (next === 'edit-current') dispatch(openCurrentBaseEdit(resolved));
+            if (next === 'from-inn') startFromInn();
+            if (next === 'new') dispatch(bxrqActions.startNewRecord({ clientType: resolved }));
+        },
+        [dispatch, resolved, startFromInn],
+    );
+
     useEffect(() => {
         if (!requested || !settled || !dispatch(takeInnEditRequest())) return;
-        if (action === 'edit-current') dispatch(openCurrentBaseEdit(resolved));
-        if (action === 'from-inn') startFromInn();
-        if (action === 'new') dispatch(bxrqActions.startNewRecord({ clientType: resolved }));
-    }, [requested, settled, action, resolved, startFromInn, dispatch]);
+        perform(action);
+    }, [requested, settled, action, perform, dispatch]);
 };

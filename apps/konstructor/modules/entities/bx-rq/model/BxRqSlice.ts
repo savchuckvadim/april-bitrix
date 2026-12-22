@@ -1,4 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { appActions } from '@/modules/app/model/AppSlice';
 import {
     addressMap,
     RQ_TYPE,
@@ -425,6 +426,13 @@ export const bxrqSlice = createSlice({
         innEditRequestHandled(state: BXRQState) {
             state.innEditRequested = false;
         },
+    },
+    extraReducers: builder => {
+        // другая сделка или компания: неисполненный запрос шапки к ней не относится
+        // и не должен сам открыть правку при следующем заходе на «Реквизиты»
+        builder.addCase(appActions.setAppData, (state: BXRQState) => {
+            state.innEditRequested = false;
+        });
     },
 });
 

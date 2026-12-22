@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findCurrentFlowRoute, findFlowNeighbours, resolveFlowSteps } from '../flow-steps.util';
+import { findCurrentFlowRoute, findFlowNeighbours, isAtRoute, resolveFlowSteps } from '../flow-steps.util';
 import type { FlowSurface } from '../flow-surface';
 import { FLOW_STEPS, ROUTE_KONSTRUCTOR } from '../routes';
 
@@ -8,6 +8,16 @@ const PUBLIC_SURFACE: FlowSurface = {
     steps: FLOW_STEPS.filter(step => step.route !== ROUTE_KONSTRUCTOR.DOCUMENT),
     hasStartScreen: false,
 };
+
+describe('адрес на экране маршрута', () => {
+    it('учитывает префикс поверхности и не путает похожие адреса', () => {
+        expect(isAtRoute('/requisites', ROUTE_KONSTRUCTOR.REQUISITES)).toBe(true);
+        expect(isAtRoute('/p/token/requisites', ROUTE_KONSTRUCTOR.REQUISITES, PUBLIC_SURFACE)).toBe(true);
+        expect(isAtRoute('/p/token/requisites', ROUTE_KONSTRUCTOR.REQUISITES)).toBe(false);
+        expect(isAtRoute('/requisites-old', ROUTE_KONSTRUCTOR.REQUISITES)).toBe(false);
+        expect(isAtRoute('/prices', ROUTE_KONSTRUCTOR.REQUISITES)).toBe(false);
+    });
+});
 
 describe('соседи шага', () => {
     it('у первого шага нет предыдущего, но «Назад» ведёт на старт', () => {

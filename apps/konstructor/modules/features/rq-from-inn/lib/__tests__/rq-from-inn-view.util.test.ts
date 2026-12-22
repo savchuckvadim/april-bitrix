@@ -43,7 +43,7 @@ const ORG: RqFromInnContext = { inn: '7707083893', options: OPTIONS, current: nu
 const PERSON: RqFromInnContext = { inn: '500100732259', options: OPTIONS, current: null };
 
 describe('окно «Реквизиты по ИНН»', () => {
-    it('найдена организация: сводка, тип по реестру, ИП и физлицо недоступны, «Создать»', () => {
+    it('найдена организация, тип не задан: сводка, предвыбора нет, ИП и физлицо недоступны', () => {
         const session = openRqFromInnSession({ parties: [party({})], reason: null }, ORG);
         const view = buildRqFromInnView(session, ORG);
 
@@ -54,11 +54,22 @@ describe('окно «Реквизиты по ИНН»', () => {
             { label: 'ОГРН', value: '1027700132195' },
             { label: 'Адрес', value: 'г Москва, ул Вавилова, д 19' },
         ]);
-        expect(view.typeValue).toBe('commerc');
+        expect(view.typeValue).toBe('');
+        expect(view.canSubmit).toBe(false);
         expect(view.types.filter(type => type.disabled).map(type => type.code)).toEqual(['ip', 'fiz']);
         expect(view.innHint).toContain('10 цифр');
         expect(view.manualNote).toBeNull();
         expect(view.submitLabel).toBe('Создать');
+
+        // менеджер выбрал «Бюджетники»: можно создавать
+        expect(buildRqFromInnView({ ...session, typeCode: 'state' }, ORG).canSubmit).toBe(true);
+    });
+
+    it('найдена организация, в компании «Коммерческие»: тип остаётся, «Создать» доступна', () => {
+        const context = { ...ORG, current: { code: 'commerc', name: 'Коммерческие', source: 'company' as const } };
+        const view = buildRqFromInnView(openRqFromInnSession({ parties: [party({})], reason: null }, context), context);
+        expect(view.typeValue).toBe('commerc');
+        expect(view.mismatchNote).toBeNull();
         expect(view.canSubmit).toBe(true);
     });
 
@@ -69,10 +80,11 @@ describe('окно «Реквизиты по ИНН»', () => {
         expect(view.typeValue).toBe('ip');
     });
 
-    it('тип клиента расходится с реестром: пометка, предвыбран тип по реестру', () => {
-        const context = { ...ORG, current: { code: 'ip', source: 'company' as const } };
+    it('в компании ИП, по реестру организация: пометка, тип выбирает менеджер', () => {
+        const context = { ...ORG, current: { code: 'ip', name: 'ИП', source: 'company' as const } };
         const view = buildRqFromInnView(openRqFromInnSession({ parties: [party({})], reason: null }, context), context);
-        expect(view.typeValue).toBe('commerc');
+        expect(view.typeValue).toBe('');
+        expect(view.canSubmit).toBe(false);
         expect(view.mismatchNote).toBe('В компании указан «ИП», по ИНН это организация.');
     });
 

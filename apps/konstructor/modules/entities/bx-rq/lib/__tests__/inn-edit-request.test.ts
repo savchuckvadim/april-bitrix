@@ -1,5 +1,6 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { describe, expect, it } from 'vitest';
+import { appActions, type InitApp } from '@/modules/app/model/AppSlice';
 import { bxrqActions, bxrqReducer } from '../../model/BxRqSlice';
 import { openCurrentBaseEdit, takeInnEditRequest } from '../../model/BxRqThunk';
 import {
@@ -68,6 +69,22 @@ describe('запрос шапки «открыть правку ИНН»', () =>
         // повторное нажатие на том же экране ставит новый запрос
         store.dispatch(bxrqActions.requestInnEdit());
         expect(dispatchThunk<boolean>(store, takeInnEditRequest())).toBe(true);
+    });
+
+    it('сменилась сделка или компания: неисполненный запрос снимается сам', () => {
+        const store = makeStore([]);
+        store.dispatch(bxrqActions.requestInnEdit());
+        store.dispatch(
+            appActions.setAppData({
+                domain: 'portal.example',
+                dealId: 2,
+                user: { ID: 1 },
+                deal: { ID: 2 },
+                company: { ID: 3, TITLE: 'Компания' },
+            } as unknown as InitApp),
+        );
+        expect(store.getState().bxrq.innEditRequested).toBe(false);
+        expect(dispatchThunk<boolean>(store, takeInnEditRequest())).toBe(false);
     });
 
     it('правка текущего: окно основных полей сохранённого реквизита с «прочими реквизитами» банка', () => {

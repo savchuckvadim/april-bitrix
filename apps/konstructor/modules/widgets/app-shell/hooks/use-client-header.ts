@@ -14,8 +14,9 @@ import {
 } from '@/modules/entities/client-card';
 import { selectInvoiceInnMissing } from '@/modules/entities/offer-document';
 import {
-    KONSTRUCTOR_ROUTE_PATH,
+    isAtRoute,
     ROUTE_KONSTRUCTOR,
+    useFlowSurface,
     useKonstructorNavigation,
 } from '@/modules/shared/lib/routing';
 import { buildClientIdentity } from '../lib/client-identity.util';
@@ -33,6 +34,7 @@ export const useClientHeader = () => {
     const dispatch = useAppDispatch();
     const nav = useKonstructorNavigation();
     const pathname = usePathname();
+    const surface = useFlowSurface();
     const card = useAppSelector(selectClientCard);
     const isInnRequired = useAppSelector(selectInvoiceInnMissing);
     const small = useSmallDisplay();
@@ -47,7 +49,7 @@ export const useClientHeader = () => {
 
     const editInn = () => {
         dispatch(bxrqActions.requestInnEdit());
-        if (!pathname.startsWith(KONSTRUCTOR_ROUTE_PATH[ROUTE_KONSTRUCTOR.REQUISITES])) {
+        if (!isAtRoute(pathname, ROUTE_KONSTRUCTOR.REQUISITES, surface)) {
             nav.to(ROUTE_KONSTRUCTOR.REQUISITES);
         }
     };

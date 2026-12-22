@@ -14,9 +14,14 @@ export interface RqFromInnTypeOption {
     rqType: RQ_TYPE;
 }
 
-/** Тип клиента, который уже задан: код и где он записан. */
-export interface RqFromInnCurrentType {
+/** Выбранный пункт поля «Тип клиента»: код `op_client_type` и подпись на портале. */
+export interface ClientTypeChoice {
     code: string;
+    name: string;
+}
+
+/** Тип клиента, который уже задан: пункт поля и где он записан. */
+export interface RqFromInnCurrentType extends ClientTypeChoice {
     source: 'company' | 'deal';
 }
 
@@ -33,15 +38,16 @@ export const buildRqFromInnTypeOptions = (
     });
 
 /**
- * Заданный тип клиента: компания (её правит шапка), без неё сделка. Тип из
- * сделки переводится в код пункта по типу реквизита.
+ * Заданный тип клиента: пункт поля компании (её правит шапка), без него пункт
+ * поля сделки. Коды пунктов на всех порталах одни и те же, поэтому код из
+ * сделки сравнивается с вариантами компании как есть.
  */
 export const resolveRqFromInnCurrentType = (input: {
-    companyCode: string | null;
-    dealCode: string | null;
+    company: ClientTypeChoice | null;
+    deal: ClientTypeChoice | null;
 }): RqFromInnCurrentType | null => {
-    if (input.companyCode) return { code: input.companyCode, source: 'company' };
-    if (input.dealCode) return { code: input.dealCode, source: 'deal' };
+    if (input.company) return { ...input.company, source: 'company' };
+    if (input.deal) return { ...input.deal, source: 'deal' };
     return null;
 };
 
@@ -79,15 +85,12 @@ export const isRqTypeMatchParty = (rqType: RQ_TYPE, party: RqLookupParty): boole
 export const partyKindName = (party: RqLookupParty): string =>
     isIndividualParty(party) ? 'ИП' : 'организация';
 
-/** Код пункта по найденной записи: организация — коммерческие, ИП — ИП. */
-export const partyClientTypeCode = (party: RqLookupParty): string =>
-    isIndividualParty(party) ? 'ip' : 'commerc';
-
 /**
  * Какой тип выбрать при открытии окна. Найдена запись: заданный тип, если он
- * с ней сходится, иначе тип по реестру (организация — коммерческие, ИП — ИП;
- * такого пункта на портале нет — первый подходящий). Ничего не найдено:
- * заданный тип, если он подходит к ИНН. Иначе null: тип выберет менеджер.
+ * с ней сходится. Иначе ИП предвыбирается по реестру, организация нет: она
+ * бывает коммерческой и бюджетной (как `AMBIGUOUS_RQ_TYPES` у автоопределения),
+ * и ошибка меняет договор и шаблон счёта, поэтому выбирает менеджер. Ничего не
+ * найдено: заданный тип, если он подходит к ИНН. Иначе null, кнопка неактивна.
  */
 export const pickInitialTypeCode = (input: {
     options: readonly RqFromInnTypeOption[];
@@ -100,27 +103,25 @@ export const pickInitialTypeCode = (input: {
 
     if (party) {
         if (currentOption && isRqTypeMatchParty(currentOption.rqType, party)) return currentOption.code;
-        const byParty = options.find(option => option.code === partyClientTypeCode(party));
-        if (byParty) return byParty.code;
-        return options.find(option => isRqTypeMatchParty(option.rqType, party))?.code ?? null;
+        if (!isIndividualParty(party)) return null;
+        return options.find(option => option.rqType === RQ_TYPE.IP)?.code ?? null;
     }
     return currentOption && isRqTypeFitInn(currentOption.rqType, inn) ? currentOption.code : null;
 };
 
 /**
  * Пометка «тип клиента расходится с реестром»: «В компании указан «ИП», по
- * ИНН это организация». Записи нет, тип не задан или сходится — null.
+ * ИНН это организация». Подпись — название пункта на портале, даже у пункта
+ * без пресета. Записи нет, тип не задан или сходится — null.
  */
 export const typeMismatchNote = (input: {
-    options: readonly RqFromInnTypeOption[];
     party: RqLookupParty | null;
     current: RqFromInnCurrentType | null;
 }): string | null => {
-    const { options, party, current } = input;
+    const { party, current } = input;
     if (!party || !current) return null;
     const rqType = getRqTypeByClientTypeCode(current.code);
     if (rqType && isRqTypeMatchParty(rqType, party)) return null;
-    const name = options.find(option => option.code === current.code)?.label ?? current.code;
     const where = current.source === 'deal' ? 'В сделке' : 'В компании';
-    return `${where} указан «${name}», по ИНН это ${partyKindName(party)}.`;
+    return `${where} указан «${current.name}», по ИНН это ${partyKindName(party)}.`;
 };

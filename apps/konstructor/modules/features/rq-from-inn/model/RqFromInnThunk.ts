@@ -30,6 +30,7 @@ const CASE_TIMEOUT_MS = 8_000;
 export const LOOKUP_EMPTY_TEXT = 'По этому ИНН в реестре ничего не найдено.';
 export const LOOKUP_TIMEOUT_TEXT = 'Поиск по ИНН не ответил вовремя.';
 export const TYPE_SAVE_ERROR = 'Не удалось записать тип клиента в компанию. Попробуйте ещё раз.';
+const SAVE_ERROR = 'Реквизит не сохранился. Проверьте данные и сохраните ещё раз.';
 const UNKNOWN_TYPE_ERROR = 'Для этого типа клиента реквизиты не заводятся. Выберите другой тип.';
 const NO_COMPANY_ERROR = 'У сделки нет компании: реквизит записать некуда.';
 const NO_TEMPLATE_ERROR = 'Не найден шаблон реквизита этого типа. Обновите страницу.';
@@ -110,14 +111,20 @@ export const createRqFromInn =
         }
         if (!party) return { kind: 'draft' };
 
-        await settleWithin(
-            Promise.all(fill.blur.map(code => dispatch(blurCase(code, fill.values[code] ?? '')))),
-            CASE_TIMEOUT_MS,
-        );
-        if (fill.address) {
-            dispatch(bxrqActions.setLookupAddress({ value: { inn: digitsOf(request.inn), values: fill.address } }));
+        try {
+            await settleWithin(
+                Promise.all(fill.blur.map(code => dispatch(blurCase(code, fill.values[code] ?? '')))),
+                CASE_TIMEOUT_MS,
+            );
+            if (fill.address) {
+                dispatch(bxrqActions.setLookupAddress({ value: { inn: digitsOf(request.inn), values: fill.address } }));
+            }
+            await dispatch(saveBaseWithLookupAddress(domain, companyId, rqType));
+        } catch (error) {
+            // неожиданный сбой: черновик без окна не должен потеряться
+            console.error('rq-from-inn: реквизит по ИНН не сохранён', error);
+            dispatch(bxrqActions.setError({ code: 'save', value: SAVE_ERROR }));
         }
-        await dispatch(saveBaseWithLookupAddress(domain, companyId, rqType));
 
         if (getState().bxrq.creating.base) {
             dispatch(bxrqActions.showBaseDraft());

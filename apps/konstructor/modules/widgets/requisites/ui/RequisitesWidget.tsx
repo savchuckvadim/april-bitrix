@@ -37,7 +37,12 @@ export const RequisitesWidget = () => {
     return (
         <div id="modal-root" className="space-y-4">
             {fromInn.offer ? (
-                <RqFromInnOffer inn={fromInn.offer.inn} searching={fromInn.searching} onStart={fromInn.start} />
+                <RqFromInnOffer
+                    inn={fromInn.offer.inn}
+                    note={fromInn.offerNote}
+                    searching={fromInn.searching}
+                    onStart={fromInn.start}
+                />
             ) : null}
             <SectionCard
                 title="Реквизиты клиента"

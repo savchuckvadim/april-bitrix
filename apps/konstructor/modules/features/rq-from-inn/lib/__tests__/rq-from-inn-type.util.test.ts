@@ -67,10 +67,23 @@ describe('варианты типа клиента', () => {
 });
 
 describe('заданный тип клиента', () => {
+    const ip = { code: 'ip', name: 'ИП' };
+    const layer = { code: 'layer', name: 'Адвокаты' };
+
     it('компания ведёт, без неё сделка, нигде — null', () => {
-        expect(resolveRqFromInnCurrentType({ companyCode: 'ip', dealCode: 'commerc' })).toEqual({ code: 'ip', source: 'company' });
-        expect(resolveRqFromInnCurrentType({ companyCode: null, dealCode: 'commerc' })).toEqual({ code: 'commerc', source: 'deal' });
-        expect(resolveRqFromInnCurrentType({ companyCode: null, dealCode: null })).toBeNull();
+        expect(resolveRqFromInnCurrentType({ company: ip, deal: layer })).toEqual({ ...ip, source: 'company' });
+        expect(resolveRqFromInnCurrentType({ company: null, deal: null })).toBeNull();
+    });
+
+    it('пункт сделки берётся как записан: «Адвокаты» остаются «Адвокатами»', () => {
+        expect(resolveRqFromInnCurrentType({ company: null, deal: layer })).toEqual({
+            code: 'layer',
+            name: 'Адвокаты',
+            source: 'deal',
+        });
+        expect(pickInitialTypeCode({ options: OPTIONS, party: null, current: { ...layer, source: 'deal' }, inn: IP_INN })).toBe(
+            'layer',
+        );
     });
 });
 
@@ -91,52 +104,59 @@ describe('предвыбор типа', () => {
     const pick = (input: Partial<Parameters<typeof pickInitialTypeCode>[0]>) =>
         pickInitialTypeCode({ options: OPTIONS, party: null, current: null, inn: ORG_INN, ...input });
 
+    const company = (code: string, name = code) => ({ code, name, source: 'company' as const });
+
     it('заданный тип сходится с найденным: он и остаётся', () => {
-        expect(pick({ party: LEGAL, current: { code: 'state', source: 'company' } })).toBe('state');
-        expect(pick({ party: INDIVIDUAL, inn: IP_INN, current: { code: 'ip', source: 'company' } })).toBe('ip');
+        expect(pick({ party: LEGAL, current: company('state') })).toBe('state');
+        expect(pick({ party: LEGAL, current: company('commerc') })).toBe('commerc');
+        expect(pick({ party: INDIVIDUAL, inn: IP_INN, current: company('ip') })).toBe('ip');
     });
 
-    it('заданный тип расходится с найденным: тип по реестру', () => {
-        expect(pick({ party: LEGAL, current: { code: 'ip', source: 'company' } })).toBe('commerc');
-        expect(pick({ party: INDIVIDUAL, inn: IP_INN, current: { code: 'fiz', source: 'company' } })).toBe('ip');
+    it('тип не задан, по реестру организация: предвыбора нет, коммерческая или бюджетная — решает менеджер', () => {
+        expect(pick({ party: LEGAL })).toBeNull();
     });
 
-    it('тип не задан: тип по реестру', () => {
-        expect(pick({ party: LEGAL })).toBe('commerc');
+    it('тип не задан, по реестру ИП: ИП однозначен и предвыбран', () => {
         expect(pick({ party: INDIVIDUAL, inn: IP_INN })).toBe('ip');
     });
 
-    it('на портале нет «Коммерческих»: первый подходящий к организации пункт', () => {
-        const options = buildRqFromInnTypeOptions(HEADER_ITEMS.filter(item => item.code !== 'commerc'));
-        expect(pickInitialTypeCode({ options, party: LEGAL, current: null, inn: ORG_INN })).toBe('state');
+    it('заданный тип расходится с реестром: ИП предвыбирается, организация нет', () => {
+        expect(pick({ party: INDIVIDUAL, inn: IP_INN, current: company('fiz') })).toBe('ip');
+        expect(pick({ party: LEGAL, current: company('ip') })).toBeNull();
     });
 
     it('данных нет: заданный тип, если подходит к ИНН, иначе выбор за менеджером', () => {
-        expect(pick({ current: { code: 'state', source: 'deal' } })).toBe('state');
-        expect(pick({ current: { code: 'ip', source: 'company' } })).toBeNull();
+        expect(pick({ current: { code: 'state', name: 'Бюджетники', source: 'deal' } })).toBe('state');
+        expect(pick({ current: company('ip') })).toBeNull();
         expect(pick({})).toBeNull();
     });
 });
 
 describe('пометка о расхождении типа', () => {
     const note = (input: Partial<Parameters<typeof typeMismatchNote>[0]>) =>
-        typeMismatchNote({ options: OPTIONS, party: null, current: null, ...input });
+        typeMismatchNote({ party: null, current: null, ...input });
 
     it('в компании ИП, по ИНН организация', () => {
-        expect(note({ party: LEGAL, current: { code: 'ip', source: 'company' } })).toBe(
+        expect(note({ party: LEGAL, current: { code: 'ip', name: 'ИП', source: 'company' } })).toBe(
             'В компании указан «ИП», по ИНН это организация.',
         );
     });
 
     it('в сделке физлицо, по ИНН ИП', () => {
-        expect(note({ party: INDIVIDUAL, current: { code: 'fiz', source: 'deal' } })).toBe(
+        expect(note({ party: INDIVIDUAL, current: { code: 'fiz', name: 'Физ. лицо', source: 'deal' } })).toBe(
             'В сделке указан «Физ. лицо», по ИНН это ИП.',
         );
     });
 
+    it('пункт без пресета подписан своим названием, без кода', () => {
+        expect(note({ party: LEGAL, current: { code: 'other', name: 'Прочие', source: 'company' } })).toBe(
+            'В компании указан «Прочие», по ИНН это организация.',
+        );
+    });
+
     it('сходится, тип не задан или данных нет — пометки нет', () => {
-        expect(note({ party: LEGAL, current: { code: 'state', source: 'company' } })).toBeNull();
+        expect(note({ party: LEGAL, current: { code: 'state', name: 'Бюджетники', source: 'company' } })).toBeNull();
         expect(note({ party: LEGAL })).toBeNull();
-        expect(note({ current: { code: 'ip', source: 'company' } })).toBeNull();
+        expect(note({ current: { code: 'ip', name: 'ИП', source: 'company' } })).toBeNull();
     });
 });

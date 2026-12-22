@@ -5,15 +5,17 @@ import { SectionCard } from '@workspace/april-ui/surfaces';
 import { Button } from '@workspace/ui/components/button';
 
 export interface RqFromInnOfferProps {
-    /** ИНН компании, как он записан. */
+    /** ИНН компании (цифры из `op_inn`). */
     inn: string;
+    /** Что будет по нажатию: про реестр — только при включённом поиске. */
+    note: string;
     /** Идёт поиск по ИНН: кнопка крутится. */
     searching: boolean;
     onStart: () => void;
 }
 
 /** Блок на экране реквизитов: ИНН в компании записан, а реквизитов ещё нет. */
-export const RqFromInnOffer = ({ inn, searching, onStart }: RqFromInnOfferProps) => (
+export const RqFromInnOffer = ({ inn, note, searching, onStart }: RqFromInnOfferProps) => (
     <SectionCard
         title="Реквизиты по ИНН"
         description={`В компании указан ИНН ${inn}, реквизитов пока нет.`}
@@ -27,8 +29,6 @@ export const RqFromInnOffer = ({ inn, searching, onStart }: RqFromInnOfferProps)
             </Button>
         }
     >
-        <p className="text-sm text-muted-foreground">
-            Данные организации или ИП подтянутся из реестра, тип клиента уточним перед созданием.
-        </p>
+        <p className="text-sm text-muted-foreground">{note}</p>
     </SectionCard>
 );

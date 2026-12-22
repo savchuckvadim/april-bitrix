@@ -14,6 +14,8 @@ interface DigestToolbarProps {
     hasData: boolean;
     generatedAt?: string;
     dataAsOf?: string | null;
+    /** Открыт сегодняшний день (подпись «Данные на…» только для него). */
+    isToday: boolean;
     /** Сегодняшний день обновляется автоматически. */
     autoRefresh: boolean;
     warnings: string[];
@@ -27,6 +29,7 @@ export const DigestToolbar = ({
     hasData,
     generatedAt,
     dataAsOf,
+    isToday,
     autoRefresh,
     warnings,
     truncated,
@@ -54,7 +57,7 @@ export const DigestToolbar = ({
                 </Button>
             </div>
         </div>
-        <DigestDataAsOf dataAsOf={dataAsOf} generatedAt={generatedAt} />
+        <DigestDataAsOf dataAsOf={dataAsOf} generatedAt={generatedAt} isToday={isToday} />
         <DigestWarnings warnings={warnings} truncated={truncated} />
     </div>
 );

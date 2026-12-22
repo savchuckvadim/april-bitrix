@@ -1,6 +1,8 @@
 'use client';
 
 import { Suspense } from 'react';
+import { useAppSelector } from '@/modules/app/lib/hooks/redux';
+import { isTodayIso } from '@/modules/entities/digest';
 import { useDigestAutoRefresh } from '../hooks/use-digest-auto-refresh';
 import { useDigestReport } from '../hooks/use-digest-report';
 import { DigestToolbar } from '../digest-toolbar';
@@ -17,6 +19,7 @@ import { DigestSkeleton } from './DigestSkeleton';
 export const DigestReport = () => {
     const digest = useDigestReport();
     const { autoRefreshEnabled } = useDigestAutoRefresh();
+    const date = useAppSelector(state => state.digest.date);
 
     return (
         <div className="space-y-4">
@@ -25,6 +28,7 @@ export const DigestReport = () => {
                 hasData={!!digest.data}
                 generatedAt={digest.data?.generatedAt}
                 dataAsOf={digest.data?.dataAsOf}
+                isToday={isTodayIso(date)}
                 autoRefresh={autoRefreshEnabled}
                 warnings={digest.data?.warnings ?? []}
                 truncated={!!digest.data?.truncated}

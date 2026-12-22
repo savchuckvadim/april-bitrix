@@ -18,8 +18,10 @@ import {
     type PortalAppSettingValue,
 } from '../../../model';
 import { bitrixFieldEntityOf } from '../../../lib/setting-bitrix-fields';
+import { dealStagePickModeOf } from '../../../lib/setting-deal-stages';
 import { AppSettingBitrixFieldsField } from './AppSettingBitrixFieldsField';
 import { AppSettingChoiceField } from './AppSettingChoiceField';
+import { AppSettingDealStagesField } from './AppSettingDealStagesField';
 import { AppSettingEmployeeField } from './AppSettingEmployeeField';
 import { AppSettingEventTagsField } from './AppSettingEventTagsField';
 import { AppSettingJsonField } from './AppSettingJsonField';
@@ -91,6 +93,8 @@ export const AppSettingField = ({
             : (descriptor.stored ?? descriptor.value !== null);
     // Выбор полей портала (`bitrix-*-fields`) — свой виджет, не сотрудники.
     const fieldEntity = bitrixFieldEntityOf(descriptor.pick);
+    // То же для стадий воронки (`bitrix-deal-stage[s]`).
+    const stageMode = dealStagePickModeOf(descriptor.pick);
 
     return (
         // id — якорь `#setting-<код>` для ссылок путеводителя и хуков.
@@ -140,6 +144,19 @@ export const AppSettingField = ({
                 <AppSettingBitrixFieldsField
                     portalId={portalId}
                     entity={fieldEntity}
+                    value={effective}
+                    onChange={onChange}
+                />
+            ) : stageMode && portalId !== undefined ? (
+                /* Стадии воронки: выбор из живых стадий портала
+                   вместо кода стадии руками. ВЕТКА СТОИТ ВЫШЕ
+                   сотрудников не случайно: та ветка ловит ЛЮБОЙ
+                   незнакомый `pick`, и до этой правки настройки со
+                   стадией молча предлагали выбрать СОТРУДНИКА — в
+                   настройку ушёл бы Bitrix-id вместо кода стадии. */
+                <AppSettingDealStagesField
+                    portalId={portalId}
+                    mode={stageMode}
                     value={effective}
                     onChange={onChange}
                 />

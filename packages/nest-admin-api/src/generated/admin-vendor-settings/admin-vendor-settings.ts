@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0
  */
 import type {
+  AprilConnectHealthReportDto,
   UpdateVendorSettingDto,
   VendorSettingDto,
   VendorSettingsResponseDto,
@@ -59,6 +60,18 @@ const vendorSettingsTestTelegramBot = (
       );
     }
   /**
+ * Опрашивает сервер оплат april-connect с ключом из настроек: /api/health (жив и принял ключ) и /api/ready (настройки магазина, БД, ЮKassa) параллельно, с повторами на сетевые сбои. Всегда 200: сбой виден в отчёте (ok=false и причина по-русски). Ключ не задан — сервер не опрашивается, configured=false. Ответ может идти до ~20 с, если сервер завис. Ключ наружу не отдаётся.
+ * @summary Проверить сервер ссылок на оплату
+ */
+const vendorSettingsCheckAprilConnect = (
+    
+ ) => {
+      return customAxios<AprilConnectHealthReportDto>(
+      {url: `/api/admin/vendor-settings/april-connect/check`, method: 'POST'
+    },
+      );
+    }
+  /**
  * Пустое значение снимает настройку из админки — снова действует переменная окружения. Для секрета маска означает «оставить прежнее». Значение проверяется: адрес прокси должен быть полным https-адресом, хосты — именами через запятую.
  * @summary Сохранить настройку
  */
@@ -73,8 +86,9 @@ const vendorSettingsUpdate = (
     },
       );
     }
-  return {vendorSettingsList,vendorSettingsTelegramBots,vendorSettingsTestTelegramBot,vendorSettingsUpdate}};
+  return {vendorSettingsList,vendorSettingsTelegramBots,vendorSettingsTestTelegramBot,vendorSettingsCheckAprilConnect,vendorSettingsUpdate}};
 export type VendorSettingsListResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAdminVendorSettings>['vendorSettingsList']>>>
 export type VendorSettingsTelegramBotsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAdminVendorSettings>['vendorSettingsTelegramBots']>>>
 export type VendorSettingsTestTelegramBotResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAdminVendorSettings>['vendorSettingsTestTelegramBot']>>>
+export type VendorSettingsCheckAprilConnectResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAdminVendorSettings>['vendorSettingsCheckAprilConnect']>>>
 export type VendorSettingsUpdateResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAdminVendorSettings>['vendorSettingsUpdate']>>>

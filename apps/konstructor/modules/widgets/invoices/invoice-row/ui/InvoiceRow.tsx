@@ -6,6 +6,7 @@ import type { DealInvoice } from '@/modules/entities/deal-invoice';
 import type { InvoiceRowModel } from '../../lib/invoice-row-model.util';
 import { InvoiceActions } from './InvoiceActions';
 import { InvoiceFreshnessBadge } from './InvoiceFreshnessBadge';
+import { InvoiceProviderLine } from './InvoiceProviderLine';
 import { InvoiceStatusBadge } from './InvoiceStatusBadge';
 
 export interface InvoiceRowProps {
@@ -19,7 +20,7 @@ export interface InvoiceRowProps {
     onPayLink: (invoice: DealInvoice) => void;
 }
 
-/** Строка счёта: номер и версия, дата, набор, комплект, сумма, статус, актуальность, действия. */
+/** Строка счёта: номер и версия, дата, набор, поставщик и налог, комплект, сумма, статус, актуальность, действия. */
 export const InvoiceRow = ({
     model,
     busy,
@@ -56,6 +57,7 @@ export const InvoiceRow = ({
             <span className="text-xs text-muted-foreground">
                 {[model.issuedText, model.setLabel].filter(Boolean).join(' · ')}
             </span>
+            <InvoiceProviderLine providerName={model.providerName} taxLabel={model.taxLabel} />
         </div>
         <div className="flex min-w-0 flex-col items-start gap-1">
             <span className="truncate text-sm text-foreground" title={model.complectText}>

@@ -1,6 +1,7 @@
 'use client';
 
 import { cn } from '@workspace/ui/lib/utils';
+import { ProviderChip } from '@/modules/features/provider-select';
 import { useClientHeader } from '../hooks/use-client-header';
 import { ClientIdentity } from './ClientIdentity';
 import { ClientStrip } from './ClientStrip';
@@ -13,7 +14,8 @@ export interface AppHeaderProps {
 
 /**
  * Шапка приложения — родственная шапке «Звонков» и на тех же компонентах
- * (@workspace/april-ui/entity): кто клиент, прогноз, статус, ИНН и действия.
+ * (@workspace/april-ui/entity): кто клиент, прогноз, статус, ИНН, поставщик
+ * документов (на кого всё делается) и действия.
  * Одна над всеми экранами, при переходах не пересоздаётся. `slim` — тонкая
  * шапка вкладки карточки CRM: меньше отступы, название и иконки.
  */
@@ -41,7 +43,9 @@ export const AppHeader = ({ slim = false }: AppHeaderProps) => {
                     clientType={client.clientType}
                     inn={client.inn}
                     slim={slim}
-                />
+                >
+                    <ProviderChip slim={slim} />
+                </ClientStrip>
                 <ShellActions slim={slim} />
             </div>
         </header>

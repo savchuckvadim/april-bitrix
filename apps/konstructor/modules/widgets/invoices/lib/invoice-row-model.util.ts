@@ -8,9 +8,11 @@ import {
     type InvoiceStatusView,
     type PayLinkRowView,
 } from '@/modules/entities/deal-invoice';
+import type { Provider } from '@/modules/entities/provider';
 import { formatRub } from '@/modules/shared/lib/money';
 import { safeWebUrl } from '@/modules/shared/lib/safe-url.util';
 import type { InvoiceGroup } from './group-invoices.util';
+import { invoiceProviderName, invoiceTaxLabel, type InvoiceTaxLabel } from './invoice-provider.util';
 import type { InvoiceFreshness } from './is-invoice-current.util';
 
 /** Всё, что строка счёта показывает, в готовом виде. */
@@ -26,6 +28,10 @@ export interface InvoiceRowModel {
     setLabel: string;
     /** Комплект и поставка одной строкой. */
     complectText: string;
+    /** На какого поставщика выставлен счёт; не указан — null. */
+    providerName: string | null;
+    /** «с налогом» или «без налога»; поставщика нет в списке портала — null. */
+    taxLabel: InvoiceTaxLabel | null;
     sumText: string;
     status: InvoiceStatusView;
     freshness: InvoiceFreshness;
@@ -43,6 +49,8 @@ export interface InvoiceRowModelInput {
     invoice: DealInvoice;
     versionCounts: ReadonlyMap<string, number>;
     freshness: InvoiceFreshness;
+    /** Поставщики портала: по ним решается пометка налога. */
+    providers: readonly Provider[];
 }
 
 /** Комплект и поставка через « · »; пустые части отбрасываются. */
@@ -61,6 +69,7 @@ export const toInvoiceRowModel = ({
     invoice,
     versionCounts,
     freshness,
+    providers,
 }: InvoiceRowModelInput): InvoiceRowModel => ({
     invoice,
     number: invoice.number,
@@ -69,6 +78,8 @@ export const toInvoiceRowModel = ({
     issuedText: formatInvoiceDate(invoice.issuedAt),
     setLabel: invoiceSetLabel(invoice),
     complectText: invoiceComplectText(invoice),
+    providerName: invoiceProviderName(invoice),
+    taxLabel: invoiceTaxLabel(invoice, providers),
     sumText: formatRub(invoice.sum),
     status: invoiceStatusView(invoice),
     freshness,

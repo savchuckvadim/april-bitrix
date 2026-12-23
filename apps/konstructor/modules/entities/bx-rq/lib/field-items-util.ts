@@ -144,19 +144,19 @@ export const getFieldValuByCode = (
     code: string,
 ): string | null => stringValue(fields, code) || null;
 
-/** Короткое имя реквизита для списка: юрлицо — shortname/fullname, физлицо — ФИО/фамилия. */
-export const getRqShowName = (
-    fields: RqItem[],
-    clientType: RQ_TYPE,
-    limit?: number,
-): string => {
+/**
+ * Короткое имя реквизита для списка: юрлицо — shortname/fullname, физлицо —
+ * ФИО/фамилия. Целиком: длинное имя обрезает многоточием само поле выбора
+ * (полное остаётся в подсказке).
+ */
+export const getRqShowName = (fields: RqItem[], clientType: RQ_TYPE): string => {
     const [primary, fallback] =
         clientType === RQ_TYPE.FIZ
             ? [RQ_ITEM_CODE.PERSON_NAME, RQ_ITEM_CODE.LAST_NAME]
             : [RQ_ITEM_CODE.SHORTNAME, RQ_ITEM_CODE.FULLNAME];
-    const name =
+    return (
         getFieldValuByCode(fields, primary) ??
         getFieldValuByCode(fields, fallback) ??
-        'Реквизиты';
-    return limit && name.length > limit ? `${name.slice(0, limit)}...` : name;
+        'Реквизиты'
+    );
 };

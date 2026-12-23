@@ -1,26 +1,21 @@
 'use client';
 
-import { ChipSelect } from '@workspace/april-ui/fields';
-import { useProviderField } from '../hooks/use-provider-field';
+import { ProviderSelectControl, useProviderChoice } from '@/modules/features/provider-select';
 
-/** Поставщик в шапке цен: скрыт, пока список пуст. */
+/**
+ * Поставщик в шапке цен (от него налог, пересчёт — слушатель): тот же
+ * компактный чип, что у соседних полей, длинное название — многоточием и
+ * подсказкой. Скрыт, пока список пуст.
+ */
 export const ProviderField = () => {
-    const field = useProviderField();
+    const provider = useProviderChoice();
 
-    if (!field.providers.length) return null;
+    if (!provider.hasProviders) return null;
 
     return (
-        <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+        <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">
             Поставщик
-            <ChipSelect
-                ariaLabel="Поставщик"
-                value={field.currentProvider?.id ?? ''}
-                options={field.providers.map(provider => ({
-                    code: provider.id,
-                    name: provider.name,
-                }))}
-                onChange={field.setProvider}
-            />
+            <ProviderSelectControl choice={provider} className="h-7 w-36 gap-1 border-dashed px-2 text-xs" />
         </label>
     );
 };

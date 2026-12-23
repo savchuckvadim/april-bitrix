@@ -13,7 +13,14 @@ import {
 import { groupInvoices, type InvoicesScope } from '../lib/group-invoices.util';
 import { selectHasVariantSmart } from '../lib/has-variant-smart.selector';
 import { planInvoiceRequest, type InvoiceConfirm } from '../lib/invoice-confirm.util';
+import {
+    ALL_PROVIDERS,
+    effectiveProviderFilter,
+    filterInvoicesByProvider,
+    invoiceProviderOptions,
+} from '../lib/invoice-provider.util';
 import { toInvoiceRowModel, type InvoiceGroupModel } from '../lib/invoice-row-model.util';
+import { invoicesEmptyNote } from '../lib/invoices-empty-note.util';
 import { resolveInvoiceFreshness } from '../lib/is-invoice-current.util';
 import { variantGroupTitle } from '../lib/variant-group-title.util';
 import { useCurrentSetResolver } from './use-current-set-resolver';
@@ -34,8 +41,10 @@ export const useInvoicesScreen = () => {
     const openVariantSmartId = useAppSelector(state => state.complectVariant.openVariantSmartId);
     const variantItems = useAppSelector(state => state.complectVariant.items);
     const hasVariantSmart = useAppSelector(selectHasVariantSmart);
+    const providers = useAppSelector(state => state.documentProvider.items);
 
     const [scope, setScope] = useState<InvoicesScope>('all');
+    const [providerChoice, setProviderChoice] = useState<string>(ALL_PROVIDERS);
     const [confirm, setConfirm] = useState<InvoiceConfirm | null>(null);
 
     const hasDeal = dealId !== null && Boolean(domain);
@@ -56,11 +65,14 @@ export const useInvoicesScreen = () => {
 
     const versionCounts = useMemo(() => countVersionsByNumber(list.items), [list.items]);
     const summary = useMemo(() => summarizeInvoices(list.items), [list.items]);
+    // фильтр по поставщику нужен, когда счета сделки выставлены на разных поставщиков
+    const providerOptions = useMemo(() => invoiceProviderOptions(list.items), [list.items]);
+    const providerFilter = effectiveProviderFilter(providerChoice, providerOptions);
 
     const groups = useMemo<InvoiceGroupModel[]>(
         () =>
             groupInvoices({
-                invoices: list.items,
+                invoices: filterInvoicesByProvider(list.items, providerFilter),
                 openVariantSmartId,
                 hasVariantSmart,
                 scope,
@@ -72,10 +84,21 @@ export const useInvoicesScreen = () => {
                         invoice,
                         versionCounts,
                         freshness: resolveInvoiceFreshness(invoice, resolveCurrentSet),
+                        providers,
                     }),
                 ),
             })),
-        [list.items, openVariantSmartId, hasVariantSmart, scope, variantItems, versionCounts, resolveCurrentSet],
+        [
+            list.items,
+            providerFilter,
+            openVariantSmartId,
+            hasVariantSmart,
+            scope,
+            variantItems,
+            versionCounts,
+            resolveCurrentSet,
+            providers,
+        ],
     );
 
     const { run } = actions;
@@ -107,8 +130,15 @@ export const useInvoicesScreen = () => {
         canSwitchScope: hasVariantSmart && openVariantSmartId !== null,
         scope,
         setScope,
-        // режим «Текущий» отсёк всё: счета у сделки есть, у открытого варианта нет
+        providerFilter: {
+            isVisible: providerOptions.length > 1,
+            value: providerFilter,
+            options: providerOptions,
+            set: setProviderChoice,
+        },
+        // фильтры отсекли всё: счета у сделки есть, под условия не попал ни один
         isScopeEmpty: list.items.length > 0 && groups.length === 0,
+        emptyNote: invoicesEmptyNote({ scope, isProviderFiltered: providerFilter !== ALL_PROVIDERS }),
         // без id сотрудника сервер действие всё равно отклонит
         canAct: requesterUserId !== '',
         noActHint: requesterUserId === '' ? NO_USER_HINT : null,

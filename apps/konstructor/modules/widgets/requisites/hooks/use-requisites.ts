@@ -49,7 +49,7 @@ export const useRequisites = () => {
             .filter(item => item.bx_id > 0)
             .map(item => ({
                 id: String(item.bx_id),
-                title: getRqShowName(item.fields, resolved, 45),
+                title: getRqShowName(item.fields, resolved),
             })),
         currentId: isSaved && current ? String(current.bx_id) : null,
         isBusy: bxrq.isCreatingLoading,

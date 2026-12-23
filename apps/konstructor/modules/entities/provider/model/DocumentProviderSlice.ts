@@ -15,6 +15,11 @@ export interface DocumentProviderState {
      * пути или если она не удалась.
      */
     pinned: boolean;
+    /**
+     * Выбор сделан, пока портал не загружен: ключа поля `document_provider`
+     * ещё нет. Запись последнего выбора ждёт портал (слушатель initPortal).
+     */
+    dealWritePending: boolean;
 }
 
 /** Выбор поставщика в этой сессии: кто выбрал и сменился ли поставщик. */
@@ -23,6 +28,8 @@ export interface ProviderChosenPayload {
     byManager: boolean;
     /** Id поставщика стал другим */
     changed: boolean;
+    /** Поставщик до выбора; null — его не было */
+    previousId: string | null;
 }
 
 const initialState: DocumentProviderState = {
@@ -31,6 +38,7 @@ const initialState: DocumentProviderState = {
     status: 'idle',
     error: null,
     pinned: false,
+    dealWritePending: false,
 };
 
 export const documentProviderSlice = createSlice({
@@ -42,14 +50,20 @@ export const documentProviderSlice = createSlice({
             state.status = 'loading';
             state.error = null;
             state.pinned = false;
+            state.dealWritePending = false;
         },
-        /** Список загружен; текущий — переданный id, иначе прежний, иначе первый. */
+        /**
+         * Список загружен; текущий — выбор этой сессии, иначе переданный id,
+         * иначе прежний, иначе первый. Выбор сессии сильнее id из настроек
+         * пользователя: список мог прийти позже выбора.
+         */
         setFetched(
             state: DocumentProviderState,
             action: PayloadAction<{ providers: Provider[]; currentId: string | null }>,
         ) {
             const { providers, currentId } = action.payload;
-            const wantedId = currentId ?? state.current?.id ?? null;
+            const sessionId = state.pinned ? (state.current?.id ?? null) : null;
+            const wantedId = sessionId ?? currentId ?? state.current?.id ?? null;
             state.items = providers;
             state.current =
                 providers.find(provider => provider.id === wantedId) ??
@@ -70,6 +84,14 @@ export const documentProviderSlice = createSlice({
         // eslint-disable-next-line @typescript-eslint/no-unused-vars -- полезная нагрузка нужна слушателям
         chosen(state: DocumentProviderState, _action: PayloadAction<ProviderChosenPayload>) {
             state.pinned = true;
+        },
+        /** Запись выбора в сделку ждёт портал */
+        dealWriteDeferred(state: DocumentProviderState) {
+            state.dealWritePending = true;
+        },
+        /** Отложенная запись ушла или писать некуда (портал упал) */
+        dealWriteSettled(state: DocumentProviderState) {
+            state.dealWritePending = false;
         },
         failed(state: DocumentProviderState, action: PayloadAction<string>) {
             state.status = 'error';

@@ -4,8 +4,10 @@ export * from './model/selectors';
 export { declineRecipientCase, generateOfferDocument, initOfferDocument } from './model/OfferDocumentThunk';
 export { loadPresentationDeals } from './model/PresentationDealsThunk';
 export {
+    applyRenumberedInvoice,
     peekInvoiceNumber,
     saveOfferInvoiceField,
+    setOfferInvoiceNumber,
     takeInvoiceNumber,
     type InvoiceTaken,
 } from './model/InvoiceNumberThunk';
@@ -36,7 +38,16 @@ export { dealProductRowsBlocker, selectDealProductRows } from './lib/select-deal
 export { skippedVariantsBlocker } from './lib/skipped-variants-blocker';
 export { documentSignerOf, managerFromBxUser } from './lib/manager.util';
 export { CLIENT_TYPE_REQUIRED_BLOCKER, clientTypeBlocker, toOfferClientType } from './lib/client-type.util';
-export { selectHasComparisonSets, selectInvoiceRequested, selectOfferRequestInvoice } from './lib/select-invoice';
+export {
+    selectDealInvoiceNumber,
+    selectDealInvoiceNumberForProvider,
+    selectDealInvoiceNumberOwner,
+    selectHasComparisonSets,
+    selectInvoiceRequested,
+    selectOfferInvoice,
+    selectOfferRequestInvoice,
+} from './lib/select-invoice';
+export { isNumberOfProvider, numberForProvider } from './lib/invoice-number-owner.util';
 export {
     INVOICE_INN_INVALID_BLOCKER,
     INVOICE_INN_NOTICE,

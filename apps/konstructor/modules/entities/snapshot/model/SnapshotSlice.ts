@@ -1,6 +1,6 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import type { OfferPdfSnapshot } from '../../offer-pdf/model/types';
-import type { SnapshotProvider } from './types';
+import type { InvoiceNumberOwner, SnapshotProvider } from './types';
 
 /** Сохранение слепка закончено; без данных — обычное сохранение. */
 export interface SaveDonePayload {
@@ -29,6 +29,12 @@ export interface SnapshotState {
      * поле сделки поставщика не назвало. Вариант и заготовка её не трогают.
      */
     provider: SnapshotProvider | null;
+    /**
+     * Чей номер счёта в сделке: из слепка сделки при входе, дальше — каждый
+     * раз, когда номер пишут в сделку (экран КП, выдача счёта, смена номера
+     * бэком). Пишется в слепок; номер другого поставщика не подставляется.
+     */
+    invoiceNumberOwner: InvoiceNumberOwner | null;
     error: string | null;
     /** Сохранение слепка v2 (POST upsert) */
     saveStatus: SnapshotSaveStatus;
@@ -41,6 +47,7 @@ const initialState: SnapshotState = {
     templateId: null,
     rqId: null,
     provider: null,
+    invoiceNumberOwner: null,
     error: null,
     saveStatus: 'idle',
     saveError: null,
@@ -76,6 +83,10 @@ const snapshotSlice = createSlice({
          */
         providerRestored(state, action: PayloadAction<SnapshotProvider>) {
             state.provider = action.payload;
+        },
+        /** Номер счёта сделки и его поставщик (из слепка сделки или после записи номера в сделку) */
+        invoiceNumberOwned(state, action: PayloadAction<InvoiceNumberOwner>) {
+            state.invoiceNumberOwner = action.payload;
         },
         none(state) {
             state.status = 'none';
@@ -127,6 +138,7 @@ const {
     started,
     restored,
     providerRestored,
+    invoiceNumberOwned,
     none,
     adopted,
     failed,
@@ -142,6 +154,7 @@ export const snapshotActions = {
     started,
     restored,
     providerRestored,
+    invoiceNumberOwned,
     none,
     adopted,
     failed,

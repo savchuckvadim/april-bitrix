@@ -7,6 +7,7 @@ import {
     effectiveProviderFilter,
     filterInvoicesByProvider,
     findInvoiceProvider,
+    hasManyInvoiceProviders,
     invoiceProviderKey,
     invoiceProviderOptions,
     invoiceTaxLabel,
@@ -88,5 +89,54 @@ describe('пометка налога у счёта', () => {
     it('поставщика нет в списке портала — пометки нет', () => {
         expect(invoiceTaxLabel(makeInvoice({ providerName: 'Гарант-Юг', contractType: 'abon' }), PROVIDERS)).toBeNull();
         expect(invoiceTaxLabel(makeInvoice({ contractType: 'abon' }), [])).toBeNull();
+    });
+});
+
+describe('фильтр по поставщику: счета без поставщика', () => {
+    it('один поставщик и счета без поставщика — фильтр не нужен', () => {
+        const options = invoiceProviderOptions([
+            makeInvoice({ id: 'a', providerName: 'Гарант-Специалист' }),
+            makeInvoice({ id: 'b' }),
+        ]);
+        expect(hasManyInvoiceProviders(options)).toBe(false);
+        expect(effectiveProviderFilter('none', options)).toBe(ALL_PROVIDERS);
+    });
+
+    it('два поставщика и счета без поставщика — фильтр нужен, «не указан» среди вариантов', () => {
+        const options = invoiceProviderOptions([
+            makeInvoice({ id: 'a', providerName: 'Гарант-Специалист' }),
+            makeInvoice({ id: 'b', providerName: 'Гарант-Сервис Иркутск' }),
+            makeInvoice({ id: 'c' }),
+        ]);
+        expect(hasManyInvoiceProviders(options)).toBe(true);
+        expect(effectiveProviderFilter('none', options)).toBe('none');
+    });
+});
+
+describe('поставщик счёта по ИНН и названию', () => {
+    const TAXED = provider('1', 'Гарант-Сервис с НДС', '3808000005', true);
+    const PLAIN = provider('2', 'Гарант-Сервис', '3808000005', false);
+    const SAME_INN = [TAXED, PLAIN];
+
+    it('у ИНН несколько поставщиков — решает название', () => {
+        expect(findInvoiceProvider({ providerName: 'Гарант-Сервис', providerInn: '3808000005' }, SAME_INN)).toBe(PLAIN);
+        expect(invoiceTaxLabel(makeInvoice({ providerName: 'Гарант-Сервис с НДС', providerInn: '3808000005' }), SAME_INN)).toBe(
+            'с налогом',
+        );
+    });
+
+    it('у ИНН несколько поставщиков, название не помогает — пометки нет', () => {
+        expect(findInvoiceProvider({ providerName: null, providerInn: '3808000005' }, SAME_INN)).toBeNull();
+        expect(findInvoiceProvider({ providerName: 'Другое', providerInn: '3808000005' }, SAME_INN)).toBeNull();
+        expect(invoiceTaxLabel(makeInvoice({ providerInn: '3808000005', contractType: 'abon' }), SAME_INN)).toBeNull();
+    });
+
+    it('ИНН нет, одинаковые названия — пометки нет', () => {
+        const twins = [provider('1', 'Гарант', '1', true), provider('2', 'Гарант', '2', false)];
+        expect(findInvoiceProvider({ providerName: 'Гарант', providerInn: null }, twins)).toBeNull();
+    });
+
+    it('ИНН счёта не совпал ни с одним поставщиком — по названию не ищем', () => {
+        expect(findInvoiceProvider({ providerName: 'Гарант-Специалист', providerInn: '0000000000' }, PROVIDERS)).toBeNull();
     });
 });

@@ -8,6 +8,7 @@ import { OfferDocumentHelper } from '../lib/api/offer-document-helper';
 import { buildOfferMultiGenerateRequest, offerWordGenerateBlocker } from '../lib/build-offer-request';
 import { resolveInvoiceDefaults, resolveRecipientDefaults } from '../lib/document-defaults.util';
 import { initialRecipientInn } from '../lib/recipient-inn.util';
+import { selectDealInvoiceNumberOwner } from '../lib/select-invoice';
 import { peekInvoiceNumber, takeInvoiceNumber } from './InvoiceNumberThunk';
 import { offerDocumentActions } from './OfferDocumentSlice';
 import type { OfferRecipientCaseField } from './types';
@@ -79,6 +80,8 @@ export const initOfferDocument = (): AppThunk<Promise<void>> => async (dispatch,
                 }),
             },
             invoice: resolveInvoiceDefaults(input),
+            // номер сделки помнит своего поставщика: другому поставщику экран его не покажет
+            invoiceNumberProviderId: selectDealInvoiceNumberOwner(state),
         }),
     );
     await Promise.all([dispatch(declineRecipientCase('name')), dispatch(declineRecipientCase('position'))]);

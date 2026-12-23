@@ -192,12 +192,12 @@ describe('матчер устаревания спецификации дого�
 
 describe('смена поставщика менеджером (номер счёта, договор, отчёт о поставке)', () => {
     it('менеджер выбрал другого поставщика — смена', () => {
-        expect(isManagerProviderChange(documentProvidertAC.chosen({ byManager: true, changed: true }))).toBe(true);
+        expect(isManagerProviderChange(documentProvidertAC.chosen({ byManager: true, changed: true, previousId: '1' }))).toBe(true);
     });
 
     it.each([
-        ['менеджер выбрал того же поставщика', documentProvidertAC.chosen({ byManager: true, changed: false })],
-        ['откат формы счёта', documentProvidertAC.chosen({ byManager: false, changed: true })],
+        ['менеджер выбрал того же поставщика', documentProvidertAC.chosen({ byManager: true, changed: false, previousId: '2' })],
+        ['откат формы счёта', documentProvidertAC.chosen({ byManager: false, changed: true, previousId: '1' })],
         ['поставщик сделки при входе (setCurrent без выбора)', documentProvidertAC.setCurrent('2')],
         ['загрузка списка поставщиков', documentProvidertAC.setFetched({ providers: [], currentId: null })],
     ])('%s — не смена менеджером', (_title, action) => {

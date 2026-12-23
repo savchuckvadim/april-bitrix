@@ -78,15 +78,23 @@ listeners (app/model/listeners/start-store-listeners.ts):
   initPortal.fulfilled|rejected | providers.setFetched | snapshot.providerRestored → applyDealProvider: поле сделки
   document_provider → слепок сделки (providerId, потом providerName) → настройка пользователя → первый; ждёт
   портал (иначе слепок и поле сделки дали бы два пересчёта налога); выбор этой сессии (documentProvider.pinned)
-  не перебивается. Слепок сделки (restoreSnapshot, adoptProvider) кладёт поставщика ДО строк; вариант,
+  не перебивается (и setFetched из обновлённого кэша тоже). Слепок сделки (restoreSnapshot, isDealSnapshot) кладёт поставщика ДО строк; вариант,
   период сервисного отдела и заготовка поставщика не меняют, заготовка его и не пишет
-  выбор пользователя при входе (initProviders): app-cache, а если он не ответил (401 без сессии портала) или пуст —
-  копия в localStorage (konstructor:document-provider:<domain>:<bxUserId>); ответ сервера копию обновляет
-  выбор менеджера (setCurrentProvider): setCurrent + chosen → app-cache и копия в браузере (дефолт новых сделок) + поле сделки сразу
-  (updateDealField, очередь «последний выбор»; «Field not found» молча, иная ошибка — тост из useChooseProvider);
-  откат формы счёта — setDealProvider (сделка без app-cache)
-  documentProvider.chosen с byManager и changed (isManagerProviderChange) → offerDocument.dropInvoiceNumber (номер
-  экрана КП и выданный в сессии сброшены, номер сделки не подставляется) + generateStale договора и отчёта о поставке
+  выбор пользователя при входе (initProviders): более свежий (savedAt) из app-cache и копии в localStorage
+  (konstructor:document-provider:<domain>:<bxUserId>); сервер не ответил (401) или пуст — копия; свежий список из
+  onUpdate, пришедший раньше настройки, сохранённым старым не подменяется
+  выбор менеджера (setCurrentProvider): setCurrent + chosen → app-cache (очередь «последний выбор») и копия в
+  браузере (дефолт новых сделок) + поле сделки сразу (updateDealField, своя очередь; портал ещё грузится — запись
+  ждёт initPortal.fulfilled, портал упал или «Field not found» — молча; иная ошибка последнего выбора — тост из
+  useChooseProvider); откат формы счёта — setDealProvider (сделка без app-cache)
+  номер счёта привязан к поставщику: номер экрана КП (offerDocument.invoiceNumberProviderId), выданный в сессии
+  (lastIssuedInvoiceProviderId) и номер сделки (snapshot.invoiceNumberOwner — пара «номер — поставщик», пишется в
+  слепок; номер в сделке другой — поставщик слепка) подставляются только своему поставщику (selectOfferInvoice,
+  selectInitialInvoiceNumber); поле invoice_number не стирается. Пару ставят запись номера в сделку с экрана КП,
+  номер нумератора, renumber бэка (applyRenumberedInvoice) и выдача счёта (поставщик на момент запроса)
+  documentProvider.chosen с byManager и changed (isManagerProviderChange) → ничьи номера становятся номерами прежнего
+  (claimInvoiceNumbers, invoiceNumberOwned) + generateStale договора и отчёта о поставке; результат, пришедший
+  после смены поставщика во время формирования, тоже помечается устаревшим
   bxrq.setFetched | initPortal.fulfilled | app.patchCompany | snapshot.restored → setCurrentRqItems по типу
   клиента (selectClientTypeOrDefault: компания → сделка → организация) и rqId слепка;
   bxrq.setCurrentRqItems | setCurrentItem | saveBaseCreating → snapshot.setRqId

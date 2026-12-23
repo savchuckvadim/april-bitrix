@@ -22,7 +22,7 @@ import {
     selectOfferSalesFlowFields,
     toOfferClientType,
 } from '@/modules/entities/offer-document';
-import { saveSnapshot, selectSnapshotSaveError, type SaveDonePayload } from '@/modules/entities/snapshot';
+import { saveSnapshot, selectSnapshotSaveError, snapshotActions, type SaveDonePayload } from '@/modules/entities/snapshot';
 // прямой путь, мимо барреля: селектор читают блокеры и слушатели оболочки
 import { selectCurrentRequisiteInn } from '@/modules/entities/client-inn/model/selectors';
 import { saveDealInBackground } from '@/modules/features/deal-send';
@@ -180,13 +180,18 @@ const prepareBuild =
  * Номер выданного счёта запоминается отдельным полем `lastIssuedInvoiceNumber`:
  * следующая форма в этой сессии не подставит старый номер. Сделку (`app.bitrix.deal`) не трогаем: её смена
  * перезапускает загрузку портала, поставщика и реквизитов. Сервер пишет поле
- * сделки сам, но только когда сменил номер или взял его у нумератора.
+ * сделки сам, но только когда сменил номер или взял его у нумератора. Номер
+ * помечается поставщиком, на которого выдан счёт (тем, что был при отправке):
+ * сменили поставщика, пока счёт выдавался, — номер новому не подставится.
+ * Тем же поставщиком помечается номер сделки (уходит в слепок).
  */
 const rememberIssuedNumber =
-    (number: string | null): AppThunk =>
+    (number: string | null, providerId: string | null): AppThunk =>
     dispatch => {
         const value = number?.trim();
-        if (value) dispatch(offerDocumentActions.setLastIssuedInvoiceNumber(value));
+        if (!value) return;
+        dispatch(offerDocumentActions.setLastIssuedInvoiceNumber({ number: value, providerId }));
+        if (providerId) dispatch(snapshotActions.invoiceNumberOwned({ number: value, providerId }));
     };
 
 /**
@@ -238,6 +243,8 @@ export const issueInvoice =
         }
 
         const state = getState();
+        // поставщик, на которого уходит счёт: менеджер может сменить его, пока запрос в пути
+        const issuedProviderId = state.documentProvider.current?.id ?? null;
         let request: InvoiceGenerateRequest;
         let fingerprint: string;
         let slot: ReturnType<typeof pickOperationSlot>;
@@ -254,7 +261,7 @@ export const issueInvoice =
 
         try {
             const response = await generateDealInvoice(request);
-            dispatch(rememberIssuedNumber(response.invoiceNumber));
+            dispatch(rememberIssuedNumber(response.invoiceNumber, issuedProviderId));
             if (frozen.plan === 'first') dispatch(saveDealInBackground());
             return { ok: true, response };
         } catch (error) {

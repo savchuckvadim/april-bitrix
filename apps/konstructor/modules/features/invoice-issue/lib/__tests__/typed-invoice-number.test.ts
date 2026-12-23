@@ -28,40 +28,80 @@ describe('номер в форме счёта и поставщик', () => {
     });
 });
 
-describe('номер по умолчанию после смены поставщика', () => {
-    /** Состояние, которое читает селектор: сделка с номером счёта прежнего поставщика. */
-    const stateWith = (offerDocument: RootState['offerDocument']): RootState =>
+describe('номер по умолчанию и поставщик', () => {
+    /** Состояние, которое читает селектор: сделка с номером счёта, текущий поставщик и что помнит слепок. */
+    const stateWith = (
+        offerDocument: RootState['offerDocument'],
+        {
+            providerId = 'B',
+            owner = null as { number: string; providerId: string } | null,
+            snapshotProviderId = null as string | null,
+        } = {},
+    ): RootState =>
         ({
             offerDocument,
+            documentProvider: { current: { id: providerId } },
+            snapshot: {
+                invoiceNumberOwner: owner,
+                provider: snapshotProviderId ? { id: snapshotProviderId, name: null } : null,
+            },
             app: { bitrix: { deal: { UF_CRM_INV_NUMBER: 'С-15' } } },
             portal: { current: { bitrixDeal: { bitrixfields: [{ code: 'invoice_number', bitrixId: 'INV_NUMBER', items: [] }] } } },
         }) as unknown as RootState;
 
-    it('до смены — номер из поля сделки', () => {
-        expect(selectInitialInvoiceNumber(stateWith(offerDocumentReducer(undefined, { type: 'init' })))).toBe('С-15');
+    const initial = () => offerDocumentReducer(undefined, { type: 'init' });
+
+    it('чей номер сделки неизвестно — номер подставляется, как раньше', () => {
+        expect(selectInitialInvoiceNumber(stateWith(initial()))).toBe('С-15');
     });
 
-    it('после смены номер сделки и выданный в сессии не подставляются', () => {
-        let offerDocument = offerDocumentReducer(undefined, offerDocumentActions.setLastIssuedInvoiceNumber('С-16'));
-        offerDocument = offerDocumentReducer(offerDocument, offerDocumentActions.dropInvoiceNumber());
-        expect(selectInitialInvoiceNumber(stateWith(offerDocument))).toBe('');
+    it('номер сделки другого поставщика не подставляется, своего — подставляется', () => {
+        const owner = { number: 'С-15', providerId: 'A' };
+        expect(selectInitialInvoiceNumber(stateWith(initial(), { owner }))).toBe('');
+        expect(selectInitialInvoiceNumber(stateWith(initial(), { owner, providerId: 'A' }))).toBe('С-15');
     });
 
-    it('экран КП, открытый после смены, номер сделки тоже не берёт', () => {
-        let offerDocument = offerDocumentReducer(undefined, offerDocumentActions.dropInvoiceNumber());
+    it('номер в сделке сменился после записи слепка — он поставщика слепка', () => {
+        const owner = { number: 'С-14', providerId: 'B' };
+        expect(selectInitialInvoiceNumber(stateWith(initial(), { owner, snapshotProviderId: 'A' }))).toBe('');
+        expect(selectInitialInvoiceNumber(stateWith(initial(), { owner, snapshotProviderId: 'B' }))).toBe('С-15');
+    });
+
+    it('выданный в сессии счёт годится только своему поставщику', () => {
+        const issued = offerDocumentReducer(
+            initial(),
+            offerDocumentActions.setLastIssuedInvoiceNumber({ number: 'С-16', providerId: 'A' }),
+        );
+        expect(selectInitialInvoiceNumber(stateWith(issued, { providerId: 'A' }))).toBe('С-16');
+        // при B номер выданного на A счёта не берётся; номер сделки ничей — он и подставляется
+        expect(selectInitialInvoiceNumber(stateWith(issued, { providerId: 'B' }))).toBe('С-15');
+    });
+
+    it('номер экрана КП помнит поставщика; уход от поставщика помечает ничьи номера прежним', () => {
+        let offerDocument = offerDocumentReducer(
+            initial(),
+            offerDocumentActions.setDefaults({ recipient: initial().recipient, invoice: { invoiceNumber: 'С-15' } }),
+        );
+        offerDocument = offerDocumentReducer(offerDocument, offerDocumentActions.claimInvoiceNumbers('A'));
+        expect(offerDocument.invoiceNumberProviderId).toBe('A');
+        expect(selectInitialInvoiceNumber(stateWith(offerDocument, { providerId: 'B' }))).toBe('');
+        expect(selectInitialInvoiceNumber(stateWith(offerDocument, { providerId: 'A' }))).toBe('С-15');
+
+        // номер, введённый при B, — номер B
         offerDocument = offerDocumentReducer(
             offerDocument,
-            offerDocumentActions.setDefaults({ recipient: offerDocument.recipient, invoice: { invoiceNumber: 'С-15' } }),
+            offerDocumentActions.setInvoiceNumber({ number: 'И-1', providerId: 'B' }),
         );
-        expect(offerDocument.invoice.invoiceNumber).toBe('');
-        // новый номер, взятый у нумератора нового поставщика, дальше держится
-        offerDocument = offerDocumentReducer(offerDocument, offerDocumentActions.setInvoiceNumber('И-1'));
-        expect(selectInitialInvoiceNumber(stateWith(offerDocument))).toBe('И-1');
+        expect(selectInitialInvoiceNumber(stateWith(offerDocument, { providerId: 'B' }))).toBe('И-1');
     });
 
-    it('новая сделка в плейсменте (reset) снимает отметку', () => {
-        let offerDocument = offerDocumentReducer(undefined, offerDocumentActions.dropInvoiceNumber());
+    it('новая сделка в плейсменте (reset) забывает поставщиков номеров', () => {
+        let offerDocument = offerDocumentReducer(
+            initial(),
+            offerDocumentActions.setInvoiceNumber({ number: 'И-1', providerId: 'B' }),
+        );
         offerDocument = offerDocumentReducer(offerDocument, offerDocumentActions.reset());
-        expect(offerDocument.dealInvoiceNumberStale).toBe(false);
+        expect(offerDocument.invoiceNumberProviderId).toBeNull();
+        expect(offerDocument.lastIssuedInvoiceProviderId).toBeNull();
     });
 });

@@ -12,8 +12,8 @@ vi.mock('@/modules/entities/deal/lib/service/deal-update.service', () => dealApi
 const settingsApi = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn() }));
 vi.mock('@/modules/entities/provider/lib/api/provider-settings-helper', () => ({
     ProviderSettingsHelper: class {
-        readProviderId = settingsApi.read;
-        writeProviderId = settingsApi.write;
+        readChoice = settingsApi.read;
+        writeChoice = settingsApi.write;
     },
 }));
 
@@ -39,6 +39,7 @@ import {
     restoreSnapshotRecord,
     serializeV2,
     snapshotReducer,
+    type InvoiceNumberOwner,
     type SnapshotProvider,
     type V1Record,
 } from '@/modules/entities/snapshot';
@@ -46,6 +47,8 @@ import {
     supplyReportActions,
     supplyReportReducer,
 } from '@/modules/entities/supply-report-document';
+import { selectInitialInvoiceNumber } from '@/modules/features/invoice-issue/model/invoice-issue.selectors';
+import { snapshotActions } from '@/modules/entities/snapshot';
 import { setupDealProviderListener, setupProviderChangeListener } from '../start-store-listeners';
 
 /**
@@ -65,8 +68,15 @@ const IRKUTSK = provider('2', 'Гарант-Сервис Иркутск');
 const YUG = provider('3', 'Гарант-Юг');
 const PROVIDERS = [SPECIALIST, IRKUTSK, YUG];
 
+const NUMBER_KEY = 'UF_CRM_INV_NUMBER';
+
 const PORTAL = {
-    bitrixDeal: { bitrixfields: [{ code: 'document_provider', bitrixId: 'DOC_PROV', items: [] }] },
+    bitrixDeal: {
+        bitrixfields: [
+            { code: 'document_provider', bitrixId: 'DOC_PROV', items: [] },
+            { code: 'invoice_number', bitrixId: 'INV_NUMBER', items: [] },
+        ],
+    },
     company: { bitrixfields: [] },
 } as unknown as Portal;
 const PORTAL_WITHOUT_FIELD = {
@@ -74,7 +84,10 @@ const PORTAL_WITHOUT_FIELD = {
     company: { bitrixfields: [] },
 } as unknown as Portal;
 
-const makeStore = ({ dealProviderName = null as string | null } = {}) => {
+const makeStore = ({
+    dealProviderName = null as string | null,
+    dealInvoiceNumber = null as string | null,
+} = {}) => {
     const listenerMiddleware = createListenerMiddleware();
     const store = configureStore({
         reducer: combineReducers({
@@ -98,7 +111,11 @@ const makeStore = ({ dealProviderName = null as string | null } = {}) => {
             domain: 'gsirk.bitrix24.ru',
             dealId: DEAL_ID,
             user: { ID: '5' },
-            deal: { ID: String(DEAL_ID), ...(dealProviderName ? { [FIELD_KEY]: dealProviderName } : {}) },
+            deal: {
+                ID: String(DEAL_ID),
+                ...(dealProviderName ? { [FIELD_KEY]: dealProviderName } : {}),
+                ...(dealInvoiceNumber ? { [NUMBER_KEY]: dealInvoiceNumber } : {}),
+            },
             company: null,
         } as unknown as InitApp),
     );
@@ -115,8 +132,11 @@ const portalLoaded = (store: Store, portal: Portal = PORTAL) =>
 const portalFailed = (store: Store) =>
     store.dispatch(initPortal.rejected(null, 'req', { domain: 'gsirk.bitrix24.ru', deal: null }, 'ошибка'));
 
-/** Запись слепка v2 с поставщиком (или без него). */
-const recordWith = (providerOfRecord: SnapshotProvider | null): V1Record =>
+/** Запись слепка v2 с поставщиком (или без него) и владельцем номера счёта сделки. */
+const recordWith = (
+    providerOfRecord: SnapshotProvider | null,
+    invoiceNumberOwner: InvoiceNumberOwner | null = null,
+): V1Record =>
     ({
         rows: JSON.stringify(
             serializeV2({
@@ -130,6 +150,7 @@ const recordWith = (providerOfRecord: SnapshotProvider | null): V1Record =>
                     rqId: null,
                     pdf: null,
                     provider: providerOfRecord,
+                    invoiceNumberOwner,
                 },
                 dealId: DEAL_ID,
                 domain: 'gsirk.bitrix24.ru',
@@ -140,7 +161,7 @@ const recordWith = (providerOfRecord: SnapshotProvider | null): V1Record =>
     }) as unknown as V1Record;
 
 const restoreDealSnapshot = (store: Store, record: V1Record) =>
-    store.dispatch(restoreSnapshotRecord(record, { adoptProvider: true }) as never) as unknown as Promise<void>;
+    store.dispatch(restoreSnapshotRecord(record, { isDealSnapshot: true }) as never) as unknown as Promise<void>;
 /** Вариант, период сервисного отдела, заготовка: та же раскладка без поставщика сделки. */
 const restoreOtherRecord = (store: Store, record: V1Record) =>
     store.dispatch(restoreSnapshotRecord(record) as never) as unknown as Promise<void>;
@@ -168,7 +189,11 @@ describe('выбор поставщика менеджером', () => {
         expect(warning).toBeNull();
         expect(currentId(store)).toBe(IRKUTSK.id);
         expect(dealApi.updateDeal).toHaveBeenCalledWith(DEAL_ID, FIELD_KEY, IRKUTSK.name);
-        expect(settingsApi.write).toHaveBeenCalledWith('gsirk.bitrix24.ru', 5, IRKUTSK.id);
+        expect(settingsApi.write).toHaveBeenCalledWith(
+            'gsirk.bitrix24.ru',
+            5,
+            expect.objectContaining({ providerId: IRKUTSK.id, savedAt: expect.any(Number) }),
+        );
         expect(dealFieldValue(store)).toBe(IRKUTSK.name);
     });
 
@@ -351,43 +376,195 @@ describe('вариант и заготовка поставщика не мен�
     });
 });
 
-describe('смена поставщика менеджером: номер счёта и готовые документы', () => {
+describe('выбор поставщика: список после выбора, выбор до портала, подсказка о сбое', () => {
+    it('список пришёл после выбора менеджера (кэш обновился) с id из настроек — выбор сессии держится', async () => {
+        const store = makeStore();
+        providersArrive(store, SPECIALIST.id);
+        portalLoaded(store);
+        await store.dispatch(setCurrentProvider(IRKUTSK.id));
+
+        store.dispatch(documentProvidertAC.setFetched({ providers: PROVIDERS, currentId: SPECIALIST.id }));
+
+        expect(currentId(store)).toBe(IRKUTSK.id);
+    });
+
+    it('выбор до загрузки портала: запись ждёт портал и уходит последним выбором, без подсказки', async () => {
+        const store = makeStore();
+        providersArrive(store, SPECIALIST.id);
+
+        expect(await store.dispatch(setCurrentProvider(YUG.id))).toBeNull();
+        expect(await store.dispatch(setCurrentProvider(IRKUTSK.id))).toBeNull();
+        expect(dealApi.updateDeal).not.toHaveBeenCalled();
+        expect(store.getState().documentProvider.dealWritePending).toBe(true);
+
+        portalLoaded(store);
+        await vi.waitFor(() => expect(dealApi.updateDeal).toHaveBeenCalledTimes(1));
+        expect(dealApi.updateDeal).toHaveBeenCalledWith(DEAL_ID, FIELD_KEY, IRKUTSK.name);
+        expect(store.getState().documentProvider.dealWritePending).toBe(false);
+        expect(currentId(store)).toBe(IRKUTSK.id);
+    });
+
+    it('выбор до портала, портал упал — писать некуда, молча, как при «поля нет»', async () => {
+        const store = makeStore();
+        providersArrive(store, SPECIALIST.id);
+
+        expect(await store.dispatch(setCurrentProvider(IRKUTSK.id))).toBeNull();
+        portalFailed(store);
+        await new Promise(resolve => setTimeout(resolve, 0));
+
+        expect(dealApi.updateDeal).not.toHaveBeenCalled();
+        expect(store.getState().documentProvider.dealWritePending).toBe(false);
+        expect(currentId(store)).toBe(IRKUTSK.id);
+    });
+
+    it('упала запись, после которой выбрали ещё раз, — подсказки нет; последняя прошла — подсказки нет', async () => {
+        let failFirst: (error: Error) => void = () => undefined;
+        dealApi.updateDeal.mockImplementationOnce(() => new Promise<void>((_resolve, reject) => (failFirst = reject)));
+        const store = makeStore();
+        providersArrive(store, SPECIALIST.id);
+        portalLoaded(store);
+
+        const first = store.dispatch(setCurrentProvider(IRKUTSK.id));
+        await new Promise(resolve => setTimeout(resolve, 0));
+        const second = store.dispatch(setCurrentProvider(YUG.id));
+        failFirst(new Error('сеть'));
+
+        expect(await first).toBeNull();
+        expect(await second).toBeNull();
+        expect(dealFieldValue(store)).toBe(YUG.name);
+    });
+
+    it('упала запись последнего выбора — подсказка есть', async () => {
+        dealApi.updateDeal.mockRejectedValue(new Error('сеть'));
+        const store = makeStore();
+        providersArrive(store, SPECIALIST.id);
+        portalLoaded(store);
+
+        expect(await store.dispatch(setCurrentProvider(IRKUTSK.id))).toBe(DEAL_PROVIDER_SAVE_ERROR);
+    });
+});
+
+/**
+ * Номер счёта привязан к поставщику: у каждого свой нумератор. Слепок сделки
+ * помнит пару «номер — поставщик»; поле сделки invoice_number не стирается.
+ */
+describe('номер счёта и поставщик', () => {
     const settleDocuments = (store: Store) => {
         store.dispatch(contractDocumentActions.generateFailed('прежний поставщик'));
         store.dispatch(supplyReportActions.generateFailed('прежний поставщик'));
     };
 
-    it('номер счёта сброшен, договор и отчёт о поставке устарели, поле invoice_number не тронуто', async () => {
-        const store = makeStore();
+    /** Запись слепка из состояния сессии, как её сделал бы buildCurrentSnapshotV2. */
+    const persisted = (store: Store): V1Record => {
+        const { documentProvider, snapshot } = store.getState();
+        const current = documentProvider.current;
+        return recordWith(current ? { id: current.id, name: current.name } : null, snapshot.invoiceNumberOwner);
+    };
+
+    it('смена поставщика без счёта: номер прежнего не подставляется, поле сделки не тронуто, документы устарели', async () => {
+        const store = makeStore({ dealProviderName: SPECIALIST.name, dealInvoiceNumber: 'Г1-15' });
         providersArrive(store, SPECIALIST.id);
         portalLoaded(store);
-        store.dispatch(offerDocumentActions.setInvoiceNumber('С-15'));
-        store.dispatch(offerDocumentActions.setLastIssuedInvoiceNumber('С-16'));
+        expect(selectInitialInvoiceNumber(store.getState())).toBe('Г1-15');
         settleDocuments(store);
 
         await store.dispatch(setCurrentProvider(IRKUTSK.id));
 
-        const { offerDocument, contractDocument, supplyReport } = store.getState();
-        expect(offerDocument.invoice.invoiceNumber).toBe('');
-        expect(offerDocument.lastIssuedInvoiceNumber).toBeNull();
-        expect(offerDocument.dealInvoiceNumberStale).toBe(true);
-        expect(contractDocument.generate.status).toBe('idle');
-        expect(supplyReport.generate.status).toBe('idle');
-        // в сделку ушёл только поставщик
+        const state = store.getState();
+        expect(selectInitialInvoiceNumber(state)).toBe('');
+        expect(state.snapshot.invoiceNumberOwner).toEqual({ number: 'Г1-15', providerId: SPECIALIST.id });
+        expect(state.contractDocument.generate.status).toBe('idle');
+        expect(state.supplyReport.generate.status).toBe('idle');
+        // в сделку ушёл только поставщик: номер счёта не стирается
         expect(dealApi.updateDeal).toHaveBeenCalledTimes(1);
         expect(dealApi.updateDeal).toHaveBeenCalledWith(DEAL_ID, FIELD_KEY, IRKUTSK.name);
     });
 
-    it('тот же поставщик, вход и откат формы счёта номер не сбрасывают', async () => {
-        const store = makeStore({ dealProviderName: IRKUTSK.name });
-        store.dispatch(offerDocumentActions.setInvoiceNumber('С-15'));
+    it('после перезагрузки номер прежнего поставщика по-прежнему не подставляется', async () => {
+        const first = makeStore({ dealProviderName: SPECIALIST.name, dealInvoiceNumber: 'Г1-15' });
+        providersArrive(first, SPECIALIST.id);
+        portalLoaded(first);
+        await first.dispatch(setCurrentProvider(IRKUTSK.id));
+        const record = persisted(first);
+
+        const next = makeStore({ dealProviderName: IRKUTSK.name, dealInvoiceNumber: 'Г1-15' });
+        providersArrive(next, IRKUTSK.id);
+        portalLoaded(next);
+        await restoreDealSnapshot(next, record);
+
+        expect(currentId(next)).toBe(IRKUTSK.id);
+        expect(selectInitialInvoiceNumber(next.getState())).toBe('');
+    });
+
+    it('слепок записан до смены (без пары), номер взят после записи: номер — поставщика слепка', async () => {
+        const store = makeStore({ dealProviderName: IRKUTSK.name, dealInvoiceNumber: 'Г1-16' });
+        providersArrive(store, IRKUTSK.id);
+        portalLoaded(store);
+        await restoreDealSnapshot(
+            store,
+            recordWith({ id: SPECIALIST.id, name: SPECIALIST.name }, { number: 'Г1-15', providerId: SPECIALIST.id }),
+        );
+
+        expect(selectInitialInvoiceNumber(store.getState())).toBe('');
+    });
+
+    it('старый слепок без поставщика и пары — номер сделки подставляется, как раньше', async () => {
+        const store = makeStore({ dealProviderName: IRKUTSK.name, dealInvoiceNumber: 'Г1-15' });
+        providersArrive(store, IRKUTSK.id);
+        portalLoaded(store);
+        await restoreDealSnapshot(store, recordWith(null));
+
+        expect(selectInitialInvoiceNumber(store.getState())).toBe('Г1-15');
+    });
+
+    it('откат формы счёта к прежнему поставщику: его номер снова годен', async () => {
+        const store = makeStore({ dealProviderName: SPECIALIST.name, dealInvoiceNumber: 'Г1-15' });
         providersArrive(store, SPECIALIST.id);
         portalLoaded(store);
-        expect(currentId(store)).toBe(IRKUTSK.id);
+        await store.dispatch(setCurrentProvider(IRKUTSK.id));
+        expect(selectInitialInvoiceNumber(store.getState())).toBe('');
+
+        await store.dispatch(setDealProvider(SPECIALIST.id));
+
+        expect(selectInitialInvoiceNumber(store.getState())).toBe('Г1-15');
+    });
+
+    it('счёт, выданный на прежнего поставщика, пришёл после смены — новому его номер не подставляется', async () => {
+        const store = makeStore({ dealProviderName: SPECIALIST.name });
+        providersArrive(store, SPECIALIST.id);
+        portalLoaded(store);
+        await store.dispatch(setCurrentProvider(IRKUTSK.id));
+
+        store.dispatch(offerDocumentActions.setLastIssuedInvoiceNumber({ number: 'Г1-16', providerId: SPECIALIST.id }));
+        store.dispatch(snapshotActions.invoiceNumberOwned({ number: 'Г1-16', providerId: SPECIALIST.id }));
+
+        expect(selectInitialInvoiceNumber(store.getState())).toBe('');
+        await store.dispatch(setCurrentProvider(SPECIALIST.id));
+        expect(selectInitialInvoiceNumber(store.getState())).toBe('Г1-16');
+    });
+
+    it('номер экрана КП прежнего поставщика скрыт у нового и возвращается с ним', async () => {
+        const store = makeStore({ dealProviderName: SPECIALIST.name });
+        providersArrive(store, SPECIALIST.id);
+        portalLoaded(store);
+        store.dispatch(offerDocumentActions.setInvoiceNumber({ number: 'Г1-15', providerId: SPECIALIST.id }));
+
+        await store.dispatch(setCurrentProvider(IRKUTSK.id));
+        expect(selectInitialInvoiceNumber(store.getState())).toBe('');
+        // поле экрана сохраняет номер: он вернётся вместе с поставщиком
+        expect(store.getState().offerDocument.invoice.invoiceNumber).toBe('Г1-15');
+
+        await store.dispatch(setCurrentProvider(SPECIALIST.id));
+        expect(selectInitialInvoiceNumber(store.getState())).toBe('Г1-15');
+    });
+
+    it('тот же поставщик и откат формы номер сделки не помечают', async () => {
+        const store = makeStore({ dealProviderName: IRKUTSK.name, dealInvoiceNumber: 'Г1-15' });
+        providersArrive(store, SPECIALIST.id);
+        portalLoaded(store);
         await store.dispatch(setCurrentProvider(IRKUTSK.id));
         await store.dispatch(setDealProvider(YUG.id));
 
-        expect(store.getState().offerDocument.invoice.invoiceNumber).toBe('С-15');
-        expect(store.getState().offerDocument.dealInvoiceNumberStale).toBe(false);
+        expect(store.getState().snapshot.invoiceNumberOwner).toBeNull();
     });
 });

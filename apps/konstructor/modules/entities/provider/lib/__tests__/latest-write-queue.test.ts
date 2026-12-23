@@ -18,7 +18,7 @@ const tick = () => new Promise(resolve => setTimeout(resolve, 0));
 describe('очередь записей «последний выбор»', () => {
     it('одна запись выполняется и отдаёт результат', async () => {
         const enqueue = createLatestWriteQueue();
-        await expect(enqueue(async () => 'A')).resolves.toEqual({ ran: true, value: 'A' });
+        await expect(enqueue(async () => 'A')).resolves.toEqual({ ran: true, value: 'A', isLatest: true });
     });
 
     it('быстрая смена: пока первая в пути, из ожидающих выполняется только последняя', async () => {
@@ -43,9 +43,10 @@ describe('очередь записей «последний выбор»', () =
         // C ждёт конца A: ответы не обгоняют друг друга
         expect(started).toEqual(['A']);
         first.resolve();
-        await expect(a).resolves.toEqual({ ran: true, value: 'A' });
+        // пока шла A, выбрали ещё раз: её итог уже не итог выбора
+        await expect(a).resolves.toEqual({ ran: true, value: 'A', isLatest: false });
         await expect(b).resolves.toEqual({ ran: false });
-        await expect(c).resolves.toEqual({ ran: true, value: 'C' });
+        await expect(c).resolves.toEqual({ ran: true, value: 'C', isLatest: true });
         expect(started).toEqual(['A', 'C']);
     });
 
@@ -54,7 +55,7 @@ describe('очередь записей «последний выбор»', () =
         const a = enqueue(async () => 'A');
         const b = enqueue(async () => 'B');
         await expect(a).resolves.toEqual({ ran: false });
-        await expect(b).resolves.toEqual({ ran: true, value: 'B' });
+        await expect(b).resolves.toEqual({ ran: true, value: 'B', isLatest: true });
     });
 
     it('ошибка записи очередь не останавливает', async () => {
@@ -65,6 +66,6 @@ describe('очередь записей «последний выбор»', () =
         const b = enqueue(async () => 'B');
         failing.reject(new Error('сеть'));
         await expect(a).rejects.toThrow('сеть');
-        await expect(b).resolves.toEqual({ ran: true, value: 'B' });
+        await expect(b).resolves.toEqual({ ran: true, value: 'B', isLatest: true });
     });
 });

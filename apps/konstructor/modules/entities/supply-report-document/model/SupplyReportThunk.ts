@@ -176,6 +176,8 @@ export const generateSupplyReport = (): AppThunk<Promise<boolean>> => async (dis
         return false;
     }
     dispatch(supplyReportActions.generateStarted());
+    // поставщик, на которого печатается отчёт
+    const providerId = state.documentProvider.current?.id ?? null;
     try {
         await dispatch(saveSnapshot());
         const { result } = await helper.generate(request);
@@ -195,6 +197,10 @@ export const generateSupplyReport = (): AppThunk<Promise<boolean>> => async (dis
             rpaId = response.id_rpa;
         }
         dispatch(supplyReportActions.generateDone({ link: result.link, rpaId }));
+        // поставщика сменили, пока отчёт формировался: готовый результат — прежнего поставщика
+        if ((getState().documentProvider.current?.id ?? null) !== providerId) {
+            dispatch(supplyReportActions.generateStale());
+        }
         return true;
     } catch (error) {
         dispatch(supplyReportActions.generateFailed(errorText(error, 'отчёт не сформирован')));

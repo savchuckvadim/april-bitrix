@@ -13,5 +13,6 @@ export {
     initProviders,
     setCurrentProvider,
     setDealProvider,
+    writeDeferredDealProvider,
 } from './model/DocumentProviderThunk';
 export { resolveStateProvider } from './lib/resolve-state-provider.util';

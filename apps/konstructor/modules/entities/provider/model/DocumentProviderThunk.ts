@@ -7,9 +7,10 @@ import { DEAL_FIELD_NOT_FOUND, updateDealField } from '../../deal/model/DealThun
 import { ProviderHelper } from '../lib/api/provider-helper';
 import { ProviderSettingsHelper } from '../lib/api/provider-settings-helper';
 import { createLatestWriteQueue } from '../lib/latest-write-queue.util';
-import { readStoredProviderId, storeProviderId } from '../lib/provider-choice-storage.util';
+import { readStoredProviderChoice, storeProviderChoice } from '../lib/provider-choice-storage.util';
 import { resolveCurrentProvider } from '../lib/resolve-current-provider.util';
 import { isPortalSettled, resolveStateProvider } from '../lib/resolve-state-provider.util';
+import { pickUserProviderChoice } from '../lib/user-provider-choice.util';
 import type { Provider } from './dto';
 import { documentProvidertAC } from './DocumentProviderSlice';
 
@@ -22,35 +23,37 @@ export const DEAL_PROVIDER_SAVE_ERROR =
 
 const helper = new ProviderHelper();
 const settings = new ProviderSettingsHelper();
-// записи поставщика в сделку идут по одной: при быстрой смене остаётся последний выбор
+// записи идут по одной: при быстрой смене остаётся последний выбор (свои очереди у сделки и у настройки)
 const enqueueDealWrite = createLatestWriteQueue();
+const enqueueUserWrite = createLatestWriteQueue();
 
 const errorText = (error: unknown, fallback: string): string =>
     error instanceof Error ? error.message : fallback;
 
 /**
- * Поставщик, которого пользователь выбирал раньше: сервер настроек, а если он
- * не ответил (401 без сессии портала, сеть) или настройки там нет — копия в
- * браузере. Ответ сервера обновляет копию: выбор могли сменить на другом
- * компьютере.
+ * Поставщик, которого пользователь выбирал раньше: более свежий из сервера
+ * настроек и копии в браузере. Сервер не ответил (401 без сессии портала, сеть)
+ * или пуст — копия. Сервер свежее копии — копия обновляется (выбор сменили на
+ * другом компьютере); копия свежее — сервер её не перетирает.
  */
 const readUserProviderId = async (domain: string, bxUserId: number): Promise<string | null> => {
-    const saved = await settings.readProviderId(domain, bxUserId);
-    if (saved) {
-        storeProviderId(domain, bxUserId, saved);
-        return saved;
-    }
-    return readStoredProviderId(domain, bxUserId);
+    const server = await settings.readChoice(domain, bxUserId);
+    const local = readStoredProviderChoice(domain, bxUserId);
+    const picked = pickUserProviderChoice(server, local);
+    if (server && picked === server) storeProviderChoice(domain, bxUserId, server);
+    return picked?.providerId ?? null;
 };
 
 /**
  * Выбор пользователя на следующий раз: копия в браузере сразу, сервер
- * настроек следом. Сбой сервера выбор не теряет: в этом браузере он останется.
+ * настроек следом через очередь «последний выбор». Сбой сервера выбор не
+ * теряет: в этом браузере он останется.
  */
 const rememberUserProvider = async (domain: string, bxUserId: number, providerId: string): Promise<void> => {
-    storeProviderId(domain, bxUserId, providerId);
+    const choice = { providerId, savedAt: Date.now() };
+    storeProviderChoice(domain, bxUserId, choice);
     try {
-        await settings.writeProviderId(domain, bxUserId, providerId);
+        await enqueueUserWrite(() => settings.writeChoice(domain, bxUserId, choice));
     } catch (error) {
         console.warn('provider: настройка пользователя не сохранена на сервере', error);
     }
@@ -58,16 +61,19 @@ const rememberUserProvider = async (domain: string, bxUserId: number, providerId
 
 /**
  * Поставщики портала с нашего бэка через swrCache + поставщик по умолчанию
- * из настроек пользователя (сервер, запасная — копия в браузере). Поле сделки
- * и слепок подхватываются отдельно
- * слушателем, когда загружен портал (applyDealProvider).
+ * из настроек пользователя (сервер или копия в браузере, что свежее). Поле
+ * сделки и слепок подхватываются отдельно слушателем, когда загружен портал
+ * (applyDealProvider). Свежий список, пришедший раньше настройки пользователя,
+ * не заменяется сохранённым старым.
  */
 export const initProviders =
     (domain: string, bxUserId: number): AppThunk<Promise<void>> =>
     async (dispatch, getState) => {
         dispatch(documentProvidertAC.loading());
+        let isFirstDispatched = false;
+        let fresh: Provider[] | null = null;
         try {
-            const [{ value: providers }, preferredId] = await Promise.all([
+            const [{ value: cached }, preferredId] = await Promise.all([
                 resolveSwrCache<Provider[]>({
                     key: {
                         name: 'providers',
@@ -76,24 +82,26 @@ export const initProviders =
                     },
                     staleAfterMs: SWR_DAY_MS,
                     fetcher: () => helper.list(domain),
-                    onUpdate: fresh =>
+                    onUpdate: list => {
+                        fresh = list;
+                        // первый setFetched ещё впереди: он возьмёт свежий список сам
+                        if (!isFirstDispatched) return;
                         dispatch(
                             documentProvidertAC.setFetched({
-                                providers: fresh,
-                                currentId:
-                                    getState().documentProvider.current?.id ??
-                                    null,
+                                providers: list,
+                                currentId: getState().documentProvider.current?.id ?? null,
                             }),
-                        ),
+                        );
+                    },
                 }),
                 readUserProviderId(domain, bxUserId),
             ]);
+            const providers = fresh ?? cached;
+            isFirstDispatched = true;
             dispatch(
                 documentProvidertAC.setFetched({
                     providers,
-                    currentId:
-                        resolveCurrentProvider(providers, { preferredId })?.id ??
-                        null,
+                    currentId: resolveCurrentProvider(providers, { preferredId })?.id ?? null,
                 }),
             );
         } catch (error) {
@@ -124,18 +132,28 @@ export const applyDealProvider = (): AppThunk => (dispatch, getState) => {
     }
 };
 
+/** Итог записи поставщика в сделку для менеджера: подсказка или null. */
+type DealWriteOutcome = string | null;
+
 /**
  * Поставщик → поле сделки `document_provider` (название). Записи идут по
- * одной, и выполняется только последняя из ожидающих. Возвращает подсказку
- * менеджеру; null — записано, писать некуда (нет сделки, нет поля на портале)
- * или запись уступила более поздней.
+ * одной, выполняется только последняя из ожидающих. Портал ещё грузится —
+ * запись откладывается до него (слушатель портала); портал упал — писать
+ * некуда, как при «поля нет». Возвращает подсказку менеджеру, только если
+ * не удалась запись последнего выбора; null — записано, писать некуда,
+ * отложено или запись уступила более поздней.
  */
 const writeDealProvider =
-    (name: string): AppThunk<Promise<string | null>> =>
+    (name: string): AppThunk<Promise<DealWriteOutcome>> =>
     async (dispatch, getState) => {
-        const outcome = await enqueueDealWrite(async () => {
-            const dealId = getState().app.dealId;
-            if (!dealId) return null;
+        const outcome = await enqueueDealWrite(async (): Promise<DealWriteOutcome> => {
+            const state = getState();
+            const dealId = state.app.dealId;
+            if (!dealId || state.portal.status === 'failed') return null;
+            if (state.portal.status !== 'succeeded') {
+                dispatch(documentProvidertAC.dealWriteDeferred());
+                return null;
+            }
             const result = await dispatch(
                 updateDealField({
                     dealId,
@@ -148,8 +166,23 @@ const writeDealProvider =
             console.warn('provider: поставщик не записан в сделку', result.payload ?? result.error);
             return DEAL_PROVIDER_SAVE_ERROR;
         });
-        return outcome.ran ? outcome.value : null;
+        // запись уступила более поздней или пока шла, выбрали другого: итог не про этот выбор
+        return outcome.ran && outcome.isLatest ? outcome.value : null;
     };
+
+/**
+ * Портал загрузился после выбора менеджера → в сделку уходит последний
+ * выбор (текущий поставщик). Портал упал — писать некуда, молча. Подсказок
+ * нет: менеджер уже ушёл от момента выбора, а сбой записи видно в консоли.
+ */
+export const writeDeferredDealProvider = (): AppThunk<Promise<void>> => async (dispatch, getState) => {
+    const state = getState();
+    if (!state.documentProvider.dealWritePending) return;
+    dispatch(documentProvidertAC.dealWriteSettled());
+    const current = state.documentProvider.current;
+    if (!current || state.portal.status !== 'succeeded') return;
+    await dispatch(writeDealProvider(current.name));
+};
 
 /**
  * Поставщик в состояние и отметка «выбран в этой сессии». Такого нет в
@@ -163,7 +196,7 @@ const chooseProvider =
         const current = getState().documentProvider.current;
         if (current?.id !== providerId) return null;
         dispatch(
-            documentProvidertAC.chosen({ byManager, changed: previousId !== providerId }),
+            documentProvidertAC.chosen({ byManager, changed: previousId !== providerId, previousId }),
         );
         return current;
     };

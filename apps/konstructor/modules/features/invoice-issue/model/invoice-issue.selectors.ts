@@ -1,7 +1,11 @@
 import type { RootState } from '@/modules/app/model/store';
 import { selectClientType } from '@/modules/entities/deal';
 import { getComplectVariantPbxSmartEntityId } from '@/modules/entities/portal';
-import { resolveInvoiceDefaults } from '@/modules/entities/offer-document';
+import {
+    isNumberOfProvider,
+    selectDealInvoiceNumberForProvider,
+    selectOfferInvoice,
+} from '@/modules/entities/offer-document';
 import { findMainRow } from '@/modules/entities/row-set';
 // прямой путь, мимо барреля: селектор читают блокеры и слушатели оболочки
 import { selectCurrentRequisiteInn } from '@/modules/entities/client-inn/model/selectors';
@@ -33,17 +37,21 @@ export const selectInvoiceIssueBlocker = (state: RootState, choice: SetsChoice):
 /**
  * Номер счёта для поля формы, как у КП: из экрана КП, если менеджер его там
  * открывал, иначе из поля сделки «номер счёта». Номера нет: пусто, сервер
- * возьмёт номер у нумератора поставщика. Менеджер сменил поставщика — номер
- * сделки взят у прежнего и не подставляется. Запросов нет.
+ * возьмёт номер у нумератора поставщика. Каждый номер помнит своего
+ * поставщика: номер другого поставщика не подставляется, вернули того
+ * поставщика — подставляется снова. Запросов нет.
  */
 export const selectInitialInvoiceNumber = (state: RootState): string => {
-    const { offerDocument, app, portal } = state;
+    const { offerDocument } = state;
+    const providerId = state.documentProvider.current?.id ?? null;
     // номер выданного в этой сессии счёта: отдельное поле, умолчания экрана КП его не трогают
-    if (offerDocument.lastIssuedInvoiceNumber) return offerDocument.lastIssuedInvoiceNumber;
-    const stored = offerDocument.invoice.invoiceNumber.trim();
-    if (offerDocument.initialized || stored || offerDocument.dealInvoiceNumberStale) return stored;
-    return resolveInvoiceDefaults({
-        deal: app.bitrix.deal,
-        dealFields: portal.current?.bitrixDeal?.bitrixfields ?? null,
-    }).invoiceNumber;
+    if (
+        offerDocument.lastIssuedInvoiceNumber &&
+        isNumberOfProvider(offerDocument.lastIssuedInvoiceProviderId, providerId)
+    ) {
+        return offerDocument.lastIssuedInvoiceNumber;
+    }
+    const stored = selectOfferInvoice(state).invoiceNumber.trim();
+    if (offerDocument.initialized || stored) return stored;
+    return selectDealInvoiceNumberForProvider(state);
 };

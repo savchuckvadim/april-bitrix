@@ -10,6 +10,7 @@ import {
     applyDealProvider,
     documentProvidertAC,
     initProviders,
+    writeDeferredDealProvider,
 } from '@/modules/entities/provider';
 import {
     getComplectVariantPbxSmartEntityId,
@@ -24,7 +25,11 @@ import {
     wordTemplateAC,
     wordTemplatePdfPreviewAC,
 } from '@/modules/entities/offer-template-word';
-import { offerDocumentActions } from '@/modules/entities/offer-document';
+import {
+    offerDocumentActions,
+    selectDealInvoiceNumber,
+    selectDealInvoiceNumberOwner,
+} from '@/modules/entities/offer-document';
 // прямыми путями, мимо барреля с UI: слушатели попадают в бандл оболочки
 import { setupOfferPdfManagerPrefsListener } from '@/modules/entities/offer-pdf/model/listeners';
 import { loadOfferPdfManagerPrefs } from '@/modules/entities/offer-pdf/model/OfferPdfPrefsThunk';
@@ -274,21 +279,38 @@ export function setupDealProviderListener(
             listenerApi.dispatch(applyDealProvider());
         },
     });
+    // выбор менеджера пришёлся до портала: запись в сделку ждала ключ поля
+    typed(listenerMiddleware)({
+        matcher: isAnyOf(initPortal.fulfilled, initPortal.rejected),
+        effect: (_action, listenerApi) => {
+            void listenerApi.dispatch(writeDeferredDealProvider());
+        },
+    });
 }
 
 /**
  * Менеджер сменил поставщика (isManagerProviderChange) → то, что сделано для
- * прежнего: номер счёта взят у его нумератора и сбрасывается (поле сделки
- * `invoice_number` не трогаем, его перепишет выдача счёта), готовые договор и
- * отчёт о поставке напечатаны с его реквизитами и устарели. Превью КП
- * устаревает по setCurrent (isOfferPreviewStaleAction), подпись нумератора
- * обновляет invoice-peek.listener.
+ * прежнего. Номера счёта, чей поставщик неизвестен (номер сделки, экрана КП,
+ * выданный в сессии), с этого момента — номера прежнего: новому они не
+ * подставляются, вернули прежнего — снова годны. Поле сделки `invoice_number`
+ * не трогаем, владелец номера уходит в слепок. Готовые договор и отчёт о
+ * поставке напечатаны с реквизитами прежнего и устарели. Превью КП устаревает
+ * по setCurrent (isOfferPreviewStaleAction), подпись нумератора обновляет
+ * invoice-peek.listener.
  */
 export function setupProviderChangeListener(listenerMiddleware: ListenerMiddlewareInstance) {
     typed(listenerMiddleware)({
         predicate: isManagerProviderChange,
-        effect: (_action, listenerApi) => {
-            listenerApi.dispatch(offerDocumentActions.dropInvoiceNumber());
+        effect: (action, listenerApi) => {
+            const previousId = documentProvidertAC.chosen.match(action) ? action.payload.previousId : null;
+            if (previousId) {
+                const state = listenerApi.getState();
+                const dealNumber = selectDealInvoiceNumber(state);
+                if (dealNumber && !selectDealInvoiceNumberOwner(state)) {
+                    listenerApi.dispatch(snapshotActions.invoiceNumberOwned({ number: dealNumber, providerId: previousId }));
+                }
+                listenerApi.dispatch(offerDocumentActions.claimInvoiceNumbers(previousId));
+            }
             listenerApi.dispatch(contractDocumentActions.generateStale());
             listenerApi.dispatch(supplyReportActions.generateStale());
         },

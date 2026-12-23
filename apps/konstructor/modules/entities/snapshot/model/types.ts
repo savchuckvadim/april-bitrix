@@ -15,6 +15,16 @@ export interface SnapshotProvider {
     name: string | null;
 }
 
+/**
+ * Номер счёта сделки и поставщик, у нумератора которого он взят: у каждого
+ * поставщика свой нумератор (префиксы, сверка оплат 1С), номер одного другому
+ * не годится.
+ */
+export interface InvoiceNumberOwner {
+    number: string;
+    providerId: string;
+}
+
 /** Результат восстановления слепка (любой версии) в доменное состояние */
 export interface RestoredState {
     /** Версия исходного слепка */
@@ -39,6 +49,8 @@ export interface RestoredState {
      * не помнит (v1 и записи v2 до 23.12.2026).
      */
     provider?: SnapshotProvider | null;
+    /** Чей номер счёта в сделке на момент записи; null или нет поля — слепок не помнит */
+    invoiceNumberOwner?: InvoiceNumberOwner | null;
     /** Что не удалось смапить (для лога/телеметрии) */
     warnings: string[];
 }
@@ -74,6 +86,12 @@ export interface SnapshotV2 {
      */
     providerId?: string;
     providerName?: string;
+    /**
+     * Номер счёта сделки и его поставщик на момент записи (записи до 23.12.2026
+     * поля не имеют). Номер в сделке другой — его взяли после записи, при
+     * поставщике этого слепка (providerId).
+     */
+    invoiceNumberOwner?: InvoiceNumberOwner;
     savedAt: string;
 }
 

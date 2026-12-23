@@ -1,28 +1,21 @@
 import { getAppCache } from '@workspace/nest-konstructor-api';
+import { parseUserProviderChoice, type UserProviderChoice } from '../user-provider-choice.util';
 
 /** Пространство центрального кэша настроек (`app_cache.app`) конструктора. */
 const APP_CACHE_APP = 'konstructor';
 const PROVIDER_KEY = 'document-provider';
 
-type ProviderSetting = {
-    providerId: string;
-};
-
-const isProviderSetting = (value: unknown): value is ProviderSetting =>
-    typeof value === 'object' &&
-    value !== null &&
-    typeof (value as ProviderSetting).providerId === 'string';
-
 /**
  * Поставщик по умолчанию для пользователя — в центральном кэше настроек
  * (Redis + `app_cache`, ключ app + domain + bxUserId + key). Замена легаси
- * Laravel `konstructor/front/provider` (userId → agentId).
+ * Laravel `konstructor/front/provider` (userId → agentId). Запись хранит и
+ * время выбора: при входе берётся более свежий из сервера и копии в браузере.
  */
 export class ProviderSettingsHelper {
     private api = getAppCache();
 
     /** null — настройки нет (404), она битая или сервер не ответил (401 без сессии портала, сеть). */
-    async readProviderId(domain: string, bxUserId: number): Promise<string | null> {
+    async readChoice(domain: string, bxUserId: number): Promise<UserProviderChoice | null> {
         try {
             const entry = await this.api.appCacheEntry({
                 app: APP_CACHE_APP,
@@ -30,24 +23,19 @@ export class ProviderSettingsHelper {
                 key: PROVIDER_KEY,
                 bxUserId,
             });
-            return isProviderSetting(entry.data) ? entry.data.providerId : null;
+            return parseUserProviderChoice(entry.data);
         } catch {
             return null;
         }
     }
 
-    async writeProviderId(
-        domain: string,
-        bxUserId: number,
-        providerId: string,
-    ): Promise<void> {
-        const data: ProviderSetting = { providerId };
+    async writeChoice(domain: string, bxUserId: number, choice: UserProviderChoice): Promise<void> {
         await this.api.appCacheSet({
             app: APP_CACHE_APP,
             domain,
             key: PROVIDER_KEY,
             bxUserId,
-            data,
+            data: { providerId: choice.providerId, savedAt: choice.savedAt },
         });
     }
 }

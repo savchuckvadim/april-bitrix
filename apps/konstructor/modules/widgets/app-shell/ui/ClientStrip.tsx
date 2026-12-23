@@ -14,7 +14,12 @@ export interface ClientStripProps {
     status: ClientHeader['status'];
     clientType: ClientHeader['clientType'];
     inn: ClientHeader['inn'];
-    /** Тонкая шапка: чипы в одну строку с прокруткой (полоса скрыта), прогноз чипом со шкалой во всплывающем слое */
+    /**
+     * Тонкая шапка: чипы в одну строку с прокруткой (полоса скрыта), прогноз
+     * чипом со шкалой во всплывающем слое. Полоса занимает остаток строки
+     * (flex-1 basis-0): сколько бы чипов ни было, на вторую строку она не уходит
+     * и шапку выше не делает.
+     */
     slim?: boolean;
     /** Чипы в конце полосы (поставщик документов): в тонкой шапке прокручиваются вместе с остальными */
     children?: ReactNode;
@@ -30,7 +35,7 @@ export const ClientStrip = ({ prospect, status, clientType, inn, slim = false, c
         className={cn(
             'flex min-w-0 items-center gap-x-4 gap-y-1',
             slim
-                ? 'max-w-full flex-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:shrink-0'
+                ? 'min-w-0 flex-1 basis-0 flex-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:shrink-0'
                 : 'flex-wrap',
         )}
     >

@@ -5,7 +5,7 @@ import { useStore } from 'react-redux';
 import { useAppDispatch } from '@/modules/app/lib/hooks/redux';
 import { runDocumentToDeal } from '@/modules/app/model/document-run.thunk';
 import type { RootState } from '@/modules/app/model/store';
-import { offerDocumentActions, selectOfferSalesFlowFields, takeInvoiceNumber } from '../../offer-document';
+import { applyRenumberedInvoice, selectOfferSalesFlowFields, takeInvoiceNumber } from '../../offer-document';
 import { saveSnapshot } from '../../snapshot';
 import { offerPdfApi, readOfferPdfError } from '../lib/api/offer-pdf.api';
 import { withOfferPdfInvoice, withOfferPdfSalesFlow } from '../lib/build-offer-pdf-request';
@@ -59,7 +59,7 @@ export const useOfferPdfGenerate = (request: OfferPdfGenerateRequest | null, blo
             const result = await offerPdfApi.generate(body);
             // номер был занят счётом с другим составом: сервер выдал новый и записал его в сделку
             const renumbered = renumberedInvoiceNumber(result, taken.invoice.invoiceNumber);
-            if (renumbered) dispatch(offerDocumentActions.setInvoiceNumber(renumbered));
+            if (renumbered) dispatch(applyRenumberedInvoice(renumbered));
             setGenerate({ status: 'done', result, error: null });
             // файлы не легли в сделку: уходить из конструктора нельзя, ссылки и причина остаются на экране
             return isOfferPdfSavedToDeal(result);

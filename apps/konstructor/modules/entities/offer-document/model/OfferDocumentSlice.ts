@@ -26,6 +26,13 @@ export interface OfferDocumentState {
     /** Падеж запрошен у бэка и ещё не пришёл */
     caseLoading: OfferRecipientCaseField[];
     invoice: OfferInvoiceForm;
+    /**
+     * Чей номер в `invoice.invoiceNumber`: поставщик, у нумератора которого он
+     * взят или при котором его ввели. Номер другого поставщика экран и запрос не
+     * берут (selectOfferInvoice); вернули поставщика — номер снова годен. null —
+     * неизвестно: номер годится любому.
+     */
+    invoiceNumberProviderId: string | null;
     /** Менеджер разрешил счёт без ИНН клиента в реквизитах: блокер ИНН снят */
     invoiceWithoutInn: boolean;
     /** Что хранит нумератор счёта у выбранного поставщика (подсказка под номером) */
@@ -38,12 +45,8 @@ export interface OfferDocumentState {
      * его, открывали экран КП или нет.
      */
     lastIssuedInvoiceNumber: string | null;
-    /**
-     * Менеджер сменил поставщика: номер счёта из поля сделки взят у нумератора
-     * прежнего поставщика, и умолчания экрана КП и формы счёта его больше не
-     * подставляют. Само поле сделки не трогаем: его перепишет выдача счёта.
-     */
-    dealInvoiceNumberStale: boolean;
+    /** Поставщик, на которого выдан этот счёт: номер годится только ему */
+    lastIssuedInvoiceProviderId: string | null;
     /** Презентации сделки и ответ «Документы в продолжение презентации?» */
     presentation: OfferPresentationState;
     generate: OfferGenerateResult;
@@ -63,11 +66,12 @@ const initialState: OfferDocumentState = {
     recipientInnManual: false,
     caseLoading: [],
     invoice: DEFAULT_INVOICE,
+    invoiceNumberProviderId: null,
     invoiceWithoutInn: false,
     invoicePeek: INITIAL_INVOICE_PEEK,
     invoiceSaveError: null,
     lastIssuedInvoiceNumber: null,
-    dealInvoiceNumberStale: false,
+    lastIssuedInvoiceProviderId: null,
     presentation: INITIAL_PRESENTATION,
     generate: initialGenerate,
 };
@@ -78,16 +82,17 @@ export const offerDocumentSlice = createSlice({
     reducers: {
         setDefaults(
             state: OfferDocumentState,
-            action: PayloadAction<{ recipient: OfferRecipientForm; invoice: Partial<OfferInvoiceForm> }>,
+            action: PayloadAction<{
+                recipient: OfferRecipientForm;
+                invoice: Partial<OfferInvoiceForm>;
+                /** Чей номер из сделки (selectDealInvoiceNumberOwner); не передан — неизвестно */
+                invoiceNumberProviderId?: string | null;
+            }>,
         ) {
             state.recipient = action.payload.recipient;
             state.recipientInnManual = false;
-            state.invoice = {
-                ...DEFAULT_INVOICE,
-                ...action.payload.invoice,
-                // номер сделки взят у прежнего поставщика: следующий счёт берёт номер заново
-                ...(state.dealInvoiceNumberStale ? { invoiceNumber: '' } : {}),
-            };
+            state.invoice = { ...DEFAULT_INVOICE, ...action.payload.invoice };
+            state.invoiceNumberProviderId = action.payload.invoiceNumberProviderId ?? null;
             state.invoiceWithoutInn = false;
             state.initialized = true;
             state.generate = initialGenerate;
@@ -125,21 +130,34 @@ export const offerDocumentSlice = createSlice({
         setInvoiceDate(state: OfferDocumentState, action: PayloadAction<string>) {
             state.invoice.invoiceDate = action.payload;
         },
-        setLastIssuedInvoiceNumber(state: OfferDocumentState, action: PayloadAction<string>) {
-            state.lastIssuedInvoiceNumber = action.payload;
+        /** Счёт выдан формой «Выставить счёт»: номер и поставщик, на которого выдан */
+        setLastIssuedInvoiceNumber(
+            state: OfferDocumentState,
+            action: PayloadAction<{ number: string; providerId: string | null }>,
+        ) {
+            state.lastIssuedInvoiceNumber = action.payload.number;
+            state.lastIssuedInvoiceProviderId = action.payload.providerId;
         },
-        setInvoiceNumber(state: OfferDocumentState, action: PayloadAction<string>) {
-            state.invoice.invoiceNumber = action.payload;
+        /** Номер ввели или взяли у нумератора: он принадлежит текущему поставщику */
+        setInvoiceNumber(
+            state: OfferDocumentState,
+            action: PayloadAction<{ number: string; providerId: string | null }>,
+        ) {
+            state.invoice.invoiceNumber = action.payload.number;
+            state.invoiceNumberProviderId = action.payload.providerId;
         },
         /**
-         * Поставщика сменили: номер счёта прежнего поставщика больше не годится.
-         * Номер экрана КП и выданный в сессии номер сбрасываются, номер сделки
-         * не подставляется: следующий счёт берёт номер у нумератора нового.
+         * Менеджер ушёл от поставщика: номера, чей поставщик неизвестен, с этого
+         * момента считаются номерами прежнего (payload). Номер не стирается:
+         * вернули того поставщика — номер снова годен.
          */
-        dropInvoiceNumber(state: OfferDocumentState) {
-            state.invoice.invoiceNumber = '';
-            state.lastIssuedInvoiceNumber = null;
-            state.dealInvoiceNumberStale = true;
+        claimInvoiceNumbers(state: OfferDocumentState, action: PayloadAction<string>) {
+            if (!state.invoiceNumberProviderId && state.invoice.invoiceNumber.trim()) {
+                state.invoiceNumberProviderId = action.payload;
+            }
+            if (!state.lastIssuedInvoiceProviderId && state.lastIssuedInvoiceNumber) {
+                state.lastIssuedInvoiceProviderId = action.payload;
+            }
         },
         /** Спросили нумератор для набора реквизитов (null — поставщик ещё не загружен) */
         invoicePeekStarted(state: OfferDocumentState, action: PayloadAction<number | null>) {

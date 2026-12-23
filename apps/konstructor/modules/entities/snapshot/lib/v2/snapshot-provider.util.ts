@@ -1,4 +1,4 @@
-import type { SnapshotProvider, SnapshotV2 } from '../../model/types';
+import type { InvoiceNumberOwner, SnapshotProvider, SnapshotV2 } from '../../model/types';
 
 const filled = (value: unknown): string | null =>
     typeof value === 'string' && value.trim() ? value.trim() : null;
@@ -27,4 +27,20 @@ export const readSnapshotProvider = (
     const id = filled(snapshot.providerId);
     const name = filled(snapshot.providerName);
     return id || name ? { id, name } : null;
+};
+
+/** Владелец номера счёта для записи слепка: пустой номер или поставщик — не пишем. */
+export const invoiceNumberOwnerFields = (
+    owner: InvoiceNumberOwner | null | undefined,
+): Pick<SnapshotV2, 'invoiceNumberOwner'> => {
+    const number = filled(owner?.number);
+    const providerId = filled(owner?.providerId);
+    return number && providerId ? { invoiceNumberOwner: { number, providerId } } : {};
+};
+
+/** Владелец номера счёта из записи слепка; нет или битый — null. */
+export const readInvoiceNumberOwner = (snapshot: Pick<SnapshotV2, 'invoiceNumberOwner'>): InvoiceNumberOwner | null => {
+    const number = filled(snapshot.invoiceNumberOwner?.number);
+    const providerId = filled(snapshot.invoiceNumberOwner?.providerId);
+    return number && providerId ? { number, providerId } : null;
 };

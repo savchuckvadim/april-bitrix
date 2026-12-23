@@ -47,6 +47,10 @@ const makeStore = () => {
     return store as unknown as AppStore;
 };
 
+/** Копия выбора в браузере, как её пишет конструктор. */
+const stored = (providerId: string, savedAt = 1) => JSON.stringify({ providerId, savedAt });
+const storedId = (raw: string | null) => (raw ? (JSON.parse(raw) as { providerId: string }).providerId : null);
+
 const unauthorized = () => Object.assign(new Error('Request failed with status code 401'), { status: 401 });
 
 let storage: ReturnType<typeof memoryStorage>;
@@ -65,20 +69,41 @@ afterEach(() => {
 });
 
 describe('выбор пользователя при входе: сервер, запасная — копия в браузере', () => {
-    it('сервер ответил — его выбор, копия в браузере обновлена', async () => {
-        api.entry.mockResolvedValue({ data: { providerId: '2' } });
-        storage.setItem(STORAGE_KEY, '3');
+    it('сервер свежее копии — его выбор, копия в браузере обновлена', async () => {
+        api.entry.mockResolvedValue({ data: { providerId: '2', savedAt: 200 } });
+        storage.setItem(STORAGE_KEY, stored('3', 100));
         const store = makeStore();
 
         await store.dispatch(initProviders(DOMAIN, USER));
 
         expect(store.getState().documentProvider.current?.id).toBe('2');
-        expect(storage.getItem(STORAGE_KEY)).toBe('2');
+        expect(storedId(storage.getItem(STORAGE_KEY))).toBe('2');
+    });
+
+    it('копия свежее сервера — выбор из копии, сервер её не перетирает', async () => {
+        api.entry.mockResolvedValue({ data: { providerId: '2', savedAt: 100 } });
+        storage.setItem(STORAGE_KEY, stored('3', 200));
+        const store = makeStore();
+
+        await store.dispatch(initProviders(DOMAIN, USER));
+
+        expect(store.getState().documentProvider.current?.id).toBe('3');
+        expect(storedId(storage.getItem(STORAGE_KEY))).toBe('3');
+    });
+
+    it('запись сервера без времени (до 23.12) старше копии со временем', async () => {
+        api.entry.mockResolvedValue({ data: { providerId: '2' } });
+        storage.setItem(STORAGE_KEY, stored('3', 1));
+        const store = makeStore();
+
+        await store.dispatch(initProviders(DOMAIN, USER));
+
+        expect(store.getState().documentProvider.current?.id).toBe('3');
     });
 
     it('app-cache ответил 401 (сессия портала не открылась) — выбор из копии в браузере', async () => {
         api.entry.mockRejectedValue(unauthorized());
-        storage.setItem(STORAGE_KEY, '3');
+        storage.setItem(STORAGE_KEY, stored('3'));
         const store = makeStore();
 
         await store.dispatch(initProviders(DOMAIN, USER));
@@ -88,7 +113,7 @@ describe('выбор пользователя при входе: сервер, �
 
     it('на сервере настройки нет, копия есть — выбор из копии', async () => {
         api.entry.mockResolvedValue({ data: null });
-        storage.setItem(STORAGE_KEY, '2');
+        storage.setItem(STORAGE_KEY, stored('2'));
         const store = makeStore();
 
         await store.dispatch(initProviders(DOMAIN, USER));
@@ -107,8 +132,8 @@ describe('выбор пользователя при входе: сервер, �
 
     it('копия другого портала или пользователя не подхватывается', async () => {
         api.entry.mockRejectedValue(unauthorized());
-        storage.setItem(`konstructor:document-provider:other.bitrix24.ru:${USER}`, '3');
-        storage.setItem(`konstructor:document-provider:${DOMAIN}:7`, '3');
+        storage.setItem(`konstructor:document-provider:other.bitrix24.ru:${USER}`, stored('3'));
+        storage.setItem(`konstructor:document-provider:${DOMAIN}:7`, stored('3'));
         const store = makeStore();
 
         await store.dispatch(initProviders(DOMAIN, USER));
@@ -143,9 +168,9 @@ describe('выбор менеджера запоминается и на сер�
         await store.dispatch(setCurrentProvider('3'));
 
         expect(api.set).toHaveBeenCalledWith(
-            expect.objectContaining({ app: 'konstructor', domain: DOMAIN, bxUserId: USER, data: { providerId: '3' } }),
+            expect.objectContaining({ app: 'konstructor', domain: DOMAIN, bxUserId: USER, data: { providerId: '3', savedAt: expect.any(Number) } }),
         );
-        expect(storage.getItem(STORAGE_KEY)).toBe('3');
+        expect(storedId(storage.getItem(STORAGE_KEY))).toBe('3');
     });
 
     it('сервер отказал в записи — копия в браузере осталась и подхватывается при следующем входе', async () => {
@@ -155,10 +180,31 @@ describe('выбор менеджера запоминается и на сер�
         await store.dispatch(initProviders(DOMAIN, USER));
 
         await store.dispatch(setCurrentProvider('2'));
-        expect(storage.getItem(STORAGE_KEY)).toBe('2');
+        expect(storedId(storage.getItem(STORAGE_KEY))).toBe('2');
 
         const next = makeStore();
         await next.dispatch(initProviders(DOMAIN, USER));
         expect(next.getState().documentProvider.current?.id).toBe('2');
+    });
+
+    it('быстрая смена: на сервер уходит последний выбор, промежуточный пропущен', async () => {
+        api.entry.mockResolvedValue({ data: null });
+        let finishFirst: () => void = () => undefined;
+        const store = makeStore();
+        await store.dispatch(initProviders(DOMAIN, USER));
+        api.set.mockImplementationOnce(() => new Promise<void>(resolve => (finishFirst = resolve)));
+
+        const first = store.dispatch(setCurrentProvider('2'));
+        await new Promise(resolve => setTimeout(resolve, 0));
+        const second = store.dispatch(setCurrentProvider('3'));
+        const third = store.dispatch(setCurrentProvider('1'));
+        finishFirst();
+        await Promise.all([first, second, third]);
+
+        expect(api.set.mock.calls.map(([request]) => (request as { data: { providerId: string } }).data.providerId)).toEqual([
+            '2',
+            '1',
+        ]);
+        expect(storedId(storage.getItem(STORAGE_KEY))).toBe('1');
     });
 });

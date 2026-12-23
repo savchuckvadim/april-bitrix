@@ -7,6 +7,9 @@ export const ALL_PROVIDERS = 'all';
 /** Подпись счёта без поставщика в фильтре. */
 export const NO_PROVIDER_LABEL = 'Поставщик не указан';
 
+/** Ключ счетов без поставщика (старые записи журнала). */
+const NO_PROVIDER_KEY = 'none';
+
 /** Пометка налога у строки счёта. */
 export type InvoiceTaxLabel = 'с налогом' | 'без налога';
 
@@ -30,7 +33,7 @@ export const invoiceProviderKey = (invoice: InvoiceProviderFields): string => {
     const name = text(invoice.providerName);
     if (name) return `name:${name}`;
     const inn = text(invoice.providerInn);
-    return inn ? `inn:${inn}` : 'none';
+    return inn ? `inn:${inn}` : NO_PROVIDER_KEY;
 };
 
 /** Название поставщика для строки счёта; не указан — null. */
@@ -53,23 +56,38 @@ export const invoiceProviderOptions = (invoices: readonly InvoiceProviderFields[
 };
 
 /**
- * Действующий фильтр: выбранный поставщик, пока он есть среди счетов и
- * поставщиков больше одного; иначе «все».
+ * Фильтр нужен, когда счета выставлены на разных поставщиков. Счета без
+ * поставщика за второго поставщика не считаются.
+ */
+export const hasManyInvoiceProviders = (options: readonly InvoiceProviderOption[]): boolean =>
+    options.filter(option => option.key !== NO_PROVIDER_KEY).length > 1;
+
+/**
+ * Действующий фильтр: выбранный поставщик, пока он есть среди счетов и фильтр
+ * нужен (hasManyInvoiceProviders); иначе «все».
  */
 export const effectiveProviderFilter = (selected: string, options: readonly InvoiceProviderOption[]): string =>
-    options.length > 1 && options.some(option => option.key === selected) ? selected : ALL_PROVIDERS;
+    hasManyInvoiceProviders(options) && options.some(option => option.key === selected) ? selected : ALL_PROVIDERS;
 
 /** Счета выбранного поставщика; «все» — список как есть. */
 export const filterInvoicesByProvider = <T extends InvoiceProviderFields>(invoices: readonly T[], filter: string): T[] =>
     filter === ALL_PROVIDERS ? [...invoices] : invoices.filter(invoice => invoiceProviderKey(invoice) === filter);
 
-/** Поставщик счёта среди поставщиков портала: по ИНН, затем по названию. Не нашли — null. */
+/**
+ * Поставщик счёта среди поставщиков портала: по ИНН и названию. ИНН у счёта
+ * есть — кандидаты с тем же ИНН (у одного юрлица бывает несколько поставщиков,
+ * с налогом и без), среди нескольких решает название; ИНН нет — по названию.
+ * Ровно один кандидат — он; ни одного или неоднозначно — null.
+ */
 export const findInvoiceProvider = (invoice: InvoiceProviderFields, providers: readonly Provider[]): Provider | null => {
     const inn = text(invoice.providerInn);
-    const byInn = inn ? providers.find(provider => text(provider.rq?.inn) === inn) : undefined;
-    if (byInn) return byInn;
     const name = text(invoice.providerName);
-    return (name ? providers.find(provider => text(provider.name) === name) : undefined) ?? null;
+    let candidates = inn ? providers.filter(provider => text(provider.rq?.inn) === inn) : [...providers];
+    if (!inn && !name) return null;
+    if (name && (candidates.length > 1 || !inn)) {
+        candidates = candidates.filter(provider => text(provider.name) === name);
+    }
+    return candidates.length === 1 ? (candidates[0] ?? null) : null;
 };
 
 /**

@@ -17,6 +17,7 @@ import {
     ALL_PROVIDERS,
     effectiveProviderFilter,
     filterInvoicesByProvider,
+    hasManyInvoiceProviders,
     invoiceProviderOptions,
 } from '../lib/invoice-provider.util';
 import { toInvoiceRowModel, type InvoiceGroupModel } from '../lib/invoice-row-model.util';
@@ -131,7 +132,7 @@ export const useInvoicesScreen = () => {
         scope,
         setScope,
         providerFilter: {
-            isVisible: providerOptions.length > 1,
+            isVisible: hasManyInvoiceProviders(providerOptions),
             value: providerFilter,
             options: providerOptions,
             set: setProviderChoice,

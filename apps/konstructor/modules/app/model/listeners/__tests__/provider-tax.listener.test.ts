@@ -129,9 +129,12 @@ const makeStore = (dealProvider: Provider | null = null) => {
                 listenerMiddleware.middleware,
             ),
     });
+    // порядок как в startStoreListeners: поставщик сделки → пересчёт набора → налог.
+    // Слушатели одного действия идут в порядке регистрации, и от него зависит,
+    // кто первым увидит приход портала и поставщика.
+    setupDealProviderListener(listenerMiddleware);
     setupRowSetSyncListener(listenerMiddleware as ListenerMiddlewareInstance);
     setupProviderTaxListener(listenerMiddleware);
-    setupDealProviderListener(listenerMiddleware);
     store.dispatch(catalogActions.setCatalog(catalog));
     return store;
 };
@@ -155,7 +158,7 @@ const restore = (store: Store, record: V1Record) =>
     store.dispatch(restoreSnapshotRecord(record) as never) as unknown as Promise<void>;
 /** Слепок сделки: его поставщик — подсказка выбора при входе. */
 const restoreDeal = (store: Store, record: V1Record) =>
-    store.dispatch(restoreSnapshotRecord(record, { adoptProvider: true }) as never) as unknown as Promise<void>;
+    store.dispatch(restoreSnapshotRecord(record, { isDealSnapshot: true }) as never) as unknown as Promise<void>;
 
 const prices = (store: Store) => {
     const rows = store.getState().rowSet.general.rows;

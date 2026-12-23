@@ -21,8 +21,8 @@ import {
 
 /*
  * Карточка «Задачи в нашей базе»: режим и числа словами, отметки проходов
- * (не было — «ещё не было»), итог и ошибка прохода, ответ перечитки — без
- * кодов.
+ * (не было — «ещё не было») по часам портала, итог и ошибка прохода, ответ
+ * перечитки — без кодов.
  */
 
 const sync = (patch: Partial<KpiTaskStoreSync> = {}): KpiTaskStoreSync => ({
@@ -77,14 +77,32 @@ describe('режим', () => {
 });
 
 describe('отметки и числа', () => {
-    it('отметки проходов коротко «дд.ММ чч:мм»', () => {
-        expect(markText('2026-12-23T06:46:01.000Z')).toMatch(/^23\.12 \d{2}:46$/);
+    it('отметки проходов коротко «дд.ММ чч:мм» по часам портала', () => {
+        expect(markText('2026-12-23T06:46:01.000Z', 'Europe/Moscow')).toBe(
+            '23.12 09:46',
+        );
+        expect(markText('2026-12-23T06:46:01.000Z', 'Asia/Irkutsk')).toBe(
+            '23.12 14:46',
+        );
+    });
+
+    it('время карточки — по поясу портала из ответа, не браузера', () => {
+        const delta = (domain: string) =>
+            factOf(kpiTaskStoreFacts(status({ domain })), 'delta')?.value;
+        expect(delta('garantservisvoronezh.bitrix24.ru')).toBe('23.12 09:46');
+        expect(delta('gsirk.bitrix24.ru')).toBe('23.12 14:46');
+        expect(delta('alfacentr.bitrix24.ru')).toBe('23.12 13:46');
+
+        const irk = kpiTaskStoreFacts(status({ domain: 'gsirk.bitrix24.ru' }));
+        expect(factOf(irk, 'fullReload')?.value).toBe('21.12 08:42');
+        expect(factOf(irk, 'openReload')?.value).toBe('23.12 08:35');
+        expect(factOf(irk, 'overdueNow')?.value).toMatch(/\(на 23\.12 15:00\)$/);
     });
 
     it('не было прохода или дата битая — «ещё не было»', () => {
-        expect(markText(null)).toBe(KPI_TASK_STORE_TEXT.never);
-        expect(markText(undefined)).toBe(KPI_TASK_STORE_TEXT.never);
-        expect(markText('мусор')).toBe(KPI_TASK_STORE_TEXT.never);
+        expect(markText(null, 'Europe/Moscow')).toBe(KPI_TASK_STORE_TEXT.never);
+        expect(markText(undefined, 'Europe/Moscow')).toBe(KPI_TASK_STORE_TEXT.never);
+        expect(markText('мусор', 'Europe/Moscow')).toBe(KPI_TASK_STORE_TEXT.never);
 
         const facts = kpiTaskStoreFacts(
             status({
@@ -106,7 +124,7 @@ describe('отметки и числа', () => {
         expect(factOf(facts, 'rows')?.value).toMatch(/^44\s438$/);
         expect(factOf(facts, 'open')?.value).toMatch(/^8\s445$/);
         expect(factOf(facts, 'overdueNow')?.value).toMatch(
-            /^6\s579 \(на 23\.12 \d{2}:00\)$/,
+            /^6\s579 \(на 23\.12 10:00\)$/,
         );
         expect(countText(Number.NaN)).toBe('—');
     });
@@ -135,14 +153,15 @@ describe('отметки и числа', () => {
 
 describe('итог последнего прохода и ошибка', () => {
     it('удачно / не удался / идёт — словами и тоном', () => {
-        expect(syncStatusView(sync())).toEqual({ text: 'удачно', tone: 'success' });
-        expect(syncStatusView(sync({ status: 'error' }))).toEqual({
+        const msk = 'Europe/Moscow';
+        expect(syncStatusView(sync(), msk)).toEqual({ text: 'удачно', tone: 'success' });
+        expect(syncStatusView(sync({ status: 'error' }), msk)).toEqual({
             text: 'не удался',
             tone: 'destructive',
         });
-        const loading = syncStatusView(sync({ status: 'loading' }));
+        const loading = syncStatusView(sync({ status: 'loading' }), msk);
         expect(loading.tone).toBe('warning');
-        expect(loading.text).toMatch(/^идёт или оборвался \(с 23\.12 \d{2}:46\)$/);
+        expect(loading.text).toBe('идёт или оборвался (с 23.12 09:46)');
     });
 
     it('ошибка по-русски — как есть', () => {

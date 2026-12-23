@@ -1,4 +1,8 @@
-import { format, isValid, parseISO } from 'date-fns';
+import {
+    portalShortDateTime,
+    portalTimeZone,
+    type PortalTimeZone,
+} from '@/modules/shared/lib/portal-time';
 import {
     KPI_TASK_STORE_CONFIRM_TEXT,
     KPI_TASK_STORE_MODE_HINTS,
@@ -18,8 +22,9 @@ import {
 
 /**
  * Вид карточки «Задачи в нашей базе»: режим, числа базы, отметки проходов
- * и ответ перечитки — словами, без кодов. Даты — коротко «23.12 09:45»
- * по часам браузера, как в карточке хранилища дней.
+ * и ответ перечитки — словами, без кодов. Даты — коротко «23.12 09:45»,
+ * как в карточке хранилища дней, но по поясу портала: бэк отдаёт моменты
+ * в UTC, а у gsirk и alfacentr часы не московские.
  */
 
 const T = KPI_TASK_STORE_TEXT;
@@ -44,12 +49,14 @@ export const resolveKpiTaskStoreMode = (value: unknown): KpiTaskStoreMode =>
     Object.values(KPI_TASK_STORE_MODE).find(mode => mode === value) ??
     KPI_TASK_STORE_MODE.off;
 
-/** Отметка прохода «23.12 09:45»; не было или дата битая — «ещё не было». */
-export const markText = (iso: string | null | undefined): string => {
-    if (!iso) return T.never;
-    const parsed = parseISO(iso);
-    return isValid(parsed) ? format(parsed, 'dd.MM HH:mm') : T.never;
-};
+/**
+ * Отметка прохода «23.12 09:45» по часам портала; не было или дата битая —
+ * «ещё не было».
+ */
+export const markText = (
+    iso: string | null | undefined,
+    timeZone: PortalTimeZone,
+): string => portalShortDateTime(iso, timeZone) ?? T.never;
 
 /** Число с разрядами: 44438 → «44 438». */
 export const countText = (value: number): string =>
@@ -58,6 +65,7 @@ export const countText = (value: number): string =>
 /** Последний проход словами и тоном. */
 export const syncStatusView = (
     sync: KpiTaskStoreSync,
+    timeZone: PortalTimeZone,
 ): { text: string; tone: KpiTaskStoreTone } => {
     if (sync.status === KPI_TASK_SYNC_STATUS.ok) {
         return { text: T.statusOk, tone: 'success' };
@@ -65,7 +73,10 @@ export const syncStatusView = (
     if (sync.status === KPI_TASK_SYNC_STATUS.error) {
         return { text: T.statusError, tone: 'destructive' };
     }
-    return { text: T.statusLoading(markText(sync.updatedAt)), tone: 'warning' };
+    return {
+        text: T.statusLoading(markText(sync.updatedAt, timeZone)),
+        tone: 'warning',
+    };
 };
 
 /**
@@ -82,9 +93,13 @@ export const syncErrorView = (
         : { text: T.errorFallback, title: trimmed };
 };
 
-const syncFacts = (sync: KpiTaskStoreSync): KpiTaskStoreFactView[] => {
+const syncFacts = (
+    sync: KpiTaskStoreSync,
+    timeZone: PortalTimeZone,
+): KpiTaskStoreFactView[] => {
     const F = T.facts;
-    const status = syncStatusView(sync);
+    const status = syncStatusView(sync, timeZone);
+    const mark = (iso: string | null) => markText(iso, timeZone);
     const facts: KpiTaskStoreFactView[] = [
         {
             key: 'group',
@@ -92,17 +107,17 @@ const syncFacts = (sync: KpiTaskStoreSync): KpiTaskStoreFactView[] => {
             value:
                 sync.groupId === null ? T.groupNone : T.groupValue(sync.groupId),
         },
-        { key: 'delta', label: F.delta, value: markText(sync.deltaAt) },
-        { key: 'cursor', label: F.cursor, value: markText(sync.cursorChangedAt) },
+        { key: 'delta', label: F.delta, value: mark(sync.deltaAt) },
+        { key: 'cursor', label: F.cursor, value: mark(sync.cursorChangedAt) },
         {
             key: 'openReload',
             label: F.openReload,
-            value: markText(sync.openReloadedAt),
+            value: mark(sync.openReloadedAt),
         },
         {
             key: 'fullReload',
             label: F.fullReload,
-            value: markText(sync.fullLoadedAt),
+            value: mark(sync.fullLoadedAt),
         },
         {
             key: 'status',
@@ -127,12 +142,14 @@ const syncFacts = (sync: KpiTaskStoreSync): KpiTaskStoreFactView[] => {
 
 /**
  * Список фактов карточки: режим и интервал, числа базы на момент ответа и
- * (если загрузка была) группа, отметки проходов, итог и ошибка.
+ * (если загрузка была) группа, отметки проходов, итог и ошибка. Время —
+ * по поясу портала из ответа (`status.domain`).
  */
 export const kpiTaskStoreFacts = (
     status: KpiTaskStoreStatus,
 ): KpiTaskStoreFactView[] => {
     const F = T.facts;
+    const timeZone = portalTimeZone(status.domain);
     const mode = resolveKpiTaskStoreMode(status.mode);
     const facts: KpiTaskStoreFactView[] = [
         {
@@ -155,11 +172,13 @@ export const kpiTaskStoreFacts = (
             label: F.overdueNow,
             value: T.overdueValue(
                 countText(status.overdueNow),
-                markText(status.checkedAt),
+                markText(status.checkedAt, timeZone),
             ),
         },
     ];
-    return status.sync ? [...facts, ...syncFacts(status.sync)] : facts;
+    return status.sync
+        ? [...facts, ...syncFacts(status.sync, timeZone)]
+        : facts;
 };
 
 /** Ответ перечитки для человека: «поставлено» или «уже идёт» и пояснение сервера. */

@@ -49,6 +49,9 @@ export const KpiTaskStoreCard = ({
                                 {T.noSync}
                             </p>
                         )}
+                        <p className="text-xs text-muted-foreground">
+                            {T.timeNote}
+                        </p>
                     </>
                 )}
                 <KpiTaskStoreSettingsHint portalId={portalId} />

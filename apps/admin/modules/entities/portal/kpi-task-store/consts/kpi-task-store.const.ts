@@ -28,6 +28,7 @@ export const KPI_TASK_STORE_TEXT = {
     loading: 'Загрузка…',
     loadError: 'Состояние хранилища задач не загрузилось',
     noSync: 'Загрузки ещё не было.',
+    timeNote: 'Время — по часам портала.',
     never: 'ещё не было',
     facts: {
         mode: 'Режим',

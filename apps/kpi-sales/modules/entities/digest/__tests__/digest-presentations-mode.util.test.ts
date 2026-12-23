@@ -79,8 +79,23 @@ describe('отложенные презентации (deferred)', () => {
         const ready = { ...shown(), presentationsOpen: true };
         expect(needsDigestPresentations(ready)).toBe(true);
         expect(needsDigestPresentations({ ...ready, status: 'error' })).toBe(true);
-        // Вкладка закрыта — не нужны.
+        // Вкладка закрыта и для этого дня не открывалась — не нужны.
         expect(needsDigestPresentations({ ...ready, presentationsOpen: false })).toBe(false);
+        expect(
+            needsDigestPresentations({
+                ...ready,
+                presentationsOpen: false,
+                presentationsDays: ['2026-12-22'],
+            }),
+        ).toBe(false);
+        // Закрыта, но для этого дня открывалась (ушли с неё до итога) — нужны.
+        expect(
+            needsDigestPresentations({
+                ...ready,
+                presentationsOpen: false,
+                presentationsDays: [DAY],
+            }),
+        ).toBe(true);
         // Запрос в работе — ответ ещё придёт.
         expect(needsDigestPresentations({ ...ready, status: 'partial' })).toBe(false);
         expect(needsDigestPresentations({ ...ready, status: 'queued' })).toBe(false);

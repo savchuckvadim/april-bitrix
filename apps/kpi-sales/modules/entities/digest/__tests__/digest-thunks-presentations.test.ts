@@ -179,6 +179,24 @@ describe('fetchDigest: режим презентаций', () => {
         expect(store.state.digest.data?.sections?.presentations).toBe('pending');
     });
 
+    it('ждали now, ушли с подвкладки до итога, а пришёл итог чужой задачи onDemand (deferred) — всё равно повтор с now', async () => {
+        get.mockResolvedValue({ status: 'queued', requestKey: KEY });
+        const store = makeStore();
+        store.openTab(true);
+        await store.run(fetchDigest());
+        // Вернулись на «Сводку», пока задача onDemand с тем же ключом шла.
+        store.openTab(false);
+
+        handleDigestDone(store.dispatch, { requestKey: KEY, data: deferredFinal() });
+        expect(needsDigestPresentations(store.state.digest)).toBe(true);
+        void store.run(requestDigestPresentations());
+        await flush();
+
+        expect(get).toHaveBeenCalledTimes(2);
+        expect(sentBody().presentations).toBe('now');
+        expect(store.state.digest.data?.sections?.presentations).toBe('pending');
+    });
+
     it('догрузка упала — «не загрузилось», без бесконечных повторов', async () => {
         get.mockResolvedValueOnce({ status: 'ready', data: deferredFinal(), requestKey: KEY })
             .mockRejectedValueOnce(new Error('сеть'));

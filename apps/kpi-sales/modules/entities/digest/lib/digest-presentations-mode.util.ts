@@ -30,14 +30,20 @@ export const isDigestPresentationsDeferred = (report: DigestReport | null): bool
     digestSectionsOf(report).presentations === DIGEST_PRESENTATIONS_SECTION_STATUS.deferred;
 
 /**
- * Пора догрузить презентации: подвкладка открыта, на экране они отложены,
- * а запрос не в работе (итог или ошибка). Так ловится и ответ, ушедший до
+ * Пора догрузить презентации: они нужны сейчас (подвкладка открыта или уже
+ * открывалась для этого дня — как у режима запроса), на экране отложены, а
+ * запрос не в работе (итог или ошибка). Так ловится и ответ, ушедший до
  * открытия вкладки, и итог чужой задачи `onDemand`, пришедший вместо
- * ожидаемого `now` (бэк просит в этом случае повторить запрос).
+ * ожидаемого `now` (бэк схлопывает запрос `now` в идущую задачу той же
+ * выборки и просит в этом случае повторить запрос) — даже если с подвкладки
+ * уже ушли: иначе отложенные держались бы до автообновления.
  */
 export const needsDigestPresentations = (
-    digest: Pick<DigestState, 'presentationsOpen' | 'status' | 'data'>,
+    digest: Pick<
+        DigestState,
+        'date' | 'presentationsOpen' | 'presentationsDays' | 'status' | 'data'
+    >,
 ): boolean =>
-    digest.presentationsOpen &&
+    digestPresentationsModeOf(digest) === DIGEST_PRESENTATIONS_MODE.now &&
     (digest.status === 'ready' || digest.status === 'error') &&
     isDigestPresentationsDeferred(digest.data);

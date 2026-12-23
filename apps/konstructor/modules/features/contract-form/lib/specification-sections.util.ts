@@ -1,4 +1,5 @@
 import type { ContractFormField, ContractSpecificationItem } from '@/modules/entities/contract-document';
+import { formatRub } from '@/modules/shared/lib/money';
 
 /** Раздел подробностей спецификации (легаси «Развернуть»). */
 export interface SpecificationSection {
@@ -105,9 +106,20 @@ export interface SpecificationSum {
     value: string;
 }
 
+/**
+ * Сумма формы для показа: число бэк присылает строкой («64814.4», у старого
+ * бэка с хвостом «64814.399999999994») — показываем в рублях, как остальные
+ * суммы конструктора («64 814,4 ₽»). Не число — текст как есть.
+ */
+const sumText = (value: unknown): string => {
+    if (typeof value !== 'string' || !value.trim()) return '';
+    const amount = Number(value);
+    return Number.isFinite(amount) ? formatRub(amount) : value;
+};
+
 /** Суммы из общей формы договора в порядке показа; нет поля в форме — суммы нет. */
 export const specificationSums = (contractForm: readonly ContractFormField[]): SpecificationSum[] =>
     SPECIFICATION_SUM_CODES.flatMap(code => {
         const field = contractForm.find(item => 'code' in item && item.code === code);
-        return field ? [{ code, label: field.name, value: typeof field.value === 'string' ? field.value : '' }] : [];
+        return field ? [{ code, label: field.name, value: sumText(field.value) }] : [];
     });

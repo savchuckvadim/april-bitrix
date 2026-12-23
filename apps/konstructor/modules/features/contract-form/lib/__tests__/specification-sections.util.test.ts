@@ -112,4 +112,14 @@ describe('суммы общей формы договора', () => {
         ]);
         expect(specificationSums([])).toEqual([]);
     });
+
+    it('число от бэка показывается в рублях до копеек, хвост плавающей точки не виден', () => {
+        const norm = (text: string) => text.replace(/\s/g, ' ');
+        const sums = specificationSums([
+            field('month_sum', 'Сумма в месяц', '216048'),
+            field('prepayment_sum', 'Сумма предоплаты', '64814.399999999994'),
+            field('period_sum', 'Сумма по договору', '2592576'),
+        ]);
+        expect(sums.map(sum => norm(sum.value))).toEqual(['216 048 ₽', '64 814,4 ₽', '2 592 576 ₽']);
+    });
 });

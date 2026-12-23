@@ -15,7 +15,11 @@ import {
     formatDigestDelta,
     formatDigestMetric,
 } from '@/modules/entities/digest';
-import { deltaTone, type EmployeeComparison } from '../lib/ratings.util';
+import {
+    deltaTone,
+    formatAllAverage,
+    type EmployeeComparison,
+} from '../lib/ratings.util';
 
 interface DigestCompareCardProps {
     comparison: EmployeeComparison;
@@ -68,15 +72,17 @@ export const DigestCompareCard = ({ comparison }: DigestCompareCardProps) => (
                                 </span>
                             </TableCell>
                             <TableCell className="text-right tabular-nums">
-                                {formatDigestAverage(item.all, def.kind)}
-                                <span
-                                    className={cn(
-                                        'ml-1',
-                                        TONE_CLASS[deltaTone(item.code, item.deltaAllPct)],
-                                    )}
-                                >
-                                    {formatDigestDelta(item.deltaAllPct)}
-                                </span>
+                                {formatAllAverage(item.all, item.allPending, def.kind)}
+                                {!item.allPending && (
+                                    <span
+                                        className={cn(
+                                            'ml-1',
+                                            TONE_CLASS[deltaTone(item.code, item.deltaAllPct)],
+                                        )}
+                                    >
+                                        {formatDigestDelta(item.deltaAllPct)}
+                                    </span>
+                                )}
                             </TableCell>
                         </TableRow>
                     );

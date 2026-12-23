@@ -7,25 +7,16 @@ import type {
     ThunkExtraArgument,
 } from '@/modules/app/model/store';
 import { getWSClient } from '@/modules/app/model/ws-client';
-import type { DigestReport } from '../index';
-import { digestActions } from '../digest-slice';
-import { pollDigestNow } from '../digest-thunks';
+import {
+    DIGEST_WS_EVENTS,
+    handleDigestDone,
+    handleDigestError,
+    handleDigestPartial,
+    type DigestWsErrorPayload,
+    type DigestWsReportPayload,
+} from './digest-ws.handlers';
 
-/** WS-события дайджеста (зеркало KPI_DIGEST_WS_EVENTS бэка). */
-export const DIGEST_WS_EVENTS = {
-    DONE: 'kpi-report:digest:done',
-    ERROR: 'kpi-report:digest:error',
-} as const;
-
-interface DonePayload {
-    requestKey: string;
-    data?: DigestReport;
-}
-
-interface ErrorPayload {
-    requestKey: string;
-    message?: string;
-}
+export { DIGEST_WS_EVENTS } from './digest-ws.handlers';
 
 const waitForConnection = async (wsClient: WSClient) =>
     new Promise<void>(resolve => {
@@ -37,9 +28,10 @@ const waitForConnection = async (wsClient: WSClient) =>
 let handlersWired = false;
 
 /**
- * Готовый дайджест из очереди: done несёт данные — применяем сразу, без
- * дополнительного POST; без данных — немедленный повторный POST. Матчинг
- * по requestKey внутри редьюсеров; поллинг остаётся самодостаточным фолбэком.
+ * Дайджест из очереди: partial — показать готовое и ждать дальше, done —
+ * итог (с данными — сразу, без данных — повторный POST), error — ошибка.
+ * Матчинг по requestKey внутри редьюсеров; поллинг остаётся
+ * самодостаточным фолбэком (см. digest-ws.handlers).
  */
 export const startDigestWsListener = (
     listener: ListenerMiddlewareInstance<
@@ -56,29 +48,15 @@ export const startDigestWsListener = (
             await waitForConnection(wsClient);
             handlersWired = true;
 
-            wsClient.on(DIGEST_WS_EVENTS.DONE, (payload: DonePayload) => {
-                if (!payload?.requestKey) return;
-                if (payload.data) {
-                    dispatch(
-                        digestActions.arrived({
-                            requestKey: payload.requestKey,
-                            data: payload.data,
-                        }),
-                    );
-                    return;
-                }
-                dispatch(pollDigestNow());
-            });
-
-            wsClient.on(DIGEST_WS_EVENTS.ERROR, (payload: ErrorPayload) => {
-                if (!payload?.requestKey) return;
-                dispatch(
-                    digestActions.failed({
-                        requestKey: payload.requestKey,
-                        message: payload.message ?? 'Расчёт дайджеста упал',
-                    }),
-                );
-            });
+            wsClient.on(DIGEST_WS_EVENTS.DONE, (payload?: DigestWsReportPayload) =>
+                handleDigestDone(dispatch, payload),
+            );
+            wsClient.on(DIGEST_WS_EVENTS.PARTIAL, (payload?: DigestWsReportPayload) =>
+                handleDigestPartial(dispatch, payload),
+            );
+            wsClient.on(DIGEST_WS_EVENTS.ERROR, (payload?: DigestWsErrorPayload) =>
+                handleDigestError(dispatch, payload),
+            );
         },
     });
 };

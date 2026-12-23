@@ -1,13 +1,13 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Maximize2 } from 'lucide-react';
-import { IconAction, SectionCard } from '@workspace/april-ui';
-import type { DigestWidgetKey } from '../../lib/digest-tabs';
+import { SectionCard } from '@workspace/april-ui';
+import type { DigestTabKey } from '../../lib/digest-tabs';
 import { useDigestSection } from '../hooks/use-digest-section';
+import { DigestSectionState } from './DigestSectionState';
 
 interface DigestSectionProps {
-    widget: DigestWidgetKey;
+    widget: DigestTabKey;
     title: ReactNode;
     description?: ReactNode;
     actions?: ReactNode;
@@ -15,8 +15,9 @@ interface DigestSectionProps {
 }
 
 /**
- * Карточка виджета дайджеста: в «Всё» сворачивается (выбор запоминается) и
- * открывается своей подвкладкой; в подвкладке — обычная раскрытая карточка.
+ * Карточка виджета дайджеста (подвкладка). Пока раздел, из которого она
+ * целиком состоит, ещё считается — «загружается…» вместо содержимого, сбой
+ * — «не загрузилось»; шапка видна сразу.
  */
 export const DigestSection = ({
     widget,
@@ -25,29 +26,14 @@ export const DigestSection = ({
     actions,
     children,
 }: DigestSectionProps) => {
-    const section = useDigestSection(widget);
+    const body = useDigestSection(widget);
     return (
-        <SectionCard
-            surface="glass"
-            title={title}
-            description={description}
-            collapsible={section.collapsible}
-            open={section.open}
-            onOpenChange={section.changeOpen}
-            actions={
-                <>
-                    {actions}
-                    {section.showOpenTab && (
-                        <IconAction
-                            icon={Maximize2}
-                            label="Открыть отдельной вкладкой"
-                            onClick={section.openOwnTab}
-                        />
-                    )}
-                </>
-            }
-        >
-            {children}
+        <SectionCard surface="glass" title={title} description={description} actions={actions}>
+            {body.kind === 'ready' ? (
+                children
+            ) : (
+                <DigestSectionState pending={body.kind === 'pending'} text={body.text} />
+            )}
         </SectionCard>
     );
 };

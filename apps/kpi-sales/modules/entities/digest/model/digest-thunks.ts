@@ -1,8 +1,9 @@
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
 import { logClient } from '@/modules/app/lib/helper/logClient';
 import { safeSocketId } from '@/modules/entities/airtime';
-import type { DigestBXUser } from './index';
+import { DIGEST_PARTIAL_STATUS, type DigestBXUser } from './index';
 import { DigestHelper } from '../lib/api/digest-helper';
+import { isDigestAwaiting } from '../lib/digest-status.util';
 import { digestActions } from './digest-slice';
 import { selectDigestUsers } from './digest-users.selector';
 
@@ -55,7 +56,8 @@ const schedulePoll = (
     pollTimer = setTimeout(() => {
         pollTimer = null;
         const current = getState().digest;
-        if (current.requestKey !== requestKey || current.status !== 'queued') {
+        // partial — часть показана, итог ещё впереди: опрос не гаснет.
+        if (current.requestKey !== requestKey || !isDigestAwaiting(current.status)) {
             return;
         }
         void dispatch(fetchDigest({ poll: true }));
@@ -65,7 +67,7 @@ const schedulePoll = (
 /** Немедленный повторный POST (WS done без данных) — заберёт конверт из кэша. */
 export const pollDigestNow =
     () => (dispatch: AppDispatch, getState: AppGetState) => {
-        if (getState().digest.status === 'queued') {
+        if (isDigestAwaiting(getState().digest.status)) {
             void dispatch(fetchDigest({ poll: true }));
         }
     };
@@ -73,8 +75,10 @@ export const pollDigestNow =
 /**
  * Дайджест за выбранный день по текущей выборке сотрудников (как остальные
  * вкладки: department.current, без выбора — весь видимый периметр).
- * Конверт ready|queued|error: queued → поллинг раз в 7 с + WS
- * kpi-report:digest:done; устаревшие ответы отсекаются по requestKey.
+ * Запрос с `progressive`: конверт ready|partial|queued|error. partial —
+ * показать готовое и ждать дальше; queued/partial → поллинг раз в 7 с + WS
+ * kpi-report:digest:partial / :done; устаревшие ответы отсекаются по
+ * requestKey.
  */
 export const fetchDigest =
     (options: DigestFetchOptions = {}) =>
@@ -107,10 +111,17 @@ export const fetchDigest =
                 // Поллинг не форсит: forceRefresh только на явном действии.
                 forceRefresh: options.poll ? undefined : options.forceRefresh,
                 ...(options.autoRefresh ? { autoRefresh: true } : {}),
+                // Дайджест по частям: основа приходит раньше задач и презентаций.
+                progressive: true,
             });
 
             if (envelope.status === 'queued') {
                 dispatch(digestActions.queued({ requestKey }));
+                schedulePoll(requestKey, dispatch, getState);
+                return;
+            }
+            if (envelope.status === DIGEST_PARTIAL_STATUS && envelope.data) {
+                dispatch(digestActions.partialArrived({ requestKey, data: envelope.data }));
                 schedulePoll(requestKey, dispatch, getState);
                 return;
             }

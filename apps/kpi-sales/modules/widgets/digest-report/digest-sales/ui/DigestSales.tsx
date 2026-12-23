@@ -15,14 +15,11 @@ export const DigestSales = () => {
     return (
         <DigestSection
             widget="sales"
-            title={`Продажи (${sales.sales.length})`}
+            title={sales.title}
             description="Сделки «ОП Основная», закрытые в успех в этот день, с клиентом, комплектом, суммой и презентациями этой продажи. Наведите на сделку — последние строки её истории."
         >
-            {!sales.available ? (
-                <p className="py-3 text-sm text-muted-foreground">
-                    Сделки недоступны — причина в предупреждениях вверху
-                </p>
-            ) : !sales.sales.length ? (
+            {/* «Ещё загружаются» и «не загрузилось» показывает DigestSection. */}
+            {!sales.sales.length ? (
                 <p className="py-3 text-sm text-muted-foreground">Продаж за день нет</p>
             ) : (
                 <div className="space-y-4">

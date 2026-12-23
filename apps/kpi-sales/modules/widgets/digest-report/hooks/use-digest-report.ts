@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
-import { fetchDigest } from '@/modules/entities/digest';
+import {
+    digestSectionsOf,
+    fetchDigest,
+    hasPendingSections,
+} from '@/modules/entities/digest';
 import { selectDigestAutoRequestKey } from '../lib/digest-auto-request.selector';
 
 /**
@@ -34,5 +38,7 @@ export const useDigestReport = () => {
         isLoading: status === 'loading' || status === 'idle',
         isQueued: status === 'queued',
         isError: status === 'error',
+        /** На экране не все разделы: часть дайджеста ещё считается. */
+        partsPending: !!data && hasPendingSections(digestSectionsOf(data)),
     };
 };

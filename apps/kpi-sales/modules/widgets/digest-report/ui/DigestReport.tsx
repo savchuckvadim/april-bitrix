@@ -26,6 +26,7 @@ export const DigestReport = () => {
             <DigestToolbar
                 status={digest.status}
                 hasData={!!digest.data}
+                partsPending={digest.partsPending}
                 generatedAt={digest.data?.generatedAt}
                 dataAsOf={digest.data?.dataAsOf}
                 isToday={isTodayIso(date)}

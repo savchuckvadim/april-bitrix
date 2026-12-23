@@ -15,6 +15,7 @@ import {
     type NameMap,
 } from '../../lib/catalog-names.util';
 import { DIGEST_DRILL_HINT_LINE, isDrillableValue } from '../../lib/digest-drill.util';
+import { DIGEST_TASKS_PENDING_HINT } from '../../lib/digest-tab-sections';
 
 export type SortDir = 'asc' | 'desc';
 export type DigestSortKey = DigestMetricCode | 'name';
@@ -115,7 +116,13 @@ export const toggleHiddenColumn = (
 export interface DigestCellContext {
     names: { types: NameMap; reasons: NameMap };
     tasks: DigestTasksHintContext;
+    /** Задачи ещё считаются (дайджест по частям): в колонках задач «…». */
+    tasksPending: boolean;
 }
+
+/** Ячейка ждёт раздел задач: вместо числа и «—» — «…», без перехода к списку. */
+export const isPendingCell = (code: DigestMetricCode, context: DigestCellContext): boolean =>
+    context.tasksPending && isDigestTaskMetric(code);
 
 /** Строки подсказки к числу сотрудника: разбивка, причины, задачи, «нажмите». */
 export const cellLinesOf = (
@@ -123,6 +130,7 @@ export const cellLinesOf = (
     code: DigestMetricCode,
     context: DigestCellContext,
 ): string[] => {
+    if (isPendingCell(code, context)) return [DIGEST_TASKS_PENDING_HINT];
     const lines = isDigestTaskMetric(code)
         ? taskHintLines(code, row.employee.tasks, context.tasks)
         : countLinesOf(row.employee, code, context.names);

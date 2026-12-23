@@ -1,5 +1,6 @@
 'use client';
 
+import type { ComponentType } from 'react';
 import type { DigestTabKey } from '../lib/digest-tabs';
 import { DigestFeed } from '../digest-feed';
 import { DigestPlans } from '../digest-plans';
@@ -9,22 +10,23 @@ import { DigestSales } from '../digest-sales';
 import { DigestTable } from '../digest-table';
 import { DigestTimeline } from '../digest-timeline';
 
+/** Виджет каждой подвкладки. */
+const WIDGETS: Record<DigestTabKey, ComponentType> = {
+    hours: DigestTimeline,
+    employees: DigestTable,
+    rating: DigestRatingBoard,
+    plan: DigestPlans,
+    presentations: DigestPresentations,
+    sales: DigestSales,
+    feed: DigestFeed,
+};
+
 interface DigestWidgetsProps {
     tab: DigestTabKey;
 }
 
-/** Виджеты подвкладки: «Всё» — все по порядку, иначе один. */
+/** Виджет открытой подвкладки. */
 export const DigestWidgets = ({ tab }: DigestWidgetsProps) => {
-    const show = (key: DigestTabKey) => tab === 'all' || tab === key;
-    return (
-        <div className="space-y-4">
-            {show('hours') && <DigestTimeline />}
-            {show('employees') && <DigestTable />}
-            {show('rating') && <DigestRatingBoard />}
-            {show('plan') && <DigestPlans />}
-            {show('presentations') && <DigestPresentations />}
-            {show('sales') && <DigestSales />}
-            {show('feed') && <DigestFeed />}
-        </div>
-    );
+    const Widget = WIDGETS[tab];
+    return <Widget />;
 };

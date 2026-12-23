@@ -4,7 +4,6 @@ import { ToneBadge } from '@workspace/april-ui/badges';
 import { Spinner } from '@workspace/april-ui/feedback';
 import { SectionCard } from '@workspace/april-ui/surfaces';
 import { useSupplyForm } from '../hooks/use-supply-form';
-import { SUPPLY_FORM_SAVE_NOTE } from '../lib/supply-form-save-note';
 import { SupplyFieldGroup } from './SupplyFieldGroup';
 import { SupplyFormField } from './SupplyFormField';
 
@@ -17,8 +16,8 @@ export const SupplyReportFieldsCard = () => {
             title="Поставка"
             description="Что передаём в отдел сервиса: продажа, договор, счёт, ситуация у клиента."
             actions={
-                <ToneBadge tone="info" variant="soft" size="sm" title={SUPPLY_FORM_SAVE_NOTE.title}>
-                    {SUPPLY_FORM_SAVE_NOTE.text}
+                <ToneBadge tone={form.saveNote.tone} variant="soft" size="sm" title={form.saveNote.title}>
+                    {form.saveNote.text}
                 </ToneBadge>
             }
             tone="complect"

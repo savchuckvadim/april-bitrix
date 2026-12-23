@@ -1,6 +1,6 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import type { OfferPdfSnapshot } from '../../offer-pdf/model/types';
-import type { InvoiceNumberOwner, SnapshotProvider } from './types';
+import type { InvoiceNumberOwner, SnapshotDocumentDrafts, SnapshotProvider } from './types';
 
 /** Сохранение слепка закончено; без данных — обычное сохранение. */
 export interface SaveDonePayload {
@@ -88,6 +88,16 @@ const snapshotSlice = createSlice({
         invoiceNumberOwned(state, action: PayloadAction<InvoiceNumberOwner>) {
             state.invoiceNumberOwner = action.payload;
         },
+        /**
+         * Слепок сделки или периода сервисного отдела разложен: его черновики
+         * документов заменяют текущие целиком, слепок без них даёт пустые.
+         * Варианты и избранное это действие не шлют. Черновики живут в своих
+         * слайсах — их забирает слушатель.
+         */
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars -- тип нужен слушателю
+        documentsRestored(_state, _action: PayloadAction<SnapshotDocumentDrafts>) {
+            // состояние слепка не меняется: действие только для слушателя
+        },
         none(state) {
             state.status = 'none';
         },
@@ -139,6 +149,7 @@ const {
     restored,
     providerRestored,
     invoiceNumberOwned,
+    documentsRestored,
     none,
     adopted,
     failed,
@@ -155,6 +166,7 @@ export const snapshotActions = {
     restored,
     providerRestored,
     invoiceNumberOwned,
+    documentsRestored,
     none,
     adopted,
     failed,

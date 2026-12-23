@@ -6,29 +6,39 @@ import {
     groupSupplyItems,
     selectSupplyFormStatus,
     selectSupplyItems,
+    selectSupplySaveError,
+    splitSupplyStores,
     supplyFormScope,
     visibleSupplyItems,
 } from '@/modules/entities/supply-report-document';
+import { supplyFormSaveNote } from '../lib/supply-form-save-note';
 
 /**
  * Форма отчёта о поставке: видимые поля по области, собранные в блоки. Группа
  * «Создавался ли Договор / Счет» — блок с зависимыми полями, которые открываются
- * ответом «Да».
+ * ответом «Да». Пометка в шапке говорит, где сохраняются видимые поля: в
+ * сделке или в сборке сделки.
  */
 export const useSupplyForm = () => {
     const status = useAppSelector(selectSupplyFormStatus);
     const error = useAppSelector(state => state.supplyReport.formError);
+    const saveError = useAppSelector(selectSupplySaveError);
     const items = useAppSelector(selectSupplyItems);
     const scope = useAppSelector(supplyFormScope);
+    const dealFields = useAppSelector(state => state.portal.current?.bitrixDeal?.bitrixfields ?? null);
+    const hasDeal = useAppSelector(state => Boolean(state.app.dealId));
 
-    const blocks = useMemo(
-        () => groupSupplyItems(scope ? visibleSupplyItems(items, scope) : []),
-        [items, scope],
-    );
+    const visible = useMemo(() => (scope ? visibleSupplyItems(items, scope) : []), [items, scope]);
+    const blocks = useMemo(() => groupSupplyItems(visible), [visible]);
+    const saveNote = useMemo(() => {
+        const stores = splitSupplyStores(visible, dealFields);
+        return supplyFormSaveNote({ hasDeal, dealItems: stores.deal, draftItems: stores.draft });
+    }, [visible, dealFields, hasDeal]);
 
     return {
         isLoading: status === 'loading' || status === 'idle',
-        error: status === 'error' ? error : null,
+        error: status === 'error' ? error : saveError,
+        saveNote,
         blocks,
     };
 };

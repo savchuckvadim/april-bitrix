@@ -536,13 +536,33 @@ s.snapshot
   Дата и номер на бэке одно строковое поле «Дата и номер»; отдельного поля даты нет. Файл уходит base64 в `files[]` init-supply,
   результат — select-вариантами бэка. Номер по умолчанию: `setSupplyValue` при «Да» подставляет в пустое поле номер из поля
   сделки (`contract_number` / `invoice_number` по pbx-коду, портал заводит их сам) или номер экрана «Договор» (`supplyNumberDefaultPatch`).
+- Сохранение формы «Поставка» (23.12.2026, сделка 38342): поле живёт там, где у портала есть место
+  (`lib/supply-field-store.util.ts`, `supplyFieldStore` по полю и по выбранному варианту). Поле сделки с тем же pbx-кодом и
+  подходящим типом (april-garant и gsr заводят `sale_date`, `client_call_date`, `is_contract_done`, `contract_number`,
+  `contract_result`, `is_invoice_done`, `invoice_result`, `situation_comments`) — `saveSupplyField` пишет его через
+  `updateDealField` по blur, вариант списка — сразу (`pickSupplyOption`); запроса нет, если в сделке то же значение
+  (`supplyDealWrite`). Пока поле пишется, новый выбор ждёт в `resaveQueued` и уходит после записи (в сделке остаётся
+  последний), крутилка — по полю (`saving`). Вариант ↔ id варианта портала по коду, `invoice_result` `in_progress` ↔ `in_work`
+  (как init-supply бэка); вариант формы без пары на портале живёт в черновике. При открытии `fetchSupplyForm` кладёт поверх
+  формы бэка сохранённое (`withStoredSupplyValues`): вариант сделки, которого нет в форме (`contract_result = scan`), стоит как
+  есть, вариант, неизвестный порталу, — пустым (чужое умолчание в отчёт не уходит); потом умолчания экрана заполняют только
+  пустое (`withSupplyNumberDefaults`). `invoice_number` в сделку не пишется (`SUPPLY_DEAL_RESERVED_CODES`: поле занимает номер
+  счёта КП и нумерация). Черновик `supplyReport.draft` — правленные менеджером (`touched`) поля без места в сделке, скрытые
+  группой тоже (`buildSupplyDraft`); умолчания и подставленный номер в него не идут, при новом счёте номер берётся из сделки
+  заново. Черновик пишет только `saveSnapshot` (`buildCurrentSnapshotV2(state, { withDocuments: true })` → `documents.supplyReport`),
+  записи вариантов и избранного его не несут. Восстановление: `restoreSnapshotRecord(record, { withDocuments: true })` (вход
+  сделки и `setServicePeriod`) шлёт `snapshotActions.documentsRestored` → слушатель `supply-report.listener` → `restoreSupplyDraft`
+  заменяет черновик целиком; у периода сервисного отдела без слепка черновик пустой — чужой период не наследуется, открытая
+  форма возвращает поля черновика к сделке и умолчаниям бэка (`defaults`). Сделка создана из компании (`appActions.setDeal`) —
+  `flushSupplyFieldsToDeal` дописывает в неё правленные поля сделки. `reset` новой сделки всё чистит. Файлы не хранятся.
+  Новых запросов на старте нет: сделка и слепок уже загружены.
 - Чек-лист готовности в итоге отчёта: чистые функции в `entities/supply-report-document/lib/supply-readiness.util.ts`
   (`dealFieldsProgress` и `requisitesProgress` из `contract-document`, `supplyFormProgress`,
   `buildSupplyReadiness`; контакты приходят готовыми из слайса `crmContact`), селектор `selectSupplyReadiness` собирает вход из стора, подписка — с `supplyReadinessEqual`.
   Заполненность реквизита — `pushRqProgress` (`bx-rq`), общий с `validatePushRq` отбор полей `pushRqGroups`. Клик по строке
   прокручивает к якорю (`SUPPLY_REPORT_ANCHOR` у обёрток карточек в `SupplyReportScreen`, `scrollToAnchor` из `shared`);
   при замене карточки контактов якорь остаётся на обёртке. Пометки способа сохранения у блоков — `dealFieldsSaveNote`
-  (`contract-form`) и `SUPPLY_FORM_SAVE_NOTE` (`supply-report-form`).
+  (`contract-form`) и `supplyFormSaveNote` (`supply-report-form`, по месту хранения видимых полей: `splitSupplyStores`).
 - Формат отчёта о поставке «Word / PDF» (28.11.2026): `supplyReport.format` (`docx` по умолчанию, `pdf`), поле `format` запроса
   `generate-document` описано руками в `model/dto.ts` (в сгенерированных типах его пока нет; `docx` — Word и PDF через LibreOffice,
   `pdf` — сразу PDF без Word). Переключатель `SupplyReportFormatSelect` стоит в итоге рядом с «Вариантами». Выбор помнится в

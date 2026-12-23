@@ -20,12 +20,19 @@ import {
     rowSetReducer,
     setupRowSetSyncListener,
 } from '@/modules/entities/row-set';
+import { setupSupplyReportListeners } from '@/modules/app/model/listeners/supply-report.listener';
 import { snapshotReducer } from '../model/SnapshotSlice';
 import { serviceOfferReducer } from '../../service-offer/model/ServiceOfferSlice';
 import { offerPdfReducer } from '../../offer-pdf/model/OfferPdfSlice';
 import { documentProvidertAC, documentProviderReducer } from '../../provider/model/DocumentProviderSlice';
 import type { Provider } from '../../provider/model/dto';
-import { restoreSnapshot, saveSnapshot } from '../model/SnapshotThunk';
+import { supplyReportActions, supplyReportReducer } from '../../supply-report-document/model/SupplyReportSlice';
+import {
+    buildCurrentSnapshotV2,
+    restoreSnapshot,
+    restoreSnapshotRecord,
+    saveSnapshot,
+} from '../model/SnapshotThunk';
 import { SnapshotHelper } from './api/snapshot-helper';
 import { isSnapshotV2, type SnapshotV2 } from '../model/types';
 import type { V1Record } from './v1/types';
@@ -48,11 +55,14 @@ const makeStore = () => {
             serviceOffer: serviceOfferReducer,
             offerPdf: offerPdfReducer,
             documentProvider: documentProviderReducer,
+            supplyReport: supplyReportReducer,
         }),
         middleware: getDefault =>
             getDefault().concat(listenerMiddleware.middleware),
     });
     setupRowSetSyncListener(listenerMiddleware as ListenerMiddlewareInstance);
+    // черновик блока «Поставка» из слепка забирает слушатель оболочки
+    setupSupplyReportListeners(listenerMiddleware as ListenerMiddlewareInstance);
     store.dispatch(catalogActions.setCatalog(catalog));
     store.dispatch(
         appActions.setAppData({
@@ -158,6 +168,60 @@ describe('save-флоу слепка v2', () => {
             }) as never,
         );
         expect(fresh.getState().snapshot.provider).toEqual({ id: '12', name: 'Гарант-Сервис Иркутск' });
+    });
+
+    it('черновик блока «Поставка» уходит только в слепок сделки и возвращается при открытии', async () => {
+        const store = makeStore();
+        buildMain(store);
+        const draft = { invoice_number: '№ 1012-5922 от 23.12.2026', is_invoice_done: { code: 'yes' } };
+        store.dispatch(supplyReportActions.setDraft(draft));
+
+        expect(await store.dispatch(saveSnapshot() as never)).toBe(true);
+        expect(savedSnapshot!.documents).toEqual({ supplyReport: draft });
+        // запись варианта собирается тем же сборщиком, но без черновиков
+        expect(buildCurrentSnapshotV2(store.getState() as never)).not.toHaveProperty('documents');
+
+        // сделку открыли заново: слушатель кладёт черновик в блок «Поставка»
+        const fresh = makeStore();
+        await fresh.dispatch(
+            restoreSnapshot({
+                domain: 'gsr.bitrix24.ru',
+                dealId: 129487,
+                fallbackRecord: { dealId: 129487, domain: 'gsr.bitrix24.ru', rows: JSON.stringify(savedSnapshot) },
+            }) as never,
+        );
+        expect(fresh.getState().snapshot.status).toBe('restored');
+        expect(fresh.getState().supplyReport.draft).toEqual(draft);
+        expect(fresh.getState().supplyReport.touched).toEqual(['invoice_number', 'is_invoice_done']);
+    });
+
+    it('вариант черновик сделки не трогает, период без черновика начинает с пустого', async () => {
+        const store = makeStore();
+        buildMain(store);
+        expect(await store.dispatch(saveSnapshot() as never)).toBe(true);
+        const withoutDrafts: V1Record = {
+            dealId: 129487,
+            domain: 'gsr.bitrix24.ru',
+            rows: JSON.stringify(savedSnapshot),
+        };
+        const draft = { invoice_number: '№ 5' };
+        store.dispatch(supplyReportActions.draftRestored(draft));
+
+        // запись варианта комплекта
+        await store.dispatch(restoreSnapshotRecord(withoutDrafts) as never);
+        expect(store.getState().supplyReport.draft).toEqual(draft);
+
+        // запись другого периода сервисного отдела, в которой черновика нет
+        await store.dispatch(restoreSnapshotRecord(withoutDrafts, { withDocuments: true }) as never);
+        expect(store.getState().supplyReport.draft).toEqual({});
+    });
+
+    it('пустой черновик в слепок не пишется', async () => {
+        const store = makeStore();
+        buildMain(store);
+
+        expect(await store.dispatch(saveSnapshot() as never)).toBe(true);
+        expect(savedSnapshot).not.toHaveProperty('documents');
     });
 
     it('без строк — saveFailed, POST не уходит', async () => {

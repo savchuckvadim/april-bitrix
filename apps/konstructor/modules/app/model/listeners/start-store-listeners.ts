@@ -35,7 +35,8 @@ import { setupOfferPdfManagerPrefsListener } from '@/modules/entities/offer-pdf/
 import { loadOfferPdfManagerPrefs } from '@/modules/entities/offer-pdf/model/OfferPdfPrefsThunk';
 import { offerPdfActions } from '@/modules/entities/offer-pdf/model/OfferPdfSlice';
 import { contractDocumentActions } from '@/modules/entities/contract-document';
-import { supplyReportActions } from '@/modules/entities/supply-report-document';
+// прямым путём: слушателям нужны только действия слайса
+import { supplyReportActions } from '@/modules/entities/supply-report-document/model/SupplyReportSlice';
 // прямым путём: слушателям нужны только действия слайса, thunk и хук сущности в бандл оболочки не входят
 import { crmContactActions } from '@/modules/entities/crm-contact/model/CrmContactSlice';
 import { fetchAppSettings } from '@/modules/entities/app-settings';
@@ -57,6 +58,7 @@ import { setupInnSyncListener } from './inn-sync.listener';
 import { setupInvoicePeekListener } from './invoice-peek.listener';
 import { setupProviderTaxListener } from './provider-tax.listener';
 import { setupRecipientInnListener } from './recipient-inn.listener';
+import { setupSupplyReportListeners } from './supply-report.listener';
 import { setupVariantListeners } from './variants.listener';
 import { setupWordPreviewSignerListener } from './word-preview-signer.listener';
 
@@ -89,6 +91,7 @@ export function startStoreListeners(
     setupRecipientInnListener(listenerMiddleware);
     setupTemplateIdListener(listenerMiddleware);
     setupRememberedDocumentListener(listenerMiddleware);
+    setupSupplyReportListeners(listenerMiddleware);
     setupOfferPdfManagerPrefsListener(listenerMiddleware);
     setupVariantListeners(listenerMiddleware);
     setupOfferPreviewStaleListener(listenerMiddleware);

@@ -10,8 +10,10 @@ export {
     initSupplyReport,
     pickSupplyFile,
     restoreSupplyReportFormat,
-    setSupplyValue,
 } from './model/SupplyReportThunk';
+// слушатели оболочки берут их прямым путём из model/SupplyFieldThunk
+export { pickSupplyOption, saveSupplyField, setSupplyValue } from './model/SupplyFieldThunk';
+export { splitSupplyStores } from './lib/supply-field-store.util';
 export {
     buildInitSupplyRequest,
     buildSupplyFormRequest,

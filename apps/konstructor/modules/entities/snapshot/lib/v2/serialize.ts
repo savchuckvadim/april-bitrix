@@ -1,6 +1,12 @@
 import { normalizeComposition, withClientRegion } from '../../../composition';
 import type { RowSet } from '../../../row-set';
-import type { InvoiceNumberOwner, RestoredState, SnapshotProvider, SnapshotV2 } from '../../model/types';
+import type {
+    InvoiceNumberOwner,
+    RestoredState,
+    SnapshotDocumentDrafts,
+    SnapshotProvider,
+    SnapshotV2,
+} from '../../model/types';
 import { isSnapshotV2 } from '../../model/types';
 import {
     invoiceNumberOwnerFields,
@@ -46,6 +52,8 @@ export interface SerializeV2Input {
         provider?: SnapshotProvider | null;
         /** Чей номер счёта сейчас в сделке; null — неизвестно (заготовка, номера нет) */
         invoiceNumberOwner?: InvoiceNumberOwner | null;
+        /** Черновики документов: только у слепка сделки, пусто — поля нет */
+        documents?: SnapshotDocumentDrafts | null;
     };
     dealId: number | null;
     domain: string;
@@ -73,6 +81,7 @@ export const serializeV2 = (input: SerializeV2Input): SnapshotV2 => ({
     ...(typeof input.state.withTax === 'boolean' ? { withTax: input.state.withTax } : {}),
     ...snapshotProviderFields(input.state.provider),
     ...invoiceNumberOwnerFields(input.state.invoiceNumberOwner),
+    ...(input.state.documents ? { documents: input.state.documents } : {}),
     savedAt: input.savedAt,
 });
 
@@ -90,6 +99,7 @@ export const restoreV2 = (snapshot: SnapshotV2): RestoredState => ({
     withTax: typeof snapshot.withTax === 'boolean' ? snapshot.withTax : null,
     provider: readSnapshotProvider(snapshot),
     invoiceNumberOwner: readInvoiceNumberOwner(snapshot),
+    documents: snapshot.documents ?? null,
     warnings: [],
 });
 

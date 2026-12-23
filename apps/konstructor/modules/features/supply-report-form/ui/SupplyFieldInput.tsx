@@ -1,5 +1,6 @@
 'use client';
 
+import { MicroSpinner } from '@workspace/april-ui/feedback';
 import { Input } from '@workspace/ui/components/input';
 import { Label } from '@workspace/ui/components/label';
 import {
@@ -21,18 +22,23 @@ import {
 export interface SupplyFieldInputProps {
     item: SupplyFormItem;
     file?: SupplyFormFile;
+    /** Значение сейчас пишется в сделку */
+    saving?: boolean;
     onText: (value: string) => void;
+    /** Уход с текстового поля: значение пишется в сделку */
+    onBlur?: () => void;
     onSelect: (optionCode: string) => void;
     onFile: (file: File | null) => void;
 }
 
 /** Поле формы отчёта по типу: select / date / string / text / file. */
-export const SupplyFieldInput = ({ item, file, onText, onSelect, onFile }: SupplyFieldInputProps) => {
+export const SupplyFieldInput = ({ item, file, saving, onText, onBlur, onSelect, onFile }: SupplyFieldInputProps) => {
     const id = `supply-${item.code}`;
     const label = (
-        <Label htmlFor={id}>
+        <Label htmlFor={id} className="flex items-center gap-1">
             {item.name}
-            {item.isRequired ? <span className="text-destructive"> *</span> : null}
+            {item.isRequired ? <span className="text-destructive">*</span> : null}
+            {saving ? <MicroSpinner size={12} /> : null}
         </Label>
     );
 
@@ -82,6 +88,7 @@ export const SupplyFieldInput = ({ item, file, onText, onSelect, onFile }: Suppl
                     disabled={item.isDisable}
                     rows={3}
                     onChange={event => onText(event.target.value)}
+                    onBlur={onBlur}
                 />
             </div>
         );
@@ -97,6 +104,7 @@ export const SupplyFieldInput = ({ item, file, onText, onSelect, onFile }: Suppl
                 placeholder={supplyFieldPlaceholder(item.code)}
                 disabled={item.isDisable}
                 onChange={event => onText(event.target.value)}
+                onBlur={onBlur}
             />
         </div>
     );

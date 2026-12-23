@@ -84,6 +84,9 @@ const loadModules = async () => {
         offerPdfReducer: (await import('@/modules/entities/offer-pdf/model/OfferPdfSlice')).offerPdfReducer,
         documentProviderReducer: (await import('@/modules/entities/provider/model/DocumentProviderSlice'))
             .documentProviderReducer,
+        // слепок сделки несёт черновик блока «Поставка»
+        supplyReportReducer: (await import('@/modules/entities/supply-report-document/model/SupplyReportSlice'))
+            .supplyReportReducer,
         ...(await import('../AppSlice')),
         runDocumentToDeal: (await import('../document-run.thunk')).runDocumentToDeal,
         setupVariantListeners: (await import('../listeners/variants.listener')).setupVariantListeners,
@@ -103,6 +106,7 @@ beforeAll(async () => {
         serviceOffer: m.serviceOfferReducer,
         offerPdf: m.offerPdfReducer,
         documentProvider: m.documentProviderReducer,
+        supplyReport: m.supplyReportReducer,
     });
 }, 120_000);
 

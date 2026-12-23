@@ -36,13 +36,17 @@ export const callTypesTotal = (byType: Record<string, number>): number =>
 const ratio = (numerator: number, denominator: number): number | null =>
     denominator > 0 ? numerator / denominator : null;
 
+/** Звонки и эфир: «Ø все» делится на сотрудников со звонками (callsUsersCount). */
+const isCallsMetric = (code: DigestMetricCode): boolean =>
+    code === 'callsCount' || code === 'airtimeMinutes';
+
 /**
  * Метрики, у которых может не быть значения у части сотрудников (звонки
  * недоступны, задачи не посчитаны): сумма — только по тем, у кого есть,
  * ни у кого нет — «—»; среднее — на сотрудника со значением.
  */
 const isOptionalMetric = (code: DigestMetricCode): boolean =>
-    code === 'callsCount' || code === 'airtimeMinutes' || isDigestTaskMetric(code);
+    isCallsMetric(code) || isDigestTaskMetric(code);
 
 const callsValues = (calls: DigestCalls | null) => ({
     callsCount: calls ? calls.callsCount : null,
@@ -198,6 +202,12 @@ export interface DigestAverages {
     selection: DigestMetricValues;
     /** Ø по всем ответственным портала (summary бэка); null — нет сводки. */
     all: DigestMetricValues | null;
+    /**
+     * «Ø все» ещё считается: раздел задач не готов, а от «Просрочено
+     * сейчас» зависит состав делителя (summary.usersCount) — счётчики,
+     * кроме звонков, показываются «…», а не «—» и не другим числом.
+     */
+    allPending: boolean;
 }
 
 /** Ø по строкам: счётчики — на сотрудника, доли — из сумм. */
@@ -217,7 +227,10 @@ export const averageOfRows = (rows: readonly DigestRow[]): DigestMetricValues =>
     return result;
 };
 
-/** Ø по всему порталу из сводки бэка. */
+/**
+ * Ø по всему порталу из сводки бэка. Делитель: звонки — сотрудники со
+ * звонками, остальное — состав сводки (null, пока считаются задачи, — «—»).
+ */
 export const averageOfSummary = (summary: DigestSummary): DigestMetricValues => {
     const totals = metricValuesOf(summary.totals, summary.calls, summary.tasks);
     const result = { ...totals };
@@ -225,19 +238,23 @@ export const averageOfSummary = (summary: DigestSummary): DigestMetricValues => 
         if (metric.kind === 'percent') continue;
         const value = totals[metric.code];
         if (value === null) continue;
-        const divisor =
-            metric.code === 'callsCount' || metric.code === 'airtimeMinutes'
-                ? summary.callsUsersCount
-                : summary.usersCount;
-        result[metric.code] = divisor > 0 ? value / divisor : null;
+        const divisor = isCallsMetric(metric.code)
+            ? summary.callsUsersCount
+            : summary.usersCount;
+        result[metric.code] = divisor !== null && divisor > 0 ? value / divisor : null;
     }
     return result;
 };
 
+/**
+ * Средние: по секциям, по выборке и по всем. `tasksPending` — раздел задач
+ * ещё считается (см. DigestAverages.allPending).
+ */
 export const buildDigestAverages = (
     rows: readonly DigestRow[],
     sections: readonly StructureSection[],
     summary: DigestSummary | null,
+    tasksPending = false,
 ): DigestAverages => ({
     bySection: Object.fromEntries(
         sections.map(section => [
@@ -247,7 +264,20 @@ export const buildDigestAverages = (
     ),
     selection: averageOfRows(rows),
     all: summary ? averageOfSummary(summary) : null,
+    allPending: tasksPending && summary !== null,
 });
+
+/**
+ * «Ø все» метрики ещё считается — показывать «…». Только счётчики с
+ * делителем-составом: доли считаются из сумм, у звонков свой делитель.
+ */
+export const isAllAveragePending = (
+    averages: DigestAverages,
+    code: DigestMetricCode,
+): boolean =>
+    averages.allPending &&
+    DIGEST_METRIC_BY_CODE[code].kind !== 'percent' &&
+    !isCallsMetric(code);
 
 /** Секция (отдел), в которой состоит сотрудник. */
 export const sectionOfUser = (
@@ -261,6 +291,8 @@ export interface DigestComparison {
     value: number | null;
     dept: number | null;
     all: number | null;
+    /** «Ø все» ещё считается (isAllAveragePending) — «…» без дельты. */
+    allPending: boolean;
     /** Отклонение от Ø отдела в процентах; null — нет базы. */
     deltaDeptPct: number | null;
     deltaAllPct: number | null;
@@ -281,12 +313,14 @@ export const compareToAverages = (
     return codes.map(code => {
         const value = row.values[code];
         const deptAvg = dept ? dept[code] : null;
-        const allAvg = averages.all ? averages.all[code] : null;
+        const allPending = isAllAveragePending(averages, code);
+        const allAvg = averages.all && !allPending ? averages.all[code] : null;
         return {
             code,
             value,
             dept: deptAvg,
             all: allAvg,
+            allPending,
             deltaDeptPct: deltaPct(value, deptAvg),
             deltaAllPct: deltaPct(value, allAvg),
         };

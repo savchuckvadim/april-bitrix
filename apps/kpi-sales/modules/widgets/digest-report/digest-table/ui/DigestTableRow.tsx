@@ -4,7 +4,11 @@ import { TableCell, TableRow } from '@workspace/ui/components/table';
 import { cn } from '@workspace/ui/lib/utils';
 import type { DigestMetricCode, DigestRow } from '@/modules/entities/digest';
 import { isDrillableValue } from '../../lib/digest-drill.util';
-import { cellLinesOf, type DigestCellContext } from '../lib/digest-table.util';
+import {
+    cellLinesOf,
+    isPendingCell,
+    type DigestCellContext,
+} from '../lib/digest-table.util';
 import { DigestMetricCell } from './DigestMetricCell';
 
 interface DigestTableRowProps {
@@ -39,18 +43,22 @@ export const DigestTableRow = ({
                 {row.name}
             </button>
         </TableCell>
-        {columns.map(code => (
-            <DigestMetricCell
-                key={code}
-                code={code}
-                value={row.values[code]}
-                lines={cellLinesOf(row, code, context)}
-                onOpen={
-                    isDrillableValue(code, row.values[code])
-                        ? () => onOpenCell(row.userId, code)
-                        : undefined
-                }
-            />
-        ))}
+        {columns.map(code => {
+            const pending = isPendingCell(code, context);
+            return (
+                <DigestMetricCell
+                    key={code}
+                    code={code}
+                    value={row.values[code]}
+                    lines={cellLinesOf(row, code, context)}
+                    pending={pending}
+                    onOpen={
+                        !pending && isDrillableValue(code, row.values[code])
+                            ? () => onOpenCell(row.userId, code)
+                            : undefined
+                    }
+                />
+            );
+        })}
     </TableRow>
 );

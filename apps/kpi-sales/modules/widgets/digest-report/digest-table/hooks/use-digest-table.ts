@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useAppDispatch } from '@/modules/app/lib/hooks/redux';
 import {
+    DIGEST_SECTION_STATUS,
     digestActions,
     isDigestTasksShown,
     isTodayIso,
@@ -30,10 +31,11 @@ import { useDigestColumns } from './use-digest-columns';
  */
 export const useDigestTable = () => {
     const dispatch = useAppDispatch();
-    const { rows, report, focusUserId, date } = useDigestData();
+    const { rows, report, parts, focusUserId, date } = useDigestData();
     const { openDrill } = useDigestDrillControls();
     const [sort, setSort] = useState<DigestSort>(DEFAULT_DIGEST_SORT);
     const columnSettings = useDigestColumns(isDigestTasksShown(report));
+    const tasksPending = parts.tasks === DIGEST_SECTION_STATUS.pending;
 
     const cellContext = useMemo<DigestCellContext>(() => {
         const names = catalogNames(report.catalog);
@@ -44,8 +46,9 @@ export const useDigestTable = () => {
                 date,
                 isPastDay: !isTodayIso(date),
             },
+            tasksPending,
         };
-    }, [report.catalog, report.tasksMeta, date]);
+    }, [report.catalog, report.tasksMeta, date, tasksPending]);
 
     const toggleSort = useCallback(
         (key: DigestSortKey) => setSort(current => nextSort(current, key)),

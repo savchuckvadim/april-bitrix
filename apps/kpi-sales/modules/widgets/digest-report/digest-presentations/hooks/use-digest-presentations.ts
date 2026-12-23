@@ -146,7 +146,6 @@ export const useDigestPresentations = () => {
         });
 
     return {
-        available: report.presentations !== null,
         hasAny: all.length > 0,
         domain,
         filter,

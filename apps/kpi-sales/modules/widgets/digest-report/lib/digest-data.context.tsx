@@ -6,6 +6,7 @@ import type {
     DigestAverages,
     DigestReport,
     DigestRow,
+    DigestSections,
 } from '@/modules/entities/digest';
 
 /**
@@ -15,6 +16,12 @@ import type {
  */
 export interface DigestDataValue {
     report: DigestReport;
+    /**
+     * Разделы ответа, которые догружаются после основы (задачи,
+     * презентации): pending — ещё считаются; запрос закончился без них —
+     * failed (settleDigestSections).
+     */
+    parts: DigestSections;
     /** Все запрошенные сотрудники. */
     rows: DigestRow[];
     /** Секции отделов / групп, в которых есть сотрудники из данных. */

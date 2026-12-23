@@ -5,7 +5,7 @@ import {
     formatDigestAverage,
     formatDigestMetric,
 } from '@/modules/entities/digest';
-import { barWidth, type RatingBoard } from '../lib/ratings.util';
+import { barWidth, formatAllAverage, type RatingBoard } from '../lib/ratings.util';
 
 interface DigestRatingListProps {
     board: RatingBoard;
@@ -23,7 +23,7 @@ export const DigestRatingList = ({ board }: DigestRatingListProps) => {
                 <span className="text-[0.6875rem] text-muted-foreground">
                     Ø выборка {formatDigestAverage(board.avgSelection, def.kind)}
                     {' · '}
-                    Ø все {formatDigestAverage(board.avgAll, def.kind)}
+                    Ø все {formatAllAverage(board.avgAll, board.avgAllPending, def.kind)}
                 </span>
             </div>
             {!board.entries.length ? (

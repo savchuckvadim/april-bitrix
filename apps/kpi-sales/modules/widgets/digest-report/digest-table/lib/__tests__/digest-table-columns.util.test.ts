@@ -6,8 +6,10 @@ import {
     type DigestTasksCounters,
 } from '@/modules/entities/digest';
 import { DIGEST_DRILL_HINT_LINE, isDrillableValue } from '../../../lib/digest-drill.util';
+import { DIGEST_TASKS_PENDING_HINT } from '../../../lib/digest-tab-sections';
 import {
     cellLinesOf,
+    isPendingCell,
     tableColumnOptions,
     toggleHiddenColumn,
     visibleTableColumns,
@@ -49,6 +51,7 @@ const employee = (overrides: Partial<DigestEmployee> = {}): DigestEmployee => ({
 const context: DigestCellContext = {
     names: { types: { xo: 'Холодный звонок' }, reasons: { busy: 'Занято' } },
     tasks: { meta: null, date: '2026-12-11', isPastDay: false },
+    tasksPending: false,
 };
 
 describe('visibleTableColumns — колонки таблицы', () => {
@@ -131,5 +134,23 @@ describe('cellLinesOf — подсказка ячейки', () => {
         expect(isDrillableValue('done', 0)).toBe(false);
         expect(isDrillableValue('tasksMorning', null)).toBe(false);
         expect(isDrillableValue('tasksMorning', 3)).toBe(true);
+    });
+});
+
+describe('isPendingCell — колонки задач, пока задачи ещё считаются', () => {
+    const pendingContext: DigestCellContext = { ...context, tasksPending: true };
+
+    it('колонки задач — «…» с подсказкой, остальные колонки — как обычно', () => {
+        const [row] = buildDigestRows([employee({ tasks: null, done: count({ xo: 2 }) })]);
+        expect(isPendingCell('tasksEver', pendingContext)).toBe(true);
+        expect(isPendingCell('done', pendingContext)).toBe(false);
+        expect(cellLinesOf(row!, 'tasksEver', pendingContext)).toEqual([
+            DIGEST_TASKS_PENDING_HINT,
+        ]);
+        expect(cellLinesOf(row!, 'done', pendingContext)).toContain('Холодный звонок: 2');
+    });
+
+    it('задачи готовы — ячейка не ждёт', () => {
+        expect(isPendingCell('tasksEver', context)).toBe(false);
     });
 });

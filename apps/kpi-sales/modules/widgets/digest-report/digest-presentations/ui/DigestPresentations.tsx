@@ -33,11 +33,8 @@ export const DigestPresentations = () => {
             title="Презентации"
             description="Сделки воронки «ОП Презентации» за день: что стояло на день, что проведено, не состоялось, перенесено; комплекты и суммы (со сделки презентации или с основной сделки); комментарии из отчётов менеджеров."
         >
-            {!pres.available ? (
-                <p className="py-3 text-sm text-muted-foreground">
-                    Сделки презентаций недоступны — причина в предупреждениях вверху
-                </p>
-            ) : !pres.hasAny ? (
+            {/* «Ещё загружаются» и «не загрузилось» показывает DigestSection. */}
+            {!pres.hasAny ? (
                 <p className="py-3 text-sm text-muted-foreground">Презентаций за день нет</p>
             ) : (
                 <div className="space-y-5">

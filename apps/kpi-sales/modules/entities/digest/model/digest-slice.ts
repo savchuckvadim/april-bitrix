@@ -1,8 +1,13 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, current, PayloadAction } from '@reduxjs/toolkit';
 import type { DigestReport } from './index';
 import { shiftIsoDay, todayIso } from '../lib/digest-period.util';
+import { isOlderDigest, mergeDigestPartial } from '../lib/digest-sections.util';
 
-export type DigestStatus = 'idle' | 'loading' | 'queued' | 'ready' | 'error';
+/**
+ * partial — часть дайджеста показана (основа, иногда задачи), остальное
+ * ещё считается: опрос и WS продолжают ждать итог.
+ */
+export type DigestStatus = 'idle' | 'loading' | 'queued' | 'partial' | 'ready' | 'error';
 
 export interface DigestState {
     /** День дайджеста, YYYY-MM-DD (по умолчанию сегодня). */
@@ -61,7 +66,24 @@ const digestSlice = createSlice({
         },
         queued: (state: DigestState, action: PayloadAction<{ requestKey: string }>) => {
             if (state.requestKey !== action.payload.requestKey) return;
+            // Часть уже показана (WS успел раньше ответа POST) — ждём дальше
+            // в partial: «queued» спрятал бы, что разделы догружаются.
+            if (state.status === 'partial') return;
             state.status = 'queued';
+            state.error = null;
+        },
+        /**
+         * Промежуточный ответ: показать, что готово, и ждать итог. Тот же
+         * ключ с данными на экране — слияние: готовые разделы не прячутся,
+         * пока их не заменят новые (mergeDigestPartial). Опоздавший ответ
+         * старше показанного — не откатывает экран.
+         */
+        partialArrived: (state: DigestState, action: PayloadAction<ArrivedPayload>) => {
+            if (state.requestKey !== action.payload.requestKey) return;
+            const shown = state.data ? current(state.data) : null;
+            if (isOlderDigest(action.payload.data, shown)) return;
+            state.status = 'partial';
+            state.data = mergeDigestPartial(shown, action.payload.data);
             state.error = null;
         },
         arrived: (state: DigestState, action: PayloadAction<ArrivedPayload>) => {

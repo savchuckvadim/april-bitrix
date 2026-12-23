@@ -13,10 +13,11 @@ import {
     type DigestMetricValues,
     type DigestRow,
 } from '@/modules/entities/digest';
-import type {
-    DigestCellContext,
-    DigestSort,
-    DigestSortKey,
+import {
+    isPendingCell,
+    type DigestCellContext,
+    type DigestSort,
+    type DigestSortKey,
 } from '../lib/digest-table.util';
 import { DigestMetricCell } from './DigestMetricCell';
 import { DigestTableHead } from './DigestTableHead';
@@ -86,7 +87,13 @@ export const DigestTableView = ({
                     <TableRow className="border-t-2">
                         <TableCell className="font-semibold">Итого</TableCell>
                         {columns.map(code => (
-                            <DigestMetricCell key={code} code={code} value={totals[code]} bold />
+                            <DigestMetricCell
+                                key={code}
+                                code={code}
+                                value={totals[code]}
+                                pending={isPendingCell(code, context)}
+                                bold
+                            />
                         ))}
                     </TableRow>
                 )}

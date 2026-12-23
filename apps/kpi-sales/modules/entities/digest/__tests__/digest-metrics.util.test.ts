@@ -7,6 +7,7 @@ import {
     buildDigestRatingDataset,
     buildDigestRows,
     compareToAverages,
+    isAllAveragePending,
     metricValuesOf,
     rankByMetric,
     sumRows,
@@ -183,5 +184,55 @@ describe('averages', () => {
         expect(done.all).toBe(2);
         expect(done.deltaAllPct).toBeCloseTo(100);
         expect(rate.deltaAllPct).toBeCloseTo(((4 / 6 - 0.8) / 0.8) * 100);
+    });
+
+    describe('«Ø все», пока считаются задачи (дайджест по частям)', () => {
+        // Промежуточный ответ: делитель неизвестен — бэк шлёт usersCount null.
+        const partialSummary: DigestSummary = { ...summary, usersCount: null };
+
+        it('счётчики — «…» (pending), доли и звонки — числа как в итоге', () => {
+            const rows = buildDigestRows(fixture());
+            const averages = buildDigestAverages(rows, sections, partialSummary, true);
+            const final = buildDigestAverages(rows, sections, summary);
+
+            expect(averages.allPending).toBe(true);
+            expect(isAllAveragePending(averages, 'done')).toBe(true);
+            expect(isAllAveragePending(averages, 'resultRate')).toBe(false);
+            expect(isAllAveragePending(averages, 'callsCount')).toBe(false);
+            expect(averages.all?.resultRate).toBeCloseTo(final.all?.resultRate ?? NaN);
+            expect(averages.all?.callsCount).toBe(final.all?.callsCount);
+            // Не «другое число»: значения нет, пока нет состава.
+            expect(averages.all?.done).toBeNull();
+        });
+
+        it('сравнение: Ø все счётчика — pending без дельты; Ø отдела — как обычно', () => {
+            const rows = buildDigestRows(fixture());
+            const averages = buildDigestAverages(rows, sections, partialSummary, true);
+            const [done, rate] = compareToAverages(rows[0]!, averages, sections, [
+                'done',
+                'resultRate',
+            ]);
+            expect(done!.allPending).toBe(true);
+            expect(done!.all).toBeNull();
+            expect(done!.deltaAllPct).toBeNull();
+            expect(done!.dept).toBe(2.5);
+            expect(rate!.allPending).toBe(false);
+            expect(rate!.all).toBeCloseTo(0.8);
+        });
+
+        it('задачи готовы — не pending, «Ø все» тот же, что в итоге', () => {
+            const rows = buildDigestRows(fixture());
+            const averages = buildDigestAverages(rows, sections, summary, false);
+            expect(averages.allPending).toBe(false);
+            expect(isAllAveragePending(averages, 'done')).toBe(false);
+            expect(averages.all?.done).toBe(2);
+        });
+
+        it('запрос закончился без задач (usersCount null, не pending) — «—», не «…»', () => {
+            const rows = buildDigestRows(fixture());
+            const averages = buildDigestAverages(rows, sections, partialSummary, false);
+            expect(isAllAveragePending(averages, 'done')).toBe(false);
+            expect(averages.all?.done).toBeNull();
+        });
     });
 });

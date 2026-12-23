@@ -8,6 +8,7 @@ import { OfferDocumentHelper } from '../lib/api/offer-document-helper';
 import { buildOfferMultiGenerateRequest, offerWordGenerateBlocker } from '../lib/build-offer-request';
 import { resolveInvoiceDefaults, resolveRecipientDefaults } from '../lib/document-defaults.util';
 import { initialRecipientInn } from '../lib/recipient-inn.util';
+import { ensureDocumentManager } from './DocumentManagerThunk';
 import { peekInvoiceNumber, takeInvoiceNumber } from './InvoiceNumberThunk';
 import { offerDocumentActions } from './OfferDocumentSlice';
 import type { OfferRecipientCaseField } from './types';
@@ -85,11 +86,12 @@ export const initOfferDocument = (): AppThunk<Promise<void>> => async (dispatch,
 };
 
 /**
- * «Сформировать КП»: слепок сделки (чтобы шаблон и сборка пережили уход со
- * страницы) → номер счёта у нумератора, если счёт просят и номер пуст →
- * generate-multi. Тип клиента обязателен (offerGenerateBlocker). В Битриксе
- * ответ — operationId: документы придут в сделку очередью, экран уводит в
- * сделку. Вне Битрикса — ссылки.
+ * «Сформировать КП»: подписант (ответственный сделки; пока он читается, КП
+ * ждёт) → слепок сделки (чтобы шаблон и сборка пережили уход со страницы) →
+ * номер счёта у нумератора, если счёт просят и номер пуст → generate-multi.
+ * Тип клиента обязателен (offerGenerateBlocker). В Битриксе ответ —
+ * operationId: документы придут в сделку очередью, экран уводит в сделку. Вне
+ * Битрикса — ссылки.
  */
 export const generateOfferDocument = (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
     const state = getState();
@@ -101,6 +103,8 @@ export const generateOfferDocument = (): AppThunk<Promise<boolean>> => async (di
     }
     dispatch(offerDocumentActions.generateStarted());
     try {
+        // менеджер в подписи КП — подписант после ожидания: запрос собран до того, как ответственный прочитан
+        const manager = await dispatch(ensureDocumentManager());
         await dispatch(saveSnapshot());
         // номер берём перед самым запросом: сорвавшийся слепок не должен жечь номер нумератора
         const taken = await dispatch(takeInvoiceNumber());
@@ -108,7 +112,7 @@ export const generateOfferDocument = (): AppThunk<Promise<boolean>> => async (di
             dispatch(offerDocumentActions.generateFailed(taken.error));
             return false;
         }
-        const response = await helper.generate({ ...request, invoice: taken.invoice });
+        const response = await helper.generate({ ...request, manager, invoice: taken.invoice });
         const result = response.result;
         dispatch(
             offerDocumentActions.generateDone({

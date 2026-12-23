@@ -3,6 +3,12 @@ import { IBXUser } from '@bitrix/domain/interfaces/bitrix.interface';
 import { PayloadAction, createAction, createSlice } from '@reduxjs/toolkit';
 
 import type { BXUser } from '@workspace/bx';
+// прямым путём, мимо барреля сделки: стору нужно только правило подписанта
+import {
+    initialAssigneeStatus,
+    isCurrentAssignee,
+    type AssigneeStatus,
+} from '@/modules/entities/deal/lib/utils/document-signer.util';
 
 export type AppState = typeof initialState;
 export enum APP_DEP {
@@ -18,10 +24,13 @@ const initialState = {
         deal: null as IBXDeal | null,
         company: null as IBXCompany | null,
         /**
-         * Ответственный сделки (без сделки — компании): от его лица подписаны
-         * документы. null — не прочитан или это текущий пользователь.
+         * Ответственный сделки: от его лица подписаны документы. null — сделки
+         * нет, ответственный и есть текущий пользователь или ещё не прочитан
+         * (см. assigneeStatus).
          */
         assignedUser: null as IBXUser | null,
+        /** Чтение ответственного сделки; правило подписанта — documentSignerOf. */
+        assigneeStatus: 'none' as AssigneeStatus,
     },
 
     // отдел продаж по умолчанию; сервисный выставляет initPortal по категории сделки
@@ -69,6 +78,8 @@ const appSlice = createSlice({
             state.bitrix.deal = payload.deal;
             state.bitrix.company = payload.company;
             state.bitrix.assignedUser = null;
+            // ответственный сделки — другой сотрудник: читается сразу, документы его ждут
+            state.bitrix.assigneeStatus = initialAssigneeStatus(payload);
             state.placement = payload.placement ?? null;
             state.initialized = true;
         },
@@ -99,10 +110,31 @@ const appSlice = createSlice({
         setDeal: (state: AppState, action: PayloadAction<IBXDeal>) => {
             state.bitrix.deal = action.payload;
             state.dealId = Number(action.payload.ID);
+            state.bitrix.assignedUser = null;
+            state.bitrix.assigneeStatus = initialAssigneeStatus({
+                deal: action.payload,
+                user: state.bitrix.user,
+            });
         },
-        /** Ответственный прочитан из Битрикса (слушатель deal-assignee) */
-        setAssignedUser: (state: AppState, action: PayloadAction<IBXUser | null>) => {
+        /**
+         * Ответственный сделки прочитан (слушатель deal-assignee или
+         * ensureDocumentSigner). Сотрудник не ответственный текущей сделки
+         * (ответ по прежней) — состояние не меняется.
+         */
+        assigneeLoaded: (state: AppState, action: PayloadAction<IBXUser>) => {
+            if (!isCurrentAssignee(state.bitrix, Number(action.payload.ID))) return;
             state.bitrix.assignedUser = action.payload;
+            state.bitrix.assigneeStatus = 'ready';
+        },
+        /**
+         * Ответственный с этим ID не прочитался: документы подписывает текущий
+         * пользователь. Уже прочитанного параллельным чтением сбой не стирает.
+         */
+        assigneeFailed: (state: AppState, action: PayloadAction<number>) => {
+            if (!isCurrentAssignee(state.bitrix, action.payload)) return;
+            if (state.bitrix.assigneeStatus === 'ready') return;
+            state.bitrix.assignedUser = null;
+            state.bitrix.assigneeStatus = 'failed';
         },
         setInitializedSuccess: (state: AppState, action: PayloadAction<{}>) => {
             state.initialized = true;
@@ -173,4 +205,13 @@ const portalSessionReady = createAction<{ domain: string }>(
     'app/portalSessionReady',
 );
 
-export const appActions = { ...appSlice.actions, portalSessionReady };
+/**
+ * Событие формирования: ответственный сделки так и не прочитался, документ
+ * уходит за подписью текущего пользователя. Состояние не меняет: по нему
+ * слушатель показывает менеджеру предупреждение.
+ */
+const documentSignerFallback = createAction<{ assigneeId: number }>(
+    'app/documentSignerFallback',
+);
+
+export const appActions = { ...appSlice.actions, portalSessionReady, documentSignerFallback };

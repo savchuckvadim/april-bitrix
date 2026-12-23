@@ -140,6 +140,7 @@ describe('buildInvoiceGenerateRequest', () => {
             invoiceNumber: '',
             fingerprint: requestFingerprint(first),
             slot: { id: 'op-1', fingerprint: requestFingerprint(first) },
+            manager: input().manager,
         };
         // тот же номер, другой ключ операции в теле: отпечаток прежний, повтор живёт
         expect(retryStillApplies(retry, requestFingerprint(built({ invoiceNumber: '', operationId: 'op-2' })))).toBe(true);

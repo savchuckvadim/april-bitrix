@@ -5,10 +5,15 @@ import { useStore } from 'react-redux';
 import { useAppDispatch } from '@/modules/app/lib/hooks/redux';
 import { runDocumentToDeal } from '@/modules/app/model/document-run.thunk';
 import type { RootState } from '@/modules/app/model/store';
-import { offerDocumentActions, selectOfferSalesFlowFields, takeInvoiceNumber } from '../../offer-document';
+import {
+    ensureDocumentManager,
+    offerDocumentActions,
+    selectOfferSalesFlowFields,
+    takeInvoiceNumber,
+} from '../../offer-document';
 import { saveSnapshot } from '../../snapshot';
 import { offerPdfApi, readOfferPdfError } from '../lib/api/offer-pdf.api';
-import { withOfferPdfInvoice, withOfferPdfSalesFlow } from '../lib/build-offer-pdf-request';
+import { withOfferPdfInvoice, withOfferPdfManager, withOfferPdfSalesFlow } from '../lib/build-offer-pdf-request';
 import { isOfferPdfSavedToDeal, readOfferPdfResult } from '../lib/offer-pdf-result';
 import { renumberedInvoiceNumber } from '../lib/renumbered-invoice.util';
 import type { OfferPdfGenerateRequest, OfferPdfGenerateState } from '../model/types';
@@ -19,7 +24,8 @@ const INITIAL_GENERATE: OfferPdfGenerateState = { status: 'idle', result: null, 
 const GENERATE_BUSY_MESSAGE = 'Формирую КП…';
 
 /**
- * «Сформировать PDF»: блокер (в том числе обязательный тип клиента) → слепок
+ * «Сформировать PDF»: блокер (в том числе обязательный тип клиента) →
+ * подписант (ответственный сделки; пока он читается, PDF ждёт) → слепок
  * сделки (чтобы стиль и сборка пережили уход со страницы, как у Word-потока) →
  * номер счёта у нумератора, если счёт просят и номер пуст → файл вместе со
  * счётом и полями потока продаж (`salesFlow` по отделу, `presentation` с
@@ -44,6 +50,7 @@ export const useOfferPdfGenerate = (request: OfferPdfGenerateRequest | null, blo
         if (!current || blockerRef.current) return false;
         setGenerate({ status: 'generating', result: null, error: null });
         try {
+            const manager = await dispatch(ensureDocumentManager());
             // слепок не сохранился — не повод не отдать документ: ошибку покажет статус слепка
             await dispatch(saveSnapshot());
             // номер берём перед самым запросом: сорвавшийся слепок не должен жечь номер нумератора
@@ -53,7 +60,7 @@ export const useOfferPdfGenerate = (request: OfferPdfGenerateRequest | null, blo
                 return false;
             }
             const body = withOfferPdfSalesFlow(
-                withOfferPdfInvoice(current, taken.invoice),
+                withOfferPdfInvoice(withOfferPdfManager(current, manager), taken.invoice),
                 selectOfferSalesFlowFields(store.getState()),
             );
             const result = await offerPdfApi.generate(body);

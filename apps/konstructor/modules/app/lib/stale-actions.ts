@@ -11,6 +11,7 @@ import { offerPdfActions } from '@/modules/entities/offer-pdf/model/OfferPdfSlic
 import { documentProvidertAC } from '@/modules/entities/provider/model/DocumentProviderSlice';
 import { wordTemplateAC } from '@/modules/entities/offer-template-word/model/WordTemplateSlice';
 import { isRowSetContentAction } from '@/modules/entities/row-set/lib/content-actions';
+import { appActions } from '../model/AppSlice';
 import type { RootState } from '../model/store';
 
 /** Срез состояния, который читают проверки устаревания: настройки и варианты сделки. */
@@ -28,9 +29,11 @@ type VariantsState = Pick<RootState, 'complectVariant'>;
  * Настройки сделки (setComposition) в список не входят: КП идёт по открытому
  * варианту при любом режиме, и устаревание от них решает isOfferPreviewStale
  * по тому, что изменилось в настройках. Правки счёта (ответы, дата, номер) в
- * список не входят: превью счёт не рисует.
+ * список не входят: превью счёт не рисует. Прочитанный ответственный сделки
+ * меняет менеджера в подписи КП.
  */
 export const isOfferPreviewStaleAction = isAnyOf(
+    appActions.assigneeLoaded,
     offerDocumentActions.setRecipientField,
     offerDocumentActions.syncRecipientInn,
     offerDocumentActions.setRecipientCase,

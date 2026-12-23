@@ -1,13 +1,17 @@
 import type { RootState } from '@/modules/app/model/store';
 import { selectCatalog } from '../../catalog';
 import { selectClientType } from '../../deal';
-import { buildOfferPayload, type OfferGenerateRequest, type OfferInvoice } from '../../document-payload';
+import {
+    buildOfferPayload,
+    type OfferGenerateRequest,
+    type OfferInvoice,
+    type OfferManager,
+} from '../../document-payload';
 import {
     alternativeComplectsFields,
-    documentSignerOf,
-    managerFromBxUser,
     offerBlocker,
     offerGenerateBlocker,
+    selectDocumentManager,
     toOfferClientType,
     type OfferSalesFlowFields,
 } from '../../offer-document';
@@ -55,6 +59,16 @@ export const withOfferPdfInvoice = (request: OfferPdfGenerateRequest, invoice: O
     ...request,
     invoice,
     invoiceTemplateId: '',
+});
+
+/**
+ * Запрос формирования PDF: менеджер — подписант после ожидания
+ * (ensureDocumentSigner). Запрос превью собран раньше, когда ответственный
+ * сделки мог быть ещё не прочитан.
+ */
+export const withOfferPdfManager = (request: OfferPdfGenerateRequest, manager: OfferManager): OfferPdfGenerateRequest => ({
+    ...request,
+    manager,
 });
 
 /**
@@ -151,7 +165,7 @@ export const buildOfferPdfGenerateRequest = (
         general: state.rowSet.general,
         alternative: state.rowSet.alternative,
         recipient: state.offerDocument.recipient,
-        manager: managerFromBxUser(documentSignerOf(bitrix)),
+        manager: selectDocumentManager(state),
         invoice: state.offerDocument.invoice,
     });
     if (!payload) return null;

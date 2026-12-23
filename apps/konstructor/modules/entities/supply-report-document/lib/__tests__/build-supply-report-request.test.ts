@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import type { IBXDeal } from '@bitrix/index';
+import type { IBXUser } from '@bitrix/domain/interfaces/bitrix.interface';
 import type { CrmContact } from '@workspace/crm-contacts';
+import { appActions, appReducer } from '@/modules/app/model/AppSlice';
+import type { RootState } from '@/modules/app/model/store';
+import type { PBXField } from '../../../portal';
 import { rootStateWith } from '../../../document-payload/lib/__fixtures__/root-state';
 import { catalog, compositionOf, garantRowOf, syncedGeneral } from '../../../document-payload/lib/__fixtures__/two-garant-set';
 import { COMPLECT_MODE, type ComplectVariantRecordDto } from '../../../complect-variant/model/dto';
@@ -229,5 +234,54 @@ describe('отчёт о поставке: контакты сделки и ко�
         const state = withContacts(rootStateWith(syncedGeneral([main])), [], 'loading');
         expect(supplyReportBlocker(state)).toBe('Контакты ещё загружаются');
         expect(buildSupplyReportGenerateRequest(state)).toBeNull();
+    });
+});
+
+/**
+ * Строка «Менеджер» отчёта (поле компании manager_op, в нём ID сотрудника):
+ * в печать идёт подписант документа — ответственный сделки по имени; в заявку
+ * RPA поле уходит значением компании.
+ */
+describe('отчёт о поставке: менеджер — ответственный сделки', () => {
+    const main = garantRowOf('general_main', 'main', 'buh', compositionOf('buh'));
+    const user = { ID: '5', NAME: 'Пётр', LAST_NAME: 'Открывший' } as IBXUser;
+    const assignee = { ID: '12', NAME: 'Анна', LAST_NAME: 'Ответственная' } as IBXUser;
+    const managerField = { code: 'manager_op', bitrixId: 'MANAGER_OP', type: 'employee', items: [] } as unknown as PBXField;
+
+    /** Компания с полем «Менеджер по продажам Гарант» = сотрудник 7, сделка с ответственным 12. */
+    const stateOf = (assigneeRead: boolean): RootState => {
+        const base = rootStateWith(syncedGeneral([main]));
+        const portal = base.portal.current!;
+        const company = { ...base.app.bitrix.company, UF_CRM_MANAGER_OP: '7' } as RootState['app']['bitrix']['company'];
+        const deal = { ID: 129487, TITLE: 'Сделка', ASSIGNED_BY_ID: '12' } as unknown as IBXDeal;
+        const started = appReducer(
+            base.app,
+            appActions.setAppData({ domain: base.app.domain, user, deal, company, dealId: base.app.dealId }),
+        );
+        return {
+            ...base,
+            portal: {
+                ...base.portal,
+                current: { ...portal, company: { ...portal.company!, bitrixfields: [...portal.company!.bitrixfields, managerField] } },
+            },
+            app: assigneeRead ? appReducer(started, appActions.assigneeLoaded(assignee)) : started,
+        };
+    };
+
+    /** Значение поля компании в payload по коду: форма поля бэку свободная. */
+    const managerOf = (items: unknown): unknown =>
+        (items as Record<string, { current?: unknown } | undefined> | undefined)?.['manager_op']?.current;
+
+    it('в печать — имя ответственного сделки', () => {
+        expect(managerOf(buildSupplyReportGenerateRequest(stateOf(true))?.bxCompanyItems)).toBe('Анна Ответственная');
+    });
+
+    it('ответственный не прочитан — имя текущего пользователя', () => {
+        expect(managerOf(buildSupplyReportGenerateRequest(stateOf(false))?.bxCompanyItems)).toBe('Пётр Открывший');
+    });
+
+    it('заявка RPA получает значение компании (ID сотрудника)', () => {
+        const request = buildInitSupplyRequest(withSupplyProcess(stateOf(true)), 'https://file', []);
+        expect(managerOf(request?.bxCompanyItems)).toBe('7');
     });
 });

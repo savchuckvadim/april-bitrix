@@ -9,6 +9,7 @@ const retry = (patch: Partial<IssueRetry> = {}): IssueRetry => ({
     invoiceNumber: '120',
     fingerprint: 'fp',
     slot: null,
+    manager: { name: 'Анна Смирнова', email: '', phone: '', position: '' },
     ...patch,
 });
 

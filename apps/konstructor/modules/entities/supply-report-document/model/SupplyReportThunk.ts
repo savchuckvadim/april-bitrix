@@ -3,6 +3,7 @@ import { readFieldValue } from '@workspace/pbx';
 import type { AppThunk, RootState } from '@/modules/app/model/store';
 import { SUPPLY_REPORT_DEAL_FIELDS, fetchContractForm, initDealDocumentFields } from '../../contract-document';
 import { fetchCrmContacts } from '../../crm-contact/model/CrmContactThunk';
+import { ensureDocumentSigner } from '../../deal';
 import { saveSnapshot } from '../../snapshot';
 import { SupplyReportHelper } from '../lib/api/supply-report-helper';
 import {
@@ -156,8 +157,9 @@ export const chooseSupplyReportFormat =
     };
 
 /**
- * «Сформировать отчёт»: блокер → слепок → generate-document → при включённом
- * процессе init-supply (заявка RPA, файлы, таймлайн по участникам).
+ * «Сформировать отчёт»: блокер → подписант (строка «Менеджер» — ответственный
+ * сделки; пока он читается, отчёт ждёт) → слепок → generate-document → при
+ * включённом процессе init-supply (заявка RPA, файлы, таймлайн по участникам).
  */
 export const generateSupplyReport = (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
     const state = getState();
@@ -166,11 +168,12 @@ export const generateSupplyReport = (): AppThunk<Promise<boolean>> => async (dis
         dispatch(supplyReportActions.generateFailed(blocker));
         return false;
     }
+    await dispatch(ensureDocumentSigner());
     // Незаполненное не блокирует (как у договора): пустые места отчёта бэк
     // заполняет прочерками, список недостающего виден под кнопкой. Ни реквизит
     // клиента, ни ранее созданный договор не нужны; null здесь — только если
     // главную строку не разобрать по каталогу.
-    const request = buildSupplyReportGenerateRequest(state);
+    const request = buildSupplyReportGenerateRequest(getState());
     if (!request) {
         dispatch(supplyReportActions.generateFailed(SUPPLY_REPORT_NO_CONTENT));
         return false;

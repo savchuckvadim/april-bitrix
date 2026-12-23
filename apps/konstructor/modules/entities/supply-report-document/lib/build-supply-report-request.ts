@@ -15,13 +15,18 @@ import {
 import { selectCrmContacts, selectCrmTraitFields } from '../../crm-contact/model/selectors';
 import { selectClientType } from '../../deal';
 import { buildDocBody, setComposition, toDocRows } from '../../document-payload';
-import { selectModeVariantsPayload, skippedVariantsBlocker, toOfferClientType } from '../../offer-document';
+import {
+    selectDocumentManager,
+    selectModeVariantsPayload,
+    skippedVariantsBlocker,
+    toOfferClientType,
+} from '../../offer-document';
 import { RQ_TYPE_NAME, RQ_TYPE } from '../../bx-rq/model/types';
 import { findMainRow } from '../../row-set';
 import { selectServiceSmartId } from '../../service-offer/model/ServiceOfferSlice';
 import { APP_DEP } from '@/modules/app/model/AppSlice';
 import type { InitSupplyFile, InitSupplyRequest, SupplyFormRequest, SupplyReportGenerateRequest } from '../model/dto';
-import { RPA_ARM_COMPLECT_CODE, SUPPLY_REPORT_COMPANY_CODES } from '../model/types';
+import { RPA_ARM_COMPLECT_CODE, SUPPLY_REPORT_COMPANY_CODES, SUPPLY_REPORT_MANAGER_CODE } from '../model/types';
 import { buildPbxEntityItems, buildPresentPbxEntityItems } from './pbx-entity-items.util';
 import { toReportContact, toRpaContact } from './supply-contacts.util';
 import { missingSupplyFields, visibleSupplyItems, type SupplyFormScope } from './supply-form.util';
@@ -149,12 +154,24 @@ const dealItemsOf = (state: RootState) =>
         requiredCodes: SUPPLY_REPORT_DEAL_FIELDS.filter(field => field.required).map(field => field.code),
     });
 
-const companyItemsOf = (state: RootState) =>
+const companyItemsOf = (state: RootState, overrides?: Record<string, string>) =>
     buildPresentPbxEntityItems({
         fields: state.portal.current?.company?.bitrixfields ?? null,
         entity: state.app.bitrix.company,
         codes: SUPPLY_REPORT_COMPANY_CODES,
+        overrides,
     });
+
+/**
+ * Поля компании для печати отчёта: строка «Менеджер» — подписант документа
+ * (ответственный сделки, без сделки — текущий пользователь), как во всех
+ * документах конструктора. Поле компании хранит ID сотрудника, в печать идёт
+ * его имя. Заявка RPA берёт значение компании (companyItemsOf без замены).
+ */
+const reportCompanyItemsOf = (state: RootState) => {
+    const name = selectDocumentManager(state).name;
+    return companyItemsOf(state, name ? { [SUPPLY_REPORT_MANAGER_CODE]: name } : undefined);
+};
 
 /** Контакты сделки и компании с признаками: в отчёт идут все, у кого они есть. */
 const reportContactsOf = (state: RootState) => {
@@ -212,7 +229,7 @@ export const buildSupplyReportGenerateRequest = (state: RootState): SupplyReport
         clientType,
         bxrq: rq ? toContractBxRq(rq) : emptyContractBxRq(),
         contractSpecificationState: reportSpecification(state, content),
-        bxCompanyItems: companyItemsOf(state),
+        bxCompanyItems: reportCompanyItemsOf(state),
         bxContacts: reportContactsOf(state),
         bxDealItems: dealItemsOf(state),
         // generate ждёт свободную форму — интерфейс без индексной сигнатуры разворачиваем

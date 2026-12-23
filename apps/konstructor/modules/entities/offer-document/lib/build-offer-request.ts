@@ -20,7 +20,7 @@ import { offerLetterFields, selectOfferWithLetter } from './offer-letter';
 import { presentationBlocker } from './presentation-choice.util';
 import { selectInvoiceRequested, selectOfferRequestInvoice } from './select-invoice';
 import { selectOfferSalesFlowFields } from './select-sales-flow';
-import { documentSignerOf, managerFromBxUser } from './manager.util';
+import { selectDocumentManager } from './manager.util';
 import {
     alternativeComplectsFields,
     selectAlternativeComplectsEnabled,
@@ -159,7 +159,8 @@ export const buildOfferGenerateRequest = (state: RootState): OfferWordRequest | 
         general: state.rowSet.general,
         alternative: state.rowSet.alternative,
         recipient: state.offerDocument.recipient,
-        manager: managerFromBxUser(documentSignerOf(bitrix)),
+        // подписант — ответственный сделки (selectDocumentManager); формирование его дожидается
+        manager: selectDocumentManager(state),
         // счёт с нормализацией: без наборов для сравнения «все товары» уходит false, оба «нет» — пустой счёт
         invoice: selectOfferRequestInvoice(state),
         isWord: true,

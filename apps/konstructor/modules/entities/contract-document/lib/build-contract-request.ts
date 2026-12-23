@@ -44,8 +44,9 @@ const coreInputOf = (state: RootState, general: RowSet): ContractFormCoreInput =
 
 /**
  * Общие данные договоров из состояния; нет сделки или поставщика — null.
- * Договор подписывает ответственный по сделке, иначе по компании, иначе
- * текущий пользователь.
+ * `userId` — тот, кто открыл конструктор и нажал «Сформировать»: бэк ставит
+ * его автором и соисполнителем (su) в KPI и автором комментария, ответственного
+ * KPI берёт из сделки сам. Менеджера договор не печатает.
  */
 const sharedDataOf = (state: RootState): ContractSharedData | null => {
     const { domain, dealId, bitrix } = state.app;
@@ -56,11 +57,7 @@ const sharedDataOf = (state: RootState): ContractSharedData | null => {
         dealId,
         companyId: String(bitrix.company?.ID ?? ''),
         providerId: Number(provider.id) || 0,
-        userId:
-            Number(bitrix.deal?.ASSIGNED_BY_ID) ||
-            Number(bitrix.company?.ASSIGNED_BY_ID) ||
-            Number(bitrix.user?.ID) ||
-            0,
+        userId: Number(bitrix.user?.ID) || 0,
         clientType: clientTypeOf(state),
         dealFields: state.contractDocument.dealFields,
         rq: state.bxrq.current.item,

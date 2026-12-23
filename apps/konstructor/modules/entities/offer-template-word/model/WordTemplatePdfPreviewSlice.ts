@@ -8,6 +8,7 @@ export type WordTemplatePdfPreviewPatch = Partial<{
     previewPdfObjectUrl: string | null;
     previewError: string | null;
     previewFileName: string | null;
+    previewSignerId: number | null;
 }>;
 
 export type WordTemplatePdfPreviewState = {
@@ -17,6 +18,11 @@ export type WordTemplatePdfPreviewState = {
     previewPdfObjectUrl: string | null;
     previewError: string | null;
     previewFileName: string | null;
+    /**
+     * Подписант, с которым собиралось превью (ID): ответственный сделки мог
+     * прочитаться, пока превью готовилось, — тогда готовое превью устарело.
+     */
+    previewSignerId: number | null;
     previewListenersActive: boolean;
     needUpdate: boolean;
 };
@@ -28,6 +34,7 @@ const initialState: WordTemplatePdfPreviewState = {
     previewPdfObjectUrl: null,
     previewError: null,
     previewFileName: null,
+    previewSignerId: null,
     previewListenersActive: false,
     needUpdate: false,
 };

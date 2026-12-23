@@ -48,5 +48,11 @@ export const SUPPLY_REPORT_COMPANY_CODES: string[] = [
     PBX_SALES_EVENT_FIELD_CODES.manager_tmc,
 ];
 
+/**
+ * Поле компании «Менеджер ОП», которое отчёт печатает строкой «Менеджер».
+ * Поле хранит ID сотрудника: в печать уходит его имя, в заявку RPA — сам ID.
+ */
+export const SUPPLY_REPORT_MANAGER_CODE: string = PBX_SALES_EVENT_FIELD_CODES.manager_op;
+
 /** Код поля сделки с id комплектов в АРМ (легаси getComplectArmIdsValue); в каноне нет */
 export const RPA_ARM_COMPLECT_CODE = 'rpa_arm_complect_id';

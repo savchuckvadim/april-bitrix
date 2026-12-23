@@ -14,9 +14,9 @@ import {
     type InvoiceGenerateRequest,
     type InvoiceGenerateResponse,
 } from '@/modules/entities/deal-invoice';
+import type { OfferManager } from '@/modules/entities/document-payload';
 import {
-    documentSignerOf,
-    managerFromBxUser,
+    ensureDocumentManager,
     offerDocumentActions,
     resolveRecipientDefaults,
     selectOfferSalesFlowFields,
@@ -66,6 +66,8 @@ interface Frozen {
     variantSmartId: number | null;
     invoiceDate: string;
     invoiceNumber: string;
+    /** Подписант по правилу documentSignerOf; на новом нажатии — после ожидания ответственного */
+    manager: OfferManager;
 }
 
 /** Запрос из состояния: сборка живая, остальное задано отправкой. */
@@ -101,7 +103,7 @@ const requestOf = (
             defaults,
             requisiteInn: selectCurrentRequisiteInn(state),
         }),
-        manager: managerFromBxUser(documentSignerOf(app.bitrix)),
+        manager: frozen.manager,
         format: params.format,
         withStamps: params.withStamps,
         invoiceNumber: frozen.invoiceNumber,
@@ -195,11 +197,12 @@ const rememberIssuedNumber =
     };
 
 /**
- * «Выставить счёт»: блокер → подготовка сборки → запрос с ключом нажатия →
- * для быстрого счёта товары сделки пишутся в фоне, как по «Далее» на «Ценах».
+ * «Выставить счёт»: блокер → подписант (ответственный сделки; пока он
+ * читается, счёт ждёт) → подготовка сборки → запрос с ключом нажатия → для
+ * быстрого счёта товары сделки пишутся в фоне, как по «Далее» на «Ценах».
  * Результат по факту ответа сервера. Повтор после обрыва идёт той же отправкой
- * (план, вариант, дата, номер и ключ прежние), пока тело запроса не изменилось;
- * изменилось — это новая отправка с новым ключом и планом с рендера.
+ * (план, вариант, дата, номер, менеджер и ключ прежние), пока тело запроса не
+ * изменилось; изменилось — это новая отправка с новым ключом и планом с рендера.
  */
 export const issueInvoice =
     (params: IssueInvoiceParams): AppThunk<Promise<IssueInvoiceOutcome>> =>
@@ -222,6 +225,7 @@ export const issueInvoice =
             variantSmartId: params.plan === 'current' ? params.targetVariantSmartId : null,
             invoiceDate: toInvoiceDate(new Date()),
             invoiceNumber: params.invoiceNumber,
+            manager: await dispatch(ensureDocumentManager()),
         };
         let prepared = retry?.variantCreated ?? false;
         const fail = (error: string, fingerprint: string, slot: IssueRetry['slot'] = null): IssueInvoiceOutcome => ({

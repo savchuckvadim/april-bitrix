@@ -58,6 +58,7 @@ import { setupInvoicePeekListener } from './invoice-peek.listener';
 import { setupProviderTaxListener } from './provider-tax.listener';
 import { setupRecipientInnListener } from './recipient-inn.listener';
 import { setupVariantListeners } from './variants.listener';
+import { setupWordPreviewSignerListener } from './word-preview-signer.listener';
 
 /** Типизированная регистрация: без `as unknown as` на каждом слушателе. */
 const typed = (listenerMiddleware: ListenerMiddlewareInstance) =>
@@ -91,6 +92,7 @@ export function startStoreListeners(
     setupOfferPdfManagerPrefsListener(listenerMiddleware);
     setupVariantListeners(listenerMiddleware);
     setupOfferPreviewStaleListener(listenerMiddleware);
+    setupWordPreviewSignerListener(listenerMiddleware);
     setupContractStaleListener(listenerMiddleware);
     setupModeStaleListener(listenerMiddleware);
     setupRowSetSyncListener(listenerMiddleware);

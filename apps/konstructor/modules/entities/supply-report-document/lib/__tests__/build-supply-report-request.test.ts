@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import type { IBXDeal } from '@bitrix/index';
+import type { IBXUser } from '@bitrix/domain/interfaces/bitrix.interface';
 import type { CrmContact } from '@workspace/crm-contacts';
+import { appActions, appReducer } from '@/modules/app/model/AppSlice';
+import type { RootState } from '@/modules/app/model/store';
+import type { PBXField } from '../../../portal';
 import { rootStateWith } from '../../../document-payload/lib/__fixtures__/root-state';
 import { catalog, compositionOf, garantRowOf, syncedGeneral } from '../../../document-payload/lib/__fixtures__/two-garant-set';
 import { COMPLECT_MODE, type ComplectVariantRecordDto } from '../../../complect-variant/model/dto';
@@ -10,6 +15,7 @@ import { withSupplyProcess } from '../__fixtures__/supply-process';
 import {
     buildInitSupplyRequest,
     buildSupplyReportGenerateRequest,
+    selectSupplyManagerId,
     supplyReportBlocker,
 } from '../build-supply-report-request';
 
@@ -229,5 +235,57 @@ describe('отчёт о поставке: контакты сделки и ко�
         const state = withContacts(rootStateWith(syncedGeneral([main])), [], 'loading');
         expect(supplyReportBlocker(state)).toBe('Контакты ещё загружаются');
         expect(buildSupplyReportGenerateRequest(state)).toBeNull();
+    });
+});
+
+/**
+ * Строка «Менеджер» отчёта — поле компании «Менеджер ОП» (manager_op), в нём ID
+ * сотрудника. Имя, прочитанное при формировании, заменяет ID в печати; без
+ * имени печатается значение поля, как раньше. Заявка RPA всегда получает ID.
+ */
+describe('отчёт о поставке: «Менеджер ОП» именем', () => {
+    const main = garantRowOf('general_main', 'main', 'buh', compositionOf('buh'));
+    const user = { ID: '5', NAME: 'Пётр', LAST_NAME: 'Открывший' } as IBXUser;
+    const managerField = { code: 'manager_op', bitrixId: 'MANAGER_OP', type: 'employee', items: [] } as unknown as PBXField;
+
+    /** Компания с «Менеджером ОП» = сотрудник 7, сделка с ответственным 12. */
+    const stateOf = (): RootState => {
+        const base = rootStateWith(syncedGeneral([main]));
+        const portal = base.portal.current!;
+        const company = { ...base.app.bitrix.company, UF_CRM_MANAGER_OP: '7' } as RootState['app']['bitrix']['company'];
+        const deal = { ID: 129487, TITLE: 'Сделка', ASSIGNED_BY_ID: '12' } as unknown as IBXDeal;
+        return {
+            ...base,
+            portal: {
+                ...base.portal,
+                current: { ...portal, company: { ...portal.company!, bitrixfields: [...portal.company!.bitrixfields, managerField] } },
+            },
+            app: appReducer(
+                base.app,
+                appActions.setAppData({ domain: base.app.domain, user, deal, company, dealId: base.app.dealId }),
+            ),
+        };
+    };
+
+    /** Значение поля компании в payload по коду: форма поля бэку свободная. */
+    const managerOf = (items: unknown): unknown =>
+        (items as Record<string, { current?: unknown } | undefined> | undefined)?.['manager_op']?.current;
+
+    it('ID «Менеджера ОП» берётся из поля компании', () => {
+        expect(selectSupplyManagerId(stateOf())).toBe(7);
+    });
+
+    it('имя прочитано — в печать идёт имя «Менеджера ОП», ответственный сделки не подставляется', () => {
+        const request = buildSupplyReportGenerateRequest(stateOf(), 'Сергей Менеджеров');
+        expect(managerOf(request?.bxCompanyItems)).toBe('Сергей Менеджеров');
+    });
+
+    it('имени нет — печатается значение поля, как раньше', () => {
+        expect(managerOf(buildSupplyReportGenerateRequest(stateOf())?.bxCompanyItems)).toBe('7');
+    });
+
+    it('заявка RPA получает значение компании (ID сотрудника)', () => {
+        const request = buildInitSupplyRequest(withSupplyProcess(stateOf()), 'https://file', []);
+        expect(managerOf(request?.bxCompanyItems)).toBe('7');
     });
 });

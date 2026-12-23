@@ -158,7 +158,8 @@ describe('ядро сборки договора и обёртки живого 
                 dealId: 129487,
                 companyId: '77',
                 providerId: 1,
-                userId: 5,
+                // кто нажал (текущий пользователь), ответственный сделки — 5
+                userId: 9,
                 clientType: toOfferClientType(null),
                 dealFields: state.contractDocument.dealFields,
                 rq: requisite,
@@ -189,9 +190,10 @@ describe('ядро сборки договора и обёртки живого 
         });
     });
 
-    it('подписывает ответственный по сделке, затем по компании, затем текущий пользователь', () => {
+    it('userId — кто нажал: ответственный сделки (KPI берёт его из сделки) и компании в поле не идут', () => {
+        expect(buildContractGenerateRequest(state)?.userId).toBe(9);
         const withoutDealOwner = withBitrix(state, { deal: { ...deal, ASSIGNED_BY_ID: '' } });
-        expect(buildContractGenerateRequest(withoutDealOwner)?.userId).toBe(6);
+        expect(buildContractGenerateRequest(withoutDealOwner)?.userId).toBe(9);
         const withoutOwners = withBitrix(state, {
             deal: { ...deal, ASSIGNED_BY_ID: '' },
             company: { ...company, ASSIGNED_BY_ID: '' },

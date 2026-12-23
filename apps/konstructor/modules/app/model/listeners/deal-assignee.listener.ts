@@ -1,12 +1,16 @@
 import { isAnyOf, type ListenerMiddlewareInstance } from '@reduxjs/toolkit';
-import { readAssignee, resolveAssigneeId } from '@/modules/entities/deal';
+import { readEmployee, signerPlanOf, signerSourceOf } from '@/modules/entities/deal';
 import { appActions } from '../AppSlice';
 import type { AppDispatch, RootState } from '../store';
 
 /**
- * Сделка известна (старт или создана из конструктора) → ответственный для
- * подписи документов. Это текущий пользователь — читать нечего; другой — один
- * user.get по ID. Пока не прочитан, документы подписывает текущий пользователь.
+ * Сделка известна (старт, создана или прочитана из конструктора) →
+ * ответственный для подписи документов. Правило подписанта — signerPlanOf:
+ * сделки нет или её ответственный и есть текущий пользователь — читать нечего;
+ * сделка задана, но не прочиталась — ответственный неизвестен (статус `failed`
+ * выставил редьюсер); другой сотрудник — один user.get по ID. Потоки
+ * формирования ждут это чтение (ensureDocumentSigner), запасной ход
+ * подтверждает менеджер.
  */
 export function setupDealAssigneeListener(
     listenerMiddleware: ListenerMiddlewareInstance,
@@ -16,15 +20,15 @@ export function setupDealAssigneeListener(
         effect: async (_action, listenerApi) => {
             // прежнее чтение (другая сделка) не должно перетереть новое
             listenerApi.cancelActiveListeners();
-            const { deal, company, user } = listenerApi.getState().app.bitrix;
-            const assigneeId = resolveAssigneeId(deal, company);
-            if (!assigneeId || assigneeId === Number(user?.ID)) {
-                listenerApi.dispatch(appActions.setAssignedUser(null));
-                return;
-            }
+            const plan = signerPlanOf(signerSourceOf(listenerApi.getState().app));
+            if (plan.kind !== 'assignee') return;
             // pause бросает при отмене: устаревший ответ в стор не попадёт
-            const assignee = await listenerApi.pause(readAssignee(assigneeId));
-            listenerApi.dispatch(appActions.setAssignedUser(assignee));
+            const read = await listenerApi.pause(readEmployee(plan.assigneeId));
+            listenerApi.dispatch(
+                read.kind === 'found'
+                    ? appActions.assigneeLoaded(read.user)
+                    : appActions.assigneeFailed(plan.assigneeId),
+            );
         },
     });
 }

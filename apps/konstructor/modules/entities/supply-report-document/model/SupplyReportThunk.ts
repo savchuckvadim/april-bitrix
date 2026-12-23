@@ -17,6 +17,7 @@ import { withSelectDefaults } from '../lib/supply-form.util';
 import { supplyNumberDefaultPatch, type SupplyNumberSources } from '../lib/supply-number-defaults.util';
 import { buildSupplyRpaFilter, pickSupplyRpaId } from '../lib/supply-rpa.util';
 import type { InitSupplyFile, SupplyFormItem } from './dto';
+import { resolveSupplyManagerName } from './SupplyManagerThunk';
 import { supplyReportActions } from './SupplyReportSlice';
 import type { SupplyReportFormat } from './types';
 
@@ -156,8 +157,10 @@ export const chooseSupplyReportFormat =
     };
 
 /**
- * «Сформировать отчёт»: блокер → слепок → generate-document → при включённом
- * процессе init-supply (заявка RPA, файлы, таймлайн по участникам).
+ * «Сформировать отчёт»: блокер → имя «Менеджера ОП» для строки «Менеджер»
+ * (поле компании хранит ID; не прочитался — печатается ID, как раньше) →
+ * слепок → generate-document → при включённом процессе init-supply (заявка
+ * RPA, файлы, таймлайн по участникам).
  */
 export const generateSupplyReport = (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
     const state = getState();
@@ -166,11 +169,12 @@ export const generateSupplyReport = (): AppThunk<Promise<boolean>> => async (dis
         dispatch(supplyReportActions.generateFailed(blocker));
         return false;
     }
+    const managerName = await dispatch(resolveSupplyManagerName());
     // Незаполненное не блокирует (как у договора): пустые места отчёта бэк
     // заполняет прочерками, список недостающего виден под кнопкой. Ни реквизит
     // клиента, ни ранее созданный договор не нужны; null здесь — только если
     // главную строку не разобрать по каталогу.
-    const request = buildSupplyReportGenerateRequest(state);
+    const request = buildSupplyReportGenerateRequest(getState(), managerName);
     if (!request) {
         dispatch(supplyReportActions.generateFailed(SUPPLY_REPORT_NO_CONTENT));
         return false;

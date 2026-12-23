@@ -5,7 +5,7 @@ import type { IBXUser } from '@bitrix/domain/interfaces/bitrix.interface';
 import { appActions, appReducer } from '@/modules/app/model/AppSlice';
 import { setupDealAssigneeListener } from '@/modules/app/model/listeners/deal-assignee.listener';
 import type { RootState } from '@/modules/app/model/store';
-import { SIGNER_FALLBACK_NOTICE } from '../../../deal';
+import { resetEmployeeReads } from '../../../deal';
 import type { OfferManager } from '../../../document-payload';
 import { recordOf, variantItems } from '../../lib/__fixtures__/variant-records';
 import { rootStateWithVariantsAndTemplate } from '../../lib/__fixtures__/variants-state';
@@ -15,19 +15,17 @@ import { generateOfferDocument } from '../OfferDocumentThunk';
 
 /**
  * «Сформировать КП» в Word: менеджер в подписи — ответственный сделки. Пока
- * он читается, запрос не уходит; так и не прочитался — подписывает текущий
- * пользователь, и менеджер видит предупреждение.
+ * он читается, запрос не уходит; так и не прочитался — окно подписи, и КП
+ * уходит за подписью текущего пользователя только после «Подписать мной».
  */
 const mocks = vi.hoisted(() => ({
     getByIds: vi.fn<(ids: number[], select: string[]) => Promise<IBXUser[]>>(),
     generate: vi.fn<(request: { manager: OfferManager }) => Promise<{ operationId: string; result: null }>>(),
-    warning: vi.fn(),
 }));
 
 vi.mock('@bitrix/bitrix', () => ({
     Bitrix: { getService: () => ({ user: { getByIds: mocks.getByIds } }) },
 }));
-vi.mock('sonner', () => ({ toast: { warning: mocks.warning } }));
 vi.mock('../../lib/api/offer-document-helper', () => ({
     OfferDocumentHelper: class {
         generate = mocks.generate;
@@ -93,6 +91,7 @@ const sentManager = () => mocks.generate.mock.calls[0]?.[0]?.manager;
 describe('КП в Word: подписант — ответственный сделки', () => {
     beforeEach(() => {
         vi.resetAllMocks();
+        resetEmployeeReads();
         vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         mocks.generate.mockResolvedValue({ operationId: 'op-1', result: null });
     });
@@ -123,20 +122,22 @@ describe('КП в Word: подписант — ответственный сде
             phone: '+7 900 000-00-00',
             position: 'Менеджер',
         });
-        expect(mocks.warning).not.toHaveBeenCalled();
+        expect(store.getState().app.signerConfirm).toBeNull();
     });
 
-    it('ответственный так и не прочитался — КП подписан текущим пользователем, с предупреждением', async () => {
+    it('не прочитался — окно подписи; КП уходит за подписью текущего только после «Подписать мной»', async () => {
         vi.useFakeTimers();
         mocks.getByIds.mockRejectedValue(new Error('network'));
         const store = makeStore();
 
         const pending = store.dispatch(generateOfferDocument());
         await vi.runAllTimersAsync();
+        expect(store.getState().app.signerConfirm).toEqual({ signerName: 'Пётр Открывший' });
+        expect(mocks.generate).not.toHaveBeenCalled();
 
+        store.dispatch(appActions.signerConfirmAnswered('self'));
         expect(await pending).toBe(true);
         expect(sentManager()?.name).toBe('Пётр Открывший');
         expect(sentManager()?.email).toBe('me@april.ru');
-        expect(mocks.warning).toHaveBeenCalledWith(SIGNER_FALLBACK_NOTICE, expect.anything());
     });
 });

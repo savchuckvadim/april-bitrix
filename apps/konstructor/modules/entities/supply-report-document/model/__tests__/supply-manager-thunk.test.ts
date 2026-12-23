@@ -6,6 +6,7 @@ import { appActions, appReducer } from '@/modules/app/model/AppSlice';
 import type { RootState } from '@/modules/app/model/store';
 import { rootStateWith } from '../../../document-payload/lib/__fixtures__/root-state';
 import { compositionOf, garantRowOf, syncedGeneral } from '../../../document-payload/lib/__fixtures__/two-garant-set';
+import { resetEmployeeReads } from '../../../deal';
 import type { PBXField } from '../../../portal';
 import { resolveSupplyManagerName } from '../SupplyManagerThunk';
 
@@ -59,6 +60,7 @@ const makeStore = (managerId: string, assigneeRead = false) => {
 describe('отчёт о поставке: имя «Менеджера ОП»', () => {
     beforeEach(() => {
         vi.resetAllMocks();
+        resetEmployeeReads();
         vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     });
 

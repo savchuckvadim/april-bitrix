@@ -1,14 +1,15 @@
 import type { AppThunk } from '@/modules/app/model/store';
-import { ensureDocumentSigner } from '../../deal';
+import { confirmDocumentSigner, type EmployeeReadOptions } from '../../deal';
 import type { OfferManager } from '../../document-payload';
-import { selectDocumentManager } from '../lib/manager.util';
+import { managerFromBxUser } from '../lib/manager.util';
 
 /**
- * Менеджер документа перед отправкой: ждёт подписанта (ensureDocumentSigner —
- * ответственный сделки, пока он читается) и отдаёт его имя, почту, телефон и
- * должность. Не прочитался — текущий пользователь, предупреждение покажет слушатель.
+ * Менеджер документа перед отправкой: имя, почта, телефон и должность
+ * подписанта. Ответственный сделки читается — ждём (не дольше общего предела);
+ * прочитать не удалось — менеджер подтверждает подпись своим именем в окне
+ * (confirmDocumentSigner) или просит прочитать ещё раз.
  */
-export const ensureDocumentManager = (): AppThunk<Promise<OfferManager>> => async (dispatch, getState) => {
-    await dispatch(ensureDocumentSigner());
-    return selectDocumentManager(getState());
-};
+export const ensureDocumentManager =
+    (options?: EmployeeReadOptions): AppThunk<Promise<OfferManager>> =>
+    async dispatch =>
+        managerFromBxUser(await dispatch(confirmDocumentSigner(options)));

@@ -7,18 +7,33 @@ import type { IBXUser } from '@bitrix/domain/interfaces/bitrix.interface';
  *   пользователь;
  * - `loading` — ответственный читается;
  * - `ready` — прочитан, документы подписывает он;
- * - `failed` — не прочитался, документы подписывает текущий пользователь.
+ * - `failed` — прочитать не удалось (сбой, таймаут, пустой ответ, сделка
+ *   задана, но не прочиталась): перед документом менеджер подтверждает подпись
+ *   своим именем.
  */
 export type AssigneeStatus = 'none' | 'loading' | 'ready' | 'failed';
 
-/** Кто подписывает: сам текущий пользователь или ответственный сделки с этим ID. */
-export type SignerPlan = { kind: 'self' } | { kind: 'assignee'; assigneeId: number };
+/**
+ * Кто подписывает:
+ * - `self` — текущий пользователь (сделки нет или он и есть ответственный);
+ * - `assignee` — ответственный сделки с этим ID;
+ * - `unknown` — сделка задана, но ответственный неизвестен (сделка не
+ *   прочиталась или в ней нет ответственного).
+ */
+export type SignerPlan = { kind: 'self' } | { kind: 'assignee'; assigneeId: number } | { kind: 'unknown' };
 
-/** Что нужно правилу подписанта из `app.bitrix`. */
+/** Что нужно правилу подписанта из состояния приложения. */
 export interface SignerSource {
+    dealId: number | null;
     user: Pick<IBXUser, 'ID'> | null;
     deal: Pick<IBXDeal, 'ASSIGNED_BY_ID'> | null;
 }
+
+/** Источник правила из среза `app`: ID сделки лежит рядом с `bitrix`. */
+export const signerSourceOf = (app: {
+    dealId: number | null;
+    bitrix: { user: Pick<IBXUser, 'ID'> | null; deal: Pick<IBXDeal, 'ASSIGNED_BY_ID'> | null };
+}): SignerSource => ({ dealId: app.dealId, user: app.bitrix.user, deal: app.bitrix.deal });
 
 /** Ответственный сделки; 0 — сделки нет или ответственный не указан. */
 export const resolveAssigneeId = (deal: Pick<IBXDeal, 'ASSIGNED_BY_ID'> | null | undefined): number =>
@@ -26,18 +41,29 @@ export const resolveAssigneeId = (deal: Pick<IBXDeal, 'ASSIGNED_BY_ID'> | null |
 
 /**
  * Правило подписанта документов: сделка есть — её ответственный; сделки нет —
- * текущий пользователь. Ответственного компании правило не берёт. Ответственный
- * сделки и есть текущий пользователь — читать никого не нужно.
+ * текущий пользователь. Ответственного компании правило не берёт. Сделка
+ * задана, но не прочиталась, — ответственный неизвестен. Ответственный сделки
+ * и есть текущий пользователь — читать никого не нужно.
  */
-export const signerPlanOf = ({ deal, user }: SignerSource): SignerPlan => {
+export const signerPlanOf = ({ dealId, deal, user }: SignerSource): SignerPlan => {
+    if (!dealId) return { kind: 'self' };
     const assigneeId = resolveAssigneeId(deal);
-    if (!assigneeId || assigneeId === Number(user?.ID)) return { kind: 'self' };
+    if (!assigneeId) return { kind: 'unknown' };
+    if (assigneeId === Number(user?.ID)) return { kind: 'self' };
     return { kind: 'assignee', assigneeId };
 };
 
-/** Состояние чтения сразу после того, как сделка стала известна: читать ли ответственного. */
-export const initialAssigneeStatus = (source: SignerSource): AssigneeStatus =>
-    signerPlanOf(source).kind === 'assignee' ? 'loading' : 'none';
+/** Тот же подписант: правило дало тот же план (сделка не сменилась во время ожидания). */
+export const isSameSignerPlan = (left: SignerPlan, right: SignerPlan): boolean =>
+    left.kind === right.kind &&
+    (left.kind !== 'assignee' || (right.kind === 'assignee' && left.assigneeId === right.assigneeId));
+
+/** Состояние чтения сразу после того, как сделка стала известна. */
+export const initialAssigneeStatus = (source: SignerSource): AssigneeStatus => {
+    const plan = signerPlanOf(source);
+    if (plan.kind === 'assignee') return 'loading';
+    return plan.kind === 'unknown' ? 'failed' : 'none';
+};
 
 /**
  * Прочитанный сотрудник подходит, только если он ответственный текущей сделки:
@@ -50,8 +76,8 @@ export const isCurrentAssignee = (source: SignerSource, assigneeId: number): boo
 
 /**
  * Кто подписывает документ сейчас: ответственный сделки, если он прочитан;
- * иначе — текущий пользователь. Пока ответственный читается, потоки формирования
- * ждут его (ensureDocumentSigner), и сюда приходят уже с прочитанным.
+ * иначе — текущий пользователь. Потоки формирования перед этим ждут
+ * подписанта (ensureDocumentSigner), а запасной ход подтверждает менеджер.
  */
 export const documentSignerOf = (
     bitrix: SignerSource & {
@@ -61,8 +87,12 @@ export const documentSignerOf = (
     },
 ): IBXUser | null => {
     const plan = signerPlanOf(bitrix);
-    if (plan.kind === 'self') return bitrix.user;
+    if (plan.kind !== 'assignee') return bitrix.user;
     const { assignedUser, assigneeStatus } = bitrix;
     const ready = assigneeStatus === 'ready' && Number(assignedUser?.ID) === plan.assigneeId;
     return ready ? assignedUser : bitrix.user;
 };
+
+/** Имя сотрудника для подписи: имя и фамилия (легаси getDocumentUserByBxUser). */
+export const employeeNameOf = (user: Pick<IBXUser, 'NAME' | 'LAST_NAME'> | null | undefined): string =>
+    [user?.NAME, user?.LAST_NAME].filter(Boolean).join(' ').trim();

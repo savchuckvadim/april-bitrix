@@ -7,6 +7,7 @@ import type { BXUser } from '@workspace/bx';
 import {
     initialAssigneeStatus,
     isCurrentAssignee,
+    signerSourceOf,
     type AssigneeStatus,
 } from '@/modules/entities/deal/lib/utils/document-signer.util';
 
@@ -46,13 +47,32 @@ const initialState = {
     placement: null as AppPlacement | null,
     /** Идёт долгое действие (документ → сделка): экран загрузки поверх приложения */
     busy: null as string | null,
+    /**
+     * Окно «Документ будет подписан вами»: ответственного сделки прочитать не
+     * удалось, формирование ждёт ответа менеджера. null — окна нет.
+     */
+    signerConfirm: null as SignerConfirm | null,
 };
+
+/** Окно подтверждения подписи: имя того, кто подпишет вместо ответственного. */
+export interface SignerConfirm {
+    signerName: string;
+}
+
+/** Ответ в окне подписи: прочитать ответственного ещё раз или подписать своим именем. */
+export type SignerConfirmChoice = 'retry' | 'self';
 
 /** Где открыт конструктор. *_DETAIL_TAB — вкладка карточки, «маленький экран». */
 export interface AppPlacement {
     code: string;
     entity: 'deal' | 'company' | null;
 }
+
+/**
+ * Менеджер ответил в окне подписи. Окно закрывает редьюсер, ответ ждёт
+ * askSignerFallback.
+ */
+const signerConfirmAnswered = createAction<SignerConfirmChoice>('app/signerConfirmAnswered');
 
 export interface InitApp {
     domain: string;
@@ -79,7 +99,7 @@ const appSlice = createSlice({
             state.bitrix.company = payload.company;
             state.bitrix.assignedUser = null;
             // ответственный сделки — другой сотрудник: читается сразу, документы его ждут
-            state.bitrix.assigneeStatus = initialAssigneeStatus(payload);
+            state.bitrix.assigneeStatus = initialAssigneeStatus(signerSourceOf(state));
             state.placement = payload.placement ?? null;
             state.initialized = true;
         },
@@ -101,6 +121,9 @@ const appSlice = createSlice({
         /** Сделка создана отправкой из конструктора (deal-send без dealId) */
         setDealId: (state: AppState, action: PayloadAction<number>) => {
             state.dealId = action.payload;
+            // сделка ещё не прочитана: до setDeal ответственный неизвестен
+            state.bitrix.assignedUser = null;
+            state.bitrix.assigneeStatus = initialAssigneeStatus(signerSourceOf(state));
         },
 
         /**
@@ -111,10 +134,7 @@ const appSlice = createSlice({
             state.bitrix.deal = action.payload;
             state.dealId = Number(action.payload.ID);
             state.bitrix.assignedUser = null;
-            state.bitrix.assigneeStatus = initialAssigneeStatus({
-                deal: action.payload,
-                user: state.bitrix.user,
-            });
+            state.bitrix.assigneeStatus = initialAssigneeStatus(signerSourceOf(state));
         },
         /**
          * Ответственный сделки прочитан (слушатель deal-assignee или
@@ -122,7 +142,7 @@ const appSlice = createSlice({
          * (ответ по прежней) — состояние не меняется.
          */
         assigneeLoaded: (state: AppState, action: PayloadAction<IBXUser>) => {
-            if (!isCurrentAssignee(state.bitrix, Number(action.payload.ID))) return;
+            if (!isCurrentAssignee(signerSourceOf(state), Number(action.payload.ID))) return;
             state.bitrix.assignedUser = action.payload;
             state.bitrix.assigneeStatus = 'ready';
         },
@@ -131,10 +151,14 @@ const appSlice = createSlice({
          * пользователь. Уже прочитанного параллельным чтением сбой не стирает.
          */
         assigneeFailed: (state: AppState, action: PayloadAction<number>) => {
-            if (!isCurrentAssignee(state.bitrix, action.payload)) return;
+            if (!isCurrentAssignee(signerSourceOf(state), action.payload)) return;
             if (state.bitrix.assigneeStatus === 'ready') return;
             state.bitrix.assignedUser = null;
             state.bitrix.assigneeStatus = 'failed';
+        },
+        /** Окно подписи открыто: формирование ждёт ответа (askSignerFallback). */
+        signerConfirmOpened: (state: AppState, action: PayloadAction<SignerConfirm>) => {
+            state.signerConfirm = action.payload;
         },
         setInitializedSuccess: (state: AppState, action: PayloadAction<{}>) => {
             state.initialized = true;
@@ -191,6 +215,12 @@ const appSlice = createSlice({
             state.department = action.payload;
         },
     },
+    extraReducers: builder => {
+        // ответ в окне подписи: окно закрывается, формирование продолжается
+        builder.addCase(signerConfirmAnswered, state => {
+            state.signerConfirm = null;
+        });
+    },
 });
 
 export const appReducer = appSlice.reducer;
@@ -205,13 +235,4 @@ const portalSessionReady = createAction<{ domain: string }>(
     'app/portalSessionReady',
 );
 
-/**
- * Событие формирования: ответственный сделки так и не прочитался, документ
- * уходит за подписью текущего пользователя. Состояние не меняет: по нему
- * слушатель показывает менеджеру предупреждение.
- */
-const documentSignerFallback = createAction<{ assigneeId: number }>(
-    'app/documentSignerFallback',
-);
-
-export const appActions = { ...appSlice.actions, portalSessionReady, documentSignerFallback };
+export const appActions = { ...appSlice.actions, portalSessionReady, signerConfirmAnswered };

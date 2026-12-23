@@ -2,6 +2,7 @@ import type { AppDispatch, AppGetState } from '@/modules/app';
 
 import { offerWordPdfPreviewHttp } from '../../lib/api/pdf-preview.api';
 import { buildWordPreviewRequest } from '../../lib/build-word-preview-request';
+import { selectDocumentSignerId } from '../../../deal';
 import { offerRequestBlocker } from '../../../offer-document';
 import type { OfferWordPreviewRequest } from '../preview-request';
 import { wordTemplatePdfPreviewAC } from '../WordTemplatePdfPreviewSlice';
@@ -94,6 +95,12 @@ export const requestWordTemplatePdfPreview =
         let dto: OfferWordPreviewRequest | null = null;
         if (!blocker) {
             try {
+                // с кем собирается подпись превью: прочитается ответственный позже — превью устареет
+                dispatch(
+                    wordTemplatePdfPreviewAC.setPreviewPatch({
+                        previewSignerId: selectDocumentSignerId(getState()),
+                    }),
+                );
                 dto = buildWordPreviewRequest(getState());
             } catch (e) {
                 dispatch(

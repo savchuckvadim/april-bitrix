@@ -5,6 +5,7 @@ import type { IBXUser } from '@bitrix/domain/interfaces/bitrix.interface';
 import { appActions, appReducer } from '@/modules/app/model/AppSlice';
 import { setupDealAssigneeListener } from '@/modules/app/model/listeners/deal-assignee.listener';
 import type { RootState } from '@/modules/app/model/store';
+import { resetEmployeeReads } from '@/modules/entities/deal';
 import type { InvoiceGenerateRequest, InvoiceGenerateResponse } from '@/modules/entities/deal-invoice';
 import { recordOf, variantItems } from '@/modules/entities/offer-document/lib/__fixtures__/variant-records';
 import { rootStateWithVariantsAndTemplate } from '@/modules/entities/offer-document/lib/__fixtures__/variants-state';
@@ -13,20 +14,18 @@ import { issueInvoice, type IssueInvoiceParams } from '../issue-invoice.thunk';
 
 /**
  * «Выставить счёт»: менеджер счёта (снимок журнала) — ответственный сделки.
- * Пока он читается, счёт не уходит. Повтор после обрыва идёт с менеджером
+ * Пока он читается, счёт не уходит; не прочитался — окно подписи. Повтор после обрыва идёт с менеджером
  * первого нажатия: прочитанный между попытками ответственный не меняет тело и
  * ключ операции, и второй счёт не выдаётся.
  */
 const mocks = vi.hoisted(() => ({
     getByIds: vi.fn<(ids: number[], select: string[]) => Promise<IBXUser[]>>(),
     generateDealInvoice: vi.fn<(request: InvoiceGenerateRequest) => Promise<InvoiceGenerateResponse>>(),
-    warning: vi.fn(),
 }));
 
 vi.mock('@bitrix/bitrix', () => ({
     Bitrix: { getService: () => ({ user: { getByIds: mocks.getByIds } }) },
 }));
-vi.mock('sonner', () => ({ toast: { warning: mocks.warning } }));
 vi.mock('@/modules/entities/deal-invoice', async importOriginal => ({
     ...(await importOriginal<typeof import('@/modules/entities/deal-invoice')>()),
     generateDealInvoice: mocks.generateDealInvoice,
@@ -97,6 +96,7 @@ const sent = (call: number) => mocks.generateDealInvoice.mock.calls[call]?.[0];
 describe('счёт: подписант — ответственный сделки', () => {
     beforeEach(() => {
         vi.resetAllMocks();
+        resetEmployeeReads();
         vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     });
     afterEach(() => {
@@ -129,10 +129,13 @@ describe('счёт: подписант — ответственный сделк
 
         const first = store.dispatch(issueInvoice(params()));
         await vi.runAllTimersAsync();
+        // ответственный не прочитался: счёт ждёт ответа в окне подписи
+        expect(store.getState().app.signerConfirm).toEqual({ signerName: 'Пётр Открывший' });
+        expect(mocks.generateDealInvoice).not.toHaveBeenCalled();
+        store.dispatch(appActions.signerConfirmAnswered('self'));
         const failed = await first;
         expect(failed.ok).toBe(false);
         expect(sent(0)?.manager.name).toBe('Пётр Открывший');
-        expect(mocks.warning).toHaveBeenCalled();
         const retry = failed.ok ? null : failed.retry;
         expect(retry?.slot).not.toBeNull();
 

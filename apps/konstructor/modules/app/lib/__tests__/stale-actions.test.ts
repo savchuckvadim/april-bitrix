@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { appActions } from '@/modules/app/model/AppSlice';
 import {
     complectVariantActions,
     complectVariantReducer,
@@ -53,6 +54,7 @@ describe('матчер устаревания превью Word', () => {
         ['загрузка выбранных шаблонов пользователя', wordTemplateAC.setFetchedSelectedTemplates],
         ['правка шаблона', wordTemplateAC.updateTemplate],
         ['удаление шаблона', wordTemplateAC.deleteTemplate],
+        ['прочитан ответственный сделки (подпись менеджера)', appActions.assigneeLoaded],
     ])('%s — превью устарело', (_title, creator) => {
         expect(isOfferPreviewStaleAction({ type: creator.type })).toBe(true);
     });
@@ -88,6 +90,7 @@ describe('матчер устаревания превью Word', () => {
         ['сбой действия с вариантами', complectVariantActions.actionFailed],
         ['снятие текста ошибки вариантов', complectVariantActions.clearError],
         ['флаг записи вариантов', complectVariantActions.busy],
+        ['ответственный не прочитался (подпись прежняя)', appActions.assigneeFailed],
     ])('%s — превью остаётся как есть', (_title, creator) => {
         expect(isOfferPreviewStaleAction({ type: creator.type })).toBe(false);
     });

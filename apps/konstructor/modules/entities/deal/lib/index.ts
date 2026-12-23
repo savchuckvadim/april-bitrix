@@ -4,7 +4,6 @@ export * from './utils/select-client-type.util';
 export * from './hooks/use-client-type';
 export * from './service/deal-update.service';
 export * from './service/deal-read.service';
-export * from './service/assignee-read.service';
+export * from './service/employee-read.service';
 export * from './utils/document-signer.util';
 export * from './utils/select-document-signer.util';
-export * from './notify-signer-fallback';

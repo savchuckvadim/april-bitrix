@@ -1,40 +1,34 @@
 import { isAnyOf, type ListenerMiddlewareInstance } from '@reduxjs/toolkit';
-import { notifySignerFallback, readAssignee, signerPlanOf } from '@/modules/entities/deal';
+import { readEmployee, signerPlanOf, signerSourceOf } from '@/modules/entities/deal';
 import { appActions } from '../AppSlice';
 import type { AppDispatch, RootState } from '../store';
 
 /**
- * Сделка известна (старт или создана из конструктора) → ответственный для
- * подписи документов. Правило подписанта — signerPlanOf: сделки нет или её
- * ответственный и есть текущий пользователь — читать нечего (статус `none`
+ * Сделка известна (старт, создана или прочитана из конструктора) →
+ * ответственный для подписи документов. Правило подписанта — signerPlanOf:
+ * сделки нет или её ответственный и есть текущий пользователь — читать нечего;
+ * сделка задана, но не прочиталась — ответственный неизвестен (статус `failed`
  * выставил редьюсер); другой сотрудник — один user.get по ID. Потоки
- * формирования ждут это чтение (ensureDocumentSigner) и молча за текущего
- * пользователя не подписывают.
- *
- * Ответственный так и не прочитался при формировании → предупреждение менеджеру.
+ * формирования ждут это чтение (ensureDocumentSigner), запасной ход
+ * подтверждает менеджер.
  */
 export function setupDealAssigneeListener(
     listenerMiddleware: ListenerMiddlewareInstance,
 ) {
-    const typed = listenerMiddleware.startListening.withTypes<RootState, AppDispatch>();
-
-    typed({
+    listenerMiddleware.startListening.withTypes<RootState, AppDispatch>()({
         matcher: isAnyOf(appActions.setAppData, appActions.setDeal),
         effect: async (_action, listenerApi) => {
             // прежнее чтение (другая сделка) не должно перетереть новое
             listenerApi.cancelActiveListeners();
-            const plan = signerPlanOf(listenerApi.getState().app.bitrix);
-            if (plan.kind === 'self') return;
+            const plan = signerPlanOf(signerSourceOf(listenerApi.getState().app));
+            if (plan.kind !== 'assignee') return;
             // pause бросает при отмене: устаревший ответ в стор не попадёт
-            const assignee = await listenerApi.pause(readAssignee(plan.assigneeId));
+            const read = await listenerApi.pause(readEmployee(plan.assigneeId));
             listenerApi.dispatch(
-                assignee ? appActions.assigneeLoaded(assignee) : appActions.assigneeFailed(plan.assigneeId),
+                read.kind === 'found'
+                    ? appActions.assigneeLoaded(read.user)
+                    : appActions.assigneeFailed(plan.assigneeId),
             );
         },
-    });
-
-    typed({
-        actionCreator: appActions.documentSignerFallback,
-        effect: () => notifySignerFallback(),
     });
 }

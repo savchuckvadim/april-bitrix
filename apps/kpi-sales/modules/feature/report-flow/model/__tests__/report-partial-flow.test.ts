@@ -7,6 +7,8 @@ import {
 } from '@/modules/entities/report/model/types/report/report-type';
 import { getReportData } from '../report-flow-thunks';
 import { ensureReportData } from '../ensure-report-data.thunk';
+import { receiveReportPartial } from '../receive-report-partial.thunk';
+import type { ReportPartialPayload } from '../report-partial.types';
 import {
     isLoadedKey,
     markSavedFilterApplied,
@@ -208,6 +210,32 @@ describe('промежуточный ответ — показ и ожидани
         expect(report.report).toEqual(PARTIAL.data);
         expect(report.isLoading).toBe(false);
         expect(report.provisional?.generatedAt).toBe(PARTIAL_AT);
+    });
+
+    it('«Применить» после partial по WS: ответ опроса с более ранним временем записи — цифры на экране, загрузка заканчивается', async () => {
+        // Сервер до правки ставил в WS время отправки — оно позже времени
+        // записи конверта, которое отдаёт POST.
+        const wsAt = '2026-11-20T06:40:00.300Z';
+        getReport.mockResolvedValueOnce(QUEUED).mockResolvedValueOnce(PARTIAL);
+        const store = makeReportFlowStore();
+        await run(store, getReportData());
+        const awaiting = store.dispatch(
+            receiveReportPartial({
+                ...PARTIAL,
+                generatedAt: wsAt,
+            } as unknown as ReportPartialPayload),
+        );
+        expect(awaiting).toBe(true);
+        expect(store.getState().report.provisional?.generatedAt).toBe(wsAt);
+
+        await run(store, getReportData());
+
+        const { report } = store.getState();
+        expect(getReport).toHaveBeenCalledTimes(2);
+        expect(report.isLoading).toBe(false);
+        expect(report.report).toEqual(PARTIAL.data);
+        // На экране осталось свежее (WS), более ранний ответ его не заменил.
+        expect(report.provisional?.generatedAt).toBe(wsAt);
     });
 
     it('опоздавший partial (итог уже показан) — итог не перетирается, опрос не ставится', async () => {

@@ -4,7 +4,9 @@ import { defaultIndicatorLabeler } from '@/modules/shared/lib/indicator-labels';
 import {
     appendPendingCells,
     pendingTotalColumns,
+    REPORT_NOT_COUNTED_CELL,
     REPORT_PENDING_CELL,
+    resolvePendingCell,
     splitPendingColumns,
 } from '../lib/report-pending.util';
 import type { Filter, ReportData } from '../model/types/report/report-type';
@@ -102,5 +104,38 @@ describe('ячейки «…» у колонок, которые ещё счит
                 ...REPORT_PENDING_CELL,
             },
         ]);
+    });
+});
+
+describe('итог не пришёл — колонку так и не досчитали', () => {
+    const table: RTableProps = {
+        code: 'report',
+        firstCellName: 'Менеджер',
+        data: [{ id: 1, name: 'Имя1', actions: [] }],
+    };
+
+    it('итог ждём — «…»; запрос упал — «—» с подсказкой про «Повторить»', () => {
+        expect(resolvePendingCell(false)).toBe(REPORT_PENDING_CELL);
+        const failed = resolvePendingCell(true);
+        expect(failed).toBe(REPORT_NOT_COUNTED_CELL);
+        expect(failed.display).toBe('—');
+        expect(failed.tooltip).toContain('Повторить');
+        expect(failed.tooltip).not.toContain('появится');
+    });
+
+    it('ячейки и итог берут переданный вид', () => {
+        const [first] = appendPendingCells(
+            table,
+            [OVERDUE],
+            REPORT_NOT_COUNTED_CELL,
+        ).data;
+        expect(first?.actions[0]).toMatchObject(REPORT_NOT_COUNTED_CELL);
+        expect(
+            pendingTotalColumns(
+                [OVERDUE],
+                defaultIndicatorLabeler,
+                REPORT_NOT_COUNTED_CELL,
+            )[0],
+        ).toMatchObject(REPORT_NOT_COUNTED_CELL);
     });
 });

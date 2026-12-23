@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { ReportProvisional } from '@/modules/entities/report/model/types/report/report-provisional.type';
 import {
     isPartialNewer,
-    isSamePartial,
     toReportProvisional,
 } from '../report-partial.util';
 
@@ -101,17 +100,5 @@ describe('isPartialNewer — заменять ли показанное', () => 
                 null,
             ),
         ).toBe(false);
-    });
-});
-
-describe('isSamePartial', () => {
-    it('тот же момент записи — те же цифры', () => {
-        expect(isSamePartial(provisional(AT_0940), provisional(AT_0940))).toBe(true);
-    });
-
-    it('другой момент, нет показанных или нет времени — не те же', () => {
-        expect(isSamePartial(provisional(AT_0940), provisional(AT_0941))).toBe(false);
-        expect(isSamePartial(null, provisional(AT_0940))).toBe(false);
-        expect(isSamePartial(provisional(null), provisional(null))).toBe(false);
     });
 });

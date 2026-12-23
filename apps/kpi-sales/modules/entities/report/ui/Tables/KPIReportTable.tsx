@@ -1,7 +1,10 @@
 import React from 'react';
 import { Filter, ReportData } from '../../model/types/report/report-type';
 import { getReportTableData } from '../../lib/ui-util';
-import { appendPendingCells } from '../../lib/report-pending.util';
+import {
+    appendPendingCells,
+    type ReportPendingCellView,
+} from '../../lib/report-pending.util';
 // import { RTable } from '@/modules/shared';
 import { RTable, RTableAnnotation } from '@workspace/april-ui';
 import { useAppSelector, selectIsPublic } from '@/modules/app';
@@ -22,6 +25,11 @@ interface KPIReportTableProps {
      * ячейки «…» вместо числа. Нет — таблица как раньше.
      */
     pendingColumns?: readonly Filter[];
+    /**
+     * Вид ячеек этих колонок: по умолчанию «…» (итог ждём); итог не пришёл —
+     * «—» с подсказкой про «Повторить» (useReport().pendingCell).
+     */
+    pendingCell?: ReportPendingCellView;
     /** Аннотации ячеек (например, % конверсий) — `${userId}:${innerCode}`. */
     annotations?: Map<string, RTableAnnotation>;
     /** План-аннотации («⌖ план · %») — отдельная подстрока. */
@@ -37,6 +45,7 @@ interface KPIReportTableProps {
 const KPIReportTable: React.FC<KPIReportTableProps> = ({
     report,
     pendingColumns = [],
+    pendingCell,
     annotations,
     planAnnotations,
     labelOf = defaultIndicatorLabeler,
@@ -51,7 +60,11 @@ const KPIReportTable: React.FC<KPIReportTableProps> = ({
     // Ещё не посчитанные колонки («…»), свои названия, затем колонки планов
     // (их подписи — свои)
     const tableData = labelTableData(
-        appendPendingCells(getReportTableData(report), pendingColumns),
+        appendPendingCells(
+            getReportTableData(report),
+            pendingColumns,
+            pendingCell,
+        ),
         labelOf,
     );
     const rows = withPlanColumns ? withPlanColumns(tableData.data) : tableData.data;

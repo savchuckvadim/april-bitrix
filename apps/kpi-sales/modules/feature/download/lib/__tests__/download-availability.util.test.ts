@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EReportType } from '@/modules/feature/report-widget-type/consts/report-type.consts';
 import {
+    isCsvDownloadReady,
     resolveDownloadAvailability,
     type DownloadSourceState,
 } from '../download-availability.util';
@@ -98,5 +99,39 @@ describe('resolveDownloadAvailability', () => {
                 callings: NEVER,
             }),
         ).toEqual({ visible: true, ready: true });
+    });
+});
+
+describe('isCsvDownloadReady — CSV блока по правилу Excel', () => {
+    it.each([
+        ['события предварительные (отчёт по частям)', PROVISIONAL],
+        ['события из снимка прошлого раза', SNAPSHOT],
+        ['события считаются', LOADING],
+        ['события не загрузились', FAILED],
+    ])('блок событий: %s — CSV неактивна', (_name, events) => {
+        expect(isCsvDownloadReady(['events'], { events, callings: LOADED })).toBe(
+            false,
+        );
+    });
+
+    it('блок событий: итог загружен — CSV активна (звонки блоку не нужны)', () => {
+        expect(
+            isCsvDownloadReady(['events'], { events: LOADED, callings: LOADING }),
+        ).toBe(true);
+    });
+
+    it('объединённый блок: события предварительные — неактивна; оба итога — активна', () => {
+        expect(
+            isCsvDownloadReady(['events', 'callings'], {
+                events: PROVISIONAL,
+                callings: LOADED,
+            }),
+        ).toBe(false);
+        expect(
+            isCsvDownloadReady(['events', 'callings'], {
+                events: LOADED,
+                callings: LOADED,
+            }),
+        ).toBe(true);
     });
 });

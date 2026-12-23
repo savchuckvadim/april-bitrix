@@ -36,6 +36,8 @@ import {
     selectEventsSourceStatus,
 } from '@/modules/feature/report-flow/model/report-source-status.selectors';
 import { combineReportSourceStatuses } from '@/modules/feature/report-flow/lib/report-source-status.util';
+// Прямой путь (не барель фичи): нужен один хук.
+import { useCsvDownloadReady } from '@/modules/feature/download/model/use-csv-download-ready';
 import { useReportBlockView } from '../../hooks/use-report-block-view';
 import { REPORT_BLOCKS_TEXT } from '../../lib/report-blocks.texts';
 import { RatingFooter } from './RatingFooter';
@@ -58,6 +60,8 @@ import { ReportBlockState } from './ReportBlockState';
  * выбор колонок объединённого отчёта — по исходным названиям. Колонок
  * событий, которые ещё считаются (предварительные цифры), здесь нет до
  * итога: useReport отдаёт строки без них — нулём они не показываются.
+ * CSV — по правилу Excel: пока события или звонки не окончательные
+ * (предварительные, снимок прошлого раза, считаются), кнопка неактивна.
  */
 export const MergedReportBlock = ({
     wrapped = false,
@@ -66,6 +70,7 @@ export const MergedReportBlock = ({
 }) => {
     const { report } = useReport();
     const { data: callingsReport } = useCallingStatistics();
+    const isCsvReady = useCsvDownloadReady('events', 'callings');
     const eventsStatus = useAppSelector(selectEventsSourceStatus);
     const callingsStatus = useAppSelector(selectCallingsSourceStatus);
     const { view, isLongWait } = useReportBlockView(
@@ -190,6 +195,7 @@ export const MergedReportBlock = ({
         <ReportBlockWrapper
             blockId="merged-report"
             title="Объединенный отчет KPI и звонков"
+            downloadDisabled={!isCsvReady}
             onDownload={() => {
                 if (report && callingsReport) {
                     const mergedData = getMergedReportsData(

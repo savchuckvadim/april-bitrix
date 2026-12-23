@@ -5,13 +5,14 @@ import { GlassCard } from '@workspace/april-ui';
 
 interface UserStatTileProps {
     label: string;
-    value: number;
+    /** Число; null — ещё не посчитано: «—», не ноль. */
+    value: number | null;
     icon: React.ReactNode;
     /** Акцент подписи — токен цвета (например text-finance-monthly). */
     accent: string;
 }
 
-/** Компактная плитка статистики менеджера (подпись + число). */
+/** Компактная плитка статистики менеджера (подпись + число или «—»). */
 export const UserStatTile: React.FC<UserStatTileProps> = ({
     label,
     value,
@@ -25,7 +26,7 @@ export const UserStatTile: React.FC<UserStatTileProps> = ({
                 {label}
             </p>
             <div className="mt-1 text-lg font-bold">
-                {value.toLocaleString('ru-RU')}
+                {value === null ? '—' : value.toLocaleString('ru-RU')}
             </div>
         </CardContent>
     </GlassCard>

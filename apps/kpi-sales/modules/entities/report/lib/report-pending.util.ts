@@ -12,11 +12,31 @@ import type { Filter, ReportData } from '../model/types/report/report-type';
  * таблицы событий дописывают их ячейками «…» — ноль там был бы неправдой.
  */
 
+/** Вид ячейки колонки без числа: что в ней написано и подсказка. */
+export interface ReportPendingCellView {
+    readonly display: string;
+    readonly tooltip: string;
+}
+
 /** Ячейка колонки, которая ещё считается: «…» вместо числа. */
 export const REPORT_PENDING_CELL = {
     display: '…',
     tooltip: 'Ещё считается — число появится, когда расчёт закончится',
-} as const;
+} as const satisfies ReportPendingCellView;
+
+/**
+ * Ячейка колонки, которую так и не досчитали: итог не пришёл (расчёт упал,
+ * опрос остановлен), число само не появится — «—» и подсказка про
+ * «Повторить», а не обещание «ещё считается».
+ */
+export const REPORT_NOT_COUNTED_CELL = {
+    display: '—',
+    tooltip: 'Не посчитано — нажмите «Повторить» над отчётом',
+} as const satisfies ReportPendingCellView;
+
+/** Вид ячеек без числа: итог ещё ждём или он не пришёл (запрос упал). */
+export const resolvePendingCell = (isFailed: boolean): ReportPendingCellView =>
+    isFailed ? REPORT_NOT_COUNTED_CELL : REPORT_PENDING_CELL;
 
 /** Строки без колонок, которые ещё считаются, и сами эти колонки. */
 export interface ReportPendingSplit {
@@ -50,12 +70,17 @@ export const splitPendingColumns = (
     };
 };
 
-/** Ячейка «…» колонки, которая ещё считается. */
-const pendingCell = (column: Filter, name: string): RTableAction => ({
+/** Ячейка колонки, которая ещё считается («…») или так и не посчитана («—»). */
+const pendingCell = (
+    column: Filter,
+    name: string,
+    cell: ReportPendingCellView,
+): RTableAction => ({
     name,
     code: column.innerCode,
     value: 0,
-    ...REPORT_PENDING_CELL,
+    display: cell.display,
+    tooltip: cell.tooltip,
 });
 
 /**
@@ -66,6 +91,7 @@ const pendingCell = (column: Filter, name: string): RTableAction => ({
 export const appendPendingCells = (
     table: RTableProps,
     pendingColumns: readonly Filter[],
+    cell: ReportPendingCellView = REPORT_PENDING_CELL,
 ): RTableProps => {
     if (!pendingColumns.length) return table;
     return {
@@ -75,7 +101,7 @@ export const appendPendingCells = (
             actions: [
                 ...row.actions,
                 ...pendingColumns.map(column =>
-                    pendingCell(column, column.name || 'Unknown'),
+                    pendingCell(column, column.name || 'Unknown', cell),
                 ),
             ],
         })),
@@ -86,10 +112,12 @@ export const appendPendingCells = (
 export const pendingTotalColumns = (
     pendingColumns: readonly Filter[],
     labelOf: IndicatorLabeler,
+    cell: ReportPendingCellView = REPORT_PENDING_CELL,
 ): RTableAction[] =>
     pendingColumns.map(column =>
         pendingCell(
             column,
             labelOf(eventLabelKey(column.innerCode), column.name || 'Unknown'),
+            cell,
         ),
     );

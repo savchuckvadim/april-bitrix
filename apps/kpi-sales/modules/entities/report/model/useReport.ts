@@ -3,7 +3,10 @@ import { useMemo } from 'react';
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { reportActions } from './report-slice';
 import { getFiltredrReport, getMediumData, getTotalData } from '../lib/report';
-import { splitPendingColumns } from '../lib/report-pending.util';
+import {
+    resolvePendingCell,
+    splitPendingColumns,
+} from '../lib/report-pending.util';
 
 /** Нет предварительных цифр — нет и колонок, которые ещё считаются. */
 const NO_PENDING: readonly string[] = [];
@@ -55,6 +58,12 @@ export const useReport = () => {
         report: filtredReport,
         /** Выбранные колонки, которые ещё считаются: в таблицах событий — «…». */
         pendingColumns,
+        /**
+         * Вид их ячеек: «…» — итог ждём; «—» с подсказкой про «Повторить» —
+         * итог не пришёл (запрос упал, опрос остановлен), число само не
+         * появится.
+         */
+        pendingCell: resolvePendingCell(reportState.failure !== null),
         totalKPI,
         mediumKPI,
         isLoading: reportState.isLoading,

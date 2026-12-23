@@ -57,12 +57,3 @@ export const isPartialNewer = (
     if (Number.isNaN(partialTime)) return false;
     return Number.isNaN(currentTime) || partialTime > currentTime;
 };
-
-/** Пришли те же предварительные цифры, что на экране (тот же момент записи). */
-export const isSamePartial = (
-    shown: ReportProvisional | null,
-    next: ReportProvisional,
-): boolean =>
-    shown !== null &&
-    shown.generatedAt !== null &&
-    shown.generatedAt === next.generatedAt;

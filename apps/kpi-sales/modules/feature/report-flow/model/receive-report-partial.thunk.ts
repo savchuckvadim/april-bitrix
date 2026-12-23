@@ -4,7 +4,6 @@ import { reportActions } from '@/modules/entities/report/model/report-slice';
 import { receiveReportPlans } from '@/modules/feature/plans/model/ready-plans.thunks';
 import {
     isPartialNewer,
-    isSamePartial,
     toReportProvisional,
 } from '../lib/report-partial.util';
 import { applyReportData } from './apply-report-data.thunk';
@@ -21,9 +20,13 @@ import { isCurrentKey, markLoadedKey } from './report-queue.util';
  * как у итога. Ключ помечается загруженным (как при показе снимка): запросы
  * «по необходимости» его не дублируют, опрос не стирает цифры.
  *
- * Опоздавший (старше показанного итога) и повторный (те же цифры) ответы не
- * перерисовывают экран; повторный лишь заканчивает загрузку, если её начал
- * повторный запрос того же ключа («Применить»).
+ * Опоздавший (старше показанного итога) и повторный (те же или более ранние
+ * цифры) ответы не перерисовывают экран. Если на экране уже предварительные
+ * цифры этого ключа, а загрузку начал повторный запрос того же ключа
+ * («Применить»), не новее пришедший ответ её заканчивает: на экране то же
+ * или свежее. Время до миллисекунды не сверяется — у WS и у ответа опроса
+ * оно может разойтись (старый сервер ставил в WS время отправки), и
+ * загрузка висела бы до итога.
  *
  * Возвращает: на экране предварительные цифры этого ключа — итога ждать
  * дальше (опрос нужен). Ответ чужого (устаревшего) ключа — false.
@@ -38,7 +41,7 @@ export const receiveReportPartial =
             dispatch(applyReportData(payload.data ?? [], null, provisional));
             dispatch(receiveReportPlans(payload));
             markLoadedKey('report', payload.requestKey);
-        } else if (shown.isLoading && isSamePartial(shown.provisional, provisional)) {
+        } else if (shown.isLoading && shown.provisional !== null) {
             dispatch(reportActions.setLoadingReportStatus(false));
         }
         return getState().report.provisional !== null;

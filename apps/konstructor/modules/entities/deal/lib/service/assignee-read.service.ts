@@ -33,9 +33,9 @@ const readOnce = async (userId: number): Promise<IBXUser | null> => {
 };
 
 /**
- * Сотрудник по ID (user.get): ответственный сделки для подписи документов.
- * Не прочитался — null. Пока чтение идёт, повторный вызов с тем же ID
- * получает тот же запрос.
+ * Сотрудник по ID (user.get): ответственный сделки для подписи документов,
+ * «Менеджер ОП» для отчёта о поставке. Не прочитался — null. Пока чтение
+ * идёт, повторный вызов с тем же ID получает тот же запрос.
  */
 export const readAssignee = (userId: number): Promise<IBXUser | null> => {
     const pending = inFlight.get(userId);

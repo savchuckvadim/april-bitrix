@@ -23,6 +23,10 @@ export default function useDownload() {
     );
     const isEventsSnapshot = useAppSelector(selectIsSnapshotShown('report'));
     const isCallingsSnapshot = useAppSelector(selectIsSnapshotShown('calling'));
+    // Предварительные цифры событий (отчёт по частям) — итог ещё считается.
+    const isEventsProvisional = useAppSelector(
+        state => state.report.provisional !== null,
+    );
     const {
         report,
         isLoading,
@@ -41,7 +45,8 @@ export default function useDownload() {
          * Есть ли что выгружать на текущей вкладке и загружены ли данные.
          * Запрос нового периода после стрелок ещё не ушёл — данные прежнего
          * периода, выгрузка ждёт так же, как при загрузке. Запрос упал —
-         * выгружать нечего. На экране снимок прошлого раза — ждём свежих.
+         * выгружать нечего. На экране снимок прошлого раза или
+         * предварительные цифры — ждём свежих, окончательных.
          */
         availability: resolveDownloadAvailability(reportType, {
             events: {
@@ -49,6 +54,7 @@ export default function useDownload() {
                 isFetched,
                 isFailed: isBlockingFailure(failure),
                 isSnapshot: isEventsSnapshot,
+                isProvisional: isEventsProvisional,
             },
             callings: {
                 isLoading: isCallingsLoading || isPeriodRequestScheduled,

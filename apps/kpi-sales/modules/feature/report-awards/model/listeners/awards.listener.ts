@@ -1,6 +1,8 @@
 import { isAnyOf, ListenerMiddlewareInstance } from '@reduxjs/toolkit';
 import type { AppDispatch, RootState, ThunkExtraArgument } from '@/modules/app/model/store';
 import { reportActions } from '@/modules/entities/report';
+// Прямой путь до селектора, не барель сущности.
+import { selectCountedReportRows } from '@/modules/entities/report/model/report.selectors';
 import { callingStatisticsActions } from '@/modules/entities/calling-statistics';
 import {
     buildConversionResult,
@@ -59,7 +61,9 @@ export const startReportAwardsListener = (
         ),
         effect: async (_action, { dispatch, getState }) => {
             const state = getState();
-            const report = state.report.report;
+            // Без колонок, которые ещё считаются (предварительные цифры):
+            // шаг с ними посчитался бы от нуля.
+            const report = selectCountedReportRows(state);
             if (!report.length) {
                 dispatch(reportAwardsActions.setAwards({}));
                 return;

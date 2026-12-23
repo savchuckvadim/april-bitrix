@@ -17,6 +17,11 @@ export interface DownloadSourceState {
      * и прошлые числа выглядели бы свежими.
      */
     isSnapshot?: boolean;
+    /**
+     * На экране предварительные цифры (отчёт по частям): итог ещё считается,
+     * часть колонок может быть «…». В файл они не идут — по той же причине.
+     */
+    isProvisional?: boolean;
 }
 
 export interface DownloadAvailability {
@@ -30,7 +35,8 @@ const isLoaded = (source: DownloadSourceState): boolean =>
     source.isFetched &&
     !source.isLoading &&
     !source.isFailed &&
-    !source.isSnapshot;
+    !source.isSnapshot &&
+    !source.isProvisional;
 
 /**
  * Можно ли выгрузить отчёт в Excel. Excel — зеркало экрана: вкладки отчёта
@@ -39,7 +45,8 @@ const isLoaded = (source: DownloadSourceState): boolean =>
  * звонки на этих вкладках не загружаются (запросы идут только для своей
  * вкладки). Пока нужные вкладке данные ещё считаются или не загрузились,
  * кнопка неактивна — иначе в файл ушёл бы пустой отчёт с нулями; пока
- * на экране снимок прошлого раза — тоже (ждём свежих цифр).
+ * на экране снимок прошлого раза или предварительные цифры — тоже (ждём
+ * свежих, окончательных цифр).
  */
 export const resolveDownloadAvailability = (
     type: EReportType,

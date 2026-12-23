@@ -11,6 +11,8 @@ import {
     selectEventsSourceStatus,
 } from '@/modules/feature/report-flow/model/report-source-status.selectors';
 import type { ReportSourceStatus } from '@/modules/feature/report-flow/lib/report-source-status.util';
+// Прямой путь до селектора, не барель сущности.
+import { selectCountedReportRows } from '@/modules/entities/report/model/report.selectors';
 import type {
     ConversionMethod,
     ConversionScope,
@@ -57,13 +59,15 @@ export const useConversionSourcesStatus = (
  *
  * Пока данные scope для цепочки codes не готовы (useConversionSourcesStatus),
  * датасет пуст: объединённая цепочка со звонковыми шагами без звонков
- * посчитала бы шаги между оставшимися показателями.
+ * посчитала бы шаги между оставшимися показателями. Колонок событий, которые
+ * ещё считаются (предварительные цифры), в датасете нет: шаг с ними от нуля
+ * не считается.
  */
 export const useConversionDataset = (
     scope: ConversionScope,
     codes: readonly string[],
 ): RatingDataset => {
-    const report = useAppSelector(state => state.report.report);
+    const report = useAppSelector(selectCountedReportRows);
     const callings = useAppSelector(state => state.callingStatistics.items);
     const mergedSelection = useAppSelector(state => state.mergedReport);
     const labelOf = useIndicatorLabeler();

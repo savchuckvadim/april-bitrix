@@ -1,6 +1,7 @@
 import React from 'react';
-import { ReportData } from '../../model/types/report/report-type';
+import { Filter, ReportData } from '../../model/types/report/report-type';
 import { getReportTableData } from '../../lib/ui-util';
+import { appendPendingCells } from '../../lib/report-pending.util';
 // import { RTable } from '@/modules/shared';
 import { RTable, RTableAnnotation } from '@workspace/april-ui';
 import { useAppSelector, selectIsPublic } from '@/modules/app';
@@ -16,6 +17,11 @@ import type {
 
 interface KPIReportTableProps {
     report: ReportData[];
+    /**
+     * Колонки, которые ещё считаются (предварительные цифры): в конце строк
+     * ячейки «…» вместо числа. Нет — таблица как раньше.
+     */
+    pendingColumns?: readonly Filter[];
     /** Аннотации ячеек (например, % конверсий) — `${userId}:${innerCode}`. */
     annotations?: Map<string, RTableAnnotation>;
     /** План-аннотации («⌖ план · %») — отдельная подстрока. */
@@ -30,6 +36,7 @@ interface KPIReportTableProps {
 
 const KPIReportTable: React.FC<KPIReportTableProps> = ({
     report,
+    pendingColumns = [],
     annotations,
     planAnnotations,
     labelOf = defaultIndicatorLabeler,
@@ -41,8 +48,12 @@ const KPIReportTable: React.FC<KPIReportTableProps> = ({
     if (!report || !report.length || !report[0]?.kpi) {
         return <div>Нет данных для отображения</div>;
     }
-    // Свои названия, затем колонки планов (их подписи — свои)
-    const tableData = labelTableData(getReportTableData(report), labelOf);
+    // Ещё не посчитанные колонки («…»), свои названия, затем колонки планов
+    // (их подписи — свои)
+    const tableData = labelTableData(
+        appendPendingCells(getReportTableData(report), pendingColumns),
+        labelOf,
+    );
     const rows = withPlanColumns ? withPlanColumns(tableData.data) : tableData.data;
     // Вид — последним шагом: группы и заливка видят и колонки планов
     const view = withTableView?.(rows);

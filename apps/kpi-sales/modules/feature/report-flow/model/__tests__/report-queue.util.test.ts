@@ -1,12 +1,17 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     isLoadedKey,
     isSavedFilterApplied,
     markLoadedKey,
     markSavedFilterApplied,
     needsRequest,
+    REPORT_FLOW_FAST_POLL_INTERVAL_MS,
+    REPORT_FLOW_FAST_POLLS,
+    REPORT_FLOW_POLL_INTERVAL_MS,
     resetReportFlowMemory,
     resolveReportFlowRequestKey,
+    restartPollPace,
+    schedulePoll,
     setCurrentKey,
 } from '../report-queue.util';
 
@@ -105,5 +110,84 @@ describe('needsRequest', () => {
     it('ключ текущий, запрос закончился без ошибки и без данных — нужно', () => {
         setCurrentKey('report', 'A');
         expect(needsRequest('report', 'A', IDLE)).toBe(true);
+    });
+});
+
+describe('опрос: первые — чаще', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+        resetReportFlowMemory();
+        vi.useRealTimers();
+    });
+
+    /** Моменты (мс от старта), когда сработали опросы цепочки «опрос → снова в очереди». */
+    const pollMoments = async (count: number): Promise<number[]> => {
+        const moments: number[] = [];
+        const start = Date.now();
+        const poll = () => {
+            moments.push(Date.now() - start);
+            if (moments.length < count) schedulePoll('report', 'A', poll);
+        };
+        schedulePoll('report', 'A', poll);
+        await vi.advanceTimersByTimeAsync(
+            count * REPORT_FLOW_POLL_INTERVAL_MS,
+        );
+        return moments;
+    };
+
+    it(`первые ${REPORT_FLOW_FAST_POLLS} опросов — раз в 2 с, дальше — раз в 7 с`, async () => {
+        setCurrentKey('report', 'A');
+        const moments = await pollMoments(REPORT_FLOW_FAST_POLLS + 2);
+
+        const gaps = moments.map((moment, index) =>
+            index === 0 ? moment : moment - (moments[index - 1] ?? 0),
+        );
+        expect(gaps).toEqual([
+            ...Array<number>(REPORT_FLOW_FAST_POLLS).fill(
+                REPORT_FLOW_FAST_POLL_INTERVAL_MS,
+            ),
+            REPORT_FLOW_POLL_INTERVAL_MS,
+            REPORT_FLOW_POLL_INTERVAL_MS,
+        ]);
+    });
+
+    it('новый запрос — опросы снова с частых', async () => {
+        setCurrentKey('report', 'A');
+        await pollMoments(REPORT_FLOW_FAST_POLLS + 1);
+
+        restartPollPace('report');
+        const poll = vi.fn();
+        schedulePoll('report', 'A', poll);
+        await vi.advanceTimersByTimeAsync(REPORT_FLOW_FAST_POLL_INTERVAL_MS);
+        expect(poll).toHaveBeenCalledTimes(1);
+    });
+
+    it('своя задержка (автоповтор после сбоя) — как задана, счёт опросов не тратит', async () => {
+        setCurrentKey('report', 'A');
+        const retry = vi.fn();
+        schedulePoll('report', 'A', retry, REPORT_FLOW_POLL_INTERVAL_MS);
+        await vi.advanceTimersByTimeAsync(REPORT_FLOW_POLL_INTERVAL_MS - 1);
+        expect(retry).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(retry).toHaveBeenCalledTimes(1);
+
+        const poll = vi.fn();
+        schedulePoll('report', 'A', poll);
+        await vi.advanceTimersByTimeAsync(REPORT_FLOW_FAST_POLL_INTERVAL_MS);
+        expect(poll).toHaveBeenCalledTimes(1);
+    });
+
+    it('счёт у событий и звонков — свой', async () => {
+        setCurrentKey('report', 'A');
+        setCurrentKey('calling', 'A');
+        await pollMoments(REPORT_FLOW_FAST_POLLS + 1);
+
+        const poll = vi.fn();
+        schedulePoll('calling', 'A', poll);
+        await vi.advanceTimersByTimeAsync(REPORT_FLOW_FAST_POLL_INTERVAL_MS);
+        expect(poll).toHaveBeenCalledTimes(1);
     });
 });

@@ -2,281 +2,104 @@ import { describe, expect, it } from 'vitest';
 import {
     resolveReportFrameView,
     resolveReportGate,
+    type ReportFrameTiming,
     type ReportGate,
     type ReportGateSource,
     type ReportGateSourceState,
 } from '../report-gate.util';
 
 /*
- * Каркас страницы блокирует только главный источник вкладки; вкладка без
- * такого источника не показывает ни заставку, ни «нет данных».
+ * Каркас страницы: полноэкранная заставка — только при старте, до первого
+ * ответа сервера главному источнику вкладки (около секунды). Дальше шапка,
+ * фильтры и вкладки видны всегда, а «считаем…», «не загрузилось» и «нет
+ * данных» показывают сами блоки. Вкладка без главного источника заставки
+ * не показывает вовсе.
  */
 
-const state = (
-    overrides: Partial<ReportGateSourceState> = {},
-): ReportGateSourceState => ({
-    isLoading: false,
-    isFetched: true,
-    hasData: true,
-    isFailed: false,
-    ...overrides,
-});
+const ANSWERED: ReportGateSourceState = { isAnswered: true };
+const NOT_ANSWERED: ReportGateSourceState = { isAnswered: false };
 
 const sources = (
     report: ReportGateSourceState,
     calling: ReportGateSourceState,
 ): Record<ReportGateSource, ReportGateSourceState> => ({ report, calling });
 
-/** Гейт без ожидания: данные есть. */
-const NOT_WAITING_WITH_DATA: ReportGate = {
-    isPending: false,
-    hasData: true,
-    isAwaitingRequest: false,
-    isFailed: false,
-};
-/** Гейт без ожидания: ответ пустой. */
-const NOT_WAITING_EMPTY: ReportGate = {
-    ...NOT_WAITING_WITH_DATA,
-    hasData: false,
-};
-/** Запрос периода запланирован (стрелки). */
-const AWAITING_REQUEST: ReportGate = {
-    isPending: true,
-    hasData: false,
-    isAwaitingRequest: true,
-    isFailed: false,
-};
+/** Старт: заставка ещё ни разу не снималась, кап не истёк. */
+const AT_START: ReportFrameTiming = { processingCapped: false, started: false };
 
-/** Оба источника ещё не пришли — для проверки, что вкладка на них не смотрит. */
-const NOTHING_YET = state({ isLoading: true, isFetched: false, hasData: false });
-
-describe('resolveReportGate — вкладка без блокирующего источника', () => {
-    it('заставки и «нет данных» нет, даже если события и звонки не приходили', () => {
+describe('resolveReportGate — старт', () => {
+    it('события ещё без ответа сервера — старт (заставка)', () => {
         expect(
-            resolveReportGate(null, sources(NOTHING_YET, NOTHING_YET)),
-        ).toEqual(NOT_WAITING_WITH_DATA);
-    });
-});
-
-describe('resolveReportGate — блокируют события', () => {
-    it('события считаются — страница ждёт', () => {
-        const gate = resolveReportGate(
-            'report',
-            sources(state({ isLoading: true, hasData: false }), state()),
-        );
-        expect(gate.isPending).toBe(true);
+            resolveReportGate('report', sources(NOT_ANSWERED, ANSWERED)),
+        ).toEqual({ isStarting: true, isAwaitingRequest: false });
     });
 
-    it('события ещё не запрашивались — страница ждёт', () => {
-        const gate = resolveReportGate(
-            'report',
-            sources(state({ isFetched: false, hasData: false }), state()),
-        );
-        expect(gate.isPending).toBe(true);
-    });
-
-    it('события пришли — страница не ждёт, данные есть', () => {
+    it('сервер ответил событиям (хоть «в очереди») — не старт, звонки не держат', () => {
         expect(
-            resolveReportGate('report', sources(state(), NOTHING_YET)),
-        ).toEqual(NOT_WAITING_WITH_DATA);
+            resolveReportGate('report', sources(ANSWERED, NOT_ANSWERED)),
+        ).toEqual({ isStarting: false, isAwaitingRequest: false });
     });
 
-    it('события пришли пустыми — «нет данных»', () => {
+    it('вкладка «Звонки»: держит только ответ статистики звонков', () => {
         expect(
-            resolveReportGate(
-                'report',
-                sources(state({ hasData: false }), state()),
-            ),
-        ).toEqual(NOT_WAITING_EMPTY);
-    });
-
-    it('звонки не приходили — страницу не держат', () => {
+            resolveReportGate('calling', sources(ANSWERED, NOT_ANSWERED))
+                .isStarting,
+        ).toBe(true);
         expect(
-            resolveReportGate('report', sources(state(), NOTHING_YET))
-                .isPending,
+            resolveReportGate('calling', sources(NOT_ANSWERED, ANSWERED))
+                .isStarting,
         ).toBe(false);
     });
-});
 
-describe('resolveReportGate — блокируют звонки', () => {
-    it('статистика звонков считается — страница ждёт, события на это не влияют', () => {
+    it('вкладка без главного источника — ни заставки, ни ожидания', () => {
         expect(
-            resolveReportGate(
-                'calling',
-                sources(state(), state({ isLoading: true, hasData: false })),
-            ).isPending,
+            resolveReportGate(null, sources(NOT_ANSWERED, NOT_ANSWERED), true),
+        ).toEqual({ isStarting: false, isAwaitingRequest: false });
+    });
+
+    it('запрос периода после стрелок запланирован — ожидание запроса', () => {
+        expect(
+            resolveReportGate('report', sources(ANSWERED, ANSWERED), true)
+                .isAwaitingRequest,
         ).toBe(true);
-    });
-
-    it('статистика пришла — страница не ждёт, даже если события ещё идут', () => {
-        expect(
-            resolveReportGate('calling', sources(NOTHING_YET, state())),
-        ).toEqual(NOT_WAITING_WITH_DATA);
-    });
-
-    it('статистика пришла пустой — «нет данных»', () => {
-        expect(
-            resolveReportGate(
-                'calling',
-                sources(state(), state({ hasData: false })),
-            ),
-        ).toEqual(NOT_WAITING_EMPTY);
-    });
-});
-
-describe('resolveReportGate — запрос периода запланирован (стрелки, ~400 мс)', () => {
-    it('прежние данные загружены, но запрос нового периода не ушёл — ожидание без данных', () => {
-        expect(
-            resolveReportGate('report', sources(state(), state()), true),
-        ).toEqual(AWAITING_REQUEST);
-    });
-
-    it('то же для вкладки, которую блокируют звонки', () => {
-        expect(
-            resolveReportGate('calling', sources(state(), state()), true),
-        ).toEqual(AWAITING_REQUEST);
-    });
-
-    it('вкладку без блокирующего источника отметка не держит', () => {
-        expect(
-            resolveReportGate(null, sources(state(), state()), true),
-        ).toEqual(NOT_WAITING_WITH_DATA);
-    });
-
-    it('отметки нет — гейт как раньше', () => {
-        expect(
-            resolveReportGate('report', sources(state(), state()), false),
-        ).toEqual(NOT_WAITING_WITH_DATA);
     });
 });
 
 describe('resolveReportFrameView — что рисует каркас', () => {
-    /** Гейт по состоянию событий (вкладка «События»). */
-    const gateOf = (
-        report: ReportGateSourceState,
-        isPeriodRequestScheduled = false,
-    ): ReportGate =>
-        resolveReportGate(
-            'report',
-            sources(report, state()),
-            isPeriodRequestScheduled,
-        );
+    const starting: ReportGate = { isStarting: true, isAwaitingRequest: false };
+    const answered: ReportGate = { isStarting: false, isAwaitingRequest: false };
 
-    /** Запрошен новый период: строки прежнего очищены, ответ был раньше. */
-    const NEW_KEY_LOADING = state({ isLoading: true, hasData: false });
-
-    it('расчёт идёт, кап заставки не истёк — полноэкранная заставка', () => {
-        expect(resolveReportFrameView(gateOf(NEW_KEY_LOADING), false)).toBe(
-            'processing',
-        );
+    it('старт, первого ответа ещё нет — заставка', () => {
+        expect(resolveReportFrameView(starting, AT_START)).toBe('processing');
     });
 
-    it('после капа (63 с): данные очищены, запрос идёт — «Отчёт ещё считается», а не строки', () => {
-        expect(resolveReportFrameView(gateOf(NEW_KEY_LOADING), true)).toBe(
-            'calculating',
-        );
+    it('заставка снимается по первому ответу сервера — страница (блоки сами пишут «считаем…»)', () => {
+        expect(resolveReportFrameView(answered, AT_START)).toBe('content');
     });
 
-    it('после капа «Пересчитать» того же ключа: строки этого ключа остаются', () => {
+    it('страница уже показывалась — заставка не возвращается (смена вкладки, периода, «Пересчитать»)', () => {
         expect(
-            resolveReportFrameView(gateOf(state({ isLoading: true })), true),
+            resolveReportFrameView(starting, {
+                processingCapped: false,
+                started: true,
+            }),
         ).toBe('content');
     });
 
-    it('запрос периода запланирован — лоадер под шапкой, без заставки, строки не рисуются', () => {
-        expect(resolveReportFrameView(gateOf(state(), true), false)).toBe(
-            'awaiting-request',
-        );
-        expect(resolveReportFrameView(gateOf(state(), true), true)).toBe(
-            'awaiting-request',
-        );
-    });
-
-    it('ответ пришёл с данными — тело отчёта', () => {
-        expect(resolveReportFrameView(gateOf(state()), false)).toBe('content');
-    });
-
-    it('ответ пришёл пустым — «Нет данных»', () => {
+    it('сервер так и не ответил за кап — страница: фильтры доступны, долгий расчёт — подсказкой в блоке', () => {
         expect(
-            resolveReportFrameView(gateOf(state({ hasData: false })), true),
-        ).toBe('empty');
-    });
-
-    it('вкладка без блокирующего источника — тело сразу', () => {
-        expect(
-            resolveReportFrameView(
-                resolveReportGate(null, sources(NOTHING_YET, NOTHING_YET), true),
-                false,
-            ),
+            resolveReportFrameView(starting, {
+                processingCapped: true,
+                started: false,
+            }),
         ).toBe('content');
     });
-});
 
-describe('resolveReportGate — запрос упал', () => {
-    it('события упали при первой загрузке — не ждём, ошибка (заставки нет)', () => {
-        expect(
-            resolveReportGate(
-                'report',
-                sources(
-                    state({ isFetched: false, hasData: false, isFailed: true }),
-                    state(),
-                ),
-            ),
-        ).toEqual({ ...NOT_WAITING_EMPTY, isFailed: true });
-    });
-
-    it('упали звонки, вкладку блокируют события — гейт не видит ошибки', () => {
-        expect(
-            resolveReportGate(
-                'report',
-                sources(state(), state({ hasData: false, isFailed: true })),
-            ),
-        ).toEqual(NOT_WAITING_WITH_DATA);
-    });
-
-    it('упали звонки на вкладке «Звонки» — ошибка', () => {
-        expect(
-            resolveReportGate(
-                'calling',
-                sources(state(), state({ hasData: false, isFailed: true })),
-            ).isFailed,
-        ).toBe(true);
-    });
-
-    it('повтор пошёл — снова ожидание, а не ошибка', () => {
-        const gate = resolveReportGate(
-            'report',
-            sources(
-                state({ isLoading: true, hasData: false, isFailed: true }),
-                state(),
-            ),
-        );
-        expect(gate.isFailed).toBe(false);
-        expect(gate.isPending).toBe(true);
-    });
-});
-
-describe('resolveReportFrameView — ошибка', () => {
-    const failedGate = (hasData: boolean): ReportGate => ({
-        ...NOT_WAITING_EMPTY,
-        hasData,
-        isFailed: true,
-    });
-
-    it('главный источник упал, показать нечего — ошибка с «Повторить», и до, и после капа', () => {
-        expect(resolveReportFrameView(failedGate(false), false)).toBe('error');
-        expect(resolveReportFrameView(failedGate(false), true)).toBe('error');
-    });
-
-    it('упал пересчёт уже показанного ключа — прежние строки того же периода остаются', () => {
-        expect(resolveReportFrameView(failedGate(true), false)).toBe('content');
-    });
-
-    it('запрос периода запланирован — ожидание важнее прежней ошибки', () => {
+    it('запрос периода запланирован — лоадер под шапкой, без заставки', () => {
         expect(
             resolveReportFrameView(
-                { ...failedGate(false), isAwaitingRequest: true },
-                false,
+                { isStarting: false, isAwaitingRequest: true },
+                { processingCapped: false, started: true },
             ),
         ).toBe('awaiting-request');
     });

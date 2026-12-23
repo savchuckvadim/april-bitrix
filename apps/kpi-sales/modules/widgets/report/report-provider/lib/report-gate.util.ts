@@ -1,45 +1,40 @@
 import type { ReportDataNeeds } from '@/modules/feature/report-flow';
 
-/** Источник данных отчёта, способный блокировать страницу. */
+/** Источник данных отчёта, способный держать стартовую заставку. */
 export type ReportGateSource = NonNullable<ReportDataNeeds['blocking']>;
 
-/**
- * Состояние источника: идёт ли загрузка, приходил ли ответ, есть ли данные,
- * упал ли запрос по текущему ключу.
- */
+/** Что каркасу нужно знать об источнике. */
 export interface ReportGateSourceState {
-    isLoading: boolean;
-    isFetched: boolean;
-    hasData: boolean;
-    isFailed: boolean;
+    /**
+     * Сервер уже отвечал на запрос источника с открытия страницы: «в
+     * очереди», цифрами (в том числе предварительными) или ошибкой.
+     */
+    isAnswered: boolean;
 }
 
 export interface ReportGate {
-    /** Блокирующий источник ещё считается (или ответа не было) — нужна заставка. */
-    isPending: boolean;
-    /** Данные для показа есть (у вкладки без блокирующего источника — всегда). */
-    hasData: boolean;
+    /**
+     * Старт: главный источник вкладки ещё не получил ни одного ответа
+     * сервера — нужна заставка (около секунды: до ответа на первый запрос).
+     */
+    isStarting: boolean;
     /**
      * Запрос нового периода запланирован, но ещё не ушёл (стрелки быстрых
-     * периодов): страница ждёт, данные в сторе — от прежнего периода.
+     * периодов): данные в сторе — от прежнего периода.
      */
     isAwaitingRequest: boolean;
-    /**
-     * Запрос блокирующего источника по текущему ключу упал: заставки нет,
-     * сам он не повторяется — нужен «Повторить» (или другое явное действие).
-     */
-    isFailed: boolean;
 }
 
 /**
- * Что показывает каркас страницы: страницу блокирует только главный
- * источник вкладки (карта нужд, getReportDataNeeds). Вкладка без такого
- * источника не показывает ни заставку, ни «нет данных» — её содержимое
- * рисуется сразу.
+ * Что знает каркас страницы. Заставку держит только главный источник
+ * вкладки (карта нужд, getReportDataNeeds) и только до первого ответа
+ * сервера: дальше шапка, фильтры и вкладки видны всегда, а каждый блок сам
+ * показывает «считаем…», «не загрузилось» или «нет данных». Вкладка без
+ * такого источника заставки не показывает вовсе.
  *
  * isPeriodRequestScheduled — отметка «запрос периода запланирован»
  * (report.isPeriodRequestScheduled): подпись периода уже новая, данные ещё
- * старые — это ожидание, строки прежнего периода не показываются.
+ * старые — строки прежнего периода не показываются.
  */
 export const resolveReportGate = (
     blocking: ReportDataNeeds['blocking'],
@@ -47,68 +42,49 @@ export const resolveReportGate = (
     isPeriodRequestScheduled = false,
 ): ReportGate => {
     if (blocking === null) {
-        return {
-            isPending: false,
-            hasData: true,
-            isAwaitingRequest: false,
-            isFailed: false,
-        };
+        return { isStarting: false, isAwaitingRequest: false };
     }
-    if (isPeriodRequestScheduled) {
-        return {
-            isPending: true,
-            hasData: false,
-            isAwaitingRequest: true,
-            isFailed: false,
-        };
-    }
-    const source = sources[blocking];
-    const isFailed = source.isFailed && !source.isLoading;
     return {
-        isPending: !isFailed && (source.isLoading || !source.isFetched),
-        hasData: source.hasData,
-        isAwaitingRequest: false,
-        isFailed,
+        isStarting: !sources[blocking].isAnswered,
+        isAwaitingRequest: isPeriodRequestScheduled,
     };
 };
 
 /** Что рисует каркас страницы отчёта. */
 export type ReportFrameView =
-    /** Полноэкранная заставка Processing (до капа). */
+    /** Стартовая заставка Processing: первых ответов сервера ещё нет. */
     | 'processing'
-    /** Тело отчёта. */
+    /** Страница: шапка, фильтры, вкладки и блоки со своими состояниями. */
     | 'content'
     /**
      * Запрос нового периода ещё не ушёл: лоадер под шапкой, без заставки —
      * стрелки периода остаются доступны для следующих нажатий.
      */
-    | 'awaiting-request'
-    /** Кап заставки истёк, а расчёт идёт: «Отчёт ещё считается». */
-    | 'calculating'
+    | 'awaiting-request';
+
+/** Время заставки: когда она уже не нужна, даже если ответа ещё нет. */
+export interface ReportFrameTiming {
+    /** Заставка показывалась дольше капа: дальше блоки сами пишут «считаем…». */
+    processingCapped: boolean;
     /**
-     * Запрос блокирующего источника упал, показать нечего: ошибка и
-     * «Повторить» (сам запрос не повторяется — иначе ходил бы по кругу).
+     * Страница уже показывалась с открытия каркаса: заставка больше не
+     * возвращается — ни при смене вкладки, периода или состава, ни при
+     * «Пересчитать».
      */
-    | 'error'
-    /** Ответ пришёл пустым: «Нет данных». */
-    | 'empty';
+    started: boolean;
+}
 
 /**
- * Вид каркаса по гейту и капу заставки (processingCapped — заставка
- * показывалась дольше PROCESSING_CAP_MS). Строки рисуются только при
- * наличии данных: данные прежнего ключа очищаются при запросе нового
- * (getReportData / getCallingStatistics), поэтому после капа идущий расчёт
- * нового периода показывает «Отчёт ещё считается», а не старые строки.
+ * Вид каркаса по гейту и времени заставки. Полноэкранная заставка — только
+ * при старте; строки прежнего периода не рисуются ни при каком виде:
+ * данные прежнего ключа очищаются при запросе нового (getReportData /
+ * getCallingStatistics), а блоки без данных показывают своё состояние.
  */
 export const resolveReportFrameView = (
     gate: ReportGate,
-    processingCapped: boolean,
+    { processingCapped, started }: ReportFrameTiming,
 ): ReportFrameView => {
     if (gate.isAwaitingRequest) return 'awaiting-request';
-    // Упал пересчёт уже загруженного ключа — прежний расчёт того же
-    // периода остаётся на экране (ошибку показывает плашка над ним).
-    if (gate.isFailed && !gate.hasData) return 'error';
-    if (gate.isPending && !processingCapped) return 'processing';
-    if (gate.hasData) return 'content';
-    return gate.isPending ? 'calculating' : 'empty';
+    if (gate.isStarting && !started && !processingCapped) return 'processing';
+    return 'content';
 };

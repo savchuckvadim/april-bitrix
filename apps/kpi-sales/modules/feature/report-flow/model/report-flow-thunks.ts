@@ -1,13 +1,8 @@
 import {
-    KpiReportGetResponseDto,
     ReportGetRequestDto,
     SavedReportFilterDto,
 } from '@workspace/nest-kpi-report-sales-api';
-import {
-    pickCalculationInfo,
-    type CalculationInfo,
-    type WithCalculationInfo,
-} from '@/modules/shared/lib/calculation-info/calculation-info';
+import { pickCalculationInfo } from '@/modules/shared/lib/calculation-info/calculation-info';
 import type { AppDispatch, RootState } from '@/modules/app/model/store';
 import { logClient } from '@/modules/app/lib/helper/logClient';
 import {
@@ -17,7 +12,6 @@ import {
 import { reportActions } from '@/modules/entities/report/model/report-slice';
 import {
     EReportDateMode,
-    Filter,
     FilterInnerCode,
     ReportDateType,
 } from '@/modules/entities/report';
@@ -35,9 +29,17 @@ import {
     isLoadedKey,
     markLoadedKey,
     abandonCurrentKey,
+    REPORT_FLOW_POLL_INTERVAL_MS,
+    restartPollPace,
     schedulePoll,
     setCurrentKey,
 } from './report-queue.util';
+import { applyReportData } from './apply-report-data.thunk';
+import { receiveReportPartial } from './receive-report-partial.thunk';
+import {
+    REPORT_PARTIAL_STATUS,
+    type KpiReportEnvelope,
+} from './report-partial.types';
 import {
     calculationFailure,
     isRepeatRequest,
@@ -134,55 +136,19 @@ export const loadSavedFilter =
         );
     };
 
-/**
- * Применение готовых данных KPI-отчёта к слайсам (общая точка для ответа
- * поллинга и WS-события kpi-report:done). Сведения о расчёте (дата, период
- * закрыт) пишутся вместе с данными; не переданы — прежние очищаются.
- */
-export const applyReportData =
-    (data: ReportData[], calculation: CalculationInfo | null = null) =>
-    (dispatch: AppDispatch, getState: () => RootState) => {
-        const report = getState().report;
-        dispatch(
-            reportActions.setFetchedReport({
-                report: data,
-                dateFieldId: '',
-                actionFieldId: '',
-                calculation,
-            }),
-        );
-
-        if (data.length) {
-            const stateFilter = report.filter?.length ? report.filter : null;
-            const rememberFilter = report.savedFilter?.length
-                ? report.savedFilter
-                : null;
-            const filter = data[0]?.kpi.map(
-                kpiItem => kpiItem.action,
-            ) as Array<Filter>;
-            const currentFilter = stateFilter || rememberFilter;
-
-            dispatch(
-                reportActions.setFetchedActions({
-                    actions: filter,
-                    currentFilter,
-                }),
-            );
-            dispatch(
-                reportActions.setFetchedFilter({
-                    filter,
-                    currentFilter,
-                }),
-            );
-        }
-        dispatch(reportActions.setLoadingReportStatus(false));
-    };
+// Применение данных отчёта — свой модуль (его зовут и приём промежуточного
+// ответа, и снимок браузера); прежний путь импорта сохраняется.
+export { applyReportData } from './apply-report-data.thunk';
 
 /**
  * Загрузка KPI-отчёта по текущему выбору сотрудников и датам.
  *
- * Режим очереди (mode=queue): мгновенный конверт {status,...}; queued →
- * поллинг раз в 7с + WS kpi-report:done. Смена фильтра БОЛЬШЕ НЕ
+ * Режим очереди (mode=queue) с отчётом по частям (progressive): мгновенный
+ * конверт {status,...}; queued → поллинг (первые опросы раз в 2 с, дальше
+ * раз в 7 с) + WS kpi-report:done; partial — предварительные цифры:
+ * показать и ждать итог дальше, опрос не гаснет (receiveReportPartial).
+ * Ответ «в очереди» снимает стартовую заставку: дальше блоки сами пишут
+ * «считаем…». Смена фильтра БОЛЬШЕ НЕ
  * блокируется активной загрузкой (раньше guard по isLoading молча
  * проглатывал перезапрос, пока висел долгий sync-запрос): новый ключ
  * просто устаревает предыдущий, его ответы отбрасываются.
@@ -258,6 +224,8 @@ export const getReportData =
         // Загрузка — раньше очистки: кто читает стор по действию очистки
         // (награды), видит «грузится», а не «готово, но пусто».
         if (!isRepeatRequest(options)) {
+            // Новый запрос — его опросы снова начинаются с частых.
+            restartPollPace('report');
             dispatch(reportActions.setLoadingReportStatus(true));
         }
         // Новый ключ: строки и расчёт прежнего периода/состава не должны
@@ -290,21 +258,46 @@ export const getReportData =
             mode: 'queue',
             socketId: safeSocketId(),
             forceRefresh,
+            // Отчёт по частям: фронт умеет показывать предварительные цифры
+            // (сгенерированный клиент о флаге ещё не знает).
+            progressive: true,
         } as unknown as ReportGetRequestDto;
 
+        /** Следующий опрос того же ключа: ждём итог. */
+        const pollLater = () =>
+            schedulePoll('report', requestKey, () =>
+                void dispatch(
+                    getReportData({ poll: true, expectedKey: requestKey }),
+                ),
+            );
+
         try {
-            // Сгенерированный клиент о сведениях расчёта ещё не знает.
-            const envelope: WithCalculationInfo<KpiReportGetResponseDto> =
+            // Сгенерированный клиент не знает ни partial, ни сведений о расчёте.
+            const envelope: KpiReportEnvelope =
                 await reportHelper.getReport(reportRequest);
             // Фильтр сменился, пока летел ответ — он устарел.
             if (!isCurrentKey('report', requestKey)) return;
 
             if (envelope.status === 'queued') {
-                schedulePoll('report', requestKey, () =>
-                    void dispatch(
-                        getReportData({ poll: true, expectedKey: requestKey }),
-                    ),
+                // Сервер ответил: стартовая заставка больше не нужна.
+                if (!getState().report.isAnswered) {
+                    dispatch(reportActions.setReportAnswered());
+                }
+                pollLater();
+                return;
+            }
+            if (envelope.status === REPORT_PARTIAL_STATUS) {
+                // Предварительные цифры: показать и ждать итог — опрос гасит
+                // только итог. Опоздавший промежуточный (итог уже пришёл по
+                // WS) не показывается, и опрос не нужен.
+                const awaiting = dispatch(
+                    receiveReportPartial({
+                        ...envelope,
+                        requestKey,
+                        data: (envelope.data ?? []) as unknown as ReportData[],
+                    }),
                 );
+                if (awaiting) pollLater();
                 return;
             }
             if (envelope.status === 'error') {
@@ -343,16 +336,21 @@ export const getReportData =
             if (isCurrentKey('report', requestKey)) {
                 if (transportFailureStep(options) === 'retry') {
                     // Тот же запрос ещё раз (с тем же forceRefresh), загрузка
-                    // продолжается: бэк мог перезапускаться.
-                    schedulePoll('report', requestKey, () =>
-                        void dispatch(
-                            getReportData({
-                                ...options,
-                                forceRefresh,
-                                transportRetry: true,
-                                expectedKey: requestKey,
-                            }),
-                        ),
+                    // продолжается: бэк мог перезапускаться — ему дают
+                    // прежний интервал, а не частый опрос.
+                    schedulePoll(
+                        'report',
+                        requestKey,
+                        () =>
+                            void dispatch(
+                                getReportData({
+                                    ...options,
+                                    forceRefresh,
+                                    transportRetry: true,
+                                    expectedKey: requestKey,
+                                }),
+                            ),
+                        REPORT_FLOW_POLL_INTERVAL_MS,
                     );
                 } else {
                     dispatch(

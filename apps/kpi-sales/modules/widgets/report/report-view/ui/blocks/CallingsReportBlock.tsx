@@ -17,10 +17,12 @@ import {
 } from '@/modules/feature/report-rating';
 import { useIndicatorLabeler } from '@/modules/feature/portal-view';
 import { labelTableData, SourceStatusNote } from '@/modules/shared';
+import { useLongWait } from '@/modules/shared/lib/hooks/use-long-wait';
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
 // Прямой путь до селектора, не барель фичи.
 import { selectCallingsSourceStatus } from '@/modules/feature/report-flow/model/report-source-status.selectors';
 import { REPORT_BLOCKS_TEXT } from '../../lib/report-blocks.texts';
+import { REPORT_LONG_WAIT_MS } from '../../lib/report-blocks.consts';
 import { ConversionTableSettings } from '@/modules/feature/report-conversions/ui/ConversionTableSettings';
 import { useTableConversionAnnotations } from '@/modules/feature/report-conversions/hooks/use-conversions.hook';
 import { usePlanAnnotations, usePlanColumns } from '@/modules/feature/plans';
@@ -32,8 +34,9 @@ import { RatingFooter } from './RatingFooter';
  * wrapped — в сворачиваемом блоке с CSV-экспортом (режим «Все отчеты»).
  * Свои названия бакетов — в таблице, графике, рейтингах и CSV.
  *
- * Пока статистики нет (selectCallingsSourceStatus): грузится — спиннер,
- * не загрузилась — текст про «Повторить» над отчётом, а не пустой блок.
+ * Пока статистики нет (selectCallingsSourceStatus): грузится — спиннер
+ * (долго — с подсказкой «ещё считается»), не загрузилась — текст про
+ * «Повторить» над отчётом, а не пустой блок.
  */
 export const CallingsReportBlock = ({
     wrapped = false,
@@ -42,6 +45,10 @@ export const CallingsReportBlock = ({
 }) => {
     const { isLoading, data: callingsReport } = useCallingStatistics();
     const callingsStatus = useAppSelector(selectCallingsSourceStatus);
+    const isLongWait = useLongWait(
+        callingsStatus === 'pending',
+        REPORT_LONG_WAIT_MS,
+    );
     const annotations = useTableConversionAnnotations('callings');
     const labelOf = useIndicatorLabeler();
     const ratingDataset = labelRatingDataset(
@@ -130,6 +137,9 @@ export const CallingsReportBlock = ({
                 status={callingsStatus}
                 pendingText={REPORT_BLOCKS_TEXT.callingsPending}
                 failedText={REPORT_BLOCKS_TEXT.callingsFailed}
+                pendingHint={
+                    isLongWait ? REPORT_BLOCKS_TEXT.longWait : undefined
+                }
             />
         );
 

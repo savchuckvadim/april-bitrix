@@ -52,3 +52,6 @@ export * from './hooks/use-report-data-demand';
 export * from './hooks/use-report-calculation';
 export * from './hooks/use-report-recalculate';
 export * from './hooks/use-report-load-errors';
+// Отчёт по частям: подпись предварительных цифр в шапке («Данные на … — обновляем…»)
+export * from './hooks/use-report-provisional-note';
+export type { ReportProvisionalNoteView } from './lib/report-provisional-note.util';

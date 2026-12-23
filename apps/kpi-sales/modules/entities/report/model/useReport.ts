@@ -3,11 +3,16 @@ import { useMemo } from 'react';
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { reportActions } from './report-slice';
 import { getFiltredrReport, getMediumData, getTotalData } from '../lib/report';
+import { splitPendingColumns } from '../lib/report-pending.util';
+
+/** Нет предварительных цифр — нет и колонок, которые ещё считаются. */
+const NO_PENDING: readonly string[] = [];
 
 export const useReport = () => {
     const dispatch = useAppDispatch();
     const reportState = useAppSelector(state => state.report);
     const department = useAppSelector(state => state.department.current);
+    const pending = reportState.provisional?.pending ?? NO_PENDING;
 
 
     // Загрузка/сохранение отчёта — в feature/report-flow (useReportFlow);
@@ -22,18 +27,25 @@ export const useReport = () => {
         return reportState.report.length === 0;
     }, [reportState.report.length]);
 
-    const filtredReport = useMemo(() => {
-        return getFiltredrReport(
-            reportState.report,
-            department,
-            reportState.actions.current,
-            reportState.filter,
+    // Колонки, которые ещё считаются (предварительные цифры), — отдельно:
+    // в строках их нет, поэтому ни итоги, ни графики, ни рейтинги, ни CSV
+    // не покажут вместо них ноль; таблицы событий дописывают их «…».
+    const { report: filtredReport, pendingColumns } = useMemo(() => {
+        return splitPendingColumns(
+            getFiltredrReport(
+                reportState.report,
+                department,
+                reportState.actions.current,
+                reportState.filter,
+            ),
+            pending,
         );
     }, [
         reportState.report,
         department,
         reportState.actions.current,
         reportState.filter,
+        pending,
     ]);
 
     const totalKPI = getTotalData(filtredReport);
@@ -41,10 +53,14 @@ export const useReport = () => {
 
     return {
         report: filtredReport,
+        /** Выбранные колонки, которые ещё считаются: в таблицах событий — «…». */
+        pendingColumns,
         totalKPI,
         mediumKPI,
         isLoading: reportState.isLoading,
         isFetched: reportState.isFetched,
+        /** Сервер уже отвечал с открытия страницы (хоть «в очереди»). */
+        isAnswered: reportState.isAnswered,
         /** Запрос событий по действующему фильтру упал (сам не повторяется). */
         failure: reportState.failure,
         /** Запрос нового периода запланирован (стрелки) — данные ещё прежние. */

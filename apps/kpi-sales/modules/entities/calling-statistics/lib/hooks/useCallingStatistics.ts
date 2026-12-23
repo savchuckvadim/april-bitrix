@@ -9,9 +9,14 @@ export const useCallingStatistics = () => {
     const isFetched = useAppSelector(
         state => state.callingStatistics.isFetched,
     );
+    // Отвечал ли сервер с открытия страницы (хоть «в очереди»): до первого
+    // ответа каркас держит заставку.
+    const isAnswered = useAppSelector(
+        state => state.callingStatistics.isAnswered,
+    );
     const data = useAppSelector(state => state.callingStatistics.items);
     // Запрос по действующему фильтру упал (сам не повторяется).
     const failure = useAppSelector(state => state.callingStatistics.failure);
 
-    return { data, isLoading, isFetched, failure };
+    return { data, isLoading, isFetched, isAnswered, failure };
 };

@@ -26,6 +26,15 @@ const SNAPSHOT: DownloadSourceState = {
     isFetched: true,
     isSnapshot: true,
 };
+/**
+ * На экране предварительные цифры событий (отчёт по частям): в сторе они
+ * выглядят загруженными, а итог ещё считается — часть колонок «…».
+ */
+const PROVISIONAL: DownloadSourceState = {
+    isLoading: false,
+    isFetched: true,
+    isProvisional: true,
+};
 
 const REPORT_TABS = [
     EReportType.All,
@@ -57,6 +66,7 @@ describe('resolveDownloadAvailability', () => {
         ['звонки не загрузились', LOADED, FAILED],
         ['события показаны из снимка, свежие считаются', SNAPSHOT, LOADED],
         ['звонки показаны из снимка, свежие считаются', LOADED, SNAPSHOT],
+        ['события предварительные, итог считается', PROVISIONAL, LOADED],
     ])(
         'вкладка отчёта: %s — кнопка видна, но неактивна',
         (_name, events, callings) => {

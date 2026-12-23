@@ -6,7 +6,10 @@ import { selectIsPublic } from '@/modules/app';
 import { ReportBlockWrapper, useReport } from '@/modules/entities/report';
 import { ReportGroupTabs, StructureSection } from '@/modules/feature/report-tabs';
 import { EntityRatingChart } from '@/modules/feature/report-rating';
-import { ChartsGate } from '@/modules/shared';
+import { ChartsGate, SourceStatusNote } from '@/modules/shared';
+// Прямой путь до селектора, не барель фичи.
+import { selectEventsSourceStatus } from '@/modules/feature/report-flow/model/report-source-status.selectors';
+import { REPORT_BLOCKS_TEXT } from '../../lib/report-blocks.texts';
 import {
     aggregateCells,
     buildPlanRatingDataset,
@@ -26,10 +29,15 @@ import {
  * Тумблер блока (ReportBlockWrapper) — та самая «единственная настройка»
  * рядового: скрыл блок → гаснут и план-аннотации таблиц, и планы в Excel.
  * Рядовой (без PLANS_VIEW_ALL) видит только свою строку.
+ *
+ * Строки планов — сотрудники из событий: пока событий нет, блок пишет
+ * «считаем…» (или «не загрузилось» с отсылкой к «Повторить»), а не
+ * пропадает со страницы до их прихода.
  */
 export const PlansBlock: React.FC = () => {
     const isPublic = useAppSelector(selectIsPublic);
     const { report } = useReport();
+    const eventsStatus = useAppSelector(selectEventsSourceStatus);
     const plans = usePlansData();
 
     const presentUserIds = useMemo(
@@ -48,6 +56,17 @@ export const PlansBlock: React.FC = () => {
     const planRows = rowsWithAnyPlan(achievement.rows);
 
     if (isPublic || !plans.canView || !plans.isConfigured) return null;
+    if (eventsStatus !== 'ready') {
+        return (
+            <ReportBlockWrapper blockId={PLANS_BLOCK_ID} title="Планы">
+                <SourceStatusNote
+                    status={eventsStatus}
+                    pendingText={REPORT_BLOCKS_TEXT.plansPending}
+                    failedText={REPORT_BLOCKS_TEXT.plansFailed}
+                />
+            </ReportBlockWrapper>
+        );
+    }
     if (!planRows.length) return null;
 
     const ratingDataset = buildPlanRatingDataset(plans.indicators, planRows);

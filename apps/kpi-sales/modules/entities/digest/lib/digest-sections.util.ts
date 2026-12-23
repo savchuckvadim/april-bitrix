@@ -143,6 +143,8 @@ export const mergeDigestPartial = (
     if (!shown) return next;
     const nextSections = digestSectionsOf(next);
     const shownSections = digestSectionsOf(shown);
+    // Держим только посчитанное или выключенное (isKeepable): сбой и
+    // отложенные (deferred) презентации — без данных, их не держим.
     const keep = (key: DigestSectionKey) =>
         nextSections[key] === pending && isKeepable(shownSections[key]);
     const keepTasks = keep('tasks');

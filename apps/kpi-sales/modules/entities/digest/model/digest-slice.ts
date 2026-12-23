@@ -1,5 +1,6 @@
 import { createSlice, current, PayloadAction } from '@reduxjs/toolkit';
 import type { DigestReport } from './index';
+import { DIGEST_PRESENTATIONS_SECTION_STATUS } from './digest-presentations-mode.types';
 import { shiftIsoDay, todayIso } from '../lib/digest-period.util';
 import { isOlderDigest, mergeDigestPartial } from '../lib/digest-sections.util';
 
@@ -19,6 +20,16 @@ export interface DigestState {
     error: string | null;
     /** Сотрудник в фокусе (таймлайн/лента/сравнение); null — вся выборка. */
     focusUserId: number | null;
+    /**
+     * Открыта подвкладка «Презентации» или «Продажи»: их данные нужны
+     * сейчас — запросы дайджеста уходят с `presentations: now`.
+     */
+    presentationsOpen: boolean;
+    /**
+     * Дни (YYYY-MM-DD), для которых подвкладка презентаций уже открывалась:
+     * их запросы (и автообновление) — тоже с `now`, хоть открыта другая.
+     */
+    presentationsDays: string[];
 }
 
 const initialState: DigestState = {
@@ -28,6 +39,8 @@ const initialState: DigestState = {
     requestKey: null,
     error: null,
     focusUserId: null,
+    presentationsOpen: false,
+    presentationsDays: [],
 };
 
 interface ArrivedPayload {
@@ -128,6 +141,34 @@ const digestSlice = createSlice({
             }
             state.status = 'error';
             state.error = action.payload.message;
+        },
+        /**
+         * Подвкладка «Презентации»/«Продажи» открыта или закрыта. Открыта —
+         * день запоминается: его автообновление тоже с `now`.
+         */
+        presentationsTabChanged: (state: DigestState, action: PayloadAction<boolean>) => {
+            state.presentationsOpen = action.payload;
+            if (action.payload && !state.presentationsDays.includes(state.date)) {
+                state.presentationsDays.push(state.date);
+            }
+        },
+        /**
+         * Ушёл запрос с `now`, а на экране презентации отложены (по
+         * требованию не считались): раздел — «загружается», пока не придёт
+         * ответ. Запрос не в работе (итог, ошибка) — теперь в работе.
+         */
+        presentationsRequested: (
+            state: DigestState,
+            action: PayloadAction<{ requestKey: string }>,
+        ) => {
+            const sections = state.data?.sections;
+            if (state.requestKey !== action.payload.requestKey || !sections) return;
+            if (sections.presentations !== DIGEST_PRESENTATIONS_SECTION_STATUS.deferred) return;
+            sections.presentations = DIGEST_PRESENTATIONS_SECTION_STATUS.pending;
+            if (state.status === 'ready' || state.status === 'error') {
+                state.status = 'partial';
+                state.error = null;
+            }
         },
     },
 });

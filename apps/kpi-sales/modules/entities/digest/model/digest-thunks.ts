@@ -1,8 +1,14 @@
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
 import { logClient } from '@/modules/app/lib/helper/logClient';
 import { safeSocketId } from '@/modules/entities/airtime';
-import { DIGEST_PARTIAL_STATUS, type DigestBXUser, type DigestReport } from './index';
+import {
+    DIGEST_PARTIAL_STATUS,
+    DIGEST_PRESENTATIONS_MODE,
+    type DigestBXUser,
+    type DigestReport,
+} from './index';
 import { DigestHelper } from '../lib/api/digest-helper';
+import { digestPresentationsModeOf } from '../lib/digest-presentations-mode.util';
 import { isDigestAwaiting } from '../lib/digest-status.util';
 import { digestActions } from './digest-slice';
 import { selectDigestUsers } from './digest-users.selector';
@@ -95,7 +101,9 @@ export const pollDigestNow =
  * Запрос с `progressive`: конверт ready|partial|queued|error. partial —
  * показать готовое и ждать дальше; queued/partial → поллинг раз в 7 с + WS
  * kpi-report:digest:partial / :done; устаревшие ответы отсекаются по
- * requestKey.
+ * requestKey. Презентации и продажи — `presentations: onDemand` (только
+ * готовые), `now` — если их подвкладка открыта или открывалась для этого дня
+ * (digestPresentationsModeOf).
  */
 export const fetchDigest =
     (options: DigestFetchOptions = {}) =>
@@ -119,6 +127,12 @@ export const fetchDigest =
         if (!options.poll) {
             dispatch(digestActions.pending({ requestKey }));
         }
+        // Презентации — только когда нужны (подвкладка открыта или уже
+        // открывалась для этого дня); отложенные на экране — «загружаются».
+        const presentations = digestPresentationsModeOf(digest);
+        if (presentations === DIGEST_PRESENTATIONS_MODE.now) {
+            dispatch(digestActions.presentationsRequested({ requestKey }));
+        }
 
         try {
             const envelope = await helper.get({
@@ -130,6 +144,7 @@ export const fetchDigest =
                 ...(options.autoRefresh ? { autoRefresh: true } : {}),
                 // Дайджест по частям: основа приходит раньше задач и презентаций.
                 progressive: true,
+                presentations,
             });
 
             if (envelope.status === 'queued') {

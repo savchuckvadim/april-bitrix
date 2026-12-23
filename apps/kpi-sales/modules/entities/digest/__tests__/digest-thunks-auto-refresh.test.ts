@@ -22,7 +22,14 @@ const DATE = '2026-12-22';
 
 const makeState = (digest: Record<string, unknown> = {}) => ({
     app: { domain: 'p.bitrix24.ru', bitrix: { user: { ID: 1 } } },
-    digest: { date: DATE, requestKey: null, status: 'idle', ...digest },
+    digest: {
+        date: DATE,
+        requestKey: null,
+        status: 'idle',
+        presentationsOpen: false,
+        presentationsDays: [],
+        ...digest,
+    },
     department: { current: USERS, items: [] },
 });
 

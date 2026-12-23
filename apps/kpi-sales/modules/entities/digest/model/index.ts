@@ -29,6 +29,7 @@ import type { DIGEST_PARTIAL_STATUS, DigestSections } from './digest-sections.ty
 
 export * from './digest-tasks.types';
 export * from './digest-sections.types';
+export * from './digest-presentations-mode.types';
 
 /**
  * Доменные алиасы generated DTO дневного дайджеста

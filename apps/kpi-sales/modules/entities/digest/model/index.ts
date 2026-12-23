@@ -25,8 +25,11 @@ import type {
     KpiDigestSummaryDto,
 } from '@workspace/nest-kpi-report-sales-api';
 import type { DigestTasksCounters, DigestTasksMeta } from './digest-tasks.types';
+import type { DIGEST_PARTIAL_STATUS, DigestSections } from './digest-sections.types';
 
 export * from './digest-tasks.types';
+export * from './digest-sections.types';
+export * from './digest-presentations-mode.types';
 
 /**
  * Доменные алиасы generated DTO дневного дайджеста
@@ -35,7 +38,10 @@ export * from './digest-tasks.types';
  */
 
 export type DigestPeriodKind = KpiDigestFiltersDtoKind;
-export type DigestResponseStatus = KpiDigestResponseDtoStatus;
+/** Статусы конверта; partial — промежуточный ответ (в generated-типе его ещё нет). */
+export type DigestResponseStatus =
+    | KpiDigestResponseDtoStatus
+    | typeof DIGEST_PARTIAL_STATUS;
 export type DigestTypeGroup = KpiDigestCatalogItemDtoGroup;
 export type DigestBXUser = BXUserDto;
 
@@ -63,8 +69,13 @@ export type DigestEmployee = KpiDigestEmployeeDto & {
     tasks?: DigestTasksCounters | null;
 };
 
-/** Сводка по всем ответственным портала (база «Ø все»). */
-export type DigestSummary = KpiDigestSummaryDto & {
+/**
+ * Сводка по всем ответственным портала (база «Ø все»). usersCount — null
+ * только в промежуточном ответе, пока считаются задачи: состав делителя
+ * зависит от «Просрочено сейчас» (в generated-типе поле ещё не nullable).
+ */
+export type DigestSummary = Omit<KpiDigestSummaryDto, 'usersCount'> & {
+    usersCount: number | null;
     tasks?: DigestTasksCounters | null;
 };
 
@@ -83,7 +94,18 @@ export type DigestReport = Omit<KpiDigestReportDto, 'employees' | 'summary'> & {
     employees: DigestEmployee[];
     summary: DigestSummary;
     tasksMeta?: DigestTasksMeta;
+    /** Самая ранняя сборка частей ответа (ISO); нет поля или null — старый бэк. */
+    dataAsOf?: string | null;
+    /**
+     * Что из разделов после основы уже готово (дайджест по частям). Нет поля
+     * — старый бэк или конверт, записанный до выкладки: всё посчитано.
+     */
+    sections?: DigestSections;
 };
 export type DigestFilters = KpiDigestFiltersDto;
 export type DigestRequest = KpiDigestRequestDto;
-export type DigestResponse = KpiDigestResponseDto;
+/** Конверт ответа: статус с partial, данные — доменный отчёт дня. */
+export type DigestResponse = Omit<KpiDigestResponseDto, 'status' | 'data'> & {
+    status: DigestResponseStatus;
+    data?: DigestReport;
+};

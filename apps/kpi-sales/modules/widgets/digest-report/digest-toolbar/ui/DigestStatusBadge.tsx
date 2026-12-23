@@ -2,27 +2,31 @@
 
 import { ToneBadge } from '@workspace/april-ui';
 import { Spinner } from '@workspace/april-ui/feedback';
-import type { DigestStatus } from '@/modules/entities/digest';
-import { formatGeneratedAt } from '../lib/toolbar.util';
+import { isDigestBusy, type DigestStatus } from '@/modules/entities/digest';
+import { busyWithDataText, formatGeneratedAt } from '../lib/toolbar.util';
 
 interface DigestStatusBadgeProps {
     status: DigestStatus;
     hasData: boolean;
+    /** На экране не все разделы — часть ещё считается (дайджест по частям). */
+    partsPending: boolean;
     generatedAt?: string;
     autoRefresh: boolean;
 }
 
 /**
  * Состояние сборки: очередь / момент обновления / ошибка. Когда данные уже
- * на экране, пересчёт показывается тихой подписью без спиннера.
+ * на экране, пересчёт и догрузка частей показываются тихой подписью без
+ * спиннера (что именно догружается — значки у подвкладок).
  */
 export const DigestStatusBadge = ({
     status,
     hasData,
+    partsPending,
     generatedAt,
     autoRefresh,
 }: DigestStatusBadgeProps) => {
-    const busy = status === 'queued' || status === 'loading';
+    const busy = isDigestBusy(status);
     if (busy && !hasData) {
         return (
             <ToneBadge tone="info" variant="soft" size="sm">
@@ -42,7 +46,7 @@ export const DigestStatusBadge = ({
     if (busy) {
         return (
             <ToneBadge tone="muted" variant="soft" size="sm" title={updated ?? undefined}>
-                обновляем…
+                {busyWithDataText(partsPending)}
             </ToneBadge>
         );
     }

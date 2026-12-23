@@ -1,5 +1,8 @@
 import type { DigestMetricKind } from './digest-catalog';
 
+/** Значение ещё загружается (дайджест по частям): вместо числа и вместо «—». */
+export const DIGEST_PENDING_TEXT = '…';
+
 /** Доля 0.84 → «84%»; null → «—». */
 export const formatDigestPercent = (value: number | null | undefined): string =>
     value === null || value === undefined || Number.isNaN(value)

@@ -7,6 +7,7 @@ import { ThemeInitScript } from '@workspace/theme';
 import { Providers } from '@/modules/app/providers/Providers';
 import { BootPreloader } from '@workspace/april-ui/feedback';
 import App from '@/modules/app/ui/App';
+import { ApiPreconnect } from '@/modules/app/ui/ApiPreconnect';
 import { appLayoutKind } from '@/modules/app/lib/layout/app-layout-kind';
 import { ReportProvider } from '@/modules/widgets/report';
 
@@ -39,8 +40,10 @@ export default function RootLayout({
                     </Providers>
                 ) : (
                     <>
-                        {/* SSR-прелоадер: виден до загрузки JS, гасится из App */}
+                        {/* SSR-прелоадер: виден до готовности приложения, гасится из App */}
                         <BootPreloader />
+                        {/* Соединение с API — заранее, пока поднимается фрейм */}
+                        <ApiPreconnect />
                         <Providers>
                             <main className="min-h-screen bg-background">
                                 <App>

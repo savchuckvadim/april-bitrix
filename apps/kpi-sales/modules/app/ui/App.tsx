@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { BootPreloaderGate } from '@workspace/april-ui/feedback';
 import LoadingScreen from './LoadingScreen/LoadingScreen';
 import { useApp } from '../lib/hooks/useApp';
 import { useAppLayoutKindSync } from '../lib/hooks/use-app-layout-kind-sync';
@@ -9,10 +9,18 @@ import {
     NON_AUTH_ERROR,
     NO_FRAME_USER_ERROR,
 } from '../lib/initialize/app-init.util';
-import { BOOT_PRELOADER_ID, BOOT_PRELOADER_HIDE_CLASS } from '@workspace/april-ui/feedback';
 import { NonAuthScreen } from './NonAuthScreen';
 import { NoFrameUserScreen } from './NoFrameUserScreen';
 
+/**
+ * Гейт приложения: инициализация Bitrix → готовый экран.
+ *
+ * Экран загрузки один — SSR boot-прелоадер из корневого layout: он гаснет,
+ * когда приложение готово (или показало экран ошибки), а не сразу после
+ * гидратации — иначе между ним и экраном отчёта был пустой экран.
+ * LoadingScreen под ним — запасной: виден, только если прелоадер погас по
+ * предохранителю (инициализация дольше maxWaitMs).
+ */
 export const App = ({ children }: { children: React.ReactNode }) => {
     // Каркас страницы — в стор до инициализации: на /calls цепочка отчёта
     // не запускается (feature/report-flow, report-chain.listener).
@@ -20,38 +28,42 @@ export const App = ({ children }: { children: React.ReactNode }) => {
     const { initialized, isMounted, isLoading } = useApp();
     const error = useAppSelector(state => state.app.error);
 
-    // JS загрузился — гасим SSR boot-прелоадер (дальше экраны App).
-    useEffect(() => {
-        if (!isMounted) return;
-        const boot = document.getElementById(BOOT_PRELOADER_ID);
-        if (!boot) return;
-        boot.classList.add(BOOT_PRELOADER_HIDE_CLASS);
-        const timer = setTimeout(() => boot.remove(), 400);
-        return () => clearTimeout(timer);
-    }, [isMounted]);
+    const isReady = isMounted && initialized && !isLoading;
+    const hasError = isMounted && error.status;
+    // Экран ошибки — тоже «готово»: иначе прелоадер висел бы над ним.
+    const bootGate = <BootPreloaderGate ready={isReady || hasError} />;
 
-    if (isMounted && error.status && error.message === NO_FRAME_USER_ERROR) {
-        return <NoFrameUserScreen />;
+    if (hasError && error.message === NO_FRAME_USER_ERROR) {
+        return (
+            <>
+                {bootGate}
+                <NoFrameUserScreen />
+            </>
+        );
     }
 
-    if (isMounted && error.status) {
-        return error.message === NON_AUTH_ERROR ? (
-            <NonAuthScreen />
-        ) : (
-            <div className="flex min-h-screen items-center justify-center p-4 text-muted-foreground">
-                {error.message || 'Ошибка инициализации приложения'}
-            </div>
+    if (hasError) {
+        return (
+            <>
+                {bootGate}
+                {error.message === NON_AUTH_ERROR ? (
+                    <NonAuthScreen />
+                ) : (
+                    <div className="flex min-h-screen items-center justify-center p-4 text-muted-foreground">
+                        {error.message || 'Ошибка инициализации приложения'}
+                    </div>
+                )}
+            </>
         );
     }
 
     return (
-        <div className="p-4">
-            {isMounted && initialized && !isLoading ? (
-                children
-            ) : (
-                <LoadingScreen />
-            )}
-        </div>
+        <>
+            {bootGate}
+            <div className="p-4">
+                {isReady ? children : <LoadingScreen />}
+            </div>
+        </>
     );
 };
 

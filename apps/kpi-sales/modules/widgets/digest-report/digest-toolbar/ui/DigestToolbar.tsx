@@ -2,8 +2,9 @@
 
 import { RefreshCw } from 'lucide-react';
 import { Button } from '@workspace/ui/components/button';
-import type { DigestStatus } from '@/modules/entities/digest';
+import { isDigestBusy, type DigestStatus } from '@/modules/entities/digest';
 import { DigestDayNav } from '@/modules/feature/digest-day-nav';
+import { DigestDataAsOf } from './DigestDataAsOf';
 import { DigestStatusBadge } from './DigestStatusBadge';
 import { DigestWarnings } from './DigestWarnings';
 
@@ -11,7 +12,12 @@ interface DigestToolbarProps {
     status: DigestStatus;
     /** Данные уже на экране — обновление идёт тихо, без прелоадера. */
     hasData: boolean;
+    /** На экране не все разделы — часть ещё считается (дайджест по частям). */
+    partsPending: boolean;
     generatedAt?: string;
+    dataAsOf?: string | null;
+    /** Открыт сегодняшний день (подпись «Данные на…» только для него). */
+    isToday: boolean;
     /** Сегодняшний день обновляется автоматически. */
     autoRefresh: boolean;
     warnings: string[];
@@ -23,7 +29,10 @@ interface DigestToolbarProps {
 export const DigestToolbar = ({
     status,
     hasData,
+    partsPending,
     generatedAt,
+    dataAsOf,
+    isToday,
     autoRefresh,
     warnings,
     truncated,
@@ -36,6 +45,7 @@ export const DigestToolbar = ({
                 <DigestStatusBadge
                     status={status}
                     hasData={hasData}
+                    partsPending={partsPending}
                     generatedAt={generatedAt}
                     autoRefresh={autoRefresh}
                 />
@@ -43,7 +53,7 @@ export const DigestToolbar = ({
                     variant="outline"
                     size="sm"
                     className="h-7 gap-1 text-xs"
-                    disabled={status === 'loading' || status === 'queued'}
+                    disabled={isDigestBusy(status)}
                     onClick={onRefresh}
                 >
                     <RefreshCw className="h-3 w-3" />
@@ -51,6 +61,7 @@ export const DigestToolbar = ({
                 </Button>
             </div>
         </div>
+        <DigestDataAsOf dataAsOf={dataAsOf} generatedAt={generatedAt} isToday={isToday} />
         <DigestWarnings warnings={warnings} truncated={truncated} />
     </div>
 );

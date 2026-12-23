@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import { useDigestData } from '../../lib/digest-data.context';
-import { buildSalesTiles } from '../lib/sales-view.util';
+import { buildSalesTiles, salesTitleOf } from '../lib/sales-view.util';
 
 /** Продажи дня по выборке: сделки, плитки, имена сотрудников. */
 export const useDigestSales = () => {
@@ -10,7 +10,7 @@ export const useDigestSales = () => {
     const sales = useMemo(() => report.presentations?.sales ?? [], [report.presentations]);
     const names = useMemo(() => new Map(rows.map(row => [row.userId, row.name])), [rows]);
     return {
-        available: report.presentations !== null,
+        title: salesTitleOf(report.presentations),
         sales,
         tiles: buildSalesTiles(sales),
         presentUserIds: [...new Set(sales.map(sale => sale.assignedId))],

@@ -10,6 +10,10 @@ import {
 import {
     buildDigestAverages,
     buildDigestRows,
+    DIGEST_SECTION_STATUS,
+    digestSectionsOf,
+    isDigestBusy,
+    settleDigestSections,
     type DigestReport,
 } from '@/modules/entities/digest';
 import type { DigestDataValue } from '../lib/digest-data.context';
@@ -21,8 +25,11 @@ export const useDigestDataValue = (report: DigestReport): DigestDataValue => {
     const focusUserId = useAppSelector(state => state.digest.focusUserId);
     const date = useAppSelector(state => state.digest.date);
     const domain = useAppSelector(state => state.app.domain);
+    // Запрос ещё в работе — недостающие разделы «загружаются», иначе «не загрузились».
+    const inFlight = useAppSelector(state => isDigestBusy(state.digest.status));
 
     return useMemo(() => {
+        const parts = settleDigestSections(digestSectionsOf(report), inFlight);
         const rows = buildDigestRows(report.employees);
         const present = new Set(rows.map(row => row.userId));
         const sections = filterSectionsByPresent(
@@ -33,11 +40,17 @@ export const useDigestDataValue = (report: DigestReport): DigestDataValue => {
             buildGroupSections(departments, isMulti),
             present,
         );
-        const averages = buildDigestAverages(rows, sections, report.summary);
+        const averages = buildDigestAverages(
+            rows,
+            sections,
+            report.summary,
+            parts.tasks === DIGEST_SECTION_STATUS.pending,
+        );
         const focusRow = rows.find(row => row.userId === focusUserId) ?? null;
         const visibleRows = focusRow ? [focusRow] : rows;
         return {
             report,
+            parts,
             rows,
             sections,
             groupSections,
@@ -49,5 +62,5 @@ export const useDigestDataValue = (report: DigestReport): DigestDataValue => {
             date,
             domain,
         };
-    }, [report, departments, isMulti, focusUserId, date, domain]);
+    }, [report, inFlight, departments, isMulti, focusUserId, date, domain]);
 };

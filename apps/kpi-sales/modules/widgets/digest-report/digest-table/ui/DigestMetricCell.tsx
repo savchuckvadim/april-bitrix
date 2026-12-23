@@ -5,6 +5,7 @@ import { HintTooltip } from '@workspace/april-ui';
 import { cn } from '@workspace/ui/lib/utils';
 import {
     DIGEST_METRIC_BY_CODE,
+    DIGEST_PENDING_TEXT,
     formatDigestMetric,
     type DigestMetricCode,
 } from '@/modules/entities/digest';
@@ -16,6 +17,8 @@ interface DigestMetricCellProps {
     lines?: string[];
     muted?: boolean;
     bold?: boolean;
+    /** Значение ещё загружается (дайджест по частям) — «…» вместо числа. */
+    pending?: boolean;
     /** Клик по числу — список того, что за ним стоит; нет — число не кликабельно. */
     onOpen?: () => void;
 }
@@ -27,14 +30,15 @@ export const DigestMetricCell = ({
     lines,
     muted,
     bold,
+    pending,
     onOpen,
 }: DigestMetricCellProps) => {
     const def = DIGEST_METRIC_BY_CODE[code];
-    const text = formatDigestMetric(value, def.kind);
+    const text = pending ? DIGEST_PENDING_TEXT : formatDigestMetric(value, def.kind);
     const hasLines = !!lines?.length;
     const className = cn(
         'tabular-nums',
-        muted && 'text-muted-foreground',
+        (muted || pending) && 'text-muted-foreground',
         bold && 'font-semibold',
         hasLines && 'cursor-help underline decoration-dotted underline-offset-2',
         onOpen && 'cursor-pointer hover:text-primary',

@@ -16,6 +16,7 @@ import { startAiRefetchListener } from '@/modules/entities/ai-analytics/model/li
 import { startAiWsListener } from '@/modules/entities/ai-analytics/model/listeners/ai-ws.listener';
 import { startDigestWsListener } from '@/modules/entities/digest/model/listeners/digest-ws.listener';
 import { startPortalViewListener } from '@/modules/feature/portal-view/model/listeners/portal-view.listener';
+import { startReportSnapshotListeners } from '@/modules/feature/report-snapshot/model/listeners';
 import type { AppDispatch, RootState, ThunkExtraArgument } from '../store';
 
 type AppListenerMiddleware = ListenerMiddlewareInstance<
@@ -26,14 +27,17 @@ type AppListenerMiddleware = ListenerMiddlewareInstance<
 
 /**
  * Единая точка регистрации listeners (реакции «X случилось → сделать Y»).
- * Цепочка загрузки: setAppData → структура отделов → сохранённый фильтр →
- * отчёт + статистика звонков. Thunks о слушателях не знают.
+ * Цепочка загрузки: setAppData → структура отделов ∥ сохранённый фильтр →
+ * применение фильтра → отчёт + статистика звонков. Thunks о слушателях не знают.
  */
 export function startStoreListeners(listenerMiddleware: AppListenerMiddleware) {
     startReportTypeAppListener(listenerMiddleware);
     startUserReportAppListener(listenerMiddleware);
 
     startReportFlowListeners(listenerMiddleware);
+    // Последние цифры из браузера: показ при запросе нового ключа, запись
+    // по свежему ответу (отчёт, звонки, дайджест).
+    startReportSnapshotListeners(listenerMiddleware);
     startMergedFilterListeners(listenerMiddleware);
     startReportAwardsListener(listenerMiddleware);
     startReportLinksListener(listenerMiddleware);

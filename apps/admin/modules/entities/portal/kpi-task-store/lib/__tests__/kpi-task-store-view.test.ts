@@ -134,6 +134,16 @@ describe('отметки и числа', () => {
         }
     });
 
+    it('полная загрузка есть, курсора нет — «дочитка упёрлась в предел», а не «ещё не было»', () => {
+        const fact = factOf(
+            kpiTaskStoreFacts(status({ sync: sync({ cursorChangedAt: null }) })),
+            'cursor',
+        );
+        expect(fact?.value).toBe(KPI_TASK_STORE_TEXT.cursorLost);
+        expect(fact?.tone).toBe('warning');
+        expect(fact?.title).toBe(KPI_TASK_STORE_TEXT.cursorLostHint);
+    });
+
     it('перечитка открытых — не «ночная»: отметку ставят и кнопка, и полная перечитка', () => {
         const fact = factOf(kpiTaskStoreFacts(status()), 'openReload');
         expect(fact?.label).toBe('Перечитка открытых');

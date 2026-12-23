@@ -112,6 +112,24 @@ const syncErrorFact = (
     };
 };
 
+/**
+ * «Изменения дочитаны до»: полная загрузка была, а курсора нет — дочитка
+ * упёрлась в предел страниц (признак бэка «курсор отстал»), а не «ещё не было».
+ */
+const cursorFact = (
+    sync: KpiTaskStoreSync,
+    mark: (iso: string | null) => string,
+): KpiTaskStoreFactView =>
+    sync.fullLoadedAt && !sync.cursorChangedAt
+        ? {
+              key: 'cursor',
+              label: T.facts.cursor,
+              value: T.cursorLost,
+              tone: 'warning',
+              title: T.cursorLostHint,
+          }
+        : { key: 'cursor', label: T.facts.cursor, value: mark(sync.cursorChangedAt) };
+
 const syncFacts = (
     sync: KpiTaskStoreSync,
     timeZone: PortalTimeZone,
@@ -127,7 +145,7 @@ const syncFacts = (
                 sync.groupId === null ? T.groupNone : T.groupValue(sync.groupId),
         },
         { key: 'delta', label: F.delta, value: mark(sync.deltaAt) },
-        { key: 'cursor', label: F.cursor, value: mark(sync.cursorChangedAt) },
+        cursorFact(sync, mark),
         {
             key: 'openReload',
             label: F.openReload,

@@ -56,14 +56,22 @@ const snapshotSlice = createSlice({
                 rqId: number | null;
                 /** Стиль КП живёт в своём слайсе (offerPdf) — его забирает слушатель */
                 pdf: OfferPdfSnapshot | null;
-                /** Черновики документов сделки (блок «Поставка») — их тоже забирает слушатель */
-                documents: SnapshotDocumentDrafts | null;
             }>,
         ) {
             state.status = 'restored';
             state.warnings = action.payload.warnings;
             state.templateId = action.payload.templateId;
             state.rqId = action.payload.rqId;
+        },
+        /**
+         * Слепок сделки или периода сервисного отдела разложен: его черновики
+         * документов заменяют текущие целиком, слепок без них даёт пустые.
+         * Варианты и избранное это действие не шлют. Черновики живут в своих
+         * слайсах — их забирает слушатель.
+         */
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars -- тип нужен слушателю
+        documentsRestored(_state, _action: PayloadAction<SnapshotDocumentDrafts>) {
+            // состояние слепка не меняется: действие только для слушателя
         },
         none(state) {
             state.status = 'none';
@@ -114,6 +122,7 @@ const snapshotSlice = createSlice({
 const {
     started,
     restored,
+    documentsRestored,
     none,
     adopted,
     failed,
@@ -128,6 +137,7 @@ const {
 export const snapshotActions = {
     started,
     restored,
+    documentsRestored,
     none,
     adopted,
     failed,

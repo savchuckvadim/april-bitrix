@@ -6,8 +6,8 @@ import {
     pickSupplyOption,
     saveSupplyField,
     selectItemToValue,
+    selectSupplyFieldSaving,
     selectSupplyFiles,
-    selectSupplySavingField,
     setSupplyValue,
     type SupplyFormItem,
 } from '@/modules/entities/supply-report-document';
@@ -20,7 +20,7 @@ import {
 export const useSupplyField = (item: SupplyFormItem) => {
     const dispatch = useAppDispatch();
     const files = useAppSelector(selectSupplyFiles);
-    const saving = useAppSelector(state => selectSupplySavingField(state) === item.code);
+    const saving = useAppSelector(state => selectSupplyFieldSaving(state, item.code));
 
     return {
         file: files[item.code],

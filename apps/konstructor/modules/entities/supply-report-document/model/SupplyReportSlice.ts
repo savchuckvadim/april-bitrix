@@ -15,13 +15,27 @@ export interface SupplyReportState {
     /** 15 полей формы отчёта с текущими значениями */
     items: SupplyFormItem[];
     /**
+     * Форма, как её отдал бэк (с умолчаниями списков): к ней возвращаются поля
+     * черновика, когда черновик сменился при открытой форме (другой период
+     * сервисного отдела).
+     */
+    defaults: SupplyFormItem[];
+    /**
      * Черновик блока «Поставка» для слепка сделки: поля, которым нет места в
-     * сделке. Приходит из слепка сделки и меняется правкой формы; без
-     * открытой формы остаётся тем, что пришло, и уходит в слепок как есть.
+     * сделке и которые менеджер правил. Приходит из слепка сделки (периода) и
+     * меняется правкой формы; без открытой формы уходит в слепок как пришёл.
      */
     draft: SupplyReportDraft;
-    /** Поле формы, которое сейчас пишется в сделку */
-    savingField: string | null;
+    /**
+     * Поля, которые правил менеджер: в этой сессии или раньше (коды черновика).
+     * Умолчания формы и подстановка номера сюда не попадают: их не пишут ни
+     * в черновик, ни в сделку, созданную позже.
+     */
+    touched: string[];
+    /** Поля, которые сейчас пишутся в сделку: у каждого своя крутилка */
+    saving: string[];
+    /** Поля, выбор которых сменился во время записи: после неё уйдёт последний выбор */
+    resaveQueued: string[];
     /** Почему последнее поле не записалось в сделку */
     saveError: string | null;
     /** Файлы по коду поля (current_contract / current_invoice) */
@@ -55,8 +69,11 @@ const initialState: SupplyReportState = {
     formStatus: 'idle',
     formError: null,
     items: [],
+    defaults: [],
     draft: {},
-    savingField: null,
+    touched: [],
+    saving: [],
+    resaveQueued: [],
     saveError: null,
     files: {},
     needProcess: false,
@@ -77,6 +94,12 @@ export const supplyReportSlice = createSlice({
             state.items = action.payload;
             state.formStatus = 'ready';
         },
+        /** Форма пришла с бэка: её умолчания запоминаются отдельно от значений */
+        formOpened(state: SupplyReportState, action: PayloadAction<{ items: SupplyFormItem[]; defaults: SupplyFormItem[] }>) {
+            state.items = action.payload.items;
+            state.defaults = action.payload.defaults;
+            state.formStatus = 'ready';
+        },
         formFailed(state: SupplyReportState, action: PayloadAction<string>) {
             state.formStatus = 'error';
             state.formError = action.payload;
@@ -85,19 +108,34 @@ export const supplyReportSlice = createSlice({
             const item = state.items.find(entry => entry.code === action.payload.code);
             if (item) item.value = action.payload.value;
         },
+        /** Поле правил менеджер */
+        touch(state: SupplyReportState, action: PayloadAction<string>) {
+            if (!state.touched.includes(action.payload)) state.touched.push(action.payload);
+        },
         setDraft(state: SupplyReportState, action: PayloadAction<SupplyReportDraft>) {
             state.draft = action.payload;
         },
+        /** Черновик из слепка: заменяет прежний целиком, его поля считаются правленными менеджером */
+        draftRestored(state: SupplyReportState, action: PayloadAction<SupplyReportDraft>) {
+            state.draft = action.payload;
+            state.touched = Object.keys(action.payload);
+        },
         fieldSaving(state: SupplyReportState, action: PayloadAction<string>) {
-            state.savingField = action.payload;
+            if (!state.saving.includes(action.payload)) state.saving.push(action.payload);
             state.saveError = null;
         },
-        fieldSaved(state: SupplyReportState) {
-            state.savingField = null;
+        fieldSaved(state: SupplyReportState, action: PayloadAction<string>) {
+            state.saving = state.saving.filter(code => code !== action.payload);
         },
-        fieldSaveFailed(state: SupplyReportState, action: PayloadAction<string>) {
-            state.savingField = null;
-            state.saveError = action.payload;
+        fieldSaveFailed(state: SupplyReportState, action: PayloadAction<{ code: string; message: string }>) {
+            state.saving = state.saving.filter(code => code !== action.payload.code);
+            state.saveError = action.payload.message;
+        },
+        fieldResaveQueued(state: SupplyReportState, action: PayloadAction<string>) {
+            if (!state.resaveQueued.includes(action.payload)) state.resaveQueued.push(action.payload);
+        },
+        fieldResaveTaken(state: SupplyReportState, action: PayloadAction<string>) {
+            state.resaveQueued = state.resaveQueued.filter(code => code !== action.payload);
         },
         setFile(state: SupplyReportState, action: PayloadAction<{ code: string; file: SupplyFormFile | null }>) {
             const { code, file } = action.payload;

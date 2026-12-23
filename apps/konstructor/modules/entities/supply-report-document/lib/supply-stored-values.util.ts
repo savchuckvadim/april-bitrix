@@ -1,7 +1,7 @@
 import { ufKey, type PBXField } from '@workspace/pbx';
 import type { SupplyFormItem } from '../model/dto';
 import type { SupplyReportDraft } from '../model/types';
-import { supplyValueFromDeal } from './supply-deal-value.util';
+import { withDealValue } from './supply-deal-value.util';
 import { supplyValueFromDraft } from './supply-draft.util';
 import { supplyDealFieldOf, supplyFieldStore } from './supply-field-store.util';
 
@@ -15,32 +15,42 @@ export interface SupplyStoredSource {
 const withValue = (item: SupplyFormItem, value: SupplyFormItem['value'] | undefined): SupplyFormItem =>
     value === undefined ? item : { ...item, value };
 
-/** Сохранённое значение поля: из сделки или из черновика; ничего нет — undefined. */
-const storedValueOf = (item: SupplyFormItem, source: SupplyStoredSource): SupplyFormItem['value'] | undefined => {
-    if (item.type === 'file') return undefined;
+/**
+ * Поле с тем, что сохранено раньше. Поле сделки — из сделки; поле без поля
+ * сделки и вариант, которого нет на портале (он лежит в черновике), — из
+ * черновика. Ничего не сохранено — поле как есть.
+ */
+const withStoredValue = (item: SupplyFormItem, source: SupplyStoredSource): SupplyFormItem => {
+    if (item.type === 'file') return item;
+    const fromDraft = supplyValueFromDraft(item, source.draft[item.code]);
     const field = supplyDealFieldOf(source.fields, item);
-    return field
-        ? supplyValueFromDeal(item, field, source.deal?.[ufKey(field)])
-        : supplyValueFromDraft(item, source.draft[item.code]);
+    if (!field || (item.type === 'select' && fromDraft !== undefined)) return withValue(item, fromDraft);
+    return withDealValue(item, field, source.deal?.[ufKey(field)]);
 };
 
 /**
- * Форма с бэка + то, что менеджер сохранил раньше. Поля сделки берутся из
- * сделки, остальные — из черновика. Нет сохранённого — остаётся умолчание
- * формы, поэтому умолчания экрана (подстановка номера) ставятся после и
- * заполняют только пустое.
+ * Форма с бэка + то, что менеджер сохранил раньше. Нет сохранённого —
+ * остаётся умолчание формы, поэтому умолчания экрана (подстановка номера)
+ * ставятся после и заполняют только пустое.
  */
 export const withStoredSupplyValues = (
     items: readonly SupplyFormItem[],
     source: SupplyStoredSource,
-): SupplyFormItem[] => items.map(item => withValue(item, storedValueOf(item, source)));
+): SupplyFormItem[] => items.map(item => withStoredValue(item, source));
 
-/** Значения черновика поверх уже открытой формы: поля сделки не трогаются. */
-export const withDraftSupplyValues = (
+/**
+ * Черновик сменился при открытой форме (другой период сервисного отдела):
+ * поля черновика берут его значения, а нет их — значение сделки или
+ * умолчание формы бэка (`defaults`). Чужой черновик в форме не остаётся; поля
+ * сделки не трогаются.
+ */
+export const withReplacedSupplyDraft = (
     items: readonly SupplyFormItem[],
-    fields: PBXField[] | null | undefined,
-    draft: SupplyReportDraft,
+    defaults: readonly SupplyFormItem[],
+    source: SupplyStoredSource,
 ): SupplyFormItem[] =>
-    items.map(item =>
-        supplyFieldStore(fields, item) === 'draft' ? withValue(item, supplyValueFromDraft(item, draft[item.code])) : item,
-    );
+    items.map(item => {
+        if (supplyFieldStore(source.fields, item) !== 'draft') return item;
+        const base = defaults.find(entry => entry.code === item.code) ?? item;
+        return withStoredValue(base, source);
+    });

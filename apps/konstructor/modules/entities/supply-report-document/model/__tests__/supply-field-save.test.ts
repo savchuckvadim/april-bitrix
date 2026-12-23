@@ -1,22 +1,25 @@
-import { configureStore, type UnknownAction } from '@reduxjs/toolkit';
+import { configureStore, createListenerMiddleware, type UnknownAction } from '@reduxjs/toolkit';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { appReducer } from '@/modules/app/model/AppSlice';
+import { appActions, appReducer } from '@/modules/app/model/AppSlice';
+import { setupSupplyReportListeners } from '@/modules/app/model/listeners/supply-report.listener';
 import type { RootState } from '@/modules/app/model/store';
-import { GARANT_SUPPLY_DEAL_FIELDS, YES, supplyFormItems } from '../../lib/__fixtures__/supply-deal-fields';
+import { GARANT_SUPPLY_DEAL_FIELDS, NO, YES, supplyFormItems } from '../../lib/__fixtures__/supply-deal-fields';
 import { selectItemToValue } from '../../lib/supply-form.util';
-import { supplyReportActions, supplyReportReducer } from '../SupplyReportSlice';
+import { supplyReportReducer } from '../SupplyReportSlice';
 import {
-    fetchSupplyForm,
+    flushSupplyFieldsToDeal,
     pickSupplyOption,
     restoreSupplyDraft,
     saveSupplyField,
     setSupplyValue,
-} from '../SupplyReportThunk';
+} from '../SupplyFieldThunk';
+import { fetchSupplyForm } from '../SupplyReportThunk';
 
 /**
  * Блок «Поставка» сохраняется: поля с полем сделки пишутся в сделку по уходу с
- * поля (вариант — сразу) и читаются из неё при открытии, номер счёта живёт в
- * черновике слепка (сделка 38342, april-garant).
+ * поля (вариант — сразу) и читаются из неё при открытии, номер счёта и
+ * варианты без пары на портале живут в черновике слепка (сделка 38342,
+ * april-garant).
  */
 
 const mocks = vi.hoisted(() => ({
@@ -30,33 +33,42 @@ vi.mock('../../lib/api/supply-report-helper', () => ({
     },
 }));
 vi.mock('../../../deal/lib/service/deal-update.service', () => ({ updateDeal: mocks.updateDeal }));
-// область формы и запрос формы считаются по сборке — здесь сборка не нужна
+// запрос формы считается по сборке — здесь сборка не нужна
 vi.mock('../../lib/build-supply-report-request', async importOriginal => ({
     ...(await importOriginal<typeof import('../../lib/build-supply-report-request')>()),
-    supplyFormScope: () => ({ clientType: 'org', contractType: 'service', supplyType: 'internet' }),
     buildSupplyFormRequest: () => ({ domain: 'april-garant.bitrix24.ru' }),
 }));
 
 const DEAL_ID = 38342;
 
-const stateOf = (deal: Record<string, unknown>, contractNumber = ''): RootState => {
+const stateOf = (deal: Record<string, unknown> | null, contractNumber = ''): RootState => {
     const app = appReducer(undefined, { type: '@@init' });
     return {
-        app: { ...app, domain: 'april-garant.bitrix24.ru', dealId: DEAL_ID, bitrix: { ...app.bitrix, deal: { ID: DEAL_ID, ...deal } } },
+        app: {
+            ...app,
+            domain: 'april-garant.bitrix24.ru',
+            dealId: deal ? DEAL_ID : null,
+            bitrix: { ...app.bitrix, deal: deal ? { ID: DEAL_ID, ...deal } : null },
+        },
         portal: { current: { bitrixDeal: { bitrixfields: GARANT_SUPPLY_DEAL_FIELDS } } },
         contractDocument: { contractNumber },
         supplyReport: supplyReportReducer(undefined, { type: '@@init' }),
     } as unknown as RootState;
 };
 
-const makeStore = (state: RootState) =>
-    configureStore({
+const makeStore = (state: RootState) => {
+    const listeners = createListenerMiddleware();
+    const store = configureStore({
         reducer: (current: RootState = state, action: UnknownAction): RootState => ({
             ...current,
             app: appReducer(current.app, action),
             supplyReport: supplyReportReducer(current.supplyReport, action),
         }),
+        middleware: getDefault => getDefault().prepend(listeners.middleware),
     });
+    setupSupplyReportListeners(listeners);
+    return store;
+};
 
 type Store = ReturnType<typeof makeStore>;
 
@@ -68,6 +80,10 @@ const openForm = async (store: Store) => {
 
 const valueOf = (store: Store, code: string) =>
     store.getState().supplyReport.items.find(item => item.code === code)?.value;
+
+const settle = async () => {
+    for (let step = 0; step < 10; step += 1) await new Promise(resolve => setTimeout(resolve, 0));
+};
 
 beforeEach(() => {
     mocks.updateDeal.mockReset();
@@ -85,7 +101,7 @@ describe('блок «Поставка» сохраняется в сделку',
 
         expect(mocks.updateDeal).toHaveBeenCalledWith(DEAL_ID, 'UF_CRM_SALE_DATE', '2026-12-23');
         expect(store.getState().app.bitrix.deal?.UF_CRM_SALE_DATE).toBe('2026-12-23');
-        expect(store.getState().supplyReport.savingField).toBeNull();
+        expect(store.getState().supplyReport.saving).toEqual([]);
 
         // повторный уход с поля без правки запроса не делает
         await store.dispatch(saveSupplyField('sale_date'));
@@ -97,7 +113,7 @@ describe('блок «Поставка» сохраняется в сделку',
         expect(valueOf(reopened, 'sale_date')).toBe('2026-12-23');
     });
 
-    it('«Создавался ли Счёт»: ответ сразу в сделку, номер счёта остаётся в черновике', async () => {
+    it('«Создавался ли Счёт»: ответ сразу в сделку; номер счёта из сделки в черновик не идёт, пока его не правили', async () => {
         const store = makeStore(stateOf({ UF_CRM_INVOICE_NUMBER: '1012-5922' }));
         await openForm(store);
 
@@ -105,19 +121,21 @@ describe('блок «Поставка» сохраняется в сделку',
 
         expect(mocks.updateDeal.mock.calls).toEqual([[DEAL_ID, 'UF_CRM_IS_INVOICE_DONE', 10706]]);
         expect(valueOf(store, 'invoice_number')).toBe('1012-5922');
-        expect(store.getState().supplyReport.draft).toEqual({ invoice_number: '1012-5922' });
+        // при новом счёте отчёт возьмёт свежий номер из сделки, а не этот
+        expect(store.getState().supplyReport.draft).toEqual({});
+
+        store.dispatch(setSupplyValue('invoice_number', '№ 1012-5922 от 23.12.2026'));
+        expect(store.getState().supplyReport.draft).toEqual({ invoice_number: '№ 1012-5922 от 23.12.2026' });
     });
 
-    it('«Создавался ли Договор»: подставленный номер пишется в сделку следом за ответом', async () => {
+    it('«Создавался ли Договор»: пишется только ответ, подставленный номер остаётся подстановкой', async () => {
         const store = makeStore(stateOf({}, '17'));
         await openForm(store);
 
         await store.dispatch(pickSupplyOption('is_contract_done', selectItemToValue(YES)));
 
-        expect(mocks.updateDeal.mock.calls).toEqual([
-            [DEAL_ID, 'UF_CRM_IS_CONTRACT_DONE', 10694],
-            [DEAL_ID, 'UF_CRM_CONTRACT_NUMBER', '17'],
-        ]);
+        expect(valueOf(store, 'contract_number')).toBe('17');
+        expect(mocks.updateDeal.mock.calls).toEqual([[DEAL_ID, 'UF_CRM_IS_CONTRACT_DONE', 10694]]);
     });
 
     it('сохранённый выбор менеджера не перетирается умолчаниями при открытии', async () => {
@@ -133,6 +151,17 @@ describe('блок «Поставка» сохраняется в сделку',
         expect(mocks.updateDeal).not.toHaveBeenCalled();
     });
 
+    it('поле скрытой группы сохраняет значение в черновике', async () => {
+        const store = makeStore(stateOf({}));
+        await openForm(store);
+
+        await store.dispatch(pickSupplyOption('is_invoice_done', selectItemToValue(YES)));
+        store.dispatch(setSupplyValue('invoice_number', '№ 7'));
+        await store.dispatch(pickSupplyOption('is_invoice_done', selectItemToValue(NO)));
+
+        expect(store.getState().supplyReport.draft).toEqual({ invoice_number: '№ 7' });
+    });
+
     it('сбой записи виден в блоке, значение на экране остаётся', async () => {
         mocks.updateDeal.mockRejectedValue(new Error('Network Error'));
         const store = makeStore(stateOf({}));
@@ -142,26 +171,79 @@ describe('блок «Поставка» сохраняется в сделку',
         await store.dispatch(saveSupplyField('situation_comments'));
 
         expect(store.getState().supplyReport.saveError).toBe('Network Error');
-        expect(store.getState().supplyReport.savingField).toBeNull();
+        expect(store.getState().supplyReport.saving).toEqual([]);
         expect(valueOf(store, 'situation_comments')).toBe('Звонить после 15:00');
     });
 
-    it('черновик из слепка ложится в уже открытую форму, поля сделки не трогает', async () => {
-        const store = makeStore(stateOf({ UF_CRM_SALE_DATE: '2026-12-22T03:00:00+03:00' }));
+    it('два быстрых выбора одного списка: в сделке остаётся последний, крутилка у поля до конца записи', async () => {
+        let release: () => void = () => undefined;
+        mocks.updateDeal.mockImplementationOnce(() => new Promise<void>(resolve => (release = resolve)));
+        const store = makeStore(stateOf({}));
         await openForm(store);
 
-        store.dispatch(restoreSupplyDraft({ invoice_number: '№ 5', sale_date: '2020-01-01' }));
+        const first = store.dispatch(pickSupplyOption('is_contract_done', selectItemToValue(YES)));
+        await settle();
+        expect(store.getState().supplyReport.saving).toEqual(['is_contract_done']);
+        await store.dispatch(pickSupplyOption('is_contract_done', selectItemToValue(NO)));
+        expect(mocks.updateDeal).toHaveBeenCalledTimes(1);
 
-        expect(valueOf(store, 'invoice_number')).toBe('№ 5');
-        expect(valueOf(store, 'sale_date')).toBe('2026-12-22');
+        release();
+        await first;
+
+        expect(mocks.updateDeal.mock.calls).toEqual([
+            [DEAL_ID, 'UF_CRM_IS_CONTRACT_DONE', 10694],
+            [DEAL_ID, 'UF_CRM_IS_CONTRACT_DONE', 10696],
+        ]);
+        expect(store.getState().supplyReport.saving).toEqual([]);
+        expect(store.getState().app.bitrix.deal?.UF_CRM_IS_CONTRACT_DONE).toBe(10696);
     });
 
-    it('без сделки запись не уходит', async () => {
-        const store = makeStore({ ...stateOf({}), app: { ...stateOf({}).app, dealId: null } } as RootState);
-        store.dispatch(supplyReportActions.formLoaded(supplyFormItems()));
+    it('черновик другого периода ложится в открытую форму; поля сделки не трогает, чужие значения уходят', async () => {
+        const store = makeStore(stateOf({ UF_CRM_SALE_DATE: '2026-12-22T03:00:00+03:00' }));
+        await openForm(store);
+        store.dispatch(setSupplyValue('invoice_number', '№ 1 прошлого периода'));
+
+        store.dispatch(restoreSupplyDraft({ sale_date: '2020-01-01' }));
+
+        expect(valueOf(store, 'invoice_number')).toBe('');
+        expect(valueOf(store, 'sale_date')).toBe('2026-12-22');
+
+        store.dispatch(restoreSupplyDraft({ invoice_number: '№ 5' }));
+        expect(valueOf(store, 'invoice_number')).toBe('№ 5');
+        expect(store.getState().supplyReport.draft).toEqual({ invoice_number: '№ 5' });
+    });
+});
+
+describe('работа из компании: сделки ещё нет', () => {
+    it('правленные поля дописываются в сделку, когда она создана; умолчания и номер счёта — нет', async () => {
+        const store = makeStore(stateOf(null));
+        await openForm(store);
 
         store.dispatch(setSupplyValue('sale_date', '2026-12-23'));
         await store.dispatch(saveSupplyField('sale_date'));
+        await store.dispatch(pickSupplyOption('is_invoice_done', selectItemToValue(YES)));
+        store.dispatch(setSupplyValue('invoice_number', '№ 3'));
+        expect(mocks.updateDeal).not.toHaveBeenCalled();
+
+        // отправка сделки создала её и прочитала заново
+        store.dispatch(appActions.setDeal({ ID: DEAL_ID } as never));
+        await settle();
+
+        expect(mocks.updateDeal.mock.calls).toEqual([
+            [DEAL_ID, 'UF_CRM_SALE_DATE', '2026-12-23'],
+            [DEAL_ID, 'UF_CRM_IS_INVOICE_DONE', 10706],
+        ]);
+        // номер счёта живёт в черновике: его запишет слепок сделки
+        expect(store.getState().supplyReport.draft).toEqual({ invoice_number: '№ 3' });
+    });
+
+    it('в созданной сделке уже то же значение — повторной записи нет', async () => {
+        const store = makeStore(stateOf(null));
+        await openForm(store);
+        store.dispatch(setSupplyValue('sale_date', '2026-12-23'));
+
+        store.dispatch(appActions.setDeal({ ID: DEAL_ID, UF_CRM_SALE_DATE: '2026-12-23T03:00:00+03:00' } as never));
+        await store.dispatch(flushSupplyFieldsToDeal());
 
         expect(mocks.updateDeal).not.toHaveBeenCalled();
     });

@@ -6,7 +6,7 @@ import { selectItemToValue, selectValueOf, textValueOf } from './supply-form.uti
 
 /**
  * Черновик блока «Поставка» в слепке сделки: поля, которым нет места в
- * сделке. Пустое не пишется; вариант хранится кодом.
+ * сделке и которые менеджер правил. Пустое не пишется; вариант хранится кодом.
  */
 
 const draftValueOf = (item: SupplyFormItem): SupplyDraftValue | null => {
@@ -18,14 +18,20 @@ const draftValueOf = (item: SupplyFormItem): SupplyDraftValue | null => {
     return value.trim() ? value : null;
 };
 
-/** Черновик из видимых полей формы: только то, что хранится в слепке. */
+/**
+ * Черновик из полей формы: правленные менеджером поля, которые хранятся в
+ * слепке. Скрытые поля (группа закрыта ответом «Нет») значение не теряют;
+ * умолчания формы и подставленный номер счёта — не выбор менеджера, их нет:
+ * при новом счёте номер снова возьмётся из сделки.
+ */
 export const buildSupplyDraft = (
-    visible: readonly SupplyFormItem[],
+    items: readonly SupplyFormItem[],
     fields: PBXField[] | null | undefined,
+    touched: readonly string[],
 ): SupplyReportDraft => {
     const draft: SupplyReportDraft = {};
-    for (const item of visible) {
-        if (supplyFieldStore(fields, item) !== 'draft') continue;
+    for (const item of items) {
+        if (!touched.includes(item.code) || supplyFieldStore(fields, item) !== 'draft') continue;
         const value = draftValueOf(item);
         if (value !== null) draft[item.code] = value;
     }

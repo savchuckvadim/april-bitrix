@@ -1,31 +1,23 @@
 import { Bitrix } from '@bitrix/index';
-import { readFieldValue } from '@workspace/pbx';
-import type { AppThunk, RootState } from '@/modules/app/model/store';
+import type { AppThunk } from '@/modules/app/model/store';
 import { SUPPLY_REPORT_DEAL_FIELDS, fetchContractForm, initDealDocumentFields } from '../../contract-document';
 import { fetchCrmContacts } from '../../crm-contact/model/CrmContactThunk';
-import { updateDealField } from '../../deal';
 import { saveSnapshot } from '../../snapshot';
 import { SupplyReportHelper } from '../lib/api/supply-report-helper';
 import {
     buildInitSupplyRequest,
     buildSupplyFormRequest,
     buildSupplyReportGenerateRequest,
-    supplyFormScope,
     supplyReportBlocker,
 } from '../lib/build-supply-report-request';
 import { fileToBase64 } from '../lib/supply-contacts.util';
-import { supplyDealWrite } from '../lib/supply-deal-value.util';
-import { buildSupplyDraft, normalizeSupplyDraft } from '../lib/supply-draft.util';
 import { readStoredSupplyReportFormat, storeSupplyReportFormat } from '../lib/supply-report-format-storage.util';
-import { visibleSupplyItems, withSelectDefaults } from '../lib/supply-form.util';
-import {
-    supplyNumberDefaultPatch,
-    withSupplyNumberDefaults,
-    type SupplyNumberSources,
-} from '../lib/supply-number-defaults.util';
+import { withSelectDefaults } from '../lib/supply-form.util';
+import { withSupplyNumberDefaults } from '../lib/supply-number-defaults.util';
 import { buildSupplyRpaFilter, pickSupplyRpaId } from '../lib/supply-rpa.util';
-import { withDraftSupplyValues, withStoredSupplyValues } from '../lib/supply-stored-values.util';
-import type { InitSupplyFile, SupplyFormItem } from './dto';
+import { supplyNumberSourcesOf, supplyStoredSourceOf } from '../lib/supply-sources.util';
+import { withStoredSupplyValues } from '../lib/supply-stored-values.util';
+import type { InitSupplyFile } from './dto';
 import { supplyReportActions } from './SupplyReportSlice';
 import type { SupplyReportFormat } from './types';
 
@@ -40,27 +32,6 @@ const errorText = (error: unknown, fallback: string): string =>
  */
 const SUPPLY_REPORT_NO_CONTENT =
     'Главная строка не собрана: проверьте её состав, вид договора и поставку.';
-
-/** Значение поля сделки как строка: строка или число, всё остальное — пусто. */
-const dealText = (value: unknown): string =>
-    typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '';
-
-/** Поля сделки портала по pbx-кодам; портал не загружен — null. */
-const dealFieldsOf = (state: RootState) => state.portal.current?.bitrixDeal?.bitrixfields ?? null;
-
-/**
- * Номера, которые уже известны: поля сделки `contract_number` и `invoice_number`
- * (портал заводит их сам, нет поля — пусто) и номер договора с экрана «Договор».
- */
-const supplyNumberSourcesOf = (state: RootState): SupplyNumberSources => {
-    const portalFields = dealFieldsOf(state);
-    const deal = state.app.bitrix.deal;
-    return {
-        dealContractNumber: dealText(readFieldValue(portalFields, deal, 'contract_number')),
-        enteredContractNumber: state.contractDocument.contractNumber,
-        dealInvoiceNumber: dealText(readFieldValue(portalFields, deal, 'invoice_number')),
-    };
-};
 
 /**
  * Вход на экран отчёта: поля сделки по pbx-кодам, спецификация (её читает
@@ -99,12 +70,14 @@ export const fetchSupplyForm = (): AppThunk<Promise<void>> => async (dispatch, g
     try {
         const response = await helper.form(request);
         const state = getState();
-        const stored = withStoredSupplyValues(withSelectDefaults(response.supply), {
-            fields: dealFieldsOf(state),
-            deal: state.app.bitrix.deal,
-            draft: state.supplyReport.draft,
-        });
-        dispatch(supplyReportActions.formLoaded(withSupplyNumberDefaults(stored, supplyNumberSourcesOf(state))));
+        const defaults = withSelectDefaults(response.supply);
+        const stored = withStoredSupplyValues(defaults, supplyStoredSourceOf(state));
+        dispatch(
+            supplyReportActions.formOpened({
+                items: withSupplyNumberDefaults(stored, supplyNumberSourcesOf(state)),
+                defaults,
+            }),
+        );
     } catch (error) {
         dispatch(supplyReportActions.formFailed(errorText(error, 'форма отчёта не загружена')));
     }
@@ -134,93 +107,6 @@ export const findSupplyRpa = (): AppThunk<Promise<void>> => async (dispatch, get
         console.warn('supply-report: заявка RPA не найдена', error);
     }
 };
-
-/**
- * Черновик по открытой форме: видимые поля, которым нет места в сделке.
- * Форма не открыта — черновик остаётся тем, что пришёл из слепка.
- */
-const refreshSupplyDraft = (): AppThunk<void> => (dispatch, getState) => {
-    const state = getState();
-    if (state.supplyReport.formStatus !== 'ready') return;
-    const scope = supplyFormScope(state);
-    if (!scope) return;
-    const visible = visibleSupplyItems(state.supplyReport.items, scope);
-    dispatch(supplyReportActions.setDraft(buildSupplyDraft(visible, dealFieldsOf(state))));
-};
-
-/**
- * Значение поля формы. Ответ «Да» на «Создавался ли Договор / Счет» открывает
- * группу, и в её пустое поле «Дата и номер» подставляется номер, который уже
- * есть в сделке; менеджер его правит. Возвращает код поля, которое заполнила
- * подстановка, или null.
- */
-export const setSupplyValue =
-    (code: string, value: SupplyFormItem['value']): AppThunk<string | null> =>
-    (dispatch, getState) => {
-        dispatch(supplyReportActions.setValue({ code, value }));
-        const state = getState();
-        const patch = supplyNumberDefaultPatch(state.supplyReport.items, code, supplyNumberSourcesOf(state));
-        if (patch) dispatch(supplyReportActions.setValue(patch));
-        dispatch(refreshSupplyDraft());
-        return patch?.code ?? null;
-    };
-
-/**
- * Поле формы → сделка, когда менеджер ушёл с поля (вариант списка — сразу
- * при выборе), тем же путём, что блок «Сделка и поставка». Поле живёт не в
- * сделке или там уже то же значение — запроса нет. Ошибка записи видна в
- * блоке, значение на экране остаётся: менеджер повторит.
- */
-export const saveSupplyField =
-    (code: string): AppThunk<Promise<void>> =>
-    async (dispatch, getState) => {
-        const state = getState();
-        const dealId = state.app.dealId;
-        const item = state.supplyReport.items.find(entry => entry.code === code);
-        if (!dealId || !item) return;
-        const write = supplyDealWrite(item, dealFieldsOf(state), state.app.bitrix.deal);
-        if (!write) return;
-        dispatch(supplyReportActions.fieldSaving(code));
-        const result = await dispatch(updateDealField({ dealId, value: write.value, fieldCode: code }));
-        if (updateDealField.rejected.match(result)) {
-            dispatch(
-                supplyReportActions.fieldSaveFailed(
-                    typeof result.payload === 'string' ? result.payload : `Поле «${item.name}» не записано в сделку`,
-                ),
-            );
-            return;
-        }
-        dispatch(supplyReportActions.fieldSaved());
-    };
-
-/**
- * Выбор варианта списка: в форму и сразу в сделку. Номер, который
- * подстановка поставила в открывшуюся группу, пишется следом: менеджер видит
- * его в поле как введённый.
- */
-export const pickSupplyOption =
-    (code: string, value: SupplyFormItem['value']): AppThunk<Promise<void>> =>
-    async dispatch => {
-        const patched = dispatch(setSupplyValue(code, value));
-        await dispatch(saveSupplyField(code));
-        if (patched) await dispatch(saveSupplyField(patched));
-    };
-
-/**
- * Черновик из слепка сделки. Форма уже открыта — его значения ложатся поверх
- * полей черновика; поля сделки не трогаются.
- */
-export const restoreSupplyDraft =
-    (raw: unknown): AppThunk<void> =>
-    (dispatch, getState) => {
-        const draft = normalizeSupplyDraft(raw);
-        dispatch(supplyReportActions.setDraft(draft));
-        const state = getState();
-        if (state.supplyReport.formStatus !== 'ready') return;
-        dispatch(
-            supplyReportActions.formLoaded(withDraftSupplyValues(state.supplyReport.items, dealFieldsOf(state), draft)),
-        );
-    };
 
 /** Файл формы (договор / счёт) → base64 в состояние; null — снять файл. */
 export const pickSupplyFile =

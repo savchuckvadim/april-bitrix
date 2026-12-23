@@ -13,7 +13,7 @@ import { buildSupplyDraft, normalizeSupplyDraft } from '../supply-draft.util';
 import { splitSupplyStores, supplyFieldStore } from '../supply-field-store.util';
 import { selectItemToValue, visibleSupplyItems } from '../supply-form.util';
 import { withSupplyNumberDefaults } from '../supply-number-defaults.util';
-import { withDraftSupplyValues, withStoredSupplyValues } from '../supply-stored-values.util';
+import { withReplacedSupplyDraft, withStoredSupplyValues } from '../supply-stored-values.util';
 
 const valueOf = (items: readonly SupplyFormItem[], code: string) => items.find(item => item.code === code)?.value;
 const itemOf = (items: readonly SupplyFormItem[], code: string) => items.find(item => item.code === code)!;
@@ -55,6 +55,14 @@ describe('где хранится поле блока «Поставка»', () 
         expect(supplyFieldStore(textInDate, itemOf(supplyFormItems(), 'sale_date'))).toBe('draft');
     });
 
+    it('выбран вариант, которого на портале нет, — значение в черновике, без молчаливой потери', () => {
+        const maybe = { ...itemOf(supplyFormItems(), 'is_contract_done'), value: selectItemToValue(option('maybe', 'Может быть')) };
+        expect(supplyFieldStore(GARANT_SUPPLY_DEAL_FIELDS, maybe)).toBe('draft');
+        expect(buildSupplyDraft([maybe], GARANT_SUPPLY_DEAL_FIELDS, ['is_contract_done'])).toEqual({
+            is_contract_done: { code: 'maybe' },
+        });
+    });
+
     it('видимые поля делятся на сделку и черновик', () => {
         const visible = visibleSupplyItems(
             withValues({ is_invoice_done: selectItemToValue(YES) }),
@@ -93,16 +101,39 @@ describe('открытие формы: сохранённое поверх ум�
         expect(valueOf(items, 'invoice_number')).toBe('');
     });
 
-    it('в сделке пусто или вариант неизвестен форме — остаётся умолчание формы', () => {
+    it('в сделке пусто — остаётся умолчание формы', () => {
         const items = withStoredSupplyValues(supplyFormItems(), {
             fields: GARANT_SUPPLY_DEAL_FIELDS,
-            deal: { ID: 38342, UF_CRM_SALE_DATE: '', UF_CRM_IS_CONTRACT_DONE: false, UF_CRM_CONTRACT_RESULT: '10704' },
+            deal: { ID: 38342, UF_CRM_SALE_DATE: '', UF_CRM_IS_CONTRACT_DONE: false },
             draft: {},
         });
         expect(valueOf(items, 'sale_date')).toBe('');
         expect(valueOf(items, 'is_contract_done')).toMatchObject({ code: 'no' });
-        // «Скан» есть на портале, в форме его нет
-        expect(valueOf(items, 'contract_result')).toMatchObject({ code: 'in_progress' });
+    });
+
+    it('вариант сделки, которого нет в форме, стоит как есть; неизвестный порталу — пусто', () => {
+        const items = withStoredSupplyValues(supplyFormItems(), {
+            fields: GARANT_SUPPLY_DEAL_FIELDS,
+            deal: { ID: 38342, UF_CRM_CONTRACT_RESULT: '10704', UF_CRM_INVOICE_RESULT: '99999' },
+            draft: {},
+        });
+        // «Скан» есть на портале, в форме его нет: умолчание «На подписи у клиента» его не подменяет
+        const contractResult = itemOf(items, 'contract_result');
+        expect(contractResult.value).toMatchObject({ code: 'scan', name: 'Скан' });
+        expect(contractResult.items?.map(entry => entry.code)).toEqual(['in_progress', 'done', 'edo', 'scan']);
+        expect(supplyDealWrite(contractResult, GARANT_SUPPLY_DEAL_FIELDS, { UF_CRM_CONTRACT_RESULT: '10704' })).toBeNull();
+        // id варианта порталу неизвестен: поле пустое, в отчёт не уходит «Оплачен» по умолчанию
+        expect(valueOf(items, 'invoice_result')).toBeNull();
+    });
+
+    it('вариант без пары на портале, выбранный раньше, берётся из черновика', () => {
+        const items = withStoredSupplyValues(
+            supplyFormItems().map(item =>
+                item.code === 'is_contract_done' ? { ...item, items: [...(item.items ?? []), option('maybe', 'Может быть', 2)] } : item,
+            ),
+            { fields: GARANT_SUPPLY_DEAL_FIELDS, deal: FILLED_DEAL, draft: { is_contract_done: { code: 'maybe' } } },
+        );
+        expect(valueOf(items, 'is_contract_done')).toMatchObject({ code: 'maybe' });
     });
 
     it('поля без поля сделки берутся из черновика; черновик полям сделки не мешает', () => {
@@ -146,14 +177,17 @@ describe('открытие формы: сохранённое поверх ум�
         expect(valueOf(items, 'invoice_number')).toBe('');
     });
 
-    it('черновик поверх открытой формы меняет только поля черновика', () => {
-        const opened = withValues({ sale_date: '2026-12-22', invoice_number: '' });
-        const items = withDraftSupplyValues(opened, GARANT_SUPPLY_DEAL_FIELDS, {
-            sale_date: '2020-01-01',
-            invoice_number: '№ 7',
+    it('черновик другого периода при открытой форме меняет только поля черновика', () => {
+        const opened = withValues({ sale_date: '2026-12-22', invoice_number: '№ 1 из прошлого периода' });
+        const source = { fields: GARANT_SUPPLY_DEAL_FIELDS, deal: { ID: 38342 } };
+        const withNewDraft = withReplacedSupplyDraft(opened, supplyFormItems(), {
+            ...source,
+            draft: { sale_date: '2020-01-01', invoice_number: '№ 7' },
         });
-        expect(valueOf(items, 'sale_date')).toBe('2026-12-22');
-        expect(valueOf(items, 'invoice_number')).toBe('№ 7');
+        expect(valueOf(withNewDraft, 'sale_date')).toBe('2026-12-22');
+        expect(valueOf(withNewDraft, 'invoice_number')).toBe('№ 7');
+        // у нового периода черновика нет: чужой номер не остаётся, поле возвращается к форме бэка
+        expect(valueOf(withReplacedSupplyDraft(opened, supplyFormItems(), { ...source, draft: {} }), 'invoice_number')).toBe('');
     });
 });
 
@@ -202,24 +236,38 @@ describe('запись поля в сделку', () => {
 });
 
 describe('черновик блока', () => {
-    it('в черновик идут видимые поля без поля сделки, пустое не пишется, вариант — кодом', () => {
-        const visible = visibleSupplyItems(
-            withValues({
-                sale_date: '2026-12-23',
-                is_invoice_done: selectItemToValue(YES),
-                invoice_number: '№ 1012-5922 от 23.12.2026',
-            }),
-            SUPPLY_SCOPE,
-        );
-        expect(buildSupplyDraft(visible, GARANT_SUPPLY_DEAL_FIELDS)).toEqual({
+    const filled = () =>
+        withValues({
+            sale_date: '2026-12-23',
+            is_invoice_done: selectItemToValue(YES),
             invoice_number: '№ 1012-5922 от 23.12.2026',
         });
-        expect(buildSupplyDraft(visible, [])).toEqual({
+
+    it('в черновик идут правленные менеджером поля без поля сделки; пустое не пишется, вариант — кодом', () => {
+        const touched = ['sale_date', 'is_invoice_done', 'invoice_number', 'client_call_date'];
+        expect(buildSupplyDraft(filled(), GARANT_SUPPLY_DEAL_FIELDS, touched)).toEqual({
+            invoice_number: '№ 1012-5922 от 23.12.2026',
+        });
+        expect(buildSupplyDraft(filled(), [], touched)).toEqual({
             sale_date: '2026-12-23',
-            is_contract_done: { code: NO.code },
             is_invoice_done: { code: 'yes' },
             invoice_number: '№ 1012-5922 от 23.12.2026',
-            invoice_result: { code: 'done' },
+        });
+    });
+
+    it('нетронутые умолчания и подставленный номер — не выбор менеджера, в черновик не идут', () => {
+        // «Нет» у договора, «Оплачен» у счёта и номер из сделки поставил экран
+        expect(buildSupplyDraft(filled(), [], ['is_invoice_done'])).toEqual({ is_invoice_done: { code: 'yes' } });
+        expect(buildSupplyDraft(filled(), GARANT_SUPPLY_DEAL_FIELDS, ['is_invoice_done'])).toEqual({});
+    });
+
+    it('поле скрытой группы значение не теряет', () => {
+        const closed = filled().map(item =>
+            item.code === 'is_invoice_done' ? { ...item, value: selectItemToValue(NO) } : item,
+        );
+        expect(visibleSupplyItems(closed, SUPPLY_SCOPE).map(item => item.code)).not.toContain('invoice_number');
+        expect(buildSupplyDraft(closed, GARANT_SUPPLY_DEAL_FIELDS, ['invoice_number'])).toEqual({
+            invoice_number: '№ 1012-5922 от 23.12.2026',
         });
     });
 

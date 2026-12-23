@@ -68,7 +68,7 @@ export const restoreSnapshot =
             if (catalogReady && !(await catalogReady)) {
                 throw new Error('каталог не загружен — слепок не разложен');
             }
-            await dispatch(restoreSnapshotRecord(record));
+            await dispatch(restoreSnapshotRecord(record, { withDocuments: true }));
         } catch (error) {
             dispatch(
                 snapshotActions.failed(
@@ -85,9 +85,13 @@ export const restoreSnapshot =
  * адаптер. Вынесено из restoreSnapshot, потому что запись приходит не только
  * по сделке: вариант комплекта открывается тем же путём, но из своей строки.
  * Ошибки пробрасываются вызывающему — у него свой статус.
+ *
+ * `withDocuments` — запись самой сделки или периода сервисного отдела: её
+ * черновики документов заменяют текущие (нет их — пустые), так новый период
+ * не наследует черновик чужого. Варианты и избранное черновиков не трогают.
  */
 export const restoreSnapshotRecord =
-    (record: V1Record): AppThunk<Promise<void>> =>
+    (record: V1Record, { withDocuments = false }: { withDocuments?: boolean } = {}): AppThunk<Promise<void>> =>
     async (dispatch, getState) => {
         const catalog = getState().catalog.catalog;
         let restored: RestoredState;
@@ -98,6 +102,7 @@ export const restoreSnapshotRecord =
             const parsed = parseV1(record);
             if (!hasDealData(parsed)) {
                 dispatch(snapshotActions.none());
+                if (withDocuments) dispatch(snapshotActions.documentsRestored({}));
                 return;
             }
             // mapV1 сам добавляет parseErrors в warnings
@@ -151,9 +156,9 @@ export const restoreSnapshotRecord =
                 templateId: restored.templateId,
                 rqId: restored.rqId,
                 pdf: restored.pdf,
-                documents: restored.documents ?? null,
             }),
         );
+        if (withDocuments) dispatch(snapshotActions.documentsRestored(restored.documents ?? {}));
     };
 
 /** Черновики документов сделки для слепка; все пусты — поля в слепке нет. */

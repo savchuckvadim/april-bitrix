@@ -40,7 +40,7 @@ export interface ContractSharedData {
     dealId: number;
     companyId: string;
     providerId: number;
-    /** Кто подписывает: ответственный по сделке, по компании или текущий пользователь */
+    /** Кто нажал «Сформировать» (текущий пользователь): автор и su в KPI, автор комментария */
     userId: number;
     clientType: OfferClientType;
     /** Поля сделки по pbx-коду; пустое значение уходит пустой строкой */

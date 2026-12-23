@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
     KPI_TASK_STORE_CONFIRM_TEXT,
+    KPI_TASK_STORE_MODE_HINTS,
     KPI_TASK_STORE_TEXT,
+    kpiTaskStoreSettingsHref,
 } from '../../consts/kpi-task-store.const';
 import type {
     KpiTaskStoreReloadResult,
@@ -68,6 +70,19 @@ describe('режим', () => {
         expect(resolveKpiTaskStoreMode('on')).toBe('on');
     });
 
+    it('«выключено»: сам сервер не грузит, но вручную перечитать можно — база заполняется заранее', () => {
+        const hint = factOf(kpiTaskStoreFacts(status({ mode: 'off' })), 'mode')?.title;
+        expect(hint).toBe(KPI_TASK_STORE_MODE_HINTS.off);
+        expect(hint).toMatch(/перечитать вручную можно/);
+        expect(hint).not.toMatch(/в базу не загружаются/);
+    });
+
+    it('ссылка на настройки раскрывает группу хранилища задач', () => {
+        expect(kpiTaskStoreSettingsHref(42)).toBe(
+            '/portal/42/app-settings#group-kpi_task_store',
+        );
+    });
+
     it('режим — бейджем с пояснением по наведению', () => {
         const mode = factOf(kpiTaskStoreFacts(status({ mode: 'on' })), 'mode');
         expect(mode?.badge).toBe(true);
@@ -117,6 +132,12 @@ describe('отметки и числа', () => {
         for (const key of ['delta', 'openReload', 'fullReload', 'cursor']) {
             expect(factOf(facts, key)?.value).toBe('ещё не было');
         }
+    });
+
+    it('перечитка открытых — не «ночная»: отметку ставят и кнопка, и полная перечитка', () => {
+        const fact = factOf(kpiTaskStoreFacts(status()), 'openReload');
+        expect(fact?.label).toBe('Перечитка открытых');
+        expect(fact?.title).toBe(KPI_TASK_STORE_TEXT.openReloadHint);
     });
 
     it('числа базы с разрядами, просрочено — на момент ответа', () => {
@@ -188,8 +209,22 @@ describe('итог последнего прохода и ошибка', () => {
             status({ sync: sync({ status: 'error', error: 'Битрикс не ответил' }) }),
         );
         expect(factOf(failed, 'error')).toMatchObject({
+            label: 'Ошибка',
             value: 'Битрикс не ответил',
             tone: 'destructive',
+        });
+    });
+
+    it('проход идёт, а ошибка от прошлого — приглушённая «Ошибка прошлого прохода», не красная', () => {
+        const facts = kpiTaskStoreFacts(
+            status({
+                sync: sync({ status: 'loading', error: 'Битрикс не ответил' }),
+            }),
+        );
+        expect(factOf(facts, 'error')).toMatchObject({
+            label: 'Ошибка прошлого прохода',
+            value: 'Битрикс не ответил',
+            tone: 'muted',
         });
     });
 });
@@ -230,10 +265,13 @@ describe('перечитка', () => {
         );
     });
 
-    it('подтверждение полной перечитки — цена и когда лучше запускать', () => {
-        expect(reloadConfirmView('full').text).toBe(
-            'Полная перечитка — около 900 запросов к Битриксу Воронежа и 10–15 минут. Лучше запускать вечером или ночью.',
+    it('подтверждение полной перечитки — цена и когда лучше запускать, для любого портала', () => {
+        const { text } = reloadConfirmView('full');
+        expect(text).toBe(
+            'Полная перечитка — сотни запросов к Битриксу портала (на Воронеже — около 900) и 10–15 минут. Лучше запускать вечером или ночью.',
         );
+        // Карточка — у каждого портала: Воронеж только пример.
+        expect(text).not.toMatch(/к Битриксу Воронежа/);
         expect(reloadConfirmView('open')).toBe(KPI_TASK_STORE_CONFIRM_TEXT.open);
     });
 });

@@ -93,6 +93,25 @@ export const syncErrorView = (
         : { text: T.errorFallback, title: trimmed };
 };
 
+/**
+ * Строка ошибки. Бэк стирает ошибку только удачным проходом: пока новый
+ * идёт, в строке ещё ошибка прошлого — она приглушена и подписана так, а
+ * красная «Ошибка» — только у прохода, который сам не удался.
+ */
+const syncErrorFact = (
+    sync: KpiTaskStoreSync,
+    error: { text: string; title?: string },
+): KpiTaskStoreFactView => {
+    const isOwn = sync.status === KPI_TASK_SYNC_STATUS.error;
+    return {
+        key: 'error',
+        label: isOwn ? T.facts.error : T.facts.previousError,
+        value: error.text,
+        tone: isOwn ? 'destructive' : 'muted',
+        title: error.title,
+    };
+};
+
 const syncFacts = (
     sync: KpiTaskStoreSync,
     timeZone: PortalTimeZone,
@@ -113,6 +132,7 @@ const syncFacts = (
             key: 'openReload',
             label: F.openReload,
             value: mark(sync.openReloadedAt),
+            title: T.openReloadHint,
         },
         {
             key: 'fullReload',
@@ -128,15 +148,7 @@ const syncFacts = (
         },
     ];
     const error = syncErrorView(sync.error);
-    if (error) {
-        facts.push({
-            key: 'error',
-            label: F.error,
-            value: error.text,
-            tone: 'destructive',
-            title: error.title,
-        });
-    }
+    if (error) facts.push(syncErrorFact(sync, error));
     return facts;
 };
 

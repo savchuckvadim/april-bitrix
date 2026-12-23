@@ -3,6 +3,13 @@ import type {
     KpiTaskStoreReloadScope,
 } from '../model';
 
+/** Группа настроек приложения kpi-sales с ключами `report_task_store_*`. */
+export const KPI_TASK_STORE_SETTINGS_GROUP = 'kpi_task_store';
+
+/** Раздел настроек приложений портала, раскрытый на группе хранилища задач. */
+export const kpiTaskStoreSettingsHref = (portalId: number): string =>
+    `/portal/${portalId}/app-settings#group-${KPI_TASK_STORE_SETTINGS_GROUP}`;
+
 /** Подписи режимов — без кодов. */
 export const KPI_TASK_STORE_MODE_LABELS: Readonly<
     Record<KpiTaskStoreMode, string>
@@ -16,7 +23,7 @@ export const KPI_TASK_STORE_MODE_LABELS: Readonly<
 export const KPI_TASK_STORE_MODE_HINTS: Readonly<
     Record<KpiTaskStoreMode, string>
 > = {
-    off: 'Задачи в базу не загружаются, просрочки отчёта и задачи дайджеста считаются из Битрикса.',
+    off: 'Сам сервер задачи не загружает и не дочитывает; перечитать вручную можно — так база загружается заранее, до «Сверки». Просрочки отчёта и задачи дайджеста считаются из Битрикса.',
     shadow: 'Задачи загружаются и сверяются, на экране — числа из Битрикса.',
     on: 'Числа берутся из базы, когда она загружена и свежая; иначе — из Битрикса.',
 };
@@ -39,11 +46,14 @@ export const KPI_TASK_STORE_TEXT = {
         overdueNow: 'Просрочено сейчас',
         delta: 'Последняя дочитка',
         cursor: 'Изменения дочитаны до',
-        openReload: 'Ночная перечитка открытых',
+        openReload: 'Перечитка открытых',
         fullReload: 'Полная перечитка',
         status: 'Последний проход',
         error: 'Ошибка',
+        previousError: 'Ошибка прошлого прохода',
     },
+    openReloadHint:
+        'Отметку обновляют ночная перечитка открытых, кнопка «Перечитать открытые» и полная перечитка.',
     // minutes — интервал дочитки.
     intervalValue: (minutes: number) => `раз в ${minutes} мин`,
     // id — номер группы обзвона.
@@ -75,7 +85,7 @@ export const KPI_TASK_STORE_CONFIRM_TEXT: Readonly<
 > = {
     full: {
         title: 'Перечитать все задачи группы?',
-        text: 'Полная перечитка — около 900 запросов к Битриксу Воронежа и 10–15 минут. Лучше запускать вечером или ночью.',
+        text: 'Полная перечитка — сотни запросов к Битриксу портала (на Воронеже — около 900) и 10–15 минут. Лучше запускать вечером или ночью.',
         confirm: 'Перечитать все',
     },
     open: {
@@ -91,7 +101,10 @@ export const KPI_TASK_STORE_CANCEL = 'Отмена';
 export const KPI_TASK_STORE_ERROR_TEXT = {
     forbidden: 'Нет прав: хранилище задач доступно только суперпользователю.',
     unauthorized: 'Сессия админки истекла — войдите заново.',
-    notFound: 'Портал с таким доменом не найден.',
+    // Свой 404 «портал не найден» бэк отдаёт по-русски — он показывается как
+    // есть; без русского текста 404 бывает, только когда ручек на сервере нет.
+    notFound:
+        'На сервере админки ещё нет раздела хранилища задач — бэк не обновлён.',
     badRequest: 'Сервер не принял запрос — проверьте портал.',
     network: 'Сервер админки не отвечает — попробуйте позже.',
     // status — код ответа сервера.

@@ -70,6 +70,21 @@ const digestSlice = createSlice({
             state.data = action.payload.data;
             state.error = null;
         },
+        /**
+         * Цифры прошлого раза из браузера (feature/report-snapshot) для дня,
+         * который сейчас считается: видны, пока идёт свежий расчёт. Статус не
+         * меняется — опрос и «обновляем…» продолжаются, свежий ответ (arrived)
+         * молча их заменит. Ключ уже другой или данные есть — ничего.
+         */
+        showSnapshot: (
+            state: DigestState,
+            action: PayloadAction<ArrivedPayload>,
+        ) => {
+            if (state.requestKey !== action.payload.requestKey || state.data) {
+                return;
+            }
+            state.data = action.payload.data;
+        },
         failed: (state: DigestState, action: PayloadAction<FailedPayload>) => {
             if (
                 action.payload.requestKey &&

@@ -6,7 +6,10 @@
             "@/*": ["./*"],
             "@konstructor/*": ["./modules/konstructor/*"],
             "@workspace/ui/*": ["../../packages/ui/src/*"],
-            "@workspace/april-ui/*": ["../../packages/april-ui/*"]
+            "@workspace/april-ui/*": ["../../packages/april-ui/*"],
+            "@workspace/api/swr-cache": [
+                "../../packages/api/src/services/swr-cache/index.ts"
+            ]
         },
         "plugins": [
             {

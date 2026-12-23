@@ -4,12 +4,15 @@ import { useQuickPeriod } from '@/modules/feature/report-flow';
 import { useReportPeriod } from '../hooks/use-report-header';
 import { CalculatedAtNote } from './CalculatedAtNote';
 import { ReportQuickPeriod } from './ReportQuickPeriod';
+import { ReportSnapshotNote } from './ReportSnapshotNote';
 
 /**
  * Левая часть хедера: переключатель темы + «KPI» с периодом отчёта и, если
  * отчёт взят из сохранённого расчёта, строка о времени расчёта
- * (суперпользователю). Портал включил «Быстрые периоды в шапке» и вкладка
- * читает период — вместо подписи «с … по …» компонента периодов «День /
+ * (суперпользователю), а если цифры показаны из браузера до свежего
+ * расчёта — подпись «Цифры на … — обновляем…» (всем). Портал включил
+ * «Быстрые периоды в шапке» и вкладка читает период — вместо подписи
+ * «с … по …» компонента периодов «День /
  * Неделя / Месяц» со стрелками; выключено — шапка прежняя.
  */
 export const ReportTitle = () => {
@@ -34,6 +37,7 @@ export const ReportTitle = () => {
                 </div>
             )}
             <CalculatedAtNote />
+            <ReportSnapshotNote />
         </div>
     );
 };

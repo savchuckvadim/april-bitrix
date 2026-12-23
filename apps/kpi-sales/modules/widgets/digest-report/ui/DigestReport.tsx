@@ -3,6 +3,10 @@
 import { Suspense } from 'react';
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { isTodayIso } from '@/modules/entities/digest';
+import {
+    selectIsSnapshotShown,
+    SnapshotNote,
+} from '@/modules/feature/report-snapshot';
 import { useDigestAutoRefresh } from '../hooks/use-digest-auto-refresh';
 import { useDigestReport } from '../hooks/use-digest-report';
 import { DigestToolbar } from '../digest-toolbar';
@@ -20,6 +24,9 @@ export const DigestReport = () => {
     const digest = useDigestReport();
     const { autoRefreshEnabled } = useDigestAutoRefresh();
     const date = useAppSelector(state => state.digest.date);
+    // День показан из браузера: время цифр говорит подпись снимка, а не
+    // «Данные на…» прошлого ответа.
+    const isSnapshot = useAppSelector(selectIsSnapshotShown('digest'));
 
     return (
         <div className="space-y-4">
@@ -27,13 +34,14 @@ export const DigestReport = () => {
                 status={digest.status}
                 hasData={!!digest.data}
                 generatedAt={digest.data?.generatedAt}
-                dataAsOf={digest.data?.dataAsOf}
+                dataAsOf={isSnapshot ? null : digest.data?.dataAsOf}
                 isToday={isTodayIso(date)}
                 autoRefresh={autoRefreshEnabled}
                 warnings={digest.data?.warnings ?? []}
                 truncated={!!digest.data?.truncated}
                 onRefresh={digest.refresh}
             />
+            <SnapshotNote scope="digest" />
             {digest.isError && (
                 <DigestErrorState message={digest.error} onRetry={digest.refresh} />
             )}

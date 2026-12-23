@@ -24,21 +24,31 @@ describe('«Данные на…» в промежуточном ответе', 
         expect(formatDataAsOf(partial.dataAsOf, partial.generatedAt, true)).toBe(LABEL);
     });
 
-    it('слияние с показанным берёт «Данные на» и время сборки нового ответа', () => {
-        const shown = digestReport({
-            generatedAt: '2026-12-23T11:55:00.000Z',
-            dataAsOf: '2026-12-23T11:00:00.000Z',
-        });
+    it('слияние с показанным: подпись не свежее оставленных на экране разделов', () => {
+        const shownAsOf = '2026-12-23T11:00:00.000Z';
+        const shown = digestReport({ generatedAt: '2026-12-23T11:55:00.000Z', dataAsOf: shownAsOf });
+        // Презентации нового ещё считаются — на экране прежние, из копии 11:00.
         const merged = mergeDigestPartial(
             shown,
             partialAfterTasks({ generatedAt: GENERATED, dataAsOf: COPY_AT }),
         );
+        expect(merged.generatedAt).toBe(GENERATED);
+        expect(formatDataAsOf(merged.dataAsOf, merged.generatedAt, true)).toBe(
+            `Данные на ${format(new Date(shownAsOf), 'HH:mm')} · обновляются автоматически`,
+        );
+    });
+
+    it('«Пересчитать»: основа свежая, но разделы на экране из копии — подпись копии остаётся', () => {
+        const merged = mergeDigestPartial(
+            digestReport({ generatedAt: '2026-12-23T11:50:00.000Z', dataAsOf: COPY_AT }),
+            partialAfterBase({ generatedAt: GENERATED, dataAsOf: null }),
+        );
         expect(formatDataAsOf(merged.dataAsOf, merged.generatedAt, true)).toBe(LABEL);
     });
 
-    it('свежий промежуточный (не из копии) — подписи нет', () => {
+    it('свежий промежуточный (не из копии), показанного нет — подписи нет', () => {
         const merged = mergeDigestPartial(
-            digestReport({ dataAsOf: COPY_AT }),
+            null,
             partialAfterBase({ generatedAt: GENERATED, dataAsOf: null }),
         );
         expect(formatDataAsOf(merged.dataAsOf, merged.generatedAt, true)).toBeNull();

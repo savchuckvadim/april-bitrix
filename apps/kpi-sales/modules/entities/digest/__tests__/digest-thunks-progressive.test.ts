@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DigestResponse } from '../model';
 import type { DigestState } from '../model/digest-slice';
-import { digestReport, partialAfterBase } from './digest-report.fixture';
+import { digestReport, partialAfterBase, partialAfterTasks } from './digest-report.fixture';
 
 /**
  * Дайджест по частям на стороне запроса: запрос с progressive, partial →
@@ -21,7 +21,7 @@ vi.mock('../lib/api/digest-helper', () => ({
 vi.mock('@/modules/entities/airtime', () => ({ safeSocketId: () => 'sock-1' }));
 vi.mock('@/modules/app/lib/helper/logClient', () => ({ logClient: vi.fn() }));
 
-import { digestReducer } from '../model/digest-slice';
+import { digestActions, digestReducer } from '../model/digest-slice';
 import {
     DIGEST_POLL_INTERVAL_MS,
     buildDigestRequestKey,
@@ -66,6 +66,10 @@ const makeStore = () => {
     return {
         state,
         run: (thunk: unknown) => dispatch(thunk) as Promise<void>,
+        /** Обычный экшен (смена дня и т. п.). */
+        act: (action: unknown): void => {
+            dispatch(action);
+        },
         dispatch: dispatch as never,
     };
 };
@@ -118,6 +122,70 @@ describe('fetchDigest: дайджест по частям', () => {
         // Итог — опрос погас.
         await vi.advanceTimersByTimeAsync(DIGEST_POLL_INTERVAL_MS * 2);
         expect(get).toHaveBeenCalledTimes(3);
+    });
+
+    it('опоздавший ответ прежнего дня не гасит опрос нового', async () => {
+        const dayTwo = '2026-12-24';
+        let answerOld: (value: DigestResponse) => void = () => undefined;
+        get.mockResolvedValueOnce({ status: 'partial', data: partialAfterBase(), requestKey: KEY })
+            .mockImplementationOnce(
+                () =>
+                    new Promise<DigestResponse>(resolve => {
+                        answerOld = resolve;
+                    }),
+            )
+            .mockResolvedValue({
+                status: 'queued',
+                requestKey: buildDigestRequestKey(dayTwo, USERS),
+            });
+        const store = makeStore();
+        await store.run(fetchDigest());
+
+        // Опрос первого дня ушёл и висит.
+        await vi.advanceTimersByTimeAsync(DIGEST_POLL_INTERVAL_MS);
+        expect(get).toHaveBeenCalledTimes(2);
+
+        // Перелистнули на второй день: он в очереди, опрос поставлен.
+        store.act(digestActions.setDate(dayTwo));
+        await store.run(fetchDigest());
+        expect(get).toHaveBeenCalledTimes(3);
+        expect(store.state.digest.status).toBe('queued');
+
+        // Опоздавший ответ первого дня — мимо экрана и мимо опроса.
+        answerOld({ status: 'partial', data: partialAfterTasks(), requestKey: KEY });
+        await flush();
+        expect(store.state.digest.data).toBeNull();
+
+        await vi.advanceTimersByTimeAsync(DIGEST_POLL_INTERVAL_MS);
+        await flush();
+        expect(get).toHaveBeenCalledTimes(4);
+        expect(get.mock.calls[3]?.[0]).toMatchObject({ filters: { date: dayTwo } });
+    });
+
+    it('опоздавший queued прежнего дня тоже не гасит опрос нового', async () => {
+        const dayTwo = '2026-12-24';
+        let answerOld: (value: DigestResponse) => void = () => undefined;
+        get.mockImplementationOnce(
+            () =>
+                new Promise<DigestResponse>(resolve => {
+                    answerOld = resolve;
+                }),
+        ).mockResolvedValue({
+            status: 'queued',
+            requestKey: buildDigestRequestKey(dayTwo, USERS),
+        });
+        const store = makeStore();
+        const first = store.run(fetchDigest());
+
+        store.act(digestActions.setDate(dayTwo));
+        await store.run(fetchDigest());
+        answerOld({ status: 'queued', requestKey: KEY });
+        await first;
+
+        await vi.advanceTimersByTimeAsync(DIGEST_POLL_INTERVAL_MS);
+        await flush();
+        expect(get).toHaveBeenCalledTimes(3);
+        expect(get.mock.calls[2]?.[0]).toMatchObject({ filters: { date: dayTwo } });
     });
 
     it('WS done без данных при partial — немедленный повторный POST', async () => {
@@ -181,6 +249,34 @@ describe('WS дайджеста: partial / done / error', () => {
         });
         expect(store.state.digest.status).toBe('queued');
         expect(store.state.digest.data).toBeNull();
+    });
+
+    it('сбой опроса, потом WS partial — опрос снова идёт до итога', async () => {
+        const final = digestReport({ generatedAt: '2026-12-23T09:00:40.000Z' });
+        get.mockReset();
+        get.mockResolvedValueOnce({ status: 'partial', data: partialAfterBase(), requestKey: KEY })
+            .mockRejectedValueOnce(new Error('502 Bad Gateway'))
+            .mockResolvedValue({ status: 'ready', data: final, requestKey: KEY });
+        const store = makeStore();
+        await store.run(fetchDigest());
+
+        // Опрос упал по сети — статус error, таймер не перепланирован.
+        await vi.advanceTimersByTimeAsync(DIGEST_POLL_INTERVAL_MS);
+        await flush();
+        expect(store.state.digest.status).toBe('error');
+
+        // Сокет жив: пришёл промежуточный после задач — показан и опрос снова идёт.
+        handleDigestPartial(store.dispatch, {
+            requestKey: KEY,
+            data: partialAfterTasks({ generatedAt: '2026-12-23T09:00:20.000Z' }),
+        });
+        expect(store.state.digest.status).toBe('partial');
+
+        await vi.advanceTimersByTimeAsync(DIGEST_POLL_INTERVAL_MS);
+        await flush();
+        expect(get).toHaveBeenCalledTimes(3);
+        expect(store.state.digest.status).toBe('ready');
+        expect(store.state.digest.data).toEqual(final);
     });
 
     it('error — статус error, показанное остаётся', async () => {

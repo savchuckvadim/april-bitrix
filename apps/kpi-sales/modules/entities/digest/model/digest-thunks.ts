@@ -1,7 +1,7 @@
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
 import { logClient } from '@/modules/app/lib/helper/logClient';
 import { safeSocketId } from '@/modules/entities/airtime';
-import { DIGEST_PARTIAL_STATUS, type DigestBXUser } from './index';
+import { DIGEST_PARTIAL_STATUS, type DigestBXUser, type DigestReport } from './index';
 import { DigestHelper } from '../lib/api/digest-helper';
 import { isDigestAwaiting } from '../lib/digest-status.util';
 import { digestActions } from './digest-slice';
@@ -52,6 +52,9 @@ const schedulePoll = (
     dispatch: AppDispatch,
     getState: AppGetState,
 ): void => {
+    // Опоздавший ответ прежнего ключа (день сменился, пока шёл запрос) не
+    // трогает опрос текущего: таймер один на модуль.
+    if (getState().digest.requestKey !== requestKey) return;
     if (pollTimer) clearTimeout(pollTimer);
     pollTimer = setTimeout(() => {
         pollTimer = null;
@@ -63,6 +66,20 @@ const schedulePoll = (
         void dispatch(fetchDigest({ poll: true }));
     }, DIGEST_POLL_INTERVAL_MS);
 };
+
+/**
+ * Промежуточный ответ по WS: показать готовое и держать опрос до итога.
+ * Экран мог прийти в partial из error (опрос погас после сбоя сети) или из
+ * ready (пересчёт того же ключа) — без опроса он ждал бы только WS done.
+ */
+export const receiveDigestPartial =
+    (requestKey: string, data: DigestReport) =>
+    (dispatch: AppDispatch, getState: AppGetState) => {
+        dispatch(digestActions.partialArrived({ requestKey, data }));
+        if (getState().digest.status === 'partial') {
+            schedulePoll(requestKey, dispatch, getState);
+        }
+    };
 
 /** Немедленный повторный POST (WS done без данных) — заберёт конверт из кэша. */
 export const pollDigestNow =

@@ -9,7 +9,7 @@ import {
     type DigestSections,
 } from '../model';
 
-const { ready, pending, failed } = DIGEST_SECTION_STATUS;
+const { ready, pending, failed, off } = DIGEST_SECTION_STATUS;
 
 /** Разделы, которые считаются после основы (порядок — как на бэке). */
 export const DIGEST_SECTION_KEYS: readonly DigestSectionKey[] = ['tasks', 'presentations'];
@@ -56,7 +56,20 @@ export const isOlderDigest = (next: DigestReport, shown: DigestReport | null): b
     return Number.isFinite(nextAt) && Number.isFinite(shownAt) && nextAt < shownAt;
 };
 
-/** Задачи и «просрочено» (раздел tasks) — из `source`, остальное — из `target`. */
+/**
+ * Показанный раздел есть что держать на экране: посчитан или выключен.
+ * У сбоя данных нет — при пересчёте он снова «загружается».
+ */
+const isKeepable = (status: DigestSections[DigestSectionKey]): boolean =>
+    status === ready || status === off;
+
+/**
+ * Задачи и «просрочено» (раздел tasks) — из `source`, остальное — из
+ * `target`. Сводка «Ø все» — целиком из `source`: суммы и делитель одного
+ * состава (делитель зависит от «просрочено»), иначе новые суммы делились бы
+ * на прежний состав — числа, которого нет ни в одном ответе. Звонки — из
+ * `target`: это основа, у них свой делитель.
+ */
 const withTasksOf = (target: DigestReport, source: DigestReport): DigestReport => {
     const sourceByUser = new Map(source.employees.map(employee => [employee.userId, employee]));
     return {
@@ -66,22 +79,62 @@ const withTasksOf = (target: DigestReport, source: DigestReport): DigestReport =
             return shown ? { ...employee, tasks: shown.tasks, expired: shown.expired } : employee;
         }),
         summary: {
-            ...target.summary,
-            usersCount: source.summary.usersCount,
-            tasks: source.summary.tasks,
-            totals: { ...target.summary.totals, expired: source.summary.totals.expired },
+            ...source.summary,
+            calls: target.summary.calls,
+            callsUsersCount: target.summary.callsUsersCount,
         },
         tasksMeta: source.tasksMeta,
     };
 };
 
 /**
+ * Предупреждения слитого ответа: нового и показанного, которых в новом нет.
+ * Бэк не делит предупреждения по разделам, а у нового их ещё нет у
+ * разделов, которые считаются. Прежнее предупреждение уже пересчитанной
+ * части (основы, задач), которого новая не даёт, может провисеть до итога —
+ * это лучше, чем показывать прежние разделы без их предупреждений.
+ */
+const keptWarnings = (shown: DigestReport, next: DigestReport): string[] => {
+    const fresh = new Set(next.warnings);
+    return [...next.warnings, ...shown.warnings.filter(warning => !fresh.has(warning))];
+};
+
+const parseIso = (value: string | null): number | null => {
+    if (!value) return null;
+    const ms = Date.parse(value);
+    return Number.isFinite(ms) ? ms : null;
+};
+
+/** Самое раннее из двух ISO-времён; null и неверная дата не участвуют. */
+const earliestIso = (a: string | null, b: string | null): string | null => {
+    const aMs = parseIso(a);
+    const bMs = parseIso(b);
+    if (aMs === null) return bMs === null ? null : b;
+    if (bMs === null) return a;
+    return bMs < aMs ? b : a;
+};
+
+/**
+ * «Данные на» слитого ответа — самое раннее из нового ответа и
+ * показанного: оставленный раздел не свежее показанного. Показанный
+ * посчитан заново (без подписи) — его момент = время сборки, но только
+ * если подпись вообще ведётся (у нового она есть): без живого фона подписи
+ * не было и нет.
+ */
+const keptDataAsOf = (shown: DigestReport, next: DigestReport): string | null => {
+    const nextAsOf = next.dataAsOf ?? null;
+    const shownAsOf = shown.dataAsOf ?? (nextAsOf ? shown.generatedAt : null);
+    return earliestIso(nextAsOf, shownAsOf);
+};
+
+/**
  * Промежуточный ответ поверх показанного того же ключа (автообновление,
  * «Пересчитать», следующий промежуточный): основа — из нового; раздел,
- * который в новом ещё считается, а показан готовым (или выключенным, или
- * со сбоем), остаётся прежним до прихода нового. `pending` — только у
- * раздела, данных которого для этого ключа ещё не было. «Данные на» и
- * время сборки — нового ответа (по ним подпись сверяет основу).
+ * который в новом ещё считается, а показан готовым или выключенным,
+ * остаётся прежним до прихода нового — вместе со своей сводкой «Ø все»,
+ * обрезкой и предупреждениями. `pending` — у раздела, данных которого для
+ * этого ключа ещё нет (в том числе после сбоя). Время сборки — нового
+ * ответа, «Данные на» — самое раннее из нового и оставленного.
  */
 export const mergeDigestPartial = (
     shown: DigestReport | null,
@@ -91,7 +144,7 @@ export const mergeDigestPartial = (
     const nextSections = digestSectionsOf(next);
     const shownSections = digestSectionsOf(shown);
     const keep = (key: DigestSectionKey) =>
-        nextSections[key] === pending && shownSections[key] !== pending;
+        nextSections[key] === pending && isKeepable(shownSections[key]);
     const keepTasks = keep('tasks');
     const keepPresentations = keep('presentations');
     if (!keepTasks && !keepPresentations) return next;
@@ -100,6 +153,11 @@ export const mergeDigestPartial = (
     return {
         ...merged,
         presentations: keepPresentations ? shown.presentations : merged.presentations,
+        truncated:
+            merged.truncated ||
+            (keepPresentations && shown.presentations?.truncated === true),
+        warnings: keptWarnings(shown, next),
+        dataAsOf: keptDataAsOf(shown, next),
         sections: {
             tasks: keepTasks ? shownSections.tasks : nextSections.tasks,
             presentations: keepPresentations

@@ -1,7 +1,7 @@
 import type { AppDispatch } from '@/modules/app/model/store';
 import type { DigestReport } from '../index';
 import { digestActions } from '../digest-slice';
-import { pollDigestNow } from '../digest-thunks';
+import { pollDigestNow, receiveDigestPartial } from '../digest-thunks';
 
 /** WS-события дайджеста (зеркало KPI_DIGEST_WS_EVENTS бэка). */
 export const DIGEST_WS_EVENTS = {
@@ -40,16 +40,15 @@ export const handleDigestDone = (
 
 /**
  * Промежуточный ответ: показать готовое и ждать дальше (итог придёт done
- * или опросом — он на partial не гаснет). Без данных — нечего показывать.
+ * или опросом — он на partial не гаснет и ставится заново, если погас).
+ * Без данных — нечего показывать.
  */
 export const handleDigestPartial = (
     dispatch: AppDispatch,
     payload: DigestWsReportPayload | undefined,
 ): void => {
     if (!payload?.requestKey || !payload.data) return;
-    dispatch(
-        digestActions.partialArrived({ requestKey: payload.requestKey, data: payload.data }),
-    );
+    dispatch(receiveDigestPartial(payload.requestKey, payload.data));
 };
 
 export const handleDigestError = (

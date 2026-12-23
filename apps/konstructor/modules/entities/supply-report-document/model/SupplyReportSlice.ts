@@ -5,6 +5,7 @@ import {
     type SupplyFormFile,
     type SupplyFormStatus,
     type SupplyGenerateResult,
+    type SupplyReportDraft,
     type SupplyReportFormat,
 } from './types';
 
@@ -13,6 +14,16 @@ export interface SupplyReportState {
     formError: string | null;
     /** 15 полей формы отчёта с текущими значениями */
     items: SupplyFormItem[];
+    /**
+     * Черновик блока «Поставка» для слепка сделки: поля, которым нет места в
+     * сделке. Приходит из слепка сделки и меняется правкой формы; без
+     * открытой формы остаётся тем, что пришло, и уходит в слепок как есть.
+     */
+    draft: SupplyReportDraft;
+    /** Поле формы, которое сейчас пишется в сделку */
+    savingField: string | null;
+    /** Почему последнее поле не записалось в сделку */
+    saveError: string | null;
     /** Файлы по коду поля (current_contract / current_invoice) */
     files: Record<string, SupplyFormFile>;
     /**
@@ -44,6 +55,9 @@ const initialState: SupplyReportState = {
     formStatus: 'idle',
     formError: null,
     items: [],
+    draft: {},
+    savingField: null,
+    saveError: null,
     files: {},
     needProcess: false,
     format: SUPPLY_REPORT_DEFAULT_FORMAT,
@@ -70,6 +84,20 @@ export const supplyReportSlice = createSlice({
         setValue(state: SupplyReportState, action: PayloadAction<{ code: string; value: SupplyFormItem['value'] }>) {
             const item = state.items.find(entry => entry.code === action.payload.code);
             if (item) item.value = action.payload.value;
+        },
+        setDraft(state: SupplyReportState, action: PayloadAction<SupplyReportDraft>) {
+            state.draft = action.payload;
+        },
+        fieldSaving(state: SupplyReportState, action: PayloadAction<string>) {
+            state.savingField = action.payload;
+            state.saveError = null;
+        },
+        fieldSaved(state: SupplyReportState) {
+            state.savingField = null;
+        },
+        fieldSaveFailed(state: SupplyReportState, action: PayloadAction<string>) {
+            state.savingField = null;
+            state.saveError = action.payload;
         },
         setFile(state: SupplyReportState, action: PayloadAction<{ code: string; file: SupplyFormFile | null }>) {
             const { code, file } = action.payload;

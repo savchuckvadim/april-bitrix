@@ -9,9 +9,13 @@ export {
     generateSupplyReport,
     initSupplyReport,
     pickSupplyFile,
+    pickSupplyOption,
+    restoreSupplyDraft,
     restoreSupplyReportFormat,
+    saveSupplyField,
     setSupplyValue,
 } from './model/SupplyReportThunk';
+export { splitSupplyStores } from './lib/supply-field-store.util';
 export {
     buildInitSupplyRequest,
     buildSupplyFormRequest,

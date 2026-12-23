@@ -1,5 +1,6 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import type { OfferPdfSnapshot } from '../../offer-pdf/model/types';
+import type { SnapshotDocumentDrafts } from './types';
 
 /** Сохранение слепка закончено; без данных — обычное сохранение. */
 export interface SaveDonePayload {
@@ -55,6 +56,8 @@ const snapshotSlice = createSlice({
                 rqId: number | null;
                 /** Стиль КП живёт в своём слайсе (offerPdf) — его забирает слушатель */
                 pdf: OfferPdfSnapshot | null;
+                /** Черновики документов сделки (блок «Поставка») — их тоже забирает слушатель */
+                documents: SnapshotDocumentDrafts | null;
             }>,
         ) {
             state.status = 'restored';

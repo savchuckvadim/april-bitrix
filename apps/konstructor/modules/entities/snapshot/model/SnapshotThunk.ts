@@ -3,7 +3,7 @@ import { rowSetActions, findMainRow } from '../../row-set';
 import { parseV1, hasDealData } from '../lib/v1/parse-v1';
 import { mapV1 } from '../lib/v1/map-v1';
 import { parseSnapshotV2, restoreV2, serializeV2 } from '../lib/v2/serialize';
-import type { RestoredState, SnapshotV2 } from './types';
+import type { RestoredState, SnapshotDocumentDrafts, SnapshotV2 } from './types';
 import type { V1Record } from '../lib/v1/types';
 import { SnapshotHelper, hasSnapshotApi } from '../lib/api/snapshot-helper';
 import { snapshotActions, type SaveDonePayload } from './SnapshotSlice';
@@ -151,16 +151,26 @@ export const restoreSnapshotRecord =
                 templateId: restored.templateId,
                 rqId: restored.rqId,
                 pdf: restored.pdf,
+                documents: restored.documents ?? null,
             }),
         );
     };
 
+/** Черновики документов сделки для слепка; все пусты — поля в слепке нет. */
+const documentDraftsOf = (state: RootState): SnapshotDocumentDrafts | null => {
+    const supplyReport = state.supplyReport.draft;
+    return Object.keys(supplyReport).length ? { supplyReport } : null;
+};
+
 /**
  * Слепок v2 текущего состояния — общий сборщик для сделки и для варианта:
  * оба пишут одно и то же, разница только в адресе (variantSmartId).
+ * Черновики документов (`withDocuments`) пишет только слепок самой сделки:
+ * вариант, открытый позже, не должен приносить их старую копию.
  */
 export const buildCurrentSnapshotV2 = (
     state: RootState,
+    { withDocuments = false }: { withDocuments?: boolean } = {},
 ): SnapshotV2 | null => {
     const { dealId, domain } = state.app;
     const user = state.app.bitrix.user;
@@ -181,6 +191,7 @@ export const buildCurrentSnapshotV2 = (
             pdf: offerPdfForSnapshot(state.offerPdf),
             // «неизвестный» налог (слепок без признака) не пишем как false
             withTax: context.taxUnknown ? null : context.withTax,
+            documents: withDocuments ? documentDraftsOf(state) : null,
         },
         dealId,
         domain,
@@ -206,7 +217,7 @@ export const saveSnapshot =
             dispatch(snapshotActions.saveFailed('Сделка не определена'));
             return false;
         }
-        const snapshot = buildCurrentSnapshotV2(state);
+        const snapshot = buildCurrentSnapshotV2(state, { withDocuments: true });
         if (!snapshot) {
             dispatch(snapshotActions.saveFailed('Нечего сохранять'));
             return false;

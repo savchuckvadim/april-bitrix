@@ -517,13 +517,26 @@ s.snapshot
   Дата и номер на бэке одно строковое поле «Дата и номер»; отдельного поля даты нет. Файл уходит base64 в `files[]` init-supply,
   результат — select-вариантами бэка. Номер по умолчанию: `setSupplyValue` при «Да» подставляет в пустое поле номер из поля
   сделки (`contract_number` / `invoice_number` по pbx-коду, портал заводит их сам) или номер экрана «Договор» (`supplyNumberDefaultPatch`).
+- Сохранение формы «Поставка» (23.12.2026, сделка 38342): поле живёт там, где у портала есть место
+  (`lib/supply-field-store.util.ts`). Поле сделки с тем же pbx-кодом и подходящим типом (april-garant и gsr заводят `sale_date`,
+  `client_call_date`, `is_contract_done`, `contract_number`, `contract_result`, `is_invoice_done`, `invoice_result`,
+  `situation_comments`) — `saveSupplyField` пишет его через `updateDealField` по blur, вариант списка — сразу (`pickSupplyOption`,
+  следом подставленный номер); запроса нет, если в сделке то же значение (`supplyDealWrite`). Вариант ↔ id варианта портала по коду,
+  `invoice_result` `in_progress` ↔ `in_work` (как init-supply бэка). При открытии `fetchSupplyForm` кладёт поверх формы бэка
+  сохранённое (`withStoredSupplyValues`: сделка из стора, черновик), потом умолчания экрана заполняют только пустое
+  (`withSupplyNumberDefaults`). `invoice_number` в сделку не пишется (`SUPPLY_DEAL_RESERVED_CODES`: поле занимает номер счёта КП и
+  нумерация) — он, как и поля без поля сделки, хранится в черновике `supplyReport.draft` (`buildSupplyDraft` из видимых полей при
+  правке). Черновик уходит в слепок сделки `documents.supplyReport` только из `saveSnapshot`
+  (`buildCurrentSnapshotV2(state, { withDocuments: true })`), записи вариантов и избранного его не несут; восстановление — слушатель
+  `snapshotActions.restored` → `restoreSupplyDraft` (слепок без черновика текущий не трогает), `reset` новой сделки его чистит.
+  Файлы не хранятся нигде. Новых запросов на старте нет: сделка и слепок уже загружены.
 - Чек-лист готовности в итоге отчёта: чистые функции в `entities/supply-report-document/lib/supply-readiness.util.ts`
   (`dealFieldsProgress` и `requisitesProgress` из `contract-document`, `supplyFormProgress`,
   `buildSupplyReadiness`; контакты приходят готовыми из слайса `crmContact`), селектор `selectSupplyReadiness` собирает вход из стора, подписка — с `supplyReadinessEqual`.
   Заполненность реквизита — `pushRqProgress` (`bx-rq`), общий с `validatePushRq` отбор полей `pushRqGroups`. Клик по строке
   прокручивает к якорю (`SUPPLY_REPORT_ANCHOR` у обёрток карточек в `SupplyReportScreen`, `scrollToAnchor` из `shared`);
   при замене карточки контактов якорь остаётся на обёртке. Пометки способа сохранения у блоков — `dealFieldsSaveNote`
-  (`contract-form`) и `SUPPLY_FORM_SAVE_NOTE` (`supply-report-form`).
+  (`contract-form`) и `supplyFormSaveNote` (`supply-report-form`, по месту хранения видимых полей: `splitSupplyStores`).
 - Формат отчёта о поставке «Word / PDF» (28.11.2026): `supplyReport.format` (`docx` по умолчанию, `pdf`), поле `format` запроса
   `generate-document` описано руками в `model/dto.ts` (в сгенерированных типах его пока нет; `docx` — Word и PDF через LibreOffice,
   `pdf` — сразу PDF без Word). Переключатель `SupplyReportFormatSelect` стоит в итоге рядом с «Вариантами». Выбор помнится в

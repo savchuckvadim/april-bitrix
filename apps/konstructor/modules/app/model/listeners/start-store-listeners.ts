@@ -30,7 +30,7 @@ import { setupOfferPdfManagerPrefsListener } from '@/modules/entities/offer-pdf/
 import { loadOfferPdfManagerPrefs } from '@/modules/entities/offer-pdf/model/OfferPdfPrefsThunk';
 import { offerPdfActions } from '@/modules/entities/offer-pdf/model/OfferPdfSlice';
 import { contractDocumentActions } from '@/modules/entities/contract-document';
-import { supplyReportActions } from '@/modules/entities/supply-report-document';
+import { restoreSupplyDraft, supplyReportActions } from '@/modules/entities/supply-report-document';
 // прямым путём: слушателям нужны только действия слайса, thunk и хук сущности в бандл оболочки не входят
 import { crmContactActions } from '@/modules/entities/crm-contact/model/CrmContactSlice';
 import { fetchAppSettings } from '@/modules/entities/app-settings';
@@ -338,13 +338,16 @@ function setupTemplateIdListener(listenerMiddleware: ListenerMiddlewareInstance)
  * Слепок восстановлен (сделка, вариант, заготовка из избранного) → документ
  * печатается так же, как в нём: формат и стиль КП, Word-шаблон. Word-шаблон
  * при первом входе применяет init, здесь — когда список уже загружен.
+ * Черновик блока «Поставка» есть только в слепке сделки: слепок без него
+ * (вариант, избранное) черновик сделки не трогает.
  */
 function setupRememberedDocumentListener(listenerMiddleware: ListenerMiddlewareInstance) {
     typed(listenerMiddleware)({
         actionCreator: snapshotActions.restored,
         effect: (action, listenerApi) => {
-            const { pdf } = action.payload;
+            const { pdf, documents } = action.payload;
             if (pdf) listenerApi.dispatch(offerPdfActions.applySnapshot(pdf));
+            if (documents?.supplyReport) listenerApi.dispatch(restoreSupplyDraft(documents.supplyReport));
             void listenerApi.dispatch(applyRememberedWordTemplate());
         },
     });

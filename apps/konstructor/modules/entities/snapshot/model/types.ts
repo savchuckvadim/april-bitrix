@@ -1,10 +1,21 @@
 import type { OfferPdfSnapshot } from '../../offer-pdf/model/types';
 import type { RowSet } from '../../row-set';
+import type { SupplyReportDraft } from '../../supply-report-document/model/types';
 
 /**
  * Слепок сделки. v1 — легаси-формат (читаем через parse-v1 + map-v1),
  * v2 — новый формат на code-джойнах (пишем только его).
  */
+
+/**
+ * Черновики документов сделки: значения, которым нет места в полях сделки.
+ * Пишутся только в слепок самой сделки (варианты комплекта и избранное их не
+ * несут), вместе со сборкой.
+ */
+export interface SnapshotDocumentDrafts {
+    /** Блок «Поставка» отчёта о поставке: код поля → значение */
+    supplyReport?: SupplyReportDraft;
+}
 
 /** Результат восстановления слепка (любой версии) в доменное состояние */
 export interface RestoredState {
@@ -25,6 +36,8 @@ export interface RestoredState {
      * отсутствие поля: слепок не помнит (v1 и записи v2 до 21.12.2026).
      */
     withTax?: boolean | null;
+    /** Черновики документов сделки; v1 и записи до 23.12.2026 их не хранят */
+    documents?: SnapshotDocumentDrafts | null;
     /** Что не удалось смапить (для лога/телеметрии) */
     warnings: string[];
 }
@@ -53,6 +66,12 @@ export interface SnapshotV2 {
      * пришёл), и строки при этом не пересчитываются.
      */
     withTax?: boolean;
+    /**
+     * Черновики документов сделки (блок «Поставка» отчёта о поставке). Есть
+     * только в слепке сделки и только когда черновик не пуст; записи до
+     * 23.12.2026 поля не имеют.
+     */
+    documents?: SnapshotDocumentDrafts;
     savedAt: string;
 }
 

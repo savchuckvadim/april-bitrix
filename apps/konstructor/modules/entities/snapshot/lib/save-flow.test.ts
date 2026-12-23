@@ -20,10 +20,11 @@ import {
     rowSetReducer,
     setupRowSetSyncListener,
 } from '@/modules/entities/row-set';
-import { snapshotReducer } from '../model/SnapshotSlice';
+import { snapshotActions, snapshotReducer } from '../model/SnapshotSlice';
 import { serviceOfferReducer } from '../../service-offer/model/ServiceOfferSlice';
 import { offerPdfReducer } from '../../offer-pdf/model/OfferPdfSlice';
-import { restoreSnapshot, saveSnapshot } from '../model/SnapshotThunk';
+import { supplyReportActions, supplyReportReducer } from '../../supply-report-document/model/SupplyReportSlice';
+import { buildCurrentSnapshotV2, restoreSnapshot, saveSnapshot } from '../model/SnapshotThunk';
 import { SnapshotHelper } from './api/snapshot-helper';
 import { isSnapshotV2, type SnapshotV2 } from '../model/types';
 import type { V1Record } from './v1/types';
@@ -45,6 +46,7 @@ const makeStore = () => {
             snapshot: snapshotReducer,
             serviceOffer: serviceOfferReducer,
             offerPdf: offerPdfReducer,
+            supplyReport: supplyReportReducer,
         }),
         middleware: getDefault =>
             getDefault().concat(listenerMiddleware.middleware),
@@ -133,6 +135,39 @@ describe('save-флоу слепка v2', () => {
         const after = fresh.getState().rowSet.general;
         expect(fresh.getState().snapshot.status).toBe('restored');
         expect(after.rows).toEqual(before.rows);
+    });
+
+    it('черновик блока «Поставка» уходит только в слепок сделки и возвращается при открытии', async () => {
+        const store = makeStore();
+        buildMain(store);
+        const draft = { invoice_number: '№ 1012-5922 от 23.12.2026', is_invoice_done: { code: 'yes' } };
+        store.dispatch(supplyReportActions.setDraft(draft));
+
+        expect(await store.dispatch(saveSnapshot() as never)).toBe(true);
+        expect(savedSnapshot!.documents).toEqual({ supplyReport: draft });
+        // запись варианта собирается тем же сборщиком, но без черновиков
+        expect(buildCurrentSnapshotV2(store.getState() as never)).not.toHaveProperty('documents');
+
+        // восстановление отдаёт черновик слушателю вместе со стилем КП
+        const restored = vi.spyOn(snapshotActions, 'restored');
+        const fresh = makeStore();
+        await fresh.dispatch(
+            restoreSnapshot({
+                domain: 'gsr.bitrix24.ru',
+                dealId: 129487,
+                fallbackRecord: { dealId: 129487, domain: 'gsr.bitrix24.ru', rows: JSON.stringify(savedSnapshot) },
+            }) as never,
+        );
+        expect(fresh.getState().snapshot.status).toBe('restored');
+        expect(restored).toHaveBeenCalledWith(expect.objectContaining({ documents: { supplyReport: draft } }));
+    });
+
+    it('пустой черновик в слепок не пишется', async () => {
+        const store = makeStore();
+        buildMain(store);
+
+        expect(await store.dispatch(saveSnapshot() as never)).toBe(true);
+        expect(savedSnapshot).not.toHaveProperty('documents');
     });
 
     it('без строк — saveFailed, POST не уходит', async () => {

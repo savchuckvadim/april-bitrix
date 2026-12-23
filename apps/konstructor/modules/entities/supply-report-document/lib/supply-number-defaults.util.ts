@@ -55,3 +55,19 @@ export const supplyNumberDefaultPatch = (
     const value = defaultSupplyNumber(numberCode, sources);
     return value ? { code: numberCode, value } : null;
 };
+
+/**
+ * Подстановка номера при открытии формы: группа, которая сохранена с ответом
+ * «Да», получает номер в пустое поле «Дата и номер». Сохранённый номер
+ * остаётся как есть.
+ */
+export const withSupplyNumberDefaults = (
+    items: readonly SupplyFormItem[],
+    sources: SupplyNumberSources,
+): SupplyFormItem[] =>
+    Object.keys(SUPPLY_NUMBER_FIELD_BY_TRIGGER).reduce<SupplyFormItem[]>((current, triggerCode) => {
+        const patch = supplyNumberDefaultPatch(current, triggerCode, sources);
+        return patch
+            ? current.map(item => (item.code === patch.code ? { ...item, value: patch.value } : item))
+            : current;
+    }, [...items]);

@@ -1,6 +1,6 @@
 import { normalizeComposition, withClientRegion } from '../../../composition';
 import type { RowSet } from '../../../row-set';
-import type { RestoredState, SnapshotV2 } from '../../model/types';
+import type { RestoredState, SnapshotDocumentDrafts, SnapshotV2 } from '../../model/types';
 import { isSnapshotV2 } from '../../model/types';
 
 /**
@@ -36,6 +36,8 @@ export interface SerializeV2Input {
     > & {
         /** Налог, с которым посчитаны строки (context.withTax) */
         withTax?: boolean | null;
+        /** Черновики документов: только у слепка сделки, пусто — поля нет */
+        documents?: SnapshotDocumentDrafts | null;
     };
     dealId: number | null;
     domain: string;
@@ -61,6 +63,7 @@ export const serializeV2 = (input: SerializeV2Input): SnapshotV2 => ({
     // нетронутые умолчания не пишем: сделка пойдёт за выбором менеджера
     ...(input.state.pdf ? { pdf: input.state.pdf } : {}),
     ...(typeof input.state.withTax === 'boolean' ? { withTax: input.state.withTax } : {}),
+    ...(input.state.documents ? { documents: input.state.documents } : {}),
     savedAt: input.savedAt,
 });
 
@@ -76,6 +79,7 @@ export const restoreV2 = (snapshot: SnapshotV2): RestoredState => ({
     rqId: snapshot.rqId ?? null,
     pdf: snapshot.pdf ?? null,
     withTax: typeof snapshot.withTax === 'boolean' ? snapshot.withTax : null,
+    documents: snapshot.documents ?? null,
     warnings: [],
 });
 

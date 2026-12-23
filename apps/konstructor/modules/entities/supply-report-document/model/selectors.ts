@@ -11,3 +11,5 @@ export const selectSupplyGenerate = (state: WithSupplyReport) => state.supplyRep
 export const selectSupplyNeedProcess = (state: WithSupplyReport) => state.supplyReport.needProcess;
 export const selectSupplyRpaId = (state: WithSupplyReport) => state.supplyReport.rpaId;
 export const selectSupplyReportFormat = (state: WithSupplyReport) => state.supplyReport.format;
+export const selectSupplySavingField = (state: WithSupplyReport) => state.supplyReport.savingField;
+export const selectSupplySaveError = (state: WithSupplyReport) => state.supplyReport.saveError;

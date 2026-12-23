@@ -7,6 +7,7 @@ import { reportActions } from '@/modules/entities/report/model/report-slice';
 import { ensureReportData } from '../ensure-report-data.thunk';
 import { loadSavedFilter } from '../report-flow-thunks';
 import { markSavedFilterApplied } from '../report-queue.util';
+import { discardSavedFilterRequests } from '../saved-filter-request';
 
 /**
  * Цепочка загрузки отчёта:
@@ -40,6 +41,9 @@ export const startReportChainListeners = (
         matcher: isAnyOf(departmentActions.setStructure),
         effect: async (_action, { dispatch, getState }) => {
             if (!isReportChainAllowed(getState().app.layoutKind)) {
+                // Ранний запрос фильтра (ушёл вместе со структурой) к
+                // возврату в отчёт устареет — тогда фильтр спросим заново.
+                discardSavedFilterRequests();
                 dispatch(reportActions.setChainDeferred(true));
                 return;
             }

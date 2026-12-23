@@ -26,6 +26,7 @@ import { aiAnalyticsReducer } from '@/modules/entities/ai-analytics/model/ai-ana
 import { digestReducer } from '@/modules/entities/digest/model/digest-slice';
 import { portalViewReducer } from '@/modules/feature/portal-view/model/portal-view-slice';
 import { reportFilterDraftReducer } from '@/modules/feature/report-flow/model/filter-draft/report-filter-draft.slice';
+import { reportSnapshotReducer } from '@/modules/feature/report-snapshot/model/report-snapshot-slice';
 import { getWSClient } from './ws-client';
 import { startStoreListeners } from './listeners/start-store-listeners';
 
@@ -58,6 +59,7 @@ const rootReducer = combineReducers({
     digest: digestReducer,
     portalView: portalViewReducer,
     reportFilterDraft: reportFilterDraftReducer,
+    reportSnapshot: reportSnapshotReducer,
 });
 
 export const setupStore = () =>

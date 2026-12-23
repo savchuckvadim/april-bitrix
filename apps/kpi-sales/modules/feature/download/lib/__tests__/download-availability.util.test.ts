@@ -16,6 +16,16 @@ const FAILED: DownloadSourceState = {
     isFetched: true,
     isFailed: true,
 };
+/**
+ * На экране снимок прошлого раза из браузера: в сторе он выглядит
+ * загруженным (ответ «пришёл», загрузки нет), а свежий расчёт ещё идёт
+ * или не удался (ошибка не блокирующая — данные «есть»).
+ */
+const SNAPSHOT: DownloadSourceState = {
+    isLoading: false,
+    isFetched: true,
+    isSnapshot: true,
+};
 
 const REPORT_TABS = [
     EReportType.All,
@@ -45,6 +55,8 @@ describe('resolveDownloadAvailability', () => {
         ['события перезапрашиваются', RELOADING, LOADED],
         ['события не загрузились', FAILED, LOADED],
         ['звонки не загрузились', LOADED, FAILED],
+        ['события показаны из снимка, свежие считаются', SNAPSHOT, LOADED],
+        ['звонки показаны из снимка, свежие считаются', LOADED, SNAPSHOT],
     ])(
         'вкладка отчёта: %s — кнопка видна, но неактивна',
         (_name, events, callings) => {

@@ -11,6 +11,12 @@ export interface DownloadSourceState {
     isFetched: boolean;
     /** Запрос по действующему фильтру упал — данных для файла нет. */
     isFailed?: boolean;
+    /**
+     * На экране цифры прошлого раза из браузера (снимок): свежий расчёт ещё
+     * идёт или не удался. В файл они не идут — там нет пометки «Цифры на …»,
+     * и прошлые числа выглядели бы свежими.
+     */
+    isSnapshot?: boolean;
 }
 
 export interface DownloadAvailability {
@@ -21,7 +27,10 @@ export interface DownloadAvailability {
 }
 
 const isLoaded = (source: DownloadSourceState): boolean =>
-    source.isFetched && !source.isLoading && !source.isFailed;
+    source.isFetched &&
+    !source.isLoading &&
+    !source.isFailed &&
+    !source.isSnapshot;
 
 /**
  * Можно ли выгрузить отчёт в Excel. Excel — зеркало экрана: вкладки отчёта
@@ -29,7 +38,8 @@ const isLoaded = (source: DownloadSourceState): boolean =>
  * аналитики» выгрузки нет: их данные в Excel не попадают, а события и
  * звонки на этих вкладках не загружаются (запросы идут только для своей
  * вкладки). Пока нужные вкладке данные ещё считаются или не загрузились,
- * кнопка неактивна — иначе в файл ушёл бы пустой отчёт с нулями.
+ * кнопка неактивна — иначе в файл ушёл бы пустой отчёт с нулями; пока
+ * на экране снимок прошлого раза — тоже (ждём свежих цифр).
  */
 export const resolveDownloadAvailability = (
     type: EReportType,

@@ -14,6 +14,12 @@ export default defineConfig({
     esbuild: { jsx: 'automatic' },
     resolve: {
         alias: {
+            // Кэш браузера из api-пакета — точечно, как в tsconfig: прямой
+            // зависимости на @workspace/api у приложения нет.
+            '@workspace/api/swr-cache': path.resolve(
+                __dirname,
+                '../../packages/api/src/services/swr-cache/index.ts',
+            ),
             '@workspace/ui': path.resolve(__dirname, '../../packages/ui/src'),
             '@': path.resolve(__dirname, '.'),
         },

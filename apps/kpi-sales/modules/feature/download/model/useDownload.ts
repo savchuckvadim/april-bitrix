@@ -4,6 +4,8 @@ import { getDownload, EDownloadType } from './download-thunk';
 import { useReport } from '@/modules/entities/report/model/useReport';
 import { resolveDownloadAvailability } from '../lib/download-availability.util';
 import { isBlockingFailure } from '@/modules/shared/lib/report-load-failure/report-load-failure';
+// Прямой путь (не барель фичи): нужен один селектор.
+import { selectIsSnapshotShown } from '@/modules/feature/report-snapshot/model/report-snapshot.selectors';
 
 export default function useDownload() {
     const dispatch = useAppDispatch();
@@ -19,6 +21,8 @@ export default function useDownload() {
     const callingsFailure = useAppSelector(
         state => state.callingStatistics.failure,
     );
+    const isEventsSnapshot = useAppSelector(selectIsSnapshotShown('report'));
+    const isCallingsSnapshot = useAppSelector(selectIsSnapshotShown('calling'));
     const {
         report,
         isLoading,
@@ -37,18 +41,20 @@ export default function useDownload() {
          * Есть ли что выгружать на текущей вкладке и загружены ли данные.
          * Запрос нового периода после стрелок ещё не ушёл — данные прежнего
          * периода, выгрузка ждёт так же, как при загрузке. Запрос упал —
-         * выгружать нечего.
+         * выгружать нечего. На экране снимок прошлого раза — ждём свежих.
          */
         availability: resolveDownloadAvailability(reportType, {
             events: {
                 isLoading: isLoading || isPeriodRequestScheduled,
                 isFetched,
                 isFailed: isBlockingFailure(failure),
+                isSnapshot: isEventsSnapshot,
             },
             callings: {
                 isLoading: isCallingsLoading || isPeriodRequestScheduled,
                 isFetched: isCallingsFetched,
                 isFailed: isBlockingFailure(callingsFailure),
+                isSnapshot: isCallingsSnapshot,
             },
         }),
     };

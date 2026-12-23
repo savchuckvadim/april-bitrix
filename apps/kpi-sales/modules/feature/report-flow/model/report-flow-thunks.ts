@@ -49,6 +49,7 @@ import {
     type FailedRequest,
     type ReportFlowFetchOptions,
 } from './report-flow-fetch-options';
+import { takeSavedFilter } from './saved-filter-request';
 import { QUICK_PERIOD_REQUEST_DELAY_MS } from '../lib/quick-period.consts';
 import {
     buildSaveFilterDto,
@@ -64,8 +65,10 @@ const toReportDateMode = (mode: string): EReportDateMode =>
 
 /**
  * Применение сохранённого фильтра (даты + выбор сотрудников).
- * Вызывается listener'ом после загрузки структуры отделов; завершается
- * action'ом setSavedFilter — триггером загрузки отчёта и статистики.
+ * Вызывается listener'ом после загрузки структуры отделов; сам запрос
+ * фильтра к этому моменту обычно уже в пути — он уходит вместе с запросом
+ * структуры (department-app.listener). Завершается action'ом setSavedFilter
+ * — триггером загрузки отчёта и статистики.
  */
 export const loadSavedFilter =
     () => async (dispatch: AppDispatch, getState: () => RootState) => {
@@ -78,7 +81,10 @@ export const loadSavedFilter =
 
         let saved: SavedReportFilterDto | null = null;
         try {
-            saved = await filterHelper.getSaved(app.domain, Number(user.ID));
+            // Запрос обычно уже ушёл вместе со структурой (saved-filter-request).
+            saved = await takeSavedFilter(app.domain, Number(user.ID), () =>
+                filterHelper.getSaved(app.domain, Number(user.ID)),
+            );
         } catch (error) {
             logClient(
                 {

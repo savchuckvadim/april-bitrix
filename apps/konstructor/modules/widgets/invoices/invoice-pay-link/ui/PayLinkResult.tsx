@@ -1,7 +1,6 @@
 'use client';
 
 import { ToneBadge } from '@workspace/april-ui/badges';
-import { Button } from '@workspace/ui/components/button';
 import { Input } from '@workspace/ui/components/input';
 import { Label } from '@workspace/ui/components/label';
 import {
@@ -22,9 +21,9 @@ export interface PayLinkResultProps {
     driftText: string | null;
 }
 
-/** Готовая ссылка: поле для чтения, «Скопировать», QR, статус при выдаче, сумма, расхождение и предупреждения. */
+/** Готовая ссылка: поле для чтения (выделяется по клику), QR, статус при выдаче, сумма, расхождение и предупреждения. */
 export const PayLinkResult = ({ link, warnings, staleNote, driftText }: PayLinkResultProps) => {
-    const { inputRef, select, copy, hint } = usePayLinkResult(link.payUrl);
+    const { inputRef, select, hint } = usePayLinkResult();
     // QR отдаёт сервис оплат: показываем только по https
     const qrUrl = safeWebUrl(link.qrUrl, { httpsOnly: true });
 
@@ -34,20 +33,15 @@ export const PayLinkResult = ({ link, warnings, staleNote, driftText }: PayLinkR
             {driftText ? <p className="text-sm text-warning">{driftText}</p> : null}
             <div className="flex flex-col gap-1.5">
                 <Label htmlFor="pay-link-url">Ссылка на оплату</Label>
-                <div className="flex gap-2">
-                    <Input
-                        id="pay-link-url"
-                        ref={inputRef}
-                        readOnly
-                        value={link.payUrl}
-                        onFocus={select}
-                        onClick={select}
-                    />
-                    <Button type="button" variant="outline" onClick={copy}>
-                        Скопировать
-                    </Button>
-                </div>
-                {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+                <Input
+                    id="pay-link-url"
+                    ref={inputRef}
+                    readOnly
+                    value={link.payUrl}
+                    onFocus={select}
+                    onClick={select}
+                />
+                <p className="text-xs text-muted-foreground">{hint}</p>
             </div>
             {qrUrl ? (
                 <div className="flex justify-center">

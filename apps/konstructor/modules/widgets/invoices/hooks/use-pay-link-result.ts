@@ -1,26 +1,17 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 
-/** Честная подсказка: во фрейме Битрикса запись в буфер часто закрыта, итог копирования неизвестен. */
-export const PAY_LINK_SELECTED_HINT = 'Ссылка выделена — если не вставилась, нажмите Ctrl+C';
+/** Во фрейме Битрикса запись в буфер закрыта: ссылку копирует сам менеджер. */
+export const PAY_LINK_COPY_HINT = 'Нажмите на ссылку, чтобы выделить её, и скопируйте: Ctrl+C';
 
 /**
- * Копирование готовой ссылки. Выделяется видимое поле в окне (временное поле
- * вне диалога теряет выделение), затем идёт попытка записи в буфер. Итог
- * записи не проверить, поэтому менеджер всегда видит подсказку про Ctrl+C.
+ * Готовая ссылка в поле для чтения: по фокусу и клику выделяется целиком
+ * (видимое поле в окне: временное поле вне диалога теряет выделение).
  */
-export const usePayLinkResult = (payUrl: string) => {
+export const usePayLinkResult = () => {
     const inputRef = useRef<HTMLInputElement>(null);
-    const [hintShown, setHintShown] = useState(false);
-
     const select = () => inputRef.current?.select();
 
-    const copy = () => {
-        select();
-        setHintShown(true);
-        void navigator.clipboard?.writeText(payUrl).catch(() => undefined);
-    };
-
-    return { inputRef, select, copy, hint: hintShown ? PAY_LINK_SELECTED_HINT : null };
+    return { inputRef, select, hint: PAY_LINK_COPY_HINT };
 };

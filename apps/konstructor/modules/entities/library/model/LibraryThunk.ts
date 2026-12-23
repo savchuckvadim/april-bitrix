@@ -37,6 +37,8 @@ export const buildLibrarySnapshot = (state: RootState): LibrarySnapshotPayload |
             // стиль КП — да, письмо и номер — нет
             pdf: offerPdfForLibrary(state.offerPdf),
             withTax: context.taxUnknown ? null : context.withTax,
+            // поставщика заготовке дают сделка и выбор менеджера: своего она не хранит
+            provider: null,
         },
         dealId: null,
         domain: state.app.domain,
@@ -99,7 +101,8 @@ export const saveToLibrary =
 
 /**
  * Заготовка → конструктор: тот же restore, что у слепка сделки (v1/v2).
- * Переход на /document — у экрана: он знает, куда вести.
+ * Поставщик остаётся текущим, даже если в записи свой. Переход на
+ * /document — у экрана: он знает, куда вести.
  */
 export const loadFromLibrary =
     (id: number): AppThunk<Promise<boolean>> =>

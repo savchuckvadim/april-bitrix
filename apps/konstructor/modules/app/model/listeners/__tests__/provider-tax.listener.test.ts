@@ -75,8 +75,11 @@ const makeSet = (withTax: boolean): RowSet => {
     );
 };
 
-/** Запись слепка: withTax опускается у «старого» слепка без признака. */
-const makeRecord = (savedWithTax: boolean, writeFlag: boolean): V1Record =>
+/**
+ * Запись слепка: withTax опускается у «старого» слепка без признака;
+ * savedProvider — поставщик, которого помнит слепок (записи с 23.12.2026).
+ */
+const makeRecord = (savedWithTax: boolean, writeFlag: boolean, savedProvider: Provider | null = null): V1Record =>
     ({
         rows: JSON.stringify(
             serializeV2({
@@ -90,6 +93,7 @@ const makeRecord = (savedWithTax: boolean, writeFlag: boolean): V1Record =>
                     rqId: null,
                     pdf: null,
                     ...(writeFlag ? { withTax: savedWithTax } : {}),
+                    provider: savedProvider ? { id: savedProvider.id, name: savedProvider.name } : null,
                 },
                 dealId: 1,
                 domain: 'd.bitrix24.ru',
@@ -149,6 +153,9 @@ const providerArrives = (store: Store, provider: Provider) => {
 };
 const restore = (store: Store, record: V1Record) =>
     store.dispatch(restoreSnapshotRecord(record) as never) as unknown as Promise<void>;
+/** Слепок сделки: его поставщик — подсказка выбора при входе. */
+const restoreDeal = (store: Store, record: V1Record) =>
+    store.dispatch(restoreSnapshotRecord(record, { adoptProvider: true }) as never) as unknown as Promise<void>;
 
 const prices = (store: Store) => {
     const rows = store.getState().rowSet.general.rows;
@@ -371,5 +378,65 @@ describe('налог при холодном и тёплом старте', () =
         const unknownState = () => unknown.getState() as unknown as RootState;
         expect('withTax' in (buildCurrentSnapshotV2(unknownState()) ?? {})).toBe(false);
         expect('withTax' in JSON.parse(buildLibrarySnapshot(unknownState())!.rows!)).toBe(false);
+    });
+});
+
+describe('налог и поставщик, которого помнит слепок сделки', () => {
+    const generalOf = (store: Store) => store.getState().rowSet.general;
+    const currentIdOf = (store: Store) => store.getState().documentProvider.current?.id;
+
+    it('слепок с поставщиком и налогом раньше портала, пользователь без налога: ни одного пересчёта', async () => {
+        const store = makeStore();
+        await restoreDeal(store, makeRecord(true, true, WITH_TAX));
+        const restoredGeneral = generalOf(store);
+        providerArrives(store, NO_TAX);
+        portalLoaded(store);
+        expect(prices(store)).toEqual(expected(taxed));
+        expect(generalOf(store)).toBe(restoredGeneral);
+        expect(currentIdOf(store)).toBe(WITH_TAX.id);
+    });
+
+    it('портал и поставщики раньше слепка: поставщик слепка ставится до строк, круга ÷1.05 / ×1.05 нет', async () => {
+        const store = makeStore();
+        providerArrives(store, NO_TAX);
+        portalLoaded(store);
+        await restoreDeal(store, makeRecord(true, true, WITH_TAX));
+        const restoredGeneral = generalOf(store);
+        expect(prices(store)).toEqual(expected(taxed));
+        expect(currentIdOf(store)).toBe(WITH_TAX.id);
+        // повторный приход списка и портала ничего не пересчитывает
+        providerArrives(store, NO_TAX);
+        portalLoaded(store);
+        expect(generalOf(store)).toBe(restoredGeneral);
+        expect(currentIdOf(store)).toBe(WITH_TAX.id);
+    });
+
+    it('список, слепок, потом портал: цены как в слепке', async () => {
+        const store = makeStore();
+        providerArrives(store, NO_TAX);
+        await restoreDeal(store, makeRecord(true, true, WITH_TAX));
+        const restoredGeneral = generalOf(store);
+        portalLoaded(store);
+        expect(prices(store)).toEqual(expected(taxed));
+        expect(generalOf(store)).toBe(restoredGeneral);
+    });
+
+    it('поле сделки сильнее слепка: пересчёт ровно один раз, на налог поставщика сделки', async () => {
+        const store = makeStore(NO_TAX);
+        await restoreDeal(store, makeRecord(true, true, WITH_TAX));
+        providerArrives(store, WITH_TAX);
+        portalLoaded(store);
+        expect(currentIdOf(store)).toBe(NO_TAX.id);
+        expect(prices(store)).toEqual(expected(plain));
+        expect(store.getState().rowSet.context.withTax).toBe(false);
+    });
+
+    it('вариант или заготовка со своим поставщиком: поставщик не меняется, цены пересчитаны на текущего один раз', async () => {
+        const store = makeStore();
+        providerArrives(store, NO_TAX);
+        portalLoaded(store);
+        await restore(store, makeRecord(true, true, WITH_TAX));
+        expect(currentIdOf(store)).toBe(NO_TAX.id);
+        expect(prices(store)).toEqual(expected(plain));
     });
 });

@@ -1,23 +1,41 @@
 import type { Provider } from '../model/dto';
 
+/** Поставщик, которого помнит слепок сделки; поле пустое — слепок его не знает. */
+export interface RememberedProvider {
+    id: string | null;
+    name: string | null;
+}
+
+export interface ProviderSources {
+    /** Название из поля сделки `document_provider` */
+    dealName?: string | null;
+    /** Поставщик из слепка сделки */
+    snapshot?: RememberedProvider | null;
+    /** Ранее выбранный: id из настроек пользователя или текущего состояния */
+    preferredId?: string | null;
+}
+
+const byId = (providers: Provider[], id: string | null | undefined) =>
+    id ? providers.find(provider => provider.id === id) : undefined;
+
+const byName = (providers: Provider[], name: string | null | undefined) =>
+    name ? providers.find(provider => provider.name === name) : undefined;
+
 /**
- * Какой поставщик выбран (порядок — как в легаси `resolveCurrentProviderThunk`):
+ * Какой поставщик выбран (легаси `resolveCurrentProviderThunk` плюс слепок):
  * 1. тот, что записан в сделке (поле `document_provider` хранит НАЗВАНИЕ);
- * 2. ранее выбранный (id из настроек пользователя или текущего состояния);
- * 3. первый в списке.
+ * 2. тот, что помнит слепок сделки: сначала по id, потом по названию;
+ * 3. ранее выбранный (id из настроек пользователя или текущего состояния);
+ * 4. первый в списке.
+ * Источник, который называет поставщика не из списка портала, пропускается.
  */
 export const resolveCurrentProvider = (
     providers: Provider[],
-    dealProviderName: string | null,
-    preferredId: string | null,
-): Provider | null => {
-    const byDeal = dealProviderName
-        ? providers.find(provider => provider.name === dealProviderName)
-        : undefined;
-    if (byDeal) return byDeal;
-
-    const preferred = preferredId
-        ? providers.find(provider => provider.id === preferredId)
-        : undefined;
-    return preferred ?? providers[0] ?? null;
-};
+    { dealName = null, snapshot = null, preferredId = null }: ProviderSources = {},
+): Provider | null =>
+    byName(providers, dealName) ??
+    byId(providers, snapshot?.id) ??
+    byName(providers, snapshot?.name) ??
+    byId(providers, preferredId) ??
+    providers[0] ??
+    null;

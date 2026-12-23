@@ -3,6 +3,7 @@ import { rowSetActions, findMainRow } from '../../row-set';
 import { parseV1, hasDealData } from '../lib/v1/parse-v1';
 import { mapV1 } from '../lib/v1/map-v1';
 import { parseSnapshotV2, restoreV2, serializeV2 } from '../lib/v2/serialize';
+import { toSnapshotProvider } from '../lib/v2/snapshot-provider.util';
 import type { RestoredState, SnapshotV2 } from './types';
 import type { V1Record } from '../lib/v1/types';
 import { SnapshotHelper, hasSnapshotApi } from '../lib/api/snapshot-helper';
@@ -68,7 +69,8 @@ export const restoreSnapshot =
             if (catalogReady && !(await catalogReady)) {
                 throw new Error('каталог не загружен — слепок не разложен');
             }
-            await dispatch(restoreSnapshotRecord(record));
+            // слепок сделки подсказывает поставщика сделки (вариант и заготовка — нет)
+            await dispatch(restoreSnapshotRecord(record, { adoptProvider: true }));
         } catch (error) {
             dispatch(
                 snapshotActions.failed(
@@ -85,9 +87,13 @@ export const restoreSnapshot =
  * адаптер. Вынесено из restoreSnapshot, потому что запись приходит не только
  * по сделке: вариант комплекта открывается тем же путём, но из своей строки.
  * Ошибки пробрасываются вызывающему — у него свой статус.
+ *
+ * `adoptProvider` — только для слепка сделки: его поставщик становится
+ * подсказкой выбора при входе. Вариант, период сервисного отдела и заготовка
+ * библиотеки поставщика сделки не меняют: текущий остаётся.
  */
 export const restoreSnapshotRecord =
-    (record: V1Record): AppThunk<Promise<void>> =>
+    (record: V1Record, { adoptProvider = false }: { adoptProvider?: boolean } = {}): AppThunk<Promise<void>> =>
     async (dispatch, getState) => {
         const catalog = getState().catalog.catalog;
         let restored: RestoredState;
@@ -102,6 +108,12 @@ export const restoreSnapshotRecord =
             }
             // mapV1 сам добавляет parseErrors в warnings
             restored = mapV1(parsed, catalog);
+        }
+
+        // Поставщик слепка сделки — до налога и строк: слушатель налога сверяет
+        // цены слепка уже с ним, второго круга пересчёта нет.
+        if (adoptProvider && restored.provider) {
+            dispatch(snapshotActions.providerRestored(restored.provider));
         }
 
         // Налог, запечённый в цены слепка, ставим в контекст ДО restore. Без
@@ -181,6 +193,7 @@ export const buildCurrentSnapshotV2 = (
             pdf: offerPdfForSnapshot(state.offerPdf),
             // «неизвестный» налог (слепок без признака) не пишем как false
             withTax: context.taxUnknown ? null : context.withTax,
+            provider: toSnapshotProvider(state.documentProvider.current),
         },
         dealId,
         domain,

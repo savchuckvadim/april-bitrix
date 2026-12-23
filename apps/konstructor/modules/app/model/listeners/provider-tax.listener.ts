@@ -1,9 +1,5 @@
 import { isAnyOf, type ListenerMiddlewareInstance } from '@reduxjs/toolkit';
-import {
-    documentProvidertAC,
-    readDealProviderName,
-    resolveCurrentProvider,
-} from '@/modules/entities/provider';
+import { documentProvidertAC, resolveStateProvider } from '@/modules/entities/provider';
 import { initPortal } from '@/modules/entities/portal';
 import { applySetTaxChange, rowSetActions, type KRow } from '@/modules/entities/row-set';
 import type { AppDispatch, RootState } from '../store';
@@ -27,7 +23,8 @@ import type { AppDispatch, RootState } from '../store';
  * приняли бы по чужому поставщику, а следующая смена на поставщика сделки
  * дала бы второй круг ×1.05 / ÷1.05. При приходе списка и портала слушатель
  * сам вычисляет поставщика сделки так же, как applyDealProvider (тот может
- * сработать позже в той же цепочке действий).
+ * сработать позже в той же цепочке действий): поле сделки, затем слепок
+ * сделки, выбор этой сессии сильнее обоих.
  *
  * Слепок без признака налога (`taxUnknown`): налог поставщика принимается
  * без пересчёта слепочных строк. Строки, собранные до этого момента
@@ -47,7 +44,7 @@ export function setupProviderTaxListener(
         ),
         effect: (action, listenerApi) => {
             const state = listenerApi.getState();
-            const { current, items, status } = state.documentProvider;
+            const { current, status } = state.documentProvider;
             // нет поставщика (пустой список): пересчитывать не от чего
             if (!current) return;
 
@@ -60,14 +57,12 @@ export function setupProviderTaxListener(
                     status === 'ready' &&
                     (portalStatus === 'succeeded' || portalStatus === 'failed');
                 if (!settled) return;
-                // поставщик сделки сильнее выбранного; для restore выбор менеджера остаётся
+                // поставщик сделки (поле, слепок) сильнее выбранного, кроме выбора
+                // этой сессии. Для restore текущий остаётся: вариант и заготовка
+                // поставщика не меняют; поставщика слепка сделки слушатель
+                // поставил ещё до раскладки строк
                 if (!rowSetActions.restore.match(action)) {
-                    provider =
-                        resolveCurrentProvider(
-                            items,
-                            readDealProviderName(state),
-                            current.id,
-                        ) ?? current;
+                    provider = resolveStateProvider(state) ?? current;
                 }
             }
 

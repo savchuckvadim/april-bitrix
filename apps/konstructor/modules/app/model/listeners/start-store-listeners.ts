@@ -43,6 +43,7 @@ import { fetchComplectVariants } from '@/modules/entities/complect-variant';
 import {
     isComplectModeChanged,
     isContractSpecStaleAction,
+    isManagerProviderChange,
     isOfferPreviewStale,
 } from '../../lib/stale-actions';
 import { setupClientTypeDetectListener } from './client-type-detect.listener';
@@ -75,6 +76,7 @@ export function startStoreListeners(
     setupServiceOfferListener(listenerMiddleware);
     setupDepartmentContextListener(listenerMiddleware);
     setupDealProviderListener(listenerMiddleware);
+    setupProviderChangeListener(listenerMiddleware);
     setupRqListener(listenerMiddleware);
     setupClientTypeDetectListener(listenerMiddleware);
     setupInnSyncListener(listenerMiddleware);
@@ -253,16 +255,42 @@ function setupComplectVariantsListener(
 }
 
 /**
- * Портал загружен (известен ключ поля `document_provider`) или список
- * поставщиков пришёл → поставщик из сделки сильнее настройки пользователя.
+ * Портал загружен или упал (известен ключ поля `document_provider`), список
+ * поставщиков пришёл или слепок сделки назвал своего поставщика → поставщик
+ * сделки: поле сделки, затем слепок, сильнее настройки пользователя. Выбор
+ * этой сессии они не перебивают (applyDealProvider).
  */
 export function setupDealProviderListener(
     listenerMiddleware: ListenerMiddlewareInstance,
 ) {
     typed(listenerMiddleware)({
-        matcher: isAnyOf(initPortal.fulfilled, documentProvidertAC.setFetched),
+        matcher: isAnyOf(
+            initPortal.fulfilled,
+            initPortal.rejected,
+            documentProvidertAC.setFetched,
+            snapshotActions.providerRestored,
+        ),
         effect: (_action, listenerApi) => {
             listenerApi.dispatch(applyDealProvider());
+        },
+    });
+}
+
+/**
+ * Менеджер сменил поставщика (isManagerProviderChange) → то, что сделано для
+ * прежнего: номер счёта взят у его нумератора и сбрасывается (поле сделки
+ * `invoice_number` не трогаем, его перепишет выдача счёта), готовые договор и
+ * отчёт о поставке напечатаны с его реквизитами и устарели. Превью КП
+ * устаревает по setCurrent (isOfferPreviewStaleAction), подпись нумератора
+ * обновляет invoice-peek.listener.
+ */
+export function setupProviderChangeListener(listenerMiddleware: ListenerMiddlewareInstance) {
+    typed(listenerMiddleware)({
+        predicate: isManagerProviderChange,
+        effect: (_action, listenerApi) => {
+            listenerApi.dispatch(offerDocumentActions.dropInvoiceNumber());
+            listenerApi.dispatch(contractDocumentActions.generateStale());
+            listenerApi.dispatch(supplyReportActions.generateStale());
         },
     });
 }

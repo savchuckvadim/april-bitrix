@@ -21,7 +21,7 @@ const isProviderSetting = (value: unknown): value is ProviderSetting =>
 export class ProviderSettingsHelper {
     private api = getAppCache();
 
-    /** null — настройки нет (404) или она битая. */
+    /** null — настройки нет (404), она битая или сервер не ответил (401 без сессии портала, сеть). */
     async readProviderId(domain: string, bxUserId: number): Promise<string | null> {
         try {
             const entry = await this.api.appCacheEntry({

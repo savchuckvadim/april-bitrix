@@ -18,6 +18,7 @@ import { rowSetActions } from '@/modules/entities/row-set/model/RowSetSlice';
 import {
     isComplectModeChanged,
     isContractSpecStaleAction,
+    isManagerProviderChange,
     isOfferPreviewStale,
     isOfferPreviewStaleAction,
 } from '../stale-actions';
@@ -186,5 +187,20 @@ describe('матчер устаревания спецификации дого�
         ['выбор Word-шаблона', wordTemplateAC.setSelectedTemplate],
     ])('%s — спецификация остаётся как есть', (_title, creator) => {
         expect(isContractSpecStaleAction({ type: creator.type })).toBe(false);
+    });
+});
+
+describe('смена поставщика менеджером (номер счёта, договор, отчёт о поставке)', () => {
+    it('менеджер выбрал другого поставщика — смена', () => {
+        expect(isManagerProviderChange(documentProvidertAC.chosen({ byManager: true, changed: true }))).toBe(true);
+    });
+
+    it.each([
+        ['менеджер выбрал того же поставщика', documentProvidertAC.chosen({ byManager: true, changed: false })],
+        ['откат формы счёта', documentProvidertAC.chosen({ byManager: false, changed: true })],
+        ['поставщик сделки при входе (setCurrent без выбора)', documentProvidertAC.setCurrent('2')],
+        ['загрузка списка поставщиков', documentProvidertAC.setFetched({ providers: [], currentId: null })],
+    ])('%s — не смена менеджером', (_title, action) => {
+        expect(isManagerProviderChange(action)).toBe(false);
     });
 });

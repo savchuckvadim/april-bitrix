@@ -1,5 +1,5 @@
 import type { AppThunk } from '@/modules/app/model/store';
-import { updateDealField } from '../../deal';
+import { DEAL_FIELD_NOT_FOUND, updateDealField } from '../../deal';
 import type { OfferInvoice } from '../../document-payload/model/dto';
 import { InvoiceCounterHelper } from '../lib/api/invoice-counter-helper';
 import { INVOICE_DEAL_FIELD_CODE, toInvoiceDealValue, type InvoiceDealField } from '../lib/invoice-deal-field.util';
@@ -9,9 +9,6 @@ import { selectOfferRequestInvoice } from '../lib/select-invoice';
 import { offerDocumentActions } from './OfferDocumentSlice';
 
 const counter = new InvoiceCounterHelper();
-
-/** Ответ updateDealField, когда поля нет на портале: настройка портала, менеджеру нечего исправлять. */
-const FIELD_NOT_FOUND = 'Field not found';
 
 const SAVE_ERROR = 'Дата или номер счёта не записались в сделку. Формированию это не мешает.';
 const NUMBER_ERROR = 'Не удалось получить номер счёта у нумератора. Повторите или введите номер вручную.';
@@ -60,7 +57,7 @@ export const saveOfferInvoiceField =
             dispatch(offerDocumentActions.setInvoiceSaveError(null));
             return;
         }
-        if (result.payload === FIELD_NOT_FOUND) return;
+        if (result.payload === DEAL_FIELD_NOT_FOUND) return;
         console.warn('offer-document: поле счёта не записано в сделку', result.payload);
         dispatch(offerDocumentActions.setInvoiceSaveError(SAVE_ERROR));
     };

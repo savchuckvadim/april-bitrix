@@ -82,6 +82,15 @@ export const isComplectModeChanged = (current: VariantsState, previous: Variants
     selectComplectMode(current) !== selectComplectMode(previous);
 
 /**
+ * Менеджер сменил поставщика: id стал другим. Готовые договор и отчёт о
+ * поставке напечатаны с реквизитами прежнего, номер счёта взят у его
+ * нумератора. Вход (поле сделки, слепок) и откат формы счёта сменой менеджера
+ * не считаются: номер и документы при них относятся к поставщику сделки.
+ */
+export const isManagerProviderChange = (action: UnknownAction): boolean =>
+    documentProvidertAC.chosen.match(action) && action.payload.byManager && action.payload.changed;
+
+/**
  * Действия, после которых загруженная спецификация договора устарела: состав
  * и суммы она берёт из набора строк, поэтому любое его изменение (включая
  * раскладку слепка) требует запросить её заново.

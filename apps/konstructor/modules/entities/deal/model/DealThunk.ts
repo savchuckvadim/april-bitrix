@@ -4,6 +4,9 @@ import { appActions } from '@/modules/app/model/AppSlice';
 import type { RootState } from '@/modules/app/model/store';
 import { updateDeal } from '../lib/service/deal-update.service';
 
+/** Отказ updateDealField, когда поля нет на портале: настройка портала, менеджеру нечего исправлять. */
+export const DEAL_FIELD_NOT_FOUND = 'Field not found';
+
 export interface UpdateDealFieldPayload {
     dealId?: number;
     value: string | number;
@@ -37,7 +40,7 @@ export const updateDealField = createAsyncThunk(
             }
             const fieldKey = findUfKey(portal.bitrixDeal?.bitrixfields, payload.fieldCode);
             if (!fieldKey) {
-                return rejectWithValue('Field not found');
+                return rejectWithValue(DEAL_FIELD_NOT_FOUND);
             }
             await updateDeal(dealId, fieldKey, value);
             dispatch(appActions.patchDeal({ [fieldKey]: value }));

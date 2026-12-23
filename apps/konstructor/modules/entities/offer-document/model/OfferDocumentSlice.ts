@@ -38,6 +38,12 @@ export interface OfferDocumentState {
      * его, открывали экран КП или нет.
      */
     lastIssuedInvoiceNumber: string | null;
+    /**
+     * Менеджер сменил поставщика: номер счёта из поля сделки взят у нумератора
+     * прежнего поставщика, и умолчания экрана КП и формы счёта его больше не
+     * подставляют. Само поле сделки не трогаем: его перепишет выдача счёта.
+     */
+    dealInvoiceNumberStale: boolean;
     /** Презентации сделки и ответ «Документы в продолжение презентации?» */
     presentation: OfferPresentationState;
     generate: OfferGenerateResult;
@@ -61,6 +67,7 @@ const initialState: OfferDocumentState = {
     invoicePeek: INITIAL_INVOICE_PEEK,
     invoiceSaveError: null,
     lastIssuedInvoiceNumber: null,
+    dealInvoiceNumberStale: false,
     presentation: INITIAL_PRESENTATION,
     generate: initialGenerate,
 };
@@ -75,7 +82,12 @@ export const offerDocumentSlice = createSlice({
         ) {
             state.recipient = action.payload.recipient;
             state.recipientInnManual = false;
-            state.invoice = { ...DEFAULT_INVOICE, ...action.payload.invoice };
+            state.invoice = {
+                ...DEFAULT_INVOICE,
+                ...action.payload.invoice,
+                // номер сделки взят у прежнего поставщика: следующий счёт берёт номер заново
+                ...(state.dealInvoiceNumberStale ? { invoiceNumber: '' } : {}),
+            };
             state.invoiceWithoutInn = false;
             state.initialized = true;
             state.generate = initialGenerate;
@@ -118,6 +130,16 @@ export const offerDocumentSlice = createSlice({
         },
         setInvoiceNumber(state: OfferDocumentState, action: PayloadAction<string>) {
             state.invoice.invoiceNumber = action.payload;
+        },
+        /**
+         * Поставщика сменили: номер счёта прежнего поставщика больше не годится.
+         * Номер экрана КП и выданный в сессии номер сбрасываются, номер сделки
+         * не подставляется: следующий счёт берёт номер у нумератора нового.
+         */
+        dropInvoiceNumber(state: OfferDocumentState) {
+            state.invoice.invoiceNumber = '';
+            state.lastIssuedInvoiceNumber = null;
+            state.dealInvoiceNumberStale = true;
         },
         /** Спросили нумератор для набора реквизитов (null — поставщик ещё не загружен) */
         invoicePeekStarted(state: OfferDocumentState, action: PayloadAction<number | null>) {

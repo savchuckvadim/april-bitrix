@@ -110,6 +110,38 @@ describe('v2: сериализация и восстановление', () => {
             'ltdisk',
         ]);
     });
+
+    it('поставщик: id и название пишутся и восстанавливаются', () => {
+        const restored = mapV1(parseV1(record), catalog);
+        const snapshot = serializeV2({
+            state: { ...restored, provider: { id: '12', name: 'Гарант-Сервис Иркутск' } },
+            dealId: 129487,
+            domain: 'gsirk.bitrix24.ru',
+            userId: 447,
+            savedAt: '2026-12-23T00:00:00.000Z',
+        });
+        expect(snapshot).toMatchObject({ providerId: '12', providerName: 'Гарант-Сервис Иркутск' });
+        const roundTrip = restoreV2(JSON.parse(JSON.stringify(snapshot)));
+        expect(roundTrip.provider).toEqual({ id: '12', name: 'Гарант-Сервис Иркутск' });
+    });
+
+    it('без поставщика поля не пишутся; старая запись восстанавливается без поставщика', () => {
+        const restored = mapV1(parseV1(record), catalog);
+        const snapshot = serializeV2({
+            state: { ...restored, provider: null },
+            dealId: 129487,
+            domain: 'gsr.bitrix24.ru',
+            userId: 447,
+            savedAt: '2026-12-23T00:00:00.000Z',
+        });
+        expect('providerId' in snapshot).toBe(false);
+        expect('providerName' in snapshot).toBe(false);
+        expect(restoreV2(snapshot).provider).toBeNull();
+        // пустые и битые значения в записи — как будто поставщика нет
+        expect(restoreV2({ ...snapshot, providerId: ' ', providerName: '' }).provider).toBeNull();
+        // только название (id поставщика сменился) — слепок помнит название
+        expect(restoreV2({ ...snapshot, providerName: 'Гарант-Юг' }).provider).toEqual({ id: null, name: 'Гарант-Юг' });
+    });
 });
 
 describe('бесплатные блоки v1: ПК Премиум база знаний', () => {

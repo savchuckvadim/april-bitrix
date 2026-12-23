@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { useAppDispatch, useAppSelector } from '@/modules/app';
 import type { RootState } from '@/modules/app/model/store';
 import { isSameBuild, type BuildLike } from '@/modules/entities/complect-variant';
-import { setCurrentProvider } from '@/modules/entities/provider';
+import { setDealProvider } from '@/modules/entities/provider';
 import { findMainRow, rowSetActions } from '@/modules/entities/row-set';
 import { selectSnapshotStatus } from '@/modules/entities/snapshot';
 import { selectHasVariantSmart } from '../model/invoice-issue.selectors';
@@ -92,9 +92,10 @@ export const useIssueBaseline = () => {
         const base = baselineRef.current;
         if (!base) return;
         const state = store.getState();
-        // порядок важен: поставщик и регион пересчитывают цены, строки базовой сборки ложатся поверх
+        // порядок важен: поставщик и регион пересчитывают цены, строки базовой сборки ложатся поверх.
+        // Поставщик возвращается в сделку, а выбор менеджера в его настройках остаётся
         if (base.providerId && state.documentProvider.current?.id !== base.providerId) {
-            void dispatch(setCurrentProvider(base.providerId));
+            void dispatch(setDealProvider(base.providerId));
         }
         if (state.rowSet.context.regionCode !== base.regionCode) {
             dispatch(rowSetActions.setContext({ regionCode: base.regionCode }));

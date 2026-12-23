@@ -9,6 +9,20 @@ export interface DocumentProviderState {
     current: Provider | null;
     status: DocumentProviderStatus;
     error: string | null;
+    /**
+     * Поставщика выбрали в этой сессии: менеджер или откат формы счёта. Поле
+     * сделки и слепок его больше не перебивают, даже пока запись в сделку в
+     * пути или если она не удалась.
+     */
+    pinned: boolean;
+}
+
+/** Выбор поставщика в этой сессии: кто выбрал и сменился ли поставщик. */
+export interface ProviderChosenPayload {
+    /** Выбрал менеджер; false — откат формы счёта */
+    byManager: boolean;
+    /** Id поставщика стал другим */
+    changed: boolean;
 }
 
 const initialState: DocumentProviderState = {
@@ -16,15 +30,18 @@ const initialState: DocumentProviderState = {
     current: null,
     status: 'idle',
     error: null,
+    pinned: false,
 };
 
 export const documentProviderSlice = createSlice({
     name: 'documentProvider',
     initialState,
     reducers: {
+        /** Загрузка для сделки из плейсмента: выбор прошлой сессии больше не держится */
         loading(state: DocumentProviderState) {
             state.status = 'loading';
             state.error = null;
+            state.pinned = false;
         },
         /** Список загружен; текущий — переданный id, иначе прежний, иначе первый. */
         setFetched(
@@ -45,6 +62,14 @@ export const documentProviderSlice = createSlice({
             state.current =
                 state.items.find(provider => provider.id === action.payload) ??
                 state.current;
+        },
+        /**
+         * Поставщика выбрали в этой сессии (идёт после setCurrent). Что устарело
+         * от прежнего поставщика, решают слушатели по `byManager` и `changed`.
+         */
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars -- полезная нагрузка нужна слушателям
+        chosen(state: DocumentProviderState, _action: PayloadAction<ProviderChosenPayload>) {
+            state.pinned = true;
         },
         failed(state: DocumentProviderState, action: PayloadAction<string>) {
             state.status = 'error';

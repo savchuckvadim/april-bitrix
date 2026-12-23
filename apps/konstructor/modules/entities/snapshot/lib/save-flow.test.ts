@@ -23,6 +23,8 @@ import {
 import { snapshotReducer } from '../model/SnapshotSlice';
 import { serviceOfferReducer } from '../../service-offer/model/ServiceOfferSlice';
 import { offerPdfReducer } from '../../offer-pdf/model/OfferPdfSlice';
+import { documentProvidertAC, documentProviderReducer } from '../../provider/model/DocumentProviderSlice';
+import type { Provider } from '../../provider/model/dto';
 import { restoreSnapshot, saveSnapshot } from '../model/SnapshotThunk';
 import { SnapshotHelper } from './api/snapshot-helper';
 import { isSnapshotV2, type SnapshotV2 } from '../model/types';
@@ -45,6 +47,7 @@ const makeStore = () => {
             snapshot: snapshotReducer,
             serviceOffer: serviceOfferReducer,
             offerPdf: offerPdfReducer,
+            documentProvider: documentProviderReducer,
         }),
         middleware: getDefault =>
             getDefault().concat(listenerMiddleware.middleware),
@@ -115,6 +118,8 @@ describe('save-флоу слепка v2', () => {
         expect(savedSnapshot!.dealId).toBe(129487);
         expect(savedSnapshot!.regionCode).toBe('stv');
         expect(savedSnapshot!.contractCode).toBe('abonYear');
+        // поставщик не загружен — полей поставщика в слепке нет
+        expect('providerId' in savedSnapshot!).toBe(false);
 
         // Восстановление в чистый стор из записи, как её вернул бы бэк
         const record: V1Record = {
@@ -133,6 +138,26 @@ describe('save-флоу слепка v2', () => {
         const after = fresh.getState().rowSet.general;
         expect(fresh.getState().snapshot.status).toBe('restored');
         expect(after.rows).toEqual(before.rows);
+    });
+
+    it('выбранный поставщик пишется в слепок и подсказывает поставщика при входе', async () => {
+        const store = makeStore();
+        const provider = { id: '12', name: 'Гарант-Сервис Иркутск', withTax: false } as Provider;
+        store.dispatch(documentProvidertAC.setFetched({ providers: [provider], currentId: provider.id }));
+        buildMain(store);
+
+        expect(await store.dispatch(saveSnapshot() as never)).toBe(true);
+        expect(savedSnapshot).toMatchObject({ providerId: '12', providerName: 'Гарант-Сервис Иркутск' });
+
+        const fresh = makeStore();
+        await fresh.dispatch(
+            restoreSnapshot({
+                domain: 'gsr.bitrix24.ru',
+                dealId: 129487,
+                fallbackRecord: { dealId: 129487, domain: 'gsr.bitrix24.ru', rows: JSON.stringify(savedSnapshot) },
+            }) as never,
+        );
+        expect(fresh.getState().snapshot.provider).toEqual({ id: '12', name: 'Гарант-Сервис Иркутск' });
     });
 
     it('без строк — saveFailed, POST не уходит', async () => {

@@ -1,5 +1,6 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import type { OfferPdfSnapshot } from '../../offer-pdf/model/types';
+import type { SnapshotProvider } from './types';
 
 /** Сохранение слепка закончено; без данных — обычное сохранение. */
 export interface SaveDonePayload {
@@ -23,6 +24,11 @@ export interface SnapshotState {
     templateId: number | null;
     /** Выбранный реквизит клиента из слепка; null — первый подходящего типа */
     rqId: number | null;
+    /**
+     * Поставщик, которого помнит слепок сделки: подсказка выбора при входе, если
+     * поле сделки поставщика не назвало. Вариант и заготовка её не трогают.
+     */
+    provider: SnapshotProvider | null;
     error: string | null;
     /** Сохранение слепка v2 (POST upsert) */
     saveStatus: SnapshotSaveStatus;
@@ -34,6 +40,7 @@ const initialState: SnapshotState = {
     warnings: [],
     templateId: null,
     rqId: null,
+    provider: null,
     error: null,
     saveStatus: 'idle',
     saveError: null,
@@ -61,6 +68,14 @@ const snapshotSlice = createSlice({
             state.warnings = action.payload.warnings;
             state.templateId = action.payload.templateId;
             state.rqId = action.payload.rqId;
+        },
+        /**
+         * Слепок сделки помнит поставщика. Приходит ДО раскладки строк: слушатель
+         * налога сверяет цены слепка уже с этим поставщиком, и второго круга
+         * ×1.05 / ÷1.05 нет.
+         */
+        providerRestored(state, action: PayloadAction<SnapshotProvider>) {
+            state.provider = action.payload;
         },
         none(state) {
             state.status = 'none';
@@ -111,6 +126,7 @@ const snapshotSlice = createSlice({
 const {
     started,
     restored,
+    providerRestored,
     none,
     adopted,
     failed,
@@ -125,6 +141,7 @@ const {
 export const snapshotActions = {
     started,
     restored,
+    providerRestored,
     none,
     adopted,
     failed,
@@ -149,6 +166,8 @@ export const selectSnapshotWarnings = (state: WithSnapshot) =>
 export const selectSnapshotTemplateId = (state: WithSnapshot) =>
     state.snapshot.templateId;
 export const selectSnapshotRqId = (state: WithSnapshot) => state.snapshot.rqId;
+export const selectSnapshotProvider = (state: WithSnapshot) =>
+    state.snapshot.provider;
 export const selectSnapshotRestored = (state: WithSnapshot) =>
     state.snapshot.status === 'restored';
 export const selectSnapshotSaveStatus = (state: WithSnapshot) =>

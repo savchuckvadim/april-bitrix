@@ -75,7 +75,18 @@ listeners (app/model/listeners/start-store-listeners.ts):
   шаблонами по числу ОД (SupplyTextService, back/libs/garant/src/supply); фронт знает только
   supply.quantityForKp (подпись КП) и contractPropSuppliesQuantity; при генерации бэк дополняет
   payload по supply.code (X-ОД — x_<type>_<n>).
-  initPortal.fulfilled | providers.setFetched → applyDealProvider (поставщик из сделки сильнее настройки)
+  initPortal.fulfilled|rejected | providers.setFetched | snapshot.providerRestored → applyDealProvider: поле сделки
+  document_provider → слепок сделки (providerId, потом providerName) → настройка пользователя → первый; ждёт
+  портал (иначе слепок и поле сделки дали бы два пересчёта налога); выбор этой сессии (documentProvider.pinned)
+  не перебивается. Слепок сделки (restoreSnapshot, adoptProvider) кладёт поставщика ДО строк; вариант,
+  период сервисного отдела и заготовка поставщика не меняют, заготовка его и не пишет
+  выбор пользователя при входе (initProviders): app-cache, а если он не ответил (401 без сессии портала) или пуст —
+  копия в localStorage (konstructor:document-provider:<domain>:<bxUserId>); ответ сервера копию обновляет
+  выбор менеджера (setCurrentProvider): setCurrent + chosen → app-cache и копия в браузере (дефолт новых сделок) + поле сделки сразу
+  (updateDealField, очередь «последний выбор»; «Field not found» молча, иная ошибка — тост из useChooseProvider);
+  откат формы счёта — setDealProvider (сделка без app-cache)
+  documentProvider.chosen с byManager и changed (isManagerProviderChange) → offerDocument.dropInvoiceNumber (номер
+  экрана КП и выданный в сессии сброшены, номер сделки не подставляется) + generateStale договора и отчёта о поставке
   bxrq.setFetched | initPortal.fulfilled | app.patchCompany | snapshot.restored → setCurrentRqItems по типу
   клиента (selectClientTypeOrDefault: компания → сделка → организация) и rqId слепка;
   bxrq.setCurrentRqItems | setCurrentItem | saveBaseCreating → snapshot.setRqId

@@ -33,14 +33,15 @@ export const selectInvoiceIssueBlocker = (state: RootState, choice: SetsChoice):
 /**
  * Номер счёта для поля формы, как у КП: из экрана КП, если менеджер его там
  * открывал, иначе из поля сделки «номер счёта». Номера нет: пусто, сервер
- * возьмёт номер у нумератора поставщика. Запросов нет.
+ * возьмёт номер у нумератора поставщика. Менеджер сменил поставщика — номер
+ * сделки взят у прежнего и не подставляется. Запросов нет.
  */
 export const selectInitialInvoiceNumber = (state: RootState): string => {
     const { offerDocument, app, portal } = state;
     // номер выданного в этой сессии счёта: отдельное поле, умолчания экрана КП его не трогают
     if (offerDocument.lastIssuedInvoiceNumber) return offerDocument.lastIssuedInvoiceNumber;
     const stored = offerDocument.invoice.invoiceNumber.trim();
-    if (offerDocument.initialized || stored) return stored;
+    if (offerDocument.initialized || stored || offerDocument.dealInvoiceNumberStale) return stored;
     return resolveInvoiceDefaults({
         deal: app.bitrix.deal,
         dealFields: portal.current?.bitrixDeal?.bitrixfields ?? null,

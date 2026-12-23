@@ -85,6 +85,18 @@ const digestSlice = createSlice({
             }
             state.data = action.payload.data;
         },
+        /**
+         * Убрать цифры снимка дня (вход в «Смотреть как…»): статус расчёта не
+         * меняется — идёт расчёт, будет ожидание; упал — ошибка без данных.
+         * Ключ уже другой — ничего.
+         */
+        dropSnapshot: (
+            state: DigestState,
+            action: PayloadAction<{ requestKey: string }>,
+        ) => {
+            if (state.requestKey !== action.payload.requestKey) return;
+            state.data = null;
+        },
         failed: (state: DigestState, action: PayloadAction<FailedPayload>) => {
             if (
                 action.payload.requestKey &&

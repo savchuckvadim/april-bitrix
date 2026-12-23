@@ -53,5 +53,9 @@ export const takeSavedFilter = (
     return request;
 };
 
-/** Забыть незабранные запросы — для тестов. */
-export const resetSavedFilterRequests = (): void => pending.clear();
+/**
+ * Забыть незабранные запросы. Зовётся, когда цепочка отчёта отложена
+ * (структура пришла вне страниц отчёта): ранний ответ к применению устареет
+ * или окажется отказом сети, поэтому возврат в отчёт спросит фильтр заново.
+ */
+export const discardSavedFilterRequests = (): void => pending.clear();

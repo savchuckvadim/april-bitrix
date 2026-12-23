@@ -164,6 +164,23 @@ describe('appInit (kpi-sales)', () => {
         );
     });
 
+    it('пользователь не пришёл, а сессия ещё идёт — ошибка «Обновить» сразу, без ожидания сессии', async () => {
+        startWith({ domain: 'p.bitrix24.ru', user: null, inFrame: true });
+        // Обмен сессии на медленном портале висит (на бэке до 15 с).
+        const session = deferred<boolean>();
+        mocks.bootstrapPortalSession.mockReturnValue(session.promise);
+        const dispatch = vi.fn();
+
+        await appInit(dispatch);
+
+        expect(mocks.bootstrapPortalSession).toHaveBeenCalledTimes(1);
+        expect(dispatch).toHaveBeenCalledTimes(1);
+        expect(dispatch).toHaveBeenCalledWith(
+            appActions.setInitializedError({ errorMessage: NO_FRAME_USER_ERROR }),
+        );
+        session.resolve(true);
+    });
+
     it('во фрейме нет домена — ошибка, ни сокета, ни сессии', async () => {
         startWith({ domain: '', user: { ID: 5 }, inFrame: true });
         const dispatch = vi.fn();

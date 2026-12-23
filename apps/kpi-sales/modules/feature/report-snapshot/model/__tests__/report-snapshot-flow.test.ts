@@ -9,7 +9,10 @@ import {
 } from '@/modules/entities/report/model/types/report/report-type';
 import { getReportData } from '@/modules/feature/report-flow/model/report-flow-thunks';
 import { getCallingStatistics } from '@/modules/feature/report-flow/model/calling-statistics-flow-thunk';
-import { resetReportFlowMemory } from '@/modules/feature/report-flow/model/report-queue.util';
+import {
+    isLoadedKey,
+    resetReportFlowMemory,
+} from '@/modules/feature/report-flow/model/report-queue.util';
 import {
     DEFAULT_KEY,
     flush,
@@ -438,5 +441,91 @@ describe('снимок статистики звонков', () => {
             callings('снимок'),
         );
         expect(store.getState().reportSnapshot.calling?.phase).toBe('failed');
+    });
+});
+
+describe('снимок и вход в «Смотреть как…»', () => {
+    const viewAs = (store: TestStore) =>
+        store.dispatch(appActions.setViewAsUser({ ID: 7 } as unknown as BXUser));
+
+    it('снимок событий на экране — цифры убираются вместе с подписью, ждём свежий расчёт', async () => {
+        seed('report', rows('снимок'), Date.now() - HOUR);
+        const answer = pendingReport();
+        const store = makeStore();
+
+        void store.dispatch(getReportData());
+        await settle();
+        expect(store.getState().report.report).toEqual(rows('снимок'));
+
+        viewAs(store);
+        await settle();
+
+        const { report, reportSnapshot } = store.getState();
+        expect(report.report).toEqual([]);
+        expect(report.isLoading).toBe(true);
+        expect(reportSnapshot.report).toBeNull();
+        // Ключ снова не загружен: запрос под «Смотреть как…» не гасится.
+        expect(isLoadedKey('report', DEFAULT_KEY)).toBe(false);
+
+        answer.resolve({ status: 'ready', data: rows('свежие') });
+        await settle();
+        expect(store.getState().report.report).toEqual(rows('свежие'));
+        expect(swr.write).not.toHaveBeenCalled();
+    });
+
+    it('обновление не удалось — снимок убран, ошибка без данных (с «Повторить»)', async () => {
+        seed('report', rows('снимок'), Date.now() - HOUR);
+        const answer = pendingReport();
+        const store = makeStore();
+
+        void store.dispatch(getReportData());
+        await settle();
+        answer.resolve({ status: 'error', message: 'упал' });
+        await settle();
+
+        viewAs(store);
+        await settle();
+
+        const { report } = store.getState();
+        expect(report.report).toEqual([]);
+        expect(report.isLoading).toBe(false);
+        expect(report.failure).toMatchObject({ keepsData: false });
+    });
+
+    it('снимок звонков на экране — тоже убирается', async () => {
+        seed('calling', callings('снимок'), Date.now() - HOUR);
+        const answer = deferred<unknown>();
+        getStatistics.mockReturnValueOnce(answer.promise);
+        const store = makeStore();
+
+        void store.dispatch(getCallingStatistics());
+        await settle();
+        expect(store.getState().callingStatistics.items).toEqual(
+            callings('снимок'),
+        );
+
+        viewAs(store);
+        await settle();
+
+        expect(store.getState().callingStatistics.items).toBeNull();
+        expect(store.getState().callingStatistics.isLoading).toBe(true);
+        expect(store.getState().reportSnapshot.calling).toBeNull();
+    });
+
+    it('цифры уже свежие — вход в «Смотреть как…» их не трогает', async () => {
+        seed('report', rows('снимок'), Date.now() - HOUR);
+        const answer = pendingReport();
+        const store = makeStore();
+
+        void store.dispatch(getReportData());
+        await settle();
+        answer.resolve({ status: 'ready', data: rows('свежие') });
+        await settle();
+
+        viewAs(store);
+        await settle();
+
+        expect(store.getState().report.report).toEqual(rows('свежие'));
+        expect(isLoadedKey('report', DEFAULT_KEY)).toBe(true);
     });
 });

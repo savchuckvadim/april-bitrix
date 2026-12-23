@@ -207,6 +207,22 @@ describe('снимок дайджеста', () => {
         expect(swr.write).not.toHaveBeenCalled();
     });
 
+    it('вход в «Смотреть как…», пока на экране снимок дня, — цифры снимка убираются, расчёт идёт дальше', async () => {
+        seedDay(day('снимок'), Date.now() - HOUR);
+        const store = makeStore();
+
+        store.dispatch(digestActions.pending({ requestKey: KEY }));
+        await settle();
+        expect(store.getState().digest.data).toEqual(day('снимок'));
+
+        store.dispatch(appActions.setViewAsUser({ ID: 7 } as unknown as BXUser));
+        await settle();
+
+        expect(store.getState().digest.data).toBeNull();
+        expect(store.getState().digest.status).toBe('loading');
+        expect(store.getState().reportSnapshot.digest).toBeNull();
+    });
+
     it('нет хранилища — день ждёт свежего расчёта, как раньше', async () => {
         swr.read.mockResolvedValue(null);
         const store = makeStore();

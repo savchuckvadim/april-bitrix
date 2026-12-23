@@ -97,6 +97,7 @@ const reportSnapshotSlice = createSlice({
                     failed(state.digest);
                 }
             })
+            // Сами цифры снимка убирает слушатель (dropShownSnapshots).
             .addCase(appActions.setViewAsUser, () => initialState);
     },
 });

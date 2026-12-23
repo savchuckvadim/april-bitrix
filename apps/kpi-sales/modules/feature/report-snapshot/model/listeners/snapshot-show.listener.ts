@@ -12,6 +12,7 @@ import { REPORT_SNAPSHOT_KINDS } from '../../consts/report-snapshot.consts';
 import { resolveSnapshotIdentity } from '../../lib/snapshot-identity.util';
 import { loadSnapshot } from '../snapshot-memory';
 import { showDigestSnapshot, showFlowSnapshot } from '../show-snapshot.thunks';
+import { dropShownSnapshots } from '../drop-snapshot.thunks';
 
 type SnapshotListener = ListenerMiddlewareInstance<
     RootState,
@@ -37,6 +38,14 @@ export const startSnapshotShowListeners = (listener: SnapshotListener) => {
             REPORT_SNAPSHOT_KINDS.forEach(kind => {
                 void loadSnapshot(kind, identity);
             });
+        },
+    });
+
+    // «Смотреть как…» — цифры снимка реального пользователя убираются.
+    listener.startListening({
+        actionCreator: appActions.setViewAsUser,
+        effect: (_action, { dispatch, getOriginalState }) => {
+            dispatch(dropShownSnapshots(getOriginalState().reportSnapshot));
         },
     });
 

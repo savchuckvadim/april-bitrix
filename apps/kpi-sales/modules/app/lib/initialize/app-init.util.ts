@@ -70,11 +70,11 @@ export const appInit = async (dispatch: AppDispatch) => {
 
     // Portal-context сессия kpi-report-sales: Bearer на все запросы к бэку.
     // Вне фрейма ничего не делает; ошибка обмена — fail-open (см. модуль).
-    // Запросы к бэку уходят после setAppData — токен к тому моменту выставлен.
-    const [authUser] = await Promise.all([
-        bitrix.api.whenUser(),
-        bootstrapPortalSession(bitrix.api).catch(() => false),
-    ]);
+    // Уходит сразу, параллельно с user.current, но ждём её отдельно — после
+    // проверки пользователя: экран «Обновить» не должен ждать обмена сессии
+    // (на медленном портале он идёт до 15 с).
+    const session = bootstrapPortalSession(bitrix.api).catch(() => false);
+    const authUser = await bitrix.api.whenUser();
 
     // Во фрейме без пользователя тестовые константы не нужны: иначе сервер
     // отдал бы цифры тестового сотрудника. Они — только для dev вне фрейма.
@@ -84,6 +84,9 @@ export const appInit = async (dispatch: AppDispatch) => {
         );
         return;
     }
+
+    // Запросы к бэку уходят после setAppData — токен к тому моменту выставлен.
+    await session;
 
     const user = (authUser ?? TESTING_USER) as unknown as BXUser;
 

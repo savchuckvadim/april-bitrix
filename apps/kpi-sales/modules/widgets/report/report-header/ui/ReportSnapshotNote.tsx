@@ -1,18 +1,14 @@
 'use client';
 import { SnapshotNote } from '@/modules/feature/report-snapshot';
-import { useIsUserReport } from '../../lib/use-is-user-report';
 
 /**
  * Подпись «Цифры на … — обновляем…» рядом с периодом: события или звонки
- * вкладки показаны из браузера, свежий расчёт идёт. Видна всем, пока цифры
- * не свежие. На странице сотрудника не показывается: там свои данные.
+ * показаны из браузера, свежий расчёт идёт. Видна всем, пока цифры не
+ * свежие, — и на странице сотрудника: её заглавный показатель, планы и
+ * конверсии считаются из тех же командных событий и звонков.
  */
-export const ReportSnapshotNote = () => {
-    const isUserReport = useIsUserReport();
-    if (isUserReport) return null;
-    return (
-        <span className="ml-2 inline-flex">
-            <SnapshotNote scope="report" />
-        </span>
-    );
-};
+export const ReportSnapshotNote = () => (
+    <span className="ml-2 inline-flex">
+        <SnapshotNote scope="report" />
+    </span>
+);

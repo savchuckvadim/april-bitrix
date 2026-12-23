@@ -20,7 +20,7 @@ import {
 } from '@/modules/entities/department/__tests__/department-fixtures';
 import type { DepartmentStructureDto } from '@/modules/entities/department/model';
 import { resetReportFlowMemory } from '../../report-queue.util';
-import { resetSavedFilterRequests } from '../../saved-filter-request';
+import { discardSavedFilterRequests } from '../../saved-filter-request';
 import { startDepartmentAppListener } from '../department-app.listener';
 import { startReportChainListeners } from '../report-chain.listener';
 
@@ -86,7 +86,7 @@ const makeStore = () => {
 
 beforeEach(() => {
     resetReportFlowMemory();
-    resetSavedFilterRequests();
+    discardSavedFilterRequests();
     getStructure.mockReset();
     getSaved.mockReset();
 });
@@ -175,5 +175,38 @@ describe('department-app.listener — фильтр вместе со струк�
         await flush();
 
         expect(getSaved).not.toHaveBeenCalled();
+    });
+
+    it('ушёл с отчёта, пока грузилась структура, — по возвращении фильтр спрошен заново, а не взят ранний', async () => {
+        const structure = deferred<DepartmentStructureDto>();
+        getStructure.mockReturnValue(structure.promise);
+        // Ранний запрос упал (сеть), свежий — отдаёт сохранённый период.
+        getSaved
+            .mockRejectedValueOnce(new Error('сеть'))
+            .mockResolvedValueOnce({
+                dates: { mode: 'custom', from: '2026-12-01', to: '2026-12-10' },
+                actions: [],
+            });
+        const store = makeStore();
+
+        store.dispatch(appActions.setLayoutKind('report'));
+        store.dispatch(
+            appActions.setAppData({ domain: 'p.bitrix24.ru', user: REAL_USER }),
+        );
+        await flush();
+        expect(getSaved).toHaveBeenCalledTimes(1);
+
+        // Пока структура в пути — ушёл на страницу без отчёта.
+        store.dispatch(appActions.setLayoutKind('bare'));
+        structure.resolve(makeStructure(makeCurrentUser({ userId: 7 })));
+        await flush();
+        expect(store.getState().report.chainDeferred).toBe(true);
+
+        store.dispatch(appActions.setLayoutKind('report'));
+        await flush();
+
+        expect(getSaved).toHaveBeenCalledTimes(2);
+        expect(store.getState().report.savedFilterApplied).toBe(true);
+        expect(store.getState().report.date.from).toBe('2026-12-01');
     });
 });

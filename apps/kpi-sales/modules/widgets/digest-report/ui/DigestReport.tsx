@@ -8,6 +8,7 @@ import { useDigestReport } from '../hooks/use-digest-report';
 import { DigestToolbar } from '../digest-toolbar';
 import { DigestBody } from './DigestBody';
 import { DigestErrorState } from './DigestErrorState';
+import { DigestPresentationsDemand } from './DigestPresentationsDemand';
 import { DigestSkeleton } from './DigestSkeleton';
 
 /**
@@ -23,6 +24,10 @@ export const DigestReport = () => {
 
     return (
         <div className="space-y-4">
+            {/* Подвкладка из URL (useSearchParams) — свой Suspense, без разметки. */}
+            <Suspense fallback={null}>
+                <DigestPresentationsDemand />
+            </Suspense>
             <DigestToolbar
                 status={digest.status}
                 hasData={!!digest.data}

@@ -1,5 +1,5 @@
 import { getSalesReport } from '@workspace/nest-kpi-report-sales-api';
-import type { DigestRequest, DigestResponse } from '../../model';
+import type { DigestPresentationsMode, DigestRequest, DigestResponse } from '../../model';
 
 /**
  * Тело запроса дайджеста. Поле `autoRefresh` бэк принимает, но в сгенерированном
@@ -9,10 +9,14 @@ import type { DigestRequest, DigestResponse } from '../../model';
  * `progressive: true` — дайджест по частям: после основы и после задач
  * приходит промежуточный ответ (status partial), итог — как раньше; поля
  * в клиенте тоже ещё нет.
+ * `presentations` — когда считать презентации и продажи дня: `onDemand` —
+ * только готовые из кэша (иначе раздел `deferred`), `now` — сразу (нужны
+ * подвкладке «Презентации»/«Продажи»); поля в клиенте тоже ещё нет.
  */
 export type DigestRequestBody = DigestRequest & {
     autoRefresh?: boolean;
     progressive?: boolean;
+    presentations?: DigestPresentationsMode;
 };
 
 /**

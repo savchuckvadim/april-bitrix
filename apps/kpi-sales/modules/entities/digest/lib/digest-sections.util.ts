@@ -3,6 +3,7 @@
  * ответа с уже показанным. Чистые функции — покрыты vitest без стора.
  */
 import {
+    DIGEST_PRESENTATIONS_SECTION_STATUS,
     DIGEST_SECTION_STATUS,
     type DigestReport,
     type DigestSectionKey,
@@ -90,8 +91,11 @@ export const mergeDigestPartial = (
     if (!shown) return next;
     const nextSections = digestSectionsOf(next);
     const shownSections = digestSectionsOf(shown);
+    // Отложенные (deferred) презентации — тоже без данных: не держим.
     const keep = (key: DigestSectionKey) =>
-        nextSections[key] === pending && shownSections[key] !== pending;
+        nextSections[key] === pending &&
+        shownSections[key] !== pending &&
+        shownSections[key] !== DIGEST_PRESENTATIONS_SECTION_STATUS.deferred;
     const keepTasks = keep('tasks');
     const keepPresentations = keep('presentations');
     if (!keepTasks && !keepPresentations) return next;

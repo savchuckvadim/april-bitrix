@@ -7,6 +7,7 @@
  * неё считаются задачи, последними — презентации и продажи. Промежуточный
  * ответ (status `partial`) несёт то, что уже готово, остальное — `pending`.
  */
+import type { DigestPresentationsSectionStatus } from './digest-presentations-mode.types';
 
 /** Статус промежуточного ответа: в конверте POST и в WS `kpi-report:digest:partial`. */
 export const DIGEST_PARTIAL_STATUS = 'partial' as const;
@@ -32,11 +33,12 @@ export const DIGEST_SECTION_STATUS = {
  *  - tasks — колонки задач у сотрудников и в сводке, tasksMeta и
  *    «Просрочено сейчас» (от него зависит делитель «Ø все»,
  *    summary.usersCount);
- *  - presentations — презентации и продажи дня.
+ *  - presentations — презентации и продажи дня (ещё и `deferred` — по
+ *    требованию не считались, см. digest-presentations-mode.types.ts).
  */
 export interface DigestSections {
     tasks: DigestSectionStatus;
-    presentations: DigestSectionStatus;
+    presentations: DigestPresentationsSectionStatus;
 }
 
 export type DigestSectionKey = keyof DigestSections;

@@ -5,6 +5,7 @@
  * разделов не зависят.
  */
 import {
+    DIGEST_PRESENTATIONS_SECTION_STATUS,
     DIGEST_SECTION_STATUS,
     type DigestSectionKey,
     type DigestSections,
@@ -72,6 +73,13 @@ export const isDigestTabLoading = (
             (taskColumns || tab !== 'employees'),
     );
 
+/**
+ * Подвкладка показывает презентации и продажи дня («Презентации»,
+ * «Продажи»): пока она открыта, дайджест запрашивается с `now`.
+ */
+export const isDigestPresentationsTab = (tab: DigestTabKey): boolean =>
+    DIGEST_TAB_SECTIONS[tab].includes('presentations');
+
 export type DigestTabBodyState =
     | { kind: 'ready' }
     | { kind: 'pending' | 'failed'; text: string };
@@ -79,7 +87,8 @@ export type DigestTabBodyState =
 /**
  * Что показать в открытой подвкладке: содержимое, «загружается…» или «не
  * загрузилось». `off` — как раньше: содержимое само говорит, что раздел
- * выключен.
+ * выключен. Отложенные презентации (`deferred`) — тоже «загружается…», не
+ * «за день нет»: открытая подвкладка их уже запросила.
  */
 export const digestTabBodyState = (
     tab: DigestTabKey,
@@ -88,7 +97,12 @@ export const digestTabBodyState = (
     const body = DIGEST_TAB_BODY[tab];
     if (!body) return { kind: 'ready' };
     const status = sections[body.section];
-    if (status === DIGEST_SECTION_STATUS.pending) return { kind: 'pending', text: body.pending };
+    if (
+        status === DIGEST_SECTION_STATUS.pending ||
+        status === DIGEST_PRESENTATIONS_SECTION_STATUS.deferred
+    ) {
+        return { kind: 'pending', text: body.pending };
+    }
     if (status === DIGEST_SECTION_STATUS.failed) return { kind: 'failed', text: body.failed };
     return { kind: 'ready' };
 };

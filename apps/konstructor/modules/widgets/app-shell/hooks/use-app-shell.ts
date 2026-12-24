@@ -14,9 +14,7 @@ import {
     useKonstructorNavigation,
 } from '@/modules/shared/lib/routing';
 import { isInvoicesButtonVisible } from '../lib/invoices-button.util';
-
-/** Шаги, на которых меняется сборка сделки. */
-const BUILD_STEPS = [ROUTE_KONSTRUCTOR.PARAMS, ROUTE_KONSTRUCTOR.COMPLECT, ROUTE_KONSTRUCTOR.PRICES];
+import { BUILD_STEPS, isSavedOnLeave } from '../lib/save-on-leave.util';
 
 /** Действия шапки: «домой», варианты, служебные разделы, обновление. */
 export const useAppShell = () => {
@@ -32,6 +30,7 @@ export const useAppShell = () => {
     );
     const invoicesEnabled = useAppSelector(selectInvoicesEnabled);
     const dealId = useAppSelector(state => state.app.dealId);
+    const isNewVariantPending = useAppSelector(state => state.complectVariant.isNewVariantPending);
 
     const isAt = (route: ROUTE_KONSTRUCTOR) =>
         pathname.startsWith(KONSTRUCTOR_ROUTE_PATH[route]);
@@ -39,7 +38,7 @@ export const useAppShell = () => {
     // вход может увести сразу к документам: правки шагов сборки уходят в сделку, как по «Далее».
     // Отправка сделки в стартовый чанк не входит, её код приходит по нажатию
     const saveOnLeave = async () => {
-        if (!BUILD_STEPS.some(isAt)) return;
+        if (!isSavedOnLeave(BUILD_STEPS.find(isAt) ?? null, isNewVariantPending)) return;
         const { saveDealIfChanged } = await import('@/modules/features/deal-send');
         dispatch(saveDealIfChanged());
     };

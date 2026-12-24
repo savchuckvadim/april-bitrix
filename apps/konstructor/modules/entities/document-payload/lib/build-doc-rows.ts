@@ -1,5 +1,5 @@
 import { resolveSupply, type Catalog } from '../../catalog';
-import { buildTotalRow, measureNameOf, rowDocName, type KRow, type RowSet } from '../../row-set';
+import { buildTotalRow, currentMonthPrice, measureNameOf, rowDocName, type KRow, type RowSet } from '../../row-set';
 import type { DocProduct, DocRow, DocRowPrice, DocRowSet, DocRowSets } from '../model/dto';
 import { complectNumberOf, contractNumberOf } from './legacy-numbers.util';
 import { toDocContract, toDocSupply } from './build-doc-refs';
@@ -23,7 +23,7 @@ const toDocPrice = (catalog: Catalog, row: KRow, contractNumber: number): DocRow
         name: measureNameOf(row.price, catalog.contracts.byCode[row.refs.contractCode]),
         contractNumber,
     },
-    month: row.price.month,
+    month: currentMonthPrice(row.price),
     quantity: row.price.quantity,
     discount: {
         precent: row.price.discount.percent,

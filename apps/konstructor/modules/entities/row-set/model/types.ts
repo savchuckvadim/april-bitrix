@@ -40,7 +40,7 @@ export interface RowPrice {
     /** Цена со скидкой (легаси current) */
     current: number;
     quantity: number;
-    /** Цена в пересчёте на месяц */
+    /** Цена месяца по прайсу, без скидки; со скидкой — currentMonthPrice */
     month: number;
     /** current × quantity */
     sum: number;

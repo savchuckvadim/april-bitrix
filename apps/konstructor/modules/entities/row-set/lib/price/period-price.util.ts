@@ -54,6 +54,14 @@ export const calcPeriodPrice = (input: PeriodPriceInput): PeriodPrice => {
     };
 };
 
+/**
+ * Цена строки за месяц со скидкой: её видит менеджер под ценой и на экране
+ * «Договор», она же уходит в документы. `price.month` — цена месяца по прайсу,
+ * скидку она не учитывает.
+ */
+export const currentMonthPrice = (price: Pick<RowPrice, 'current' | 'measure'>): number =>
+    round2(price.current / Math.max(price.measure.type, 1));
+
 export const makeRowPrice = (
     period: PeriodPrice,
     contract: KContract,

@@ -1,6 +1,7 @@
 'use client';
 
 import {
+    currentMonthPrice,
     discountDisplayValue,
     measureNameOf,
     quantityFieldLabel,
@@ -49,7 +50,7 @@ export const CommercialInputs = ({
             onCommit={onCommit}
             hint={
                 price.measure.type > 1
-                    ? `${formatMoney(price.month)} ₽/мес`
+                    ? `${formatMoney(currentMonthPrice(price))} ₽/мес`
                     : undefined
             }
         />

@@ -3,6 +3,7 @@ import oldInit from '../../../catalog/lib/__fixtures__/oldinit.json';
 import { catalogFromOldInit } from '../../../catalog';
 import { defaultComposition } from '../../../composition';
 import {
+    currentMonthPrice,
     buildGarantRow,
     buildServiceRow,
     createSet,
@@ -110,7 +111,8 @@ describe('итог документа: развёрнутый общий наб�
         expect(total.id).toBe(0);
         expect(total.price.sum).toBeCloseTo(sumOf(rows, row => row.price.sum), 2);
         expect(total.price.default).toBeCloseTo(sumOf(rows, row => row.price.base), 2);
-        expect(total.price.month).toBeCloseTo(sumOf(rows, row => row.price.month), 2);
+        // цена месяца в документе — со скидкой, как и цена строки
+        expect(total.price.month).toBeCloseTo(sumOf(rows, row => currentMonthPrice(row.price)), 2);
         // сумма больше главной строки: LT и консалтинг в итоге учтены
         expect(total.price.sum).toBeGreaterThan(rows[0]!.price.sum);
         expect(total.name).toBe(rows.map(row => row.names.name).join(' + '));

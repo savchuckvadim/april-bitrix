@@ -23,6 +23,7 @@ import {
 import { waitForDealWrite, type DealWriteOutcome } from '../lib/deal-write-status.util';
 import { resolveRequestKey } from '../lib/request-key.util';
 import { dealSendActions } from './DealSendSlice';
+import { isDealSaveNeeded, takeSavedBuild } from './saved-build';
 
 const helper = new DealSendHelper();
 
@@ -129,6 +130,8 @@ const performDealSend = (): AppThunk<Promise<boolean>> => async (dispatch, getSt
             );
             return false;
         }
+        // снимок на начало отправки: правки, сделанные за время записи, ещё не в сделке
+        dispatch(dealSendActions.saved(takeSavedBuild(state)));
         const contractWarning = contractTypeWarning(selectCatalog(state), mainRow);
         const writeWarning: DealSendWarning[] =
             write.kind === 'pending' || write.kind === 'unknown' ? [dealWriteWarning(write.kind)] : [];
@@ -183,4 +186,15 @@ export const saveDealInBackground = (): AppThunk<void> => (dispatch, getState) =
     dispatch(sendDeal()).catch((error: unknown) => {
         dispatch(dealSendActions.failed(error instanceof Error ? error.message : 'сделка не отправлена'));
     });
+};
+
+/**
+ * Переход к документам («Далее: Документ», степпер): сборка менялась — сделка
+ * сохраняется в фоне, не менялась — запросов нет. Без сделки ничего не делает:
+ * её создаёт кнопка «Создать сделку».
+ */
+export const saveDealIfChanged = (): AppThunk<void> => (dispatch, getState) => {
+    const state = getState();
+    if (!state.app.dealId || !findMainRow(state.rowSet.general) || !isDealSaveNeeded(state)) return;
+    dispatch(saveDealInBackground());
 };

@@ -5,7 +5,7 @@ import { ActionTile } from '@workspace/april-ui/actions';
 import { EmptyState } from '@workspace/april-ui/feedback';
 import { Button } from '@workspace/ui/components/button';
 import { BuildSummary } from '@/modules/features/build-summary';
-import { InvoiceIssueButton } from '@/modules/features/invoice-issue';
+import { InvoiceIssueTile } from '@/modules/features/invoice-issue';
 import { FlowBackButton, FlowSummary } from '@/modules/features/flow-summary';
 import { ServicePeriodSwitch } from '@/modules/features/service-period';
 import { Screen, ScreenHeader, ScreenSplit } from '@/modules/shared';
@@ -41,7 +41,6 @@ export const DocumentHubScreen = () => {
                 actions={
                     <>
                         <ServicePeriodSwitch />
-                        <InvoiceIssueButton variant="outline" />
                         <FlowBackButton />
                     </>
                 }
@@ -62,7 +61,7 @@ export const DocumentHubScreen = () => {
                             ))}
                         </div>
                     ) : null}
-                    <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+                    <div className="grid gap-4 sm:grid-cols-2">
                         {hub.documents.map(document => (
                             <ActionTile
                                 key={document.kind}
@@ -73,6 +72,7 @@ export const DocumentHubScreen = () => {
                                 onClick={() => hub.openDocument(document.kind)}
                             />
                         ))}
+                        <InvoiceIssueTile />
                     </div>
                 </div>
             </ScreenSplit>

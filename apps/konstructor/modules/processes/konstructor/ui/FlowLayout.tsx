@@ -2,9 +2,10 @@
 
 import type { ReactNode } from 'react';
 import { useFlowLayout } from '../hooks/use-flow-layout';
+import type { UseFlowNavParams } from '../hooks/use-flow-nav';
 import { FlowNav } from './FlowNav';
 
-export interface FlowLayoutProps {
+export interface FlowLayoutProps extends UseFlowNavParams {
     children: ReactNode;
     /** Вкладка карточки CRM: компактный степпер (решает каркас фрейма, не стор) */
     compact?: boolean;
@@ -15,7 +16,14 @@ export interface FlowLayoutProps {
 }
 
 /** Рамка шагов сборки: цвет комплекта + степпер над экраном шага. */
-export const FlowLayout = ({ children, compact = false, showNav = true, notice }: FlowLayoutProps) => {
+export const FlowLayout = ({
+    children,
+    compact = false,
+    showNav = true,
+    notice,
+    lockedSteps,
+    onStep,
+}: FlowLayoutProps) => {
     const flow = useFlowLayout();
 
     return (
@@ -24,7 +32,9 @@ export const FlowLayout = ({ children, compact = false, showNav = true, notice }
             style={flow.complectStyle}
             className="flex flex-1 flex-col"
         >
-            {showNav ? <FlowNav compact={compact} notice={notice} /> : notice}
+            {showNav ? (
+                <FlowNav compact={compact} notice={notice} lockedSteps={lockedSteps} onStep={onStep} />
+            ) : notice}
             <div className="flex flex-1 flex-col">{children}</div>
         </div>
     );

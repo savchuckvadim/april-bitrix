@@ -82,6 +82,11 @@ describe('flow steps', () => {
         expect(steps.every(step => !step.disabled)).toBe(true);
     });
 
+    it('закрытый поверхностью шаг недоступен и со сборкой: документам нужна сделка', () => {
+        const steps = resolveFlowSteps('/prices', true, undefined, [ROUTE_KONSTRUCTOR.DOCUMENT]);
+        expect(steps.map(step => Boolean(step.disabled))).toEqual([false, false, false, true]);
+    });
+
     it('без главного товара открыт только шаг «Параметры»', () => {
         const steps = resolveFlowSteps('/params', false);
         expect(steps.map(step => Boolean(step.disabled))).toEqual([

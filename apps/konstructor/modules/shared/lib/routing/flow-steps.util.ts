@@ -51,12 +51,14 @@ export const findFlowNeighbours = (
 /**
  * Состояния шагов для степпера: до текущего — пройдены, после — впереди.
  * Пока главный товар не собран, шаги дальше «Параметров» закрыты: им нечего
- * показывать.
+ * показывать. `lockedSteps` закрывает шаги по причине экрана (документам нужна
+ * сделка).
  */
 export const resolveFlowSteps = (
     pathname: string,
     hasMainRow: boolean,
     surface: FlowSurface = BITRIX_FLOW_SURFACE,
+    lockedSteps: readonly FlowRoute[] = [],
 ): StepNavItem[] => {
     const current = findCurrentFlowRoute(pathname, surface);
     const currentIndex = surface.steps.findIndex(step => step.route === current);
@@ -70,6 +72,6 @@ export const resolveFlowSteps = (
                 : index < currentIndex
                   ? 'done'
                   : 'upcoming',
-        disabled: step.needsMainRow && !hasMainRow,
+        disabled: (step.needsMainRow && !hasMainRow) || lockedSteps.includes(step.route),
     }));
 };

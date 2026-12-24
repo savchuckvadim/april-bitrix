@@ -10,6 +10,7 @@ import { useAppSelector } from '@/modules/app';
 import { selectCatalog } from '@/modules/entities/catalog';
 import { leadGarantRow, type RowSet } from '@/modules/entities/row-set';
 import { RowCard, ServiceRowCard, TotalRowCard } from '../../row-card';
+import { SetContractSelect } from './SetContractSelect';
 import { SetSummary } from './SetSummary';
 import { useSetBlock } from '../hooks/use-set-block';
 
@@ -22,7 +23,7 @@ interface SetBlockProps {
 }
 
 /**
- * Блок сета (general и comparison): сводка, «Объединить/Разъединить»,
+ * Блок сета (general и comparison): сводка, договор набора, «Объединить/Разъединить»,
  * карандаш редактирования свёрнутого сета, пересчёт по текущим ценам.
  * Свёрнут → TotalRowCard, развёрнут → карточки строк.
  */
@@ -47,6 +48,12 @@ export const SetBlock = ({ set, label, removable = false, actions }: SetBlockPro
             <div className="mb-2 flex flex-wrap items-center gap-2">
                 <SetSummary label={label} summary={block.summary} />
                 <div className="ml-auto flex flex-wrap items-center gap-1">
+                    <SetContractSelect
+                        value={block.contractCode}
+                        contracts={block.contracts}
+                        disabled={block.isBlurred}
+                        onChange={block.changeContract}
+                    />
                     {actions}
                     <button
                         type="button"

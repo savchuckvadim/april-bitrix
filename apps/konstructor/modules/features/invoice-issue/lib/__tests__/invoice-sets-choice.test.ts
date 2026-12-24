@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createSet, type RowSet } from '@/modules/entities/row-set';
 import {
     alternativeSetTitle,
+    effectiveChoice,
+    hasSetsToChoose,
     invoiceSetTitle,
     isSelectableSet,
     initialSetsChoice,
@@ -25,6 +27,19 @@ describe('отметки наборов', () => {
 
     it('снять основной и ничего не отметить: выставлять нечего', () => {
         expect(isNothingChosen(toggleGeneral(initialSetsChoice()), alternative)).toBe(true);
+    });
+
+    it('наборов для сравнения нет: выбора нет, счёт идёт по основному блоку, что бы ни было снято', () => {
+        const empty = [createSet('a1', 'alternative')];
+        expect(hasSetsToChoose([])).toBe(false);
+        expect(hasSetsToChoose(empty)).toBe(false);
+        expect(effectiveChoice(toggleGeneral(initialSetsChoice()), empty)).toEqual(initialSetsChoice());
+    });
+
+    it('наборы для сравнения есть: действует выбор менеджера', () => {
+        const choice = toggleAlternative(toggleGeneral(initialSetsChoice()), 'a2');
+        expect(hasSetsToChoose(alternative)).toBe(true);
+        expect(effectiveChoice(choice, alternative)).toBe(choice);
     });
 
     it('набор для сравнения отмечается и снимается', () => {

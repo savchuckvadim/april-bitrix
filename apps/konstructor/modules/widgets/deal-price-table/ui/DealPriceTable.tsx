@@ -1,21 +1,19 @@
 'use client';
 
-import { ComplectVariantPanel } from '@/modules/features/complect-variant-select';
-import { DealSendButton, DealSendStatus } from '@/modules/features/deal-send';
+import { DealSendButton } from '@/modules/features/deal-send';
 import { SaveToLibraryButton } from '@/modules/features/save-to-library';
 import { ServicePeriodSwitch } from '@/modules/features/service-period';
 import { PriceTableWidget } from '@/modules/widgets/price-table';
 import { useDealPriceTable } from '../hooks/use-deal-price-table';
-import { ProviderField } from './ProviderField';
 import { SnapshotWarnings } from './SnapshotWarnings';
 
 /**
  * Шаг «Цены» во фрейме сделки: общая таблица плюс всё, что связано со сделкой —
- * вспоминание слепка, варианты КП, поставщик и «Сохранить сделку» в блоке
- * «Текущий комплект» (поля, товары и слепок предложения — одним действием, без
- * ухода с шага). В «Итоге» со сделкой «Далее: Документ» сразу ведёт к документам
- * и сохраняет сделку в фоне (сбой висит объявлением на экранах документов);
- * без сделки вместо «Далее» стоит «Создать сделку».
+ * вспоминание слепка и кнопки сделки в «Итоге». Поставщик выбирается в шапке
+ * приложения, варианты — на странице «Варианты». Со сделкой «Далее: Документ»
+ * сразу ведёт к документам и, если сборка менялась, сохраняет сделку в фоне (сбой
+ * висит объявлением на экранах документов); «Сохранить сделку» рядом сохраняет
+ * без ухода с шага. Без сделки вместо «Далее» стоит «Создать сделку».
  */
 export const DealPriceTable = () => {
     const table = useDealPriceTable();
@@ -23,26 +21,26 @@ export const DealPriceTable = () => {
     return (
         <PriceTableWidget
             isPreparing={table.isRestoring}
-            notice={<SnapshotWarnings warnings={table.snapshotWarnings} />}
-            beforeSets={<ComplectVariantPanel />}
-            header={{
-                lead: <ServicePeriodSwitch />,
-                fields: <ProviderField />,
-                actions: (
-                    <>
-                        <SaveToLibraryButton />
-                        <DealSendButton />
-                    </>
-                ),
-            }}
+            notice={
+                <>
+                    <SnapshotWarnings warnings={table.snapshotWarnings} />
+                    <ServicePeriodSwitch />
+                </>
+            }
             summary={{
                 showNext: table.summary.showNext,
                 onNext: table.summary.onNext,
-                actions: table.summary.showDealSend ? (
-                    <DealSendButton navigateAfter size="default" className="w-full" />
-                ) : table.summary.nextSavesDeal ? (
-                    <DealSendStatus />
-                ) : null,
+                actions: (
+                    <>
+                        <div className="flex flex-wrap items-start gap-2">
+                            <SaveToLibraryButton />
+                            {table.summary.nextSavesDeal ? <DealSendButton variant="outline" /> : null}
+                        </div>
+                        {table.summary.showDealSend ? (
+                            <DealSendButton navigateAfter size="default" className="w-full" />
+                        ) : null}
+                    </>
+                ),
             }}
         />
     );

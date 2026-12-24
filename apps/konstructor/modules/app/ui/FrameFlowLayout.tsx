@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { DealSaveFailureNotice } from '@/modules/features/deal-send';
+import { DealSaveFailureNotice, useDealFlowSteps } from '@/modules/features/deal-send';
 import { FlowLayout } from '@/modules/processes/konstructor';
 import { useShellChrome } from '../lib/hooks/use-shell-chrome';
 
@@ -14,11 +14,14 @@ import { useShellChrome } from '../lib/hooks/use-shell-chrome';
  */
 export const FrameFlowLayout = ({ children }: { children: ReactNode }) => {
     const chrome = useShellChrome();
+    const dealSteps = useDealFlowSteps();
     return (
         <FlowLayout
             compact={chrome.stepper === 'slim'}
             showNav={chrome.stepper !== 'hidden'}
             notice={<DealSaveFailureNotice />}
+            lockedSteps={dealSteps.lockedSteps}
+            onStep={dealSteps.onStep}
         >
             {children}
         </FlowLayout>

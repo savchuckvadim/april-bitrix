@@ -43,6 +43,23 @@ export const selectedAlternatives = (choice: SetsChoice, alternative: readonly R
 export const isNothingChosen = (choice: SetsChoice, alternative: readonly RowSet[]): boolean =>
     !choice.includeGeneral && selectedAlternatives(choice, alternative).length === 0;
 
+/** Есть из чего выбирать: собран хотя бы один набор для сравнения. */
+export const hasSetsToChoose = (alternative: readonly RowSet[]): boolean => alternative.some(isSelectableSet);
+
+/** Действующий выбор: без наборов для сравнения счёт всегда идёт по основному блоку. */
+export const effectiveChoice = (choice: SetsChoice, alternative: readonly RowSet[]): SetsChoice =>
+    hasSetsToChoose(alternative) ? choice : initialSetsChoice();
+
+/** Подсказка к выбору наборов: заголовок и абзацы. */
+export const SETS_CHOICE_HINT = {
+    title: 'По каким наборам выставить счёт',
+    lines: [
+        'Основной блок — то, что клиент покупает. Обычно отмечен только он.',
+        'Набор для сравнения — другой вариант на выбор клиента. Отметьте его, если счёт нужен и на него.',
+        'На каждый отмеченный набор выходит отдельный счёт со своим номером, суммы не складываются.',
+    ],
+};
+
 /** Номера отмеченных наборов для сравнения в полной сборке, с нуля: уходят в `alternativeIndexes`. */
 export const chosenAlternativeIndexes = (choice: SetsChoice, alternative: readonly RowSet[]): number[] =>
     alternative.flatMap((set, index) =>

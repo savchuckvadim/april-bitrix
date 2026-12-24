@@ -54,6 +54,7 @@ import {
 } from '../../lib/stale-actions';
 import { setupClientTypeDetectListener } from './client-type-detect.listener';
 import { setupDealAssigneeListener } from './deal-assignee.listener';
+import { setupDealSavedListener } from './deal-saved.listener';
 import { setupInnSyncListener } from './inn-sync.listener';
 import { setupInvoicePeekListener } from './invoice-peek.listener';
 import { setupProviderTaxListener } from './provider-tax.listener';
@@ -102,6 +103,7 @@ export function startStoreListeners(
     setupProviderTaxListener(listenerMiddleware);
     setupInvoicePeekListener(listenerMiddleware);
     setupAcademyTermListener(listenerMiddleware);
+    setupDealSavedListener(listenerMiddleware);
 }
 
 /**

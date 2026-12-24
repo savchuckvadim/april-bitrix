@@ -27,6 +27,8 @@ import {
 } from '../lib/invoice-issue-plan.util';
 import {
     alternativeSetTitle,
+    effectiveChoice,
+    hasSetsToChoose,
     initialSetsChoice,
     invoiceSetTitle,
     isNothingChosen,
@@ -74,7 +76,9 @@ export const useInvoiceIssue = ({ onAgain }: UseInvoiceIssueParams) => {
     const stageOf = useAppSelector(selectVariantStageOf);
     const hasVariantSmart = useAppSelector(selectHasVariantSmart);
 
-    const [choice, setChoice] = useState(initialSetsChoice);
+    const [chosenSets, setChoice] = useState(initialSetsChoice);
+    // без наборов для сравнения выбирать не из чего: счёт идёт по основному блоку
+    const choice = useMemo(() => effectiveChoice(chosenSets, alternative), [chosenSets, alternative]);
     const blocker = useAppSelector(state => selectInvoiceIssueBlocker(state, choice));
     const [cancelOld, setCancelOld] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -229,9 +233,11 @@ export const useInvoiceIssue = ({ onAgain }: UseInvoiceIssueParams) => {
             ? { text: manualCheckText(result), links: issuedFileLinks(result), warnings: result.warnings, again: onAgain }
             : null,
         sets: {
+            isVisible: hasSetsToChoose(alternative),
             includeGeneral: choice.includeGeneral,
             generalTitle: GENERAL_SET_TITLE,
-            toggleGeneral: () => changeChoice(toggleGeneral),
+            setGeneral: (next: boolean) =>
+                changeChoice(current => (current.includeGeneral === next ? current : toggleGeneral(current))),
             items: alternative.map((set, index) => ({
                 id: set.id,
                 title: alternativeSetTitle(index),

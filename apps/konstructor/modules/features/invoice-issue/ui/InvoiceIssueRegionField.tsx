@@ -14,10 +14,10 @@ export const InvoiceIssueRegionField = () => {
     const region = useInvoiceRegion();
 
     return (
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
             <span className="shrink-0 text-sm text-muted-foreground">Регион клиента</span>
             <Select value={region.regionCode ?? undefined} onValueChange={region.setRegion}>
-                <SelectTrigger size="sm" className="w-full min-w-0" aria-label="Регион клиента">
+                <SelectTrigger size="sm" className="w-56 min-w-0" aria-label="Регион клиента">
                     <SelectValue placeholder="Выберите регион" />
                 </SelectTrigger>
                 <SelectContent>

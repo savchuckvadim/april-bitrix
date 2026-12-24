@@ -37,6 +37,8 @@ export const AppHeader = ({ slim = false }: AppHeaderProps) => {
                     deal={client.deal}
                     slim={slim}
                 />
+                {/* в тонкой шапке полоса чипов прокручивается, а поставщик выбирается только здесь: держим его на виду */}
+                {slim ? <ProviderChip slim /> : null}
                 <ClientStrip
                     prospect={client.prospect}
                     status={client.status}
@@ -44,7 +46,7 @@ export const AppHeader = ({ slim = false }: AppHeaderProps) => {
                     inn={client.inn}
                     slim={slim}
                 >
-                    <ProviderChip slim={slim} />
+                    {slim ? null : <ProviderChip />}
                 </ClientStrip>
                 <ShellActions slim={slim} />
             </div>

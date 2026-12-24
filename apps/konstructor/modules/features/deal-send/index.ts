@@ -2,6 +2,7 @@ export { DealSendButton } from './ui/DealSendButton';
 export { DealSendStatus } from './ui/DealSendStatus';
 export { DealSaveFailureNotice } from './ui/DealSaveFailureNotice';
 export { useDealSend } from './hooks/use-deal-send';
+export { useDealFlowSteps } from './hooks/use-deal-flow-steps';
 export { useDealSummaryActions } from './hooks/use-deal-summary-actions';
 export { saveDealInBackground, sendDeal } from './model/deal-send-thunk';
 export { dealSendActions, dealSendReducer, type DealSendState } from './model/DealSendSlice';

@@ -1,5 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { DealSendWarning } from '../lib/deal-send-warnings.util';
+import type { SavedBuild } from './saved-build';
 
 export type DealSendStatus = 'idle' | 'sending' | 'done' | 'error';
 
@@ -31,6 +32,8 @@ export interface DealSendState {
     lastDealId: number | null;
     lastCreated: boolean;
     warnings: DealSendWarning[];
+    /** Что сейчас лежит в сделке; null — неизвестно, сохранять нужно */
+    saved: SavedBuild | null;
 }
 
 const initialState: DealSendState = {
@@ -43,6 +46,7 @@ const initialState: DealSendState = {
     lastDealId: null,
     lastCreated: false,
     warnings: [],
+    saved: null,
 };
 
 const dealSendSlice = createSlice({
@@ -80,6 +84,10 @@ const dealSendSlice = createSlice({
             state.phase = null;
             state.error = action.payload;
             state.failure = action.payload;
+        },
+        /** Слепок сделки разложен или отправка прошла: сделка равна этой сборке */
+        saved(state: DealSendState, action: PayloadAction<SavedBuild | null>) {
+            state.saved = action.payload;
         },
         /** Объявление «Сделка не сохранена» закрыто менеджером */
         failureDismissed(state: DealSendState) {

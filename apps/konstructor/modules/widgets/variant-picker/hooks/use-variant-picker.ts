@@ -54,6 +54,9 @@ export const useVariantPicker = () => {
     };
 
     return {
+        variants,
+        // копировать нечего, пока сборки нет
+        canCopy: hasRows,
         items,
         isBusy: variants.isBusy,
         areDetailsLoading: variants.areDetailsLoading,

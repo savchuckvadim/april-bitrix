@@ -26,7 +26,7 @@ export {
     useDataImportEmployees,
     type DataImportPortalEmployees,
 } from './hooks/use-data-import-employees';
-export { useSelectedImport } from './hooks/use-selected-import';
+export { useDataImportRoute, type DataImportRouteResult } from './hooks/use-data-import-route';
 export { useWriteForm, type WriteFormResult } from './hooks/use-write-form';
 export {
     companyDecision,

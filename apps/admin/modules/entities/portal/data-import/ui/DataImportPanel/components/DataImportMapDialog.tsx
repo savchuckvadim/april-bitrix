@@ -5,7 +5,7 @@ import { FieldCombobox } from '@workspace/april-ui/fields';
 import { GlassDialog } from '@workspace/april-ui/surfaces';
 import { Button } from '@workspace/ui/components/button';
 import { DATA_IMPORT_TEXT } from '../../../consts/data-import.const';
-import { candidateOptions } from '../../../lib/data-import-view';
+import { candidateOptions, rowEntity } from '../../../lib/data-import-view';
 import type { DataImportFieldRow } from '../../../model';
 import { BitrixFieldLink } from './BitrixFieldLink';
 
@@ -63,6 +63,7 @@ export const DataImportMapDialog = ({
                             domain={domain}
                             fieldName={selected.fieldName}
                             title={selected.title}
+                            entity={rowEntity(row)}
                         />
                     )}
                     <div className="flex justify-end gap-2">

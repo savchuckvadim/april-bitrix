@@ -25,7 +25,7 @@ interface UploadCardProps {
 const T = DATA_IMPORT_TEXT.upload;
 
 /**
- * Шаг 1: шаблон и файл. «Проверить файл» отправляет таблицу на разбор —
+ * Новая загрузка: шаблон и файл. «Проверить файл» отправляет таблицу на разбор —
  * в Битрикс ничего не пишется. В «Смотреть как…» загрузка выключена.
  */
 export const UploadCard = ({ context, onUploaded }: UploadCardProps) => {

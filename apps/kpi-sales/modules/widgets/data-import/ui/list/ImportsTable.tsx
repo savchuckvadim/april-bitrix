@@ -19,7 +19,6 @@ export interface ImportsTableProps {
     items: readonly DataImportListItem[];
     names: ReadonlyMap<string, string>;
     viewer: DataImportViewer;
-    openId: string | null;
     pending: DataImportListPending | null;
     commandError: { importId: string; text: string } | null;
     onOpen: (importId: string) => void;

@@ -7,7 +7,6 @@ import { TableCell, TableRow } from '@workspace/ui/components/table';
 import {
     amountText,
     cellText,
-    competitorLabel,
     DATA_IMPORT_PREVIEW_TEXT,
     DATA_IMPORT_TEXT,
     innText,
@@ -16,6 +15,7 @@ import {
     type DataImportPreviewCompany,
 } from '@/modules/entities/data-import';
 import { CompanyContactsRow } from './CompanyContactsRow';
+import { CompetitorsCell } from './CompetitorsCell';
 
 const T = DATA_IMPORT_PREVIEW_TEXT.companies;
 
@@ -51,14 +51,7 @@ export const CompanyTableRow = ({ company, brandTitles }: CompanyTableRowProps) 
                 <TableCell className="align-top">{cellText(company.segment)}</TableCell>
                 <TableCell className="align-top tabular-nums">{amountText(company)}</TableCell>
                 <TableCell className={WIDE}>
-                    {company.competitors.length === 0
-                        ? DATA_IMPORT_PREVIEW_TEXT.empty
-                        : company.competitors.map(competitor => (
-                              <div key={competitor.raw}>
-                                  {competitorLabel(brandTitles, competitor)}
-                                  <div className="text-[11px] text-muted-foreground">«{competitor.raw}»</div>
-                              </div>
-                          ))}
+                    <CompetitorsCell competitors={company.competitors} brandTitles={brandTitles} />
                 </TableCell>
                 <TableCell className={`${WIDE} whitespace-pre-line`}>{cellText(company.comment)}</TableCell>
                 <TableCell className="align-top">
@@ -79,7 +72,13 @@ export const CompanyTableRow = ({ company, brandTitles }: CompanyTableRowProps) 
                     )}
                 </TableCell>
             </TableRow>
-            {open && <CompanyContactsRow contacts={company.contacts} colSpan={COMPANY_TABLE_COLUMNS} />}
+            {open && (
+                <CompanyContactsRow
+                    contacts={company.contacts}
+                    brandTitles={brandTitles}
+                    colSpan={COMPANY_TABLE_COLUMNS}
+                />
+            )}
         </>
     );
 };

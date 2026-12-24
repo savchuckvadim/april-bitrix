@@ -70,6 +70,13 @@ describe('ячейки таблицы компаний', () => {
         expect(amountText(company())).toBe('—');
     });
 
+    it('сумма контакта — так же; полей в старой загрузке нет — «—»', () => {
+        expect(amountText({ amount: 100, currency: 'EUR' })).toBe('100 €');
+        expect(amountText({ amount: 100 })).toBe('100 ₽');
+        expect(amountText({ amount: null })).toBe('—');
+        expect(amountText({})).toBe('—');
+    });
+
     it('контакт без ФИО — как его назовёт запись', () => {
         expect(
             contactName({

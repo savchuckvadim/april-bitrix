@@ -1,5 +1,19 @@
 import type { Tone } from '@workspace/april-ui/tones';
-import { DATA_IMPORT_FIELD_STATUS, type DataImportFieldStatus } from '../model';
+import {
+    DATA_IMPORT_ENTITY,
+    DATA_IMPORT_FIELD_STATUS,
+    type DataImportEntity,
+    type DataImportFieldStatus,
+} from '../model';
+
+/** Раздел настроек полей Битрикса, в котором правят поле сущности. */
+export const BITRIX_FIELD_SECTION: Record<
+    DataImportEntity,
+    'CRM_COMPANY' | 'CRM_CONTACT'
+> = {
+    [DATA_IMPORT_ENTITY.company]: 'CRM_COMPANY',
+    [DATA_IMPORT_ENTITY.contact]: 'CRM_CONTACT',
+};
 
 /** Статус колонки — подпись и цвет бейджа. */
 export const DATA_IMPORT_STATUS_VIEW: Record<
@@ -9,7 +23,7 @@ export const DATA_IMPORT_STATUS_VIEW: Record<
     [DATA_IMPORT_FIELD_STATUS.our_installed]: {
         label: 'Стоит наше поле',
         tone: 'success',
-        hint: 'Загрузка пишет колонку в наше поле компании.',
+        hint: 'Загрузка пишет колонку в наше поле.',
     },
     [DATA_IMPORT_FIELD_STATUS.mapped]: {
         label: 'Сопоставлено',
@@ -39,7 +53,11 @@ export const DATA_IMPORT_LIMIT_CODES = [
 export const DATA_IMPORT_TEXT = {
     title: 'Импорт данных',
     description:
-        'Куда «Загрузка данных» kpi-sales пишет каждую колонку файла клиентов: в существующее поле компании портала или в наше поле. Колонка без поля при загрузке пропускается.',
+        'Куда «Загрузка данных» kpi-sales пишет каждую колонку файла клиентов: в существующее поле компании или контакта портала или в наше поле. Колонка без поля при загрузке пропускается.',
+    sectionCompany: 'Компания',
+    sectionContact: 'Контакт',
+    contactHint:
+        'Каждая строка файла — отдельный контакт: ему пишутся конкурент и сумма его строки.',
     refresh: 'Обновить',
     refreshing: 'Обновляем…',
     loading: 'Читаем поля портала…',
@@ -60,7 +78,7 @@ export const DATA_IMPORT_TEXT = {
     noCandidates: 'На портале нет полей подходящего типа',
     mapTitle: 'Сопоставить колонку',
     mapHint:
-        'Загрузка будет писать колонку в выбранное поле компании. Показаны только поля подходящего типа.',
+        'Загрузка будет писать колонку в выбранное поле. Показаны только поля подходящего типа.',
     mapPlaceholder: 'Выберите поле портала',
     mapSearch: 'Название или код поля…',
     save: 'Сохранить',

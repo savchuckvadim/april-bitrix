@@ -1,4 +1,8 @@
-import type { DataImportCompanyMatches, DataImportMatchVia } from './types';
+import type {
+    DataImportCompanyMatches,
+    DataImportMatchVia,
+    DataImportPreviewCompany,
+} from './types';
 
 // Ответы ручек, которых ещё нет в generated-клиенте (пакет не пересобираем:
 // его правка выкладывает все фронты). Совпадают с DTO бэка
@@ -71,3 +75,10 @@ export interface DataImportMergeTarget {
 export type DataImportCompanyMatchesView = DataImportCompanyMatches & {
     mergeTarget?: DataImportMergeTarget | null;
 };
+
+/**
+ * Контакт предпросмотра с конкурентом и суммой его строки. Полей нет —
+ * загрузка разобрана до их появления.
+ */
+export type DataImportPreviewContactView = DataImportPreviewCompany['contacts'][number] &
+    Partial<Pick<DataImportPreviewCompany, 'amount' | 'currency' | 'competitors'>>;

@@ -1,7 +1,7 @@
 'use client';
 
 import { DATA_IMPORT_TEXT } from '../../../consts/data-import.const';
-import { shownField } from '../../../lib/data-import-view';
+import { rowEntity, shownField } from '../../../lib/data-import-view';
 import type { DataImportFieldRow } from '../../../model';
 import { BitrixFieldLink } from './BitrixFieldLink';
 
@@ -27,6 +27,7 @@ export const DataImportFieldCell = ({ row, domain }: DataImportFieldCellProps) =
                     domain={domain}
                     fieldName={field.fieldName}
                     title={field.title}
+                    entity={rowEntity(row)}
                 />
             ) : (
                 <span className="font-mono text-xs text-muted-foreground line-through">

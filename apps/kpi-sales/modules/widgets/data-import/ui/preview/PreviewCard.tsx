@@ -21,7 +21,7 @@ interface PreviewCardProps {
     /** Колонки файла и куда они запишутся (отдельная ручка — сверка с порталом). */
     columns: DataImportColumnsResult;
     domain: string;
-    /** Загрузка на первом шаге: карточка раскрыта и подсказывает следующий шаг. */
+    /** Проверку дублей ещё не запускали — подсказываем следующий шаг. */
     atStart: boolean;
     names: ReadonlyMap<string, string>;
     onOpenImport: (importId: string) => void;
@@ -36,7 +36,7 @@ interface PreviewCardProps {
 export const PreviewCard = ({ preview, columns, domain, atStart, names, onOpenImport }: PreviewCardProps) => {
     const brandTitles = useMemo(() => competitorBrandTitles(preview.competitors), [preview.competitors]);
     return (
-        <SectionCard title={DATA_IMPORT_TEXT.preview.title} collapsible defaultOpen={atStart}>
+        <SectionCard title={DATA_IMPORT_TEXT.preview.title}>
             <div className="space-y-4">
                 {preview.previousUpload && (
                     <PreviousUploadNotice previous={preview.previousUpload} names={names} onOpen={onOpenImport} />

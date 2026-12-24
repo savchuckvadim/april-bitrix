@@ -12,32 +12,34 @@ import {
     useCanOpenDataImport,
     useDataImportContext,
     useDataImportList,
+    useDataImportRoute,
     useDataImportSession,
     useDataImportWs,
-    useSelectedImport,
 } from '@/modules/feature/data-import';
 import { NoteText } from './common/NoteText';
+import { DataImportBack } from './DataImportBack';
 import { DataImportFrame } from './DataImportFrame';
-import { ImportsCard } from './list/ImportsCard';
-import { UploadCard } from './upload/UploadCard';
-import { ImportWorkspace } from './workspace/ImportWorkspace';
+import { CurrentImportScreen } from './screens/CurrentImportScreen';
+import { ImportsScreen } from './screens/ImportsScreen';
+import { NewImportScreen } from './screens/NewImportScreen';
 
 /**
- * Раздел «Загрузка данных»: шаблон и файл → предпросмотр → проверка дублей →
- * запись в Битрикс; ниже — все загрузки портала. Открытая загрузка — в адресе.
- * Ход проверки, записи и отката приходит по WS (комната портала) — одна
+ * Раздел «Загрузка данных»: три экрана по адресу — список загрузок, новая
+ * загрузка и открытая (шаги: что в файле → проверка дублей → запись). Ход
+ * проверки, записи и отката приходит по WS (комната портала) — одна
  * подписка на страницу раздаёт события списку и открытой загрузке.
  */
 export const DataImportPage = () => {
     const canOpen = useCanOpenDataImport();
     const context = useDataImportContext();
-    const { importId, select } = useSelectedImport();
+    const { route, openList, openNew, openImport, setStep } = useDataImportRoute();
+    const importId = route.screen === 'current' ? route.importId : null;
     const list = useDataImportList(context.actor);
     const session = useDataImportSession(importId, context.actor);
     const [uploads, setUploads] = useState<Record<string, DataImportUpload>>({});
 
     const { applyEvent: applyToList, refresh: refreshList } = list;
-    const { applyEvent: applyToSession, refresh: refreshSession } = session;
+    const { applyEvent: applyToSession } = session;
     const onWsEvent = useCallback(
         (event: DataImportWsEvent) => {
             applyToList(event);
@@ -56,7 +58,7 @@ export const DataImportPage = () => {
 
     const onUploaded = (upload: DataImportUpload) => {
         setUploads(prev => ({ ...prev, [upload.importId]: upload }));
-        select(upload.importId);
+        openImport(upload.importId, 'file');
         refreshList();
     };
 
@@ -83,29 +85,30 @@ export const DataImportPage = () => {
     }
 
     return (
-        <DataImportFrame>
+        <DataImportFrame
+            back={route.screen === 'list' ? undefined : <DataImportBack onClick={openList} />}
+        >
             <div className="space-y-4">
                 {context.viewer.isViewAs && <NoteText kind="warning">{DATA_IMPORT_TEXT.viewAs}</NoteText>}
-                <UploadCard context={context} onUploaded={onUploaded} />
-                {importId && (
-                    <ImportWorkspace
-                        importId={importId}
+                {route.screen === 'list' && (
+                    <ImportsScreen context={context} list={list} onOpen={openImport} onNew={openNew} />
+                )}
+                {route.screen === 'new' && <NewImportScreen context={context} onUploaded={onUploaded} />}
+                {route.screen === 'current' && (
+                    <CurrentImportScreen
+                        // Другая загрузка — локальное состояние экрана с нуля.
+                        key={route.importId}
+                        importId={route.importId}
+                        step={route.step}
                         context={context}
                         session={session}
-                        upload={uploads[importId] ?? null}
+                        upload={uploads[route.importId] ?? null}
                         imports={list.items}
-                        onOpen={select}
+                        onStep={setStep}
+                        onOpen={openImport}
+                        onList={openList}
                     />
                 )}
-                <ImportsCard
-                    context={context}
-                    list={list}
-                    openId={importId}
-                    onOpen={select}
-                    onChanged={changedId => {
-                        if (changedId === importId) refreshSession();
-                    }}
-                />
             </div>
         </DataImportFrame>
     );

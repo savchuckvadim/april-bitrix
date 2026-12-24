@@ -1,6 +1,7 @@
 'use client';
 
 import { Checkbox } from '@workspace/ui/components/checkbox';
+import { VISIBLE_CONTROL_CLASS } from '@/modules/shared/ui/PlainDialog/control-class.const';
 import { useInvoiceAside } from '../hooks/use-invoice-aside';
 import { InvoiceDetailsDialog } from './InvoiceDetailsDialog';
 
@@ -17,8 +18,9 @@ export const InvoiceAside = () => {
     return (
         <div className="flex flex-col gap-2 border-t pt-3">
             {invoice.answers.map(item => (
-                <label key={item.answer} className="flex items-center gap-2 text-sm">
+                <label key={item.answer} className="flex cursor-pointer items-center gap-2 text-sm">
                     <Checkbox
+                        className={VISIBLE_CONTROL_CLASS}
                         checked={item.value}
                         onCheckedChange={checked => invoice.toggleAnswer(item.answer, checked === true)}
                     />

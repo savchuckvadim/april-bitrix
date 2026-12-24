@@ -16,7 +16,6 @@ import {
     OfferPdfGenerateAction,
     RecipientFields,
 } from '@/modules/features/offer-form';
-import { ProviderSelect } from '@/modules/features/provider-select';
 import { ZakupkiCard } from '@/modules/features/zakupki-offer';
 import {
     OFFER_DOCUMENT_FORMAT,
@@ -42,9 +41,9 @@ export interface OfferDocumentScreenBodyProps {
  * Экран КП: на месте заголовка — как собрать КП (Word-шаблон или встроенный
  * PDF) и «К документам». Ниже вкладки «Настройка» (оформление: шаблон, стиль,
  * письмо с «Кому»), «Превью» — превью собирается при открытии вкладки — и
- * «3 КП для торгов», когда они включены. Справа — поставщик, «Сборка» со
- * свёрнутой сводкой и счётом, и «Сформировать» (у сделки с презентациями —
- * через окно вопроса о презентации).
+ * «3 КП для торгов», когда они включены. Справа — «Сборка» со свёрнутой
+ * сводкой и счётом, и «Сформировать» (у сделки с презентациями — через окно
+ * вопроса о презентации). Поставщик выбирается в шапке приложения.
  */
 export const OfferDocumentScreenBody = ({
     zakupkiEnabled,
@@ -64,24 +63,15 @@ export const OfferDocumentScreenBody = ({
             </div>
             <ScreenSplit
                 aside={
-                    <>
-                        <ProviderSelect />
-                        <SectionCard
-                            title="Сборка"
-                            tone="complect"
-                            accent
-                            footer={
-                                isPdf ? (
-                                    <OfferPdfGenerateAction />
-                                ) : (
-                                    <OfferGenerateButton />
-                                )
-                            }
-                        >
-                            <BuildSummary collapsible />
-                            <InvoiceAside />
-                        </SectionCard>
-                    </>
+                    <SectionCard
+                        title="Сборка"
+                        tone="complect"
+                        accent
+                        footer={isPdf ? <OfferPdfGenerateAction /> : <OfferGenerateButton />}
+                    >
+                        <BuildSummary collapsible />
+                        <InvoiceAside />
+                    </SectionCard>
                 }
             >
                 <div className="flex flex-col gap-4">

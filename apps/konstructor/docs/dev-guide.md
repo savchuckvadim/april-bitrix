@@ -612,8 +612,8 @@ s.snapshot
   (`useOfferDocumentTabs`, вкладка есть при `zakupkiEnabled`). «Кому» (`RecipientFields`, без своей карточки)
   передаётся слотом в карточку письма: `OfferWordLetterCard recipient` (видно при включённом письме) и
   `OfferPdfTemplateCard letterRecipient` → `OfferPdfLetterCard recipient` (карточка письма открыта, пока
-  письмо включено). Справа `ProviderSelect` (`features/provider-select`, селект в строку, как «Кол-во ОД») и
-  «Сборка» с `BuildSummary collapsible`; сводка «Кому / От кого / Счёт» (`OfferPartiesSummary`) снята.
+  письмо включено). Справа «Сборка» с `BuildSummary collapsible`; поставщик выбирается только в шапке (`ProviderChip`);
+  окна счёта и презентации — `shared/ui/PlainDialog` (плотный фон, заметные галочки: `VISIBLE_CONTROL_CLASS`); сводка «Кому / От кого / Счёт» (`OfferPartiesSummary`) снята.
 - `BuildSummary collapsible` (КП, договор, отчёт о поставке): факты свёрнуты в строку «комплект · доступ»
   (`summaryHeadline`), видны только факты с `isWarning` (`collapsedFacts`); выбор менеджера помнится в
   localStorage (`konstructor:summary-expanded`). На шагах сборки и хабе документов сводка без свёртки.

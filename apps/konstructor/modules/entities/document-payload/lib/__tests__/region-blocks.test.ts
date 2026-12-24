@@ -103,11 +103,11 @@ describe('региональное законодательство в КП', ()
 describe('все регионы каталога в составе («Максимум. Вся Россия»)', () => {
     const allCodes = base.regions.items.map(region => region.code);
 
-    it('рутовый блок несёт одну строку, отдельных блоков регионов нет', () => {
+    it('рутовый блок несёт одну строку и в name (его печатает заявка на поставку), отдельных блоков регионов нет', () => {
         const npa = npaOf(compositionOf({ regions: allCodes }));
         expect(npa.map(block => block.code)).toEqual(['rus', 'reg']);
         expect(npa[1]).toMatchObject({
-            name: 'Региональное законодательство',
+            name: ALL_REGIONS_LEGISLATION,
             title: ALL_REGIONS_LEGISLATION,
             isRegion: false,
         });

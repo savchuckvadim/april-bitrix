@@ -117,6 +117,7 @@ const ALL_REGIONS_BLOCK = toRegionBlock({
  * совпало с рутовым, не дублируется: бэк тоже отсекает такой дубль. В составе
  * все регионы каталога (hasAllRegions) — перечня нет, одна строка
  * ALL_REGIONS_LEGISLATION в рутовом блоке (без него отдельным блоком isRegion).
+ * Она же стоит и в name: заявка на поставку печатает name, документы — title.
  */
 const buildRegionBlocks = (
     catalog: Catalog,
@@ -125,7 +126,7 @@ const buildRegionBlocks = (
     const hasRoot = composition.infoblocks.includes(REGION_ROOT_CODE);
     if (hasAllRegions(composition, catalog)) {
         return hasRoot
-            ? { root: { title: ALL_REGIONS_LEGISLATION }, regions: [] }
+            ? { root: { name: ALL_REGIONS_LEGISLATION, title: ALL_REGIONS_LEGISLATION }, regions: [] }
             : { root: {}, regions: [ALL_REGIONS_BLOCK] };
     }
     const entries = docRegionEntries(catalog, composition);

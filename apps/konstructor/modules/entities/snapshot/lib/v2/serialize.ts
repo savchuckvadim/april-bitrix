@@ -1,7 +1,19 @@
 import { normalizeComposition, withClientRegion } from '../../../composition';
 import type { RowSet } from '../../../row-set';
-import type { RestoredState, SnapshotV2 } from '../../model/types';
+import type {
+    InvoiceNumberOwner,
+    RestoredState,
+    SnapshotDocumentDrafts,
+    SnapshotProvider,
+    SnapshotV2,
+} from '../../model/types';
 import { isSnapshotV2 } from '../../model/types';
+import {
+    invoiceNumberOwnerFields,
+    readInvoiceNumberOwner,
+    readSnapshotProvider,
+    snapshotProviderFields,
+} from './snapshot-provider.util';
 
 /**
  * Составы строк из записи до появления новых полей — с дефолтами. Слепок,
@@ -36,6 +48,12 @@ export interface SerializeV2Input {
     > & {
         /** Налог, с которым посчитаны строки (context.withTax) */
         withTax?: boolean | null;
+        /** Выбранный поставщик документов; null — не пишем (заготовка, список пуст) */
+        provider?: SnapshotProvider | null;
+        /** Чей номер счёта сейчас в сделке; null — неизвестно (заготовка, номера нет) */
+        invoiceNumberOwner?: InvoiceNumberOwner | null;
+        /** Черновики документов: только у слепка сделки, пусто — поля нет */
+        documents?: SnapshotDocumentDrafts | null;
     };
     dealId: number | null;
     domain: string;
@@ -61,6 +79,9 @@ export const serializeV2 = (input: SerializeV2Input): SnapshotV2 => ({
     // нетронутые умолчания не пишем: сделка пойдёт за выбором менеджера
     ...(input.state.pdf ? { pdf: input.state.pdf } : {}),
     ...(typeof input.state.withTax === 'boolean' ? { withTax: input.state.withTax } : {}),
+    ...snapshotProviderFields(input.state.provider),
+    ...invoiceNumberOwnerFields(input.state.invoiceNumberOwner),
+    ...(input.state.documents ? { documents: input.state.documents } : {}),
     savedAt: input.savedAt,
 });
 
@@ -76,6 +97,9 @@ export const restoreV2 = (snapshot: SnapshotV2): RestoredState => ({
     rqId: snapshot.rqId ?? null,
     pdf: snapshot.pdf ?? null,
     withTax: typeof snapshot.withTax === 'boolean' ? snapshot.withTax : null,
+    provider: readSnapshotProvider(snapshot),
+    invoiceNumberOwner: readInvoiceNumberOwner(snapshot),
+    documents: snapshot.documents ?? null,
     warnings: [],
 });
 

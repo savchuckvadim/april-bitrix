@@ -6,7 +6,6 @@ interface WithOfferDocument {
 
 export const selectOfferRecipient = (state: WithOfferDocument) => state.offerDocument.recipient;
 export const selectOfferCaseLoading = (state: WithOfferDocument) => state.offerDocument.caseLoading;
-export const selectOfferInvoice = (state: WithOfferDocument) => state.offerDocument.invoice;
 export const selectOfferInvoicePeek = (state: WithOfferDocument) => state.offerDocument.invoicePeek;
 export const selectOfferInvoiceSaveError = (state: WithOfferDocument) => state.offerDocument.invoiceSaveError;
 export const selectOfferGenerate =(state: WithOfferDocument) => state.offerDocument.generate;

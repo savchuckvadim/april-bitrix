@@ -1,6 +1,5 @@
 import { Bitrix } from '@bitrix/index';
-import { readFieldValue } from '@workspace/pbx';
-import type { AppThunk, RootState } from '@/modules/app/model/store';
+import type { AppThunk } from '@/modules/app/model/store';
 import { SUPPLY_REPORT_DEAL_FIELDS, fetchContractForm, initDealDocumentFields } from '../../contract-document';
 import { fetchCrmContacts } from '../../crm-contact/model/CrmContactThunk';
 import { saveSnapshot } from '../../snapshot';
@@ -14,9 +13,12 @@ import {
 import { fileToBase64 } from '../lib/supply-contacts.util';
 import { readStoredSupplyReportFormat, storeSupplyReportFormat } from '../lib/supply-report-format-storage.util';
 import { withSelectDefaults } from '../lib/supply-form.util';
-import { supplyNumberDefaultPatch, type SupplyNumberSources } from '../lib/supply-number-defaults.util';
+import { withSupplyNumberDefaults } from '../lib/supply-number-defaults.util';
 import { buildSupplyRpaFilter, pickSupplyRpaId } from '../lib/supply-rpa.util';
-import type { InitSupplyFile, SupplyFormItem } from './dto';
+import { supplyNumberSourcesOf, supplyStoredSourceOf } from '../lib/supply-sources.util';
+import { withStoredSupplyValues } from '../lib/supply-stored-values.util';
+import type { InitSupplyFile } from './dto';
+import { resolveSupplyManagerName } from './SupplyManagerThunk';
 import { supplyReportActions } from './SupplyReportSlice';
 import type { SupplyReportFormat } from './types';
 
@@ -54,6 +56,11 @@ export const initSupplyReport = (): AppThunk<Promise<void>> => async (dispatch, 
     await Promise.all(tasks);
 };
 
+/**
+ * Форма с бэка и то, что менеджер сохранил раньше: поля сделки — из сделки
+ * в сторе, остальное — из черновика слепка. Умолчания формы и экрана
+ * (первый вариант списка, номер договора и счёта) заполняют только пустое.
+ */
 export const fetchSupplyForm = (): AppThunk<Promise<void>> => async (dispatch, getState) => {
     const request = buildSupplyFormRequest(getState());
     if (!request) {
@@ -63,7 +70,15 @@ export const fetchSupplyForm = (): AppThunk<Promise<void>> => async (dispatch, g
     dispatch(supplyReportActions.formLoading());
     try {
         const response = await helper.form(request);
-        dispatch(supplyReportActions.formLoaded(withSelectDefaults(response.supply)));
+        const state = getState();
+        const defaults = withSelectDefaults(response.supply);
+        const stored = withStoredSupplyValues(defaults, supplyStoredSourceOf(state));
+        dispatch(
+            supplyReportActions.formOpened({
+                items: withSupplyNumberDefaults(stored, supplyNumberSourcesOf(state)),
+                defaults,
+            }),
+        );
     } catch (error) {
         dispatch(supplyReportActions.formFailed(errorText(error, 'форма отчёта не загружена')));
     }
@@ -93,38 +108,6 @@ export const findSupplyRpa = (): AppThunk<Promise<void>> => async (dispatch, get
         console.warn('supply-report: заявка RPA не найдена', error);
     }
 };
-
-/** Значение поля сделки как строка: строка или число, всё остальное — пусто. */
-const dealText = (value: unknown): string =>
-    typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '';
-
-/**
- * Номера, которые уже известны: поля сделки `contract_number` и `invoice_number`
- * (портал заводит их сам, нет поля — пусто) и номер договора с экрана «Договор».
- */
-const supplyNumberSourcesOf = (state: RootState): SupplyNumberSources => {
-    const portalFields = state.portal.current?.bitrixDeal?.bitrixfields ?? null;
-    const deal = state.app.bitrix.deal;
-    return {
-        dealContractNumber: dealText(readFieldValue(portalFields, deal, 'contract_number')),
-        enteredContractNumber: state.contractDocument.contractNumber,
-        dealInvoiceNumber: dealText(readFieldValue(portalFields, deal, 'invoice_number')),
-    };
-};
-
-/**
- * Значение поля формы. Ответ «Да» на «Создавался ли Договор / Счет» открывает
- * группу, и в её пустое поле «Дата и номер» подставляется номер, который уже
- * есть в сделке; менеджер его правит.
- */
-export const setSupplyValue =
-    (code: string, value: SupplyFormItem['value']): AppThunk<void> =>
-    (dispatch, getState) => {
-        dispatch(supplyReportActions.setValue({ code, value }));
-        const state = getState();
-        const patch = supplyNumberDefaultPatch(state.supplyReport.items, code, supplyNumberSourcesOf(state));
-        if (patch) dispatch(supplyReportActions.setValue(patch));
-    };
 
 /** Файл формы (договор / счёт) → base64 в состояние; null — снять файл. */
 export const pickSupplyFile =
@@ -156,8 +139,10 @@ export const chooseSupplyReportFormat =
     };
 
 /**
- * «Сформировать отчёт»: блокер → слепок → generate-document → при включённом
- * процессе init-supply (заявка RPA, файлы, таймлайн по участникам).
+ * «Сформировать отчёт»: блокер → имя «Менеджера ОП» для строки «Менеджер»
+ * (поле компании хранит ID; не прочитался — печатается ID, как раньше) →
+ * слепок → generate-document → при включённом процессе init-supply (заявка
+ * RPA, файлы, таймлайн по участникам).
  */
 export const generateSupplyReport = (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
     const state = getState();
@@ -166,16 +151,19 @@ export const generateSupplyReport = (): AppThunk<Promise<boolean>> => async (dis
         dispatch(supplyReportActions.generateFailed(blocker));
         return false;
     }
+    const managerName = await dispatch(resolveSupplyManagerName());
     // Незаполненное не блокирует (как у договора): пустые места отчёта бэк
     // заполняет прочерками, список недостающего виден под кнопкой. Ни реквизит
     // клиента, ни ранее созданный договор не нужны; null здесь — только если
     // главную строку не разобрать по каталогу.
-    const request = buildSupplyReportGenerateRequest(state);
+    const request = buildSupplyReportGenerateRequest(getState(), managerName);
     if (!request) {
         dispatch(supplyReportActions.generateFailed(SUPPLY_REPORT_NO_CONTENT));
         return false;
     }
     dispatch(supplyReportActions.generateStarted());
+    // поставщик, на которого печатается отчёт: из того же состояния, что и запрос (после ожидания «Менеджера ОП»)
+    const providerId = getState().documentProvider.current?.id ?? null;
     try {
         await dispatch(saveSnapshot());
         const { result } = await helper.generate(request);
@@ -195,6 +183,10 @@ export const generateSupplyReport = (): AppThunk<Promise<boolean>> => async (dis
             rpaId = response.id_rpa;
         }
         dispatch(supplyReportActions.generateDone({ link: result.link, rpaId }));
+        // поставщика сменили, пока отчёт формировался: готовый результат — прежнего поставщика
+        if ((getState().documentProvider.current?.id ?? null) !== providerId) {
+            dispatch(supplyReportActions.generateStale());
+        }
         return true;
     } catch (error) {
         dispatch(supplyReportActions.generateFailed(errorText(error, 'отчёт не сформирован')));

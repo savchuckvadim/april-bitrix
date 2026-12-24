@@ -3,6 +3,7 @@ import { invoiceConfirmText, planInvoiceRequest } from '../invoice-confirm.util'
 import { invoiceComplectText, safeInvoiceFileUrl, toInvoiceRowModel } from '../invoice-row-model.util';
 import { variantGroupTitle } from '../variant-group-title.util';
 import { makeInvoice } from '@/modules/entities/deal-invoice/lib/__tests__/fixtures';
+import type { Provider } from '@/modules/entities/provider';
 
 describe('toInvoiceRowModel', () => {
     it('собирает подписи строки: номер, версия, дата, набор, комплект, сумма, статус', () => {
@@ -19,6 +20,7 @@ describe('toInvoiceRowModel', () => {
             invoice,
             versionCounts: new Map([['|120', 2]]),
             freshness: 'differs',
+            providers: [],
         });
         expect(model).toMatchObject({
             number: '120',
@@ -38,12 +40,29 @@ describe('toInvoiceRowModel', () => {
             invoice: makeInvoice({ superseded: true, fileUrl: '  ', supplyTitle: null }),
             versionCounts: new Map(),
             freshness: 'unknown',
+            providers: [],
         });
         expect(model.isSuperseded).toBe(true);
         expect(model.fileUrl).toBeNull();
         expect(model.versionLabel).toBeNull();
         expect(model.complectText).toBe('Гарант-Офис');
         expect(invoiceComplectText({ complectTitle: null, supplyTitle: null })).toBe('');
+    });
+
+    it('поставщик и налог: название из счёта, налог по поставщику портала; без поставщика — пусто', () => {
+        const providers = [{ id: '1', name: 'Гарант-Сервис', withTax: true, rq: { inn: '3808000001' } }] as unknown as Provider[];
+        const model = toInvoiceRowModel({
+            invoice: makeInvoice({ providerName: 'Гарант-Сервис', providerInn: '3808000001', contractType: 'abon' }),
+            versionCounts: new Map(),
+            freshness: 'current',
+            providers,
+        });
+        expect(model.providerName).toBe('Гарант-Сервис');
+        expect(model.taxLabel).toBe('с налогом');
+
+        const bare = toInvoiceRowModel({ invoice: makeInvoice(), versionCounts: new Map(), freshness: 'current', providers });
+        expect(bare.providerName).toBeNull();
+        expect(bare.taxLabel).toBeNull();
     });
 });
 

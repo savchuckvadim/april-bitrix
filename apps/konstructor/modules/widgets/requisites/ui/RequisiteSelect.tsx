@@ -1,12 +1,7 @@
 'use client';
 
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@workspace/ui/components/select';
+import { Select, SelectTrigger, SelectValue } from '@workspace/ui/components/select';
+import { TruncatedSelectContent, TruncatedSelectItem } from '@/modules/shared';
 
 export interface RequisiteSelectProps {
     items: Array<{ id: string; title: string }>;
@@ -16,7 +11,10 @@ export interface RequisiteSelectProps {
     onSelect: (id: string) => void;
 }
 
-/** Сохранённые реквизиты типа клиента; текущий — выбранный. */
+/**
+ * Сохранённые реквизиты типа клиента; текущий — выбранный. Длинное название
+ * обрезается многоточием и в поле, и в списке; полное — в подсказке.
+ */
 export const RequisiteSelect = ({
     items,
     currentId,
@@ -25,15 +23,13 @@ export const RequisiteSelect = ({
     onSelect,
 }: RequisiteSelectProps) => (
     <Select value={currentId ?? ''} onValueChange={onSelect} disabled={disabled || !items.length}>
-        <SelectTrigger className="min-w-64">
-            <SelectValue placeholder={placeholder} />
+        <SelectTrigger className="min-w-64 max-w-full sm:max-w-md">
+            <SelectValue className="min-w-0" placeholder={placeholder} />
         </SelectTrigger>
-        <SelectContent>
+        <TruncatedSelectContent>
             {items.map(item => (
-                <SelectItem key={item.id} value={item.id}>
-                    {item.title}
-                </SelectItem>
+                <TruncatedSelectItem key={item.id} value={item.id} label={item.title} />
             ))}
-        </SelectContent>
+        </TruncatedSelectContent>
     </Select>
 );

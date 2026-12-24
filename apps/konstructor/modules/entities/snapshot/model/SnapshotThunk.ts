@@ -3,7 +3,8 @@ import { rowSetActions, findMainRow } from '../../row-set';
 import { parseV1, hasDealData } from '../lib/v1/parse-v1';
 import { mapV1 } from '../lib/v1/map-v1';
 import { parseSnapshotV2, restoreV2, serializeV2 } from '../lib/v2/serialize';
-import type { RestoredState, SnapshotV2 } from './types';
+import { toSnapshotProvider } from '../lib/v2/snapshot-provider.util';
+import type { RestoredState, SnapshotDocumentDrafts, SnapshotV2 } from './types';
 import type { V1Record } from '../lib/v1/types';
 import { SnapshotHelper, hasSnapshotApi } from '../lib/api/snapshot-helper';
 import { snapshotActions, type SaveDonePayload } from './SnapshotSlice';
@@ -68,7 +69,9 @@ export const restoreSnapshot =
             if (catalogReady && !(await catalogReady)) {
                 throw new Error('каталог не загружен — слепок не разложен');
             }
-            await dispatch(restoreSnapshotRecord(record));
+            // слепок сделки подсказывает поставщика сделки и чей номер счёта (вариант и заготовка — нет)
+            // и приносит черновики документов сделки
+            await dispatch(restoreSnapshotRecord(record, { isDealSnapshot: true, withDocuments: true }));
         } catch (error) {
             dispatch(
                 snapshotActions.failed(
@@ -85,9 +88,24 @@ export const restoreSnapshot =
  * адаптер. Вынесено из restoreSnapshot, потому что запись приходит не только
  * по сделке: вариант комплекта открывается тем же путём, но из своей строки.
  * Ошибки пробрасываются вызывающему — у него свой статус.
+ *
+ * `isDealSnapshot` — только для слепка сделки: его поставщик становится
+ * подсказкой выбора при входе, а пара «номер счёта — поставщик» — владельцем
+ * номера сделки. Вариант, период сервисного отдела и заготовка библиотеки ни
+ * поставщика, ни номер сделки не меняют.
+ *
+ * `withDocuments` — запись самой сделки или периода сервисного отдела: её
+ * черновики документов заменяют текущие (нет их — пустые), так новый период
+ * не наследует черновик чужого. Варианты и избранное черновиков не трогают.
  */
 export const restoreSnapshotRecord =
-    (record: V1Record): AppThunk<Promise<void>> =>
+    (
+        record: V1Record,
+        {
+            isDealSnapshot = false,
+            withDocuments = false,
+        }: { isDealSnapshot?: boolean; withDocuments?: boolean } = {},
+    ): AppThunk<Promise<void>> =>
     async (dispatch, getState) => {
         const catalog = getState().catalog.catalog;
         let restored: RestoredState;
@@ -98,10 +116,20 @@ export const restoreSnapshotRecord =
             const parsed = parseV1(record);
             if (!hasDealData(parsed)) {
                 dispatch(snapshotActions.none());
+                if (withDocuments) dispatch(snapshotActions.documentsRestored({}));
                 return;
             }
             // mapV1 сам добавляет parseErrors в warnings
             restored = mapV1(parsed, catalog);
+        }
+
+        // Поставщик слепка сделки — до налога и строк: слушатель налога сверяет
+        // цены слепка уже с ним, второго круга пересчёта нет.
+        if (isDealSnapshot && restored.provider) {
+            dispatch(snapshotActions.providerRestored(restored.provider));
+        }
+        if (isDealSnapshot && restored.invoiceNumberOwner) {
+            dispatch(snapshotActions.invoiceNumberOwned(restored.invoiceNumberOwner));
         }
 
         // Налог, запечённый в цены слепка, ставим в контекст ДО restore. Без
@@ -153,14 +181,24 @@ export const restoreSnapshotRecord =
                 pdf: restored.pdf,
             }),
         );
+        if (withDocuments) dispatch(snapshotActions.documentsRestored(restored.documents ?? {}));
     };
+
+/** Черновики документов сделки для слепка; все пусты — поля в слепке нет. */
+const documentDraftsOf = (state: RootState): SnapshotDocumentDrafts | null => {
+    const supplyReport = state.supplyReport.draft;
+    return Object.keys(supplyReport).length ? { supplyReport } : null;
+};
 
 /**
  * Слепок v2 текущего состояния — общий сборщик для сделки и для варианта:
  * оба пишут одно и то же, разница только в адресе (variantSmartId).
+ * Черновики документов (`withDocuments`) пишет только слепок самой сделки:
+ * вариант, открытый позже, не должен приносить их старую копию.
  */
 export const buildCurrentSnapshotV2 = (
     state: RootState,
+    { withDocuments = false }: { withDocuments?: boolean } = {},
 ): SnapshotV2 | null => {
     const { dealId, domain } = state.app;
     const user = state.app.bitrix.user;
@@ -181,6 +219,9 @@ export const buildCurrentSnapshotV2 = (
             pdf: offerPdfForSnapshot(state.offerPdf),
             // «неизвестный» налог (слепок без признака) не пишем как false
             withTax: context.taxUnknown ? null : context.withTax,
+            provider: toSnapshotProvider(state.documentProvider.current),
+            invoiceNumberOwner: state.snapshot.invoiceNumberOwner,
+            documents: withDocuments ? documentDraftsOf(state) : null,
         },
         dealId,
         domain,
@@ -206,7 +247,7 @@ export const saveSnapshot =
             dispatch(snapshotActions.saveFailed('Сделка не определена'));
             return false;
         }
-        const snapshot = buildCurrentSnapshotV2(state);
+        const snapshot = buildCurrentSnapshotV2(state, { withDocuments: true });
         if (!snapshot) {
             dispatch(snapshotActions.saveFailed('Нечего сохранять'));
             return false;

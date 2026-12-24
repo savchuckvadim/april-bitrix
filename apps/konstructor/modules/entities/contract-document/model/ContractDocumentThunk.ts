@@ -132,6 +132,8 @@ export const generateContract = (): AppThunk<Promise<boolean>> => async (dispatc
         return false;
     }
     dispatch(contractDocumentActions.generateStarted());
+    // поставщик, с реквизитами которого печатается договор
+    const providerId = state.documentProvider.current?.id ?? null;
     try {
         await dispatch(saveSnapshot());
         const response = await helper.generate(request);
@@ -142,6 +144,10 @@ export const generateContract = (): AppThunk<Promise<boolean>> => async (dispatc
                 savedToDisk: response.savedToDisk,
             }),
         );
+        // поставщика сменили, пока договор формировался: готовый результат — прежнего поставщика
+        if ((getState().documentProvider.current?.id ?? null) !== providerId) {
+            dispatch(contractDocumentActions.generateStale());
+        }
         return true;
     } catch (error) {
         dispatch(contractDocumentActions.generateFailed(errorText(error, 'договор не сформирован')));
@@ -221,6 +227,7 @@ export const generateContractUnit =
             return false;
         }
         dispatch(contractDocumentActions.unitGenerateStarted({ key }));
+        const providerId = state.documentProvider.current?.id ?? null;
         try {
             await dispatch(saveSnapshot());
             const response = await helper.generate(request);
@@ -232,6 +239,10 @@ export const generateContractUnit =
                     savedToDisk: response.savedToDisk,
                 }),
             );
+            // поставщика сменили, пока договор формировался: результат прежнего поставщика устарел
+            if ((getState().documentProvider.current?.id ?? null) !== providerId) {
+                dispatch(contractDocumentActions.generateStale());
+            }
             return true;
         } catch (error) {
             dispatch(

@@ -10,6 +10,7 @@ import {
     applyDealProvider,
     documentProvidertAC,
     initProviders,
+    writeDeferredDealProvider,
 } from '@/modules/entities/provider';
 import {
     getComplectVariantPbxSmartEntityId,
@@ -24,13 +25,18 @@ import {
     wordTemplateAC,
     wordTemplatePdfPreviewAC,
 } from '@/modules/entities/offer-template-word';
-import { offerDocumentActions } from '@/modules/entities/offer-document';
+import {
+    offerDocumentActions,
+    selectDealInvoiceNumber,
+    selectDealInvoiceNumberOwner,
+} from '@/modules/entities/offer-document';
 // прямыми путями, мимо барреля с UI: слушатели попадают в бандл оболочки
 import { setupOfferPdfManagerPrefsListener } from '@/modules/entities/offer-pdf/model/listeners';
 import { loadOfferPdfManagerPrefs } from '@/modules/entities/offer-pdf/model/OfferPdfPrefsThunk';
 import { offerPdfActions } from '@/modules/entities/offer-pdf/model/OfferPdfSlice';
 import { contractDocumentActions } from '@/modules/entities/contract-document';
-import { supplyReportActions } from '@/modules/entities/supply-report-document';
+// прямым путём: слушателям нужны только действия слайса
+import { supplyReportActions } from '@/modules/entities/supply-report-document/model/SupplyReportSlice';
 // прямым путём: слушателям нужны только действия слайса, thunk и хук сущности в бандл оболочки не входят
 import { crmContactActions } from '@/modules/entities/crm-contact/model/CrmContactSlice';
 import { fetchAppSettings } from '@/modules/entities/app-settings';
@@ -43,6 +49,7 @@ import { fetchComplectVariants } from '@/modules/entities/complect-variant';
 import {
     isComplectModeChanged,
     isContractSpecStaleAction,
+    isManagerProviderChange,
     isOfferPreviewStale,
 } from '../../lib/stale-actions';
 import { setupClientTypeDetectListener } from './client-type-detect.listener';
@@ -51,7 +58,9 @@ import { setupInnSyncListener } from './inn-sync.listener';
 import { setupInvoicePeekListener } from './invoice-peek.listener';
 import { setupProviderTaxListener } from './provider-tax.listener';
 import { setupRecipientInnListener } from './recipient-inn.listener';
+import { setupSupplyReportListeners } from './supply-report.listener';
 import { setupVariantListeners } from './variants.listener';
+import { setupWordPreviewSignerListener } from './word-preview-signer.listener';
 
 /** Типизированная регистрация: без `as unknown as` на каждом слушателе. */
 const typed = (listenerMiddleware: ListenerMiddlewareInstance) =>
@@ -75,15 +84,18 @@ export function startStoreListeners(
     setupServiceOfferListener(listenerMiddleware);
     setupDepartmentContextListener(listenerMiddleware);
     setupDealProviderListener(listenerMiddleware);
+    setupProviderChangeListener(listenerMiddleware);
     setupRqListener(listenerMiddleware);
     setupClientTypeDetectListener(listenerMiddleware);
     setupInnSyncListener(listenerMiddleware);
     setupRecipientInnListener(listenerMiddleware);
     setupTemplateIdListener(listenerMiddleware);
     setupRememberedDocumentListener(listenerMiddleware);
+    setupSupplyReportListeners(listenerMiddleware);
     setupOfferPdfManagerPrefsListener(listenerMiddleware);
     setupVariantListeners(listenerMiddleware);
     setupOfferPreviewStaleListener(listenerMiddleware);
+    setupWordPreviewSignerListener(listenerMiddleware);
     setupContractStaleListener(listenerMiddleware);
     setupModeStaleListener(listenerMiddleware);
     setupRowSetSyncListener(listenerMiddleware);
@@ -253,16 +265,59 @@ function setupComplectVariantsListener(
 }
 
 /**
- * Портал загружен (известен ключ поля `document_provider`) или список
- * поставщиков пришёл → поставщик из сделки сильнее настройки пользователя.
+ * Портал загружен или упал (известен ключ поля `document_provider`), список
+ * поставщиков пришёл или слепок сделки назвал своего поставщика → поставщик
+ * сделки: поле сделки, затем слепок, сильнее настройки пользователя. Выбор
+ * этой сессии они не перебивают (applyDealProvider).
  */
 export function setupDealProviderListener(
     listenerMiddleware: ListenerMiddlewareInstance,
 ) {
     typed(listenerMiddleware)({
-        matcher: isAnyOf(initPortal.fulfilled, documentProvidertAC.setFetched),
+        matcher: isAnyOf(
+            initPortal.fulfilled,
+            initPortal.rejected,
+            documentProvidertAC.setFetched,
+            snapshotActions.providerRestored,
+        ),
         effect: (_action, listenerApi) => {
             listenerApi.dispatch(applyDealProvider());
+        },
+    });
+    // выбор менеджера пришёлся до портала: запись в сделку ждала ключ поля
+    typed(listenerMiddleware)({
+        matcher: isAnyOf(initPortal.fulfilled, initPortal.rejected),
+        effect: (_action, listenerApi) => {
+            void listenerApi.dispatch(writeDeferredDealProvider());
+        },
+    });
+}
+
+/**
+ * Менеджер сменил поставщика (isManagerProviderChange) → то, что сделано для
+ * прежнего. Номера счёта, чей поставщик неизвестен (номер сделки, экрана КП,
+ * выданный в сессии), с этого момента — номера прежнего: новому они не
+ * подставляются, вернули прежнего — снова годны. Поле сделки `invoice_number`
+ * не трогаем, владелец номера уходит в слепок. Готовые договор и отчёт о
+ * поставке напечатаны с реквизитами прежнего и устарели. Превью КП устаревает
+ * по setCurrent (isOfferPreviewStaleAction), подпись нумератора обновляет
+ * invoice-peek.listener.
+ */
+export function setupProviderChangeListener(listenerMiddleware: ListenerMiddlewareInstance) {
+    typed(listenerMiddleware)({
+        predicate: isManagerProviderChange,
+        effect: (action, listenerApi) => {
+            const previousId = documentProvidertAC.chosen.match(action) ? action.payload.previousId : null;
+            if (previousId) {
+                const state = listenerApi.getState();
+                const dealNumber = selectDealInvoiceNumber(state);
+                if (dealNumber && !selectDealInvoiceNumberOwner(state)) {
+                    listenerApi.dispatch(snapshotActions.invoiceNumberOwned({ number: dealNumber, providerId: previousId }));
+                }
+                listenerApi.dispatch(offerDocumentActions.claimInvoiceNumbers(previousId));
+            }
+            listenerApi.dispatch(contractDocumentActions.generateStale());
+            listenerApi.dispatch(supplyReportActions.generateStale());
         },
     });
 }

@@ -15,13 +15,14 @@ import {
 import { selectCrmContacts, selectCrmTraitFields } from '../../crm-contact/model/selectors';
 import { selectClientType } from '../../deal';
 import { buildDocBody, setComposition, toDocRows } from '../../document-payload';
+import { findUfKey } from '@workspace/pbx';
 import { selectModeVariantsPayload, skippedVariantsBlocker, toOfferClientType } from '../../offer-document';
 import { RQ_TYPE_NAME, RQ_TYPE } from '../../bx-rq/model/types';
 import { findMainRow } from '../../row-set';
 import { selectServiceSmartId } from '../../service-offer/model/ServiceOfferSlice';
 import { APP_DEP } from '@/modules/app/model/AppSlice';
 import type { InitSupplyFile, InitSupplyRequest, SupplyFormRequest, SupplyReportGenerateRequest } from '../model/dto';
-import { RPA_ARM_COMPLECT_CODE, SUPPLY_REPORT_COMPANY_CODES } from '../model/types';
+import { RPA_ARM_COMPLECT_CODE, SUPPLY_REPORT_COMPANY_CODES, SUPPLY_REPORT_MANAGER_CODE } from '../model/types';
 import { buildPbxEntityItems, buildPresentPbxEntityItems } from './pbx-entity-items.util';
 import { toReportContact, toRpaContact } from './supply-contacts.util';
 import { missingSupplyFields, visibleSupplyItems, type SupplyFormScope } from './supply-form.util';
@@ -149,12 +150,33 @@ const dealItemsOf = (state: RootState) =>
         requiredCodes: SUPPLY_REPORT_DEAL_FIELDS.filter(field => field.required).map(field => field.code),
     });
 
-const companyItemsOf = (state: RootState) =>
+const companyItemsOf = (state: RootState, overrides?: Record<string, string>) =>
     buildPresentPbxEntityItems({
         fields: state.portal.current?.company?.bitrixfields ?? null,
         entity: state.app.bitrix.company,
         codes: SUPPLY_REPORT_COMPANY_CODES,
+        overrides,
     });
+
+/**
+ * ID сотрудника в поле компании «Менеджер ОП» (manager_op) — строка
+ * «Менеджер» отчёта; поля на портале нет или оно пустое — null.
+ */
+export const selectSupplyManagerId = (state: RootState): number | null => {
+    const key = findUfKey(state.portal.current?.company?.bitrixfields, SUPPLY_REPORT_MANAGER_CODE);
+    const raw: unknown = key ? state.app.bitrix.company?.[key] : undefined;
+    const id = Number(Array.isArray(raw) ? raw[0] : raw);
+    return Number.isInteger(id) && id > 0 ? id : null;
+};
+
+/**
+ * Поля компании для печати отчёта: в строке «Менеджер» (поле «Менеджер ОП»)
+ * вместо ID — имя сотрудника, если его прочитали при формировании
+ * (resolveSupplyManagerName). Имени нет — печатается значение поля, как раньше.
+ * Заявка RPA берёт значение компании (companyItemsOf без замены).
+ */
+const reportCompanyItemsOf = (state: RootState, managerName: string | null) =>
+    companyItemsOf(state, managerName ? { [SUPPLY_REPORT_MANAGER_CODE]: managerName } : undefined);
 
 /** Контакты сделки и компании с признаками: в отчёт идут все, у кого они есть. */
 const reportContactsOf = (state: RootState) => {
@@ -170,8 +192,13 @@ const supplyItemsOf = (state: RootState, scope: SupplyFormScope) =>
  * Запрос `document-supply-report/generate-document`; блокер или нет сборки — null.
  * Реквизит клиента и ранее созданный договор не нужны: без реквизита бэк
  * печатает прочерки (как у договора, решение владельца 05.11 и 12.11.2026).
+ * `managerName` — имя «Менеджера ОП», прочитанное при формировании; null —
+ * печатается значение поля компании.
  */
-export const buildSupplyReportGenerateRequest = (state: RootState): SupplyReportGenerateRequest | null => {
+export const buildSupplyReportGenerateRequest = (
+    state: RootState,
+    managerName: string | null = null,
+): SupplyReportGenerateRequest | null => {
     if (supplyReportBlocker(state)) return null;
     const content = reportBody(state);
     const scope = supplyFormScope(state);
@@ -212,7 +239,7 @@ export const buildSupplyReportGenerateRequest = (state: RootState): SupplyReport
         clientType,
         bxrq: rq ? toContractBxRq(rq) : emptyContractBxRq(),
         contractSpecificationState: reportSpecification(state, content),
-        bxCompanyItems: companyItemsOf(state),
+        bxCompanyItems: reportCompanyItemsOf(state, managerName),
         bxContacts: reportContactsOf(state),
         bxDealItems: dealItemsOf(state),
         // generate ждёт свободную форму — интерфейс без индексной сигнатуры разворачиваем

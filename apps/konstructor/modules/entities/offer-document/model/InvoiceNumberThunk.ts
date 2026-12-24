@@ -1,17 +1,17 @@
 import type { AppThunk } from '@/modules/app/model/store';
-import { updateDealField } from '../../deal';
+import { DEAL_FIELD_NOT_FOUND, updateDealField } from '../../deal';
+// прямым путём: баррель слепка тянет его thunk'и
+import { snapshotActions } from '../../snapshot/model/SnapshotSlice';
 import type { OfferInvoice } from '../../document-payload/model/dto';
 import { InvoiceCounterHelper } from '../lib/api/invoice-counter-helper';
 import { INVOICE_DEAL_FIELD_CODE, toInvoiceDealValue, type InvoiceDealField } from '../lib/invoice-deal-field.util';
 import { providerRqId } from '../lib/invoice-number.util';
+import { isNumberOfProvider } from '../lib/invoice-number-owner.util';
 import { isInvoiceRequested } from '../lib/invoice-request.util';
-import { selectOfferRequestInvoice } from '../lib/select-invoice';
+import { selectOfferInvoice, selectOfferRequestInvoice } from '../lib/select-invoice';
 import { offerDocumentActions } from './OfferDocumentSlice';
 
 const counter = new InvoiceCounterHelper();
-
-/** Ответ updateDealField, когда поля нет на портале: настройка портала, менеджеру нечего исправлять. */
-const FIELD_NOT_FOUND = 'Field not found';
 
 const SAVE_ERROR = 'Дата или номер счёта не записались в сделку. Формированию это не мешает.';
 const NUMBER_ERROR = 'Не удалось получить номер счёта у нумератора. Повторите или введите номер вручную.';
@@ -46,7 +46,8 @@ export const peekInvoiceNumber =
  * Дата или номер счёта из состояния → поле сделки (так же, как экран договора
  * пишет `first_pay_date`). Поля нет на портале — молча пропускаем; другая
  * ошибка — ненавязчивая подсказка на экране. Формирование не блокирует ни то,
- * ни другое.
+ * ни другое. Номер другого поставщика (скрыт на экране) не пишется: поле
+ * сделки с ним не стирается. Записанный номер помечается текущим поставщиком.
  */
 export const saveOfferInvoiceField =
     (field: InvoiceDealField): AppThunk<Promise<void>> =>
@@ -54,13 +55,20 @@ export const saveOfferInvoiceField =
         const state = getState();
         const dealId = state.app.dealId;
         if (!dealId) return;
-        const value = toInvoiceDealValue(state.offerDocument.invoice[field]);
+        const providerId = state.documentProvider.current?.id ?? null;
+        if (field === 'invoiceNumber' && !isNumberOfProvider(state.offerDocument.invoiceNumberProviderId, providerId)) {
+            return;
+        }
+        const value = toInvoiceDealValue(selectOfferInvoice(state)[field]);
         const result = await dispatch(updateDealField({ dealId, value, fieldCode: INVOICE_DEAL_FIELD_CODE[field] }));
         if (!updateDealField.rejected.match(result)) {
             dispatch(offerDocumentActions.setInvoiceSaveError(null));
+            if (field === 'invoiceNumber' && value && providerId) {
+                dispatch(snapshotActions.invoiceNumberOwned({ number: value, providerId }));
+            }
             return;
         }
-        if (result.payload === FIELD_NOT_FOUND) return;
+        if (result.payload === DEAL_FIELD_NOT_FOUND) return;
         console.warn('offer-document: поле счёта не записано в сделку', result.payload);
         dispatch(offerDocumentActions.setInvoiceSaveError(SAVE_ERROR));
     };
@@ -96,9 +104,29 @@ export const takeInvoiceNumber = (): AppThunk<Promise<InvoiceTaken>> => async (d
     }
     if (!number) return { invoice, error: NUMBER_ERROR };
 
-    dispatch(offerDocumentActions.setInvoiceNumber(number));
+    dispatch(offerDocumentActions.setInvoiceNumber({ number, providerId: state.documentProvider.current?.id ?? null }));
     await dispatch(saveOfferInvoiceField('invoiceNumber'));
     // счётчик сдвинулся: подпись под полем, если его очистят, должна показывать новое значение
     void dispatch(peekInvoiceNumber({ force: true }));
     return { invoice: selectOfferRequestInvoice(getState()), error: null };
 };
+
+/** Номер счёта ввели на экране КП: он принадлежит текущему поставщику. */
+export const setOfferInvoiceNumber =
+    (number: string): AppThunk =>
+    (dispatch, getState) => {
+        dispatch(offerDocumentActions.setInvoiceNumber({ number, providerId: getState().documentProvider.current?.id ?? null }));
+    };
+
+/**
+ * Сервер выдал КП с другим номером счёта (прежний занят счётом с другим
+ * составом): он взял номер у нумератора текущего поставщика и сам записал его
+ * в сделку. Номер ложится в поле экрана и помечается этим поставщиком.
+ */
+export const applyRenumberedInvoice =
+    (number: string): AppThunk =>
+    (dispatch, getState) => {
+        const providerId = getState().documentProvider.current?.id ?? null;
+        dispatch(offerDocumentActions.setInvoiceNumber({ number, providerId }));
+        if (providerId) dispatch(snapshotActions.invoiceNumberOwned({ number, providerId }));
+    };

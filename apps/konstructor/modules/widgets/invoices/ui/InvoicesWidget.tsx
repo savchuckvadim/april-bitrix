@@ -11,6 +11,7 @@ import { InvoiceGroupSection } from '../invoices-group';
 import { InvoicesSummary } from '../invoices-summary';
 import { InvoicesHeader } from './InvoicesHeader';
 import { InvoicesPlaceholder } from './InvoicesPlaceholder';
+import { InvoicesProviderFilter } from './InvoicesProviderFilter';
 import { InvoicesScopeSwitch } from './InvoicesScopeSwitch';
 import { InvoicesSkeleton } from './InvoicesSkeleton';
 
@@ -69,6 +70,13 @@ export const InvoicesWidget = ({ actions }: InvoicesWidgetProps) => {
                 hasVariantSmart={screen.hasVariantSmart}
                 actions={
                     <>
+                        {screen.providerFilter.isVisible ? (
+                            <InvoicesProviderFilter
+                                value={screen.providerFilter.value}
+                                options={screen.providerFilter.options}
+                                onChange={screen.providerFilter.set}
+                            />
+                        ) : null}
                         {screen.canSwitchScope ? (
                             <InvoicesScopeSwitch scope={screen.scope} onChange={screen.setScope} />
                         ) : null}
@@ -77,11 +85,7 @@ export const InvoicesWidget = ({ actions }: InvoicesWidgetProps) => {
                 }
             />
             <InvoicesSummary summary={screen.summary} />
-            {screen.isScopeEmpty ? (
-                <p className="text-sm text-muted-foreground">
-                    По текущему варианту счетов пока нет. Переключите на «Все», чтобы увидеть счета других вариантов.
-                </p>
-            ) : null}
+            {screen.isScopeEmpty ? <p className="text-sm text-muted-foreground">{screen.emptyNote}</p> : null}
             {screen.groups.map(group => (
                 <InvoiceGroupSection
                     key={group.key}

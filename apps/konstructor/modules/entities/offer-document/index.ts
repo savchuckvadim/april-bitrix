@@ -2,10 +2,13 @@ export * from './model/types';
 export { offerDocumentActions, offerDocumentReducer, type OfferDocumentState } from './model/OfferDocumentSlice';
 export * from './model/selectors';
 export { declineRecipientCase, generateOfferDocument, initOfferDocument } from './model/OfferDocumentThunk';
+export { ensureDocumentManager } from './model/DocumentManagerThunk';
 export { loadPresentationDeals } from './model/PresentationDealsThunk';
 export {
+    applyRenumberedInvoice,
     peekInvoiceNumber,
     saveOfferInvoiceField,
+    setOfferInvoiceNumber,
     takeInvoiceNumber,
     type InvoiceTaken,
 } from './model/InvoiceNumberThunk';
@@ -34,9 +37,18 @@ export { selectModeVariantsPayload, selectOfferVariantsPayload } from './lib/sel
 export { buildDealProductRows, type DealProductRowsInput, type DealProductRowsResult } from './lib/build-deal-product-rows';
 export { dealProductRowsBlocker, selectDealProductRows } from './lib/select-deal-product-rows';
 export { skippedVariantsBlocker } from './lib/skipped-variants-blocker';
-export { documentSignerOf, managerFromBxUser } from './lib/manager.util';
+export { managerFromBxUser, selectDocumentManager } from './lib/manager.util';
 export { CLIENT_TYPE_REQUIRED_BLOCKER, clientTypeBlocker, toOfferClientType } from './lib/client-type.util';
-export { selectHasComparisonSets, selectInvoiceRequested, selectOfferRequestInvoice } from './lib/select-invoice';
+export {
+    selectDealInvoiceNumber,
+    selectDealInvoiceNumberForProvider,
+    selectDealInvoiceNumberOwner,
+    selectHasComparisonSets,
+    selectInvoiceRequested,
+    selectOfferInvoice,
+    selectOfferRequestInvoice,
+} from './lib/select-invoice';
+export { isNumberOfProvider, numberForProvider } from './lib/invoice-number-owner.util';
 export {
     INVOICE_INN_INVALID_BLOCKER,
     INVOICE_INN_NOTICE,

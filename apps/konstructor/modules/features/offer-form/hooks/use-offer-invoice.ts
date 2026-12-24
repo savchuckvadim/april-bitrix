@@ -14,6 +14,7 @@ import {
     selectOfferInvoice,
     selectOfferInvoicePeek,
     selectOfferInvoiceSaveError,
+    setOfferInvoiceNumber,
     visibleInvoiceAnswers,
     type OfferInvoiceAnswer,
 } from '@/modules/entities/offer-document';
@@ -59,7 +60,7 @@ export const useOfferInvoice = () => {
         setAnswer: (answer: OfferInvoiceAnswer, value: boolean) =>
             dispatch(offerDocumentActions.setInvoiceAnswer({ answer, value })),
         setDate: (value: string) => dispatch(offerDocumentActions.setInvoiceDate(value)),
-        setNumber: (value: string) => dispatch(offerDocumentActions.setInvoiceNumber(value)),
+        setNumber: (value: string) => dispatch(setOfferInvoiceNumber(value)),
         saveDate: () => void dispatch(saveOfferInvoiceField('invoiceDate')),
         saveNumber: () => void dispatch(saveOfferInvoiceField('invoiceNumber')),
     };

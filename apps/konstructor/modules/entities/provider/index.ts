@@ -5,11 +5,14 @@ export {
     documentProvidertAC,
     type DocumentProviderState,
     type DocumentProviderStatus,
+    type ProviderChosenPayload,
 } from './model/DocumentProviderSlice';
 export {
     applyDealProvider,
+    DEAL_PROVIDER_SAVE_ERROR,
     initProviders,
     setCurrentProvider,
+    setDealProvider,
+    writeDeferredDealProvider,
 } from './model/DocumentProviderThunk';
-export { readDealProviderName } from './lib/deal-provider-name.util';
-export { resolveCurrentProvider } from './lib/resolve-current-provider.util';
+export { resolveStateProvider } from './lib/resolve-state-provider.util';

@@ -33,6 +33,21 @@ export const SUPPLY_TRIGGER_CODES = ['is_contract_done', 'is_invoice_done'] as c
 export const SUPPLY_FILE_CODES = ['current_contract', 'current_invoice'] as const;
 
 /**
+ * Где значение поля блока «Поставка» живёт между открытиями сделки: в поле
+ * сделки с тем же pbx-кодом, в черновике слепка сделки или нигде (файлы).
+ */
+export type SupplyFieldStore = 'deal' | 'draft' | 'none';
+
+/** Значение поля в черновике: текст или код выбранного варианта. */
+export type SupplyDraftValue = string | { code: string };
+
+/**
+ * Черновик блока «Поставка»: значения полей, которым нет места в сделке, по
+ * коду поля. Лежит в слепке сделки и сохраняется вместе со сборкой.
+ */
+export type SupplyReportDraft = Record<string, SupplyDraftValue>;
+
+/**
  * Поля компании в отчёте (легаси allowedFullReport для gsr): тип клиента,
  * категория, статус, источник, конкуренты, информация о поставке, менеджеры.
  * Поля, которых нет на портале, в payload не попадают.
@@ -47,6 +62,12 @@ export const SUPPLY_REPORT_COMPANY_CODES: string[] = [
     PBX_SALES_EVENT_FIELD_CODES.manager_op,
     PBX_SALES_EVENT_FIELD_CODES.manager_tmc,
 ];
+
+/**
+ * Поле компании «Менеджер ОП», которое отчёт печатает строкой «Менеджер».
+ * Поле хранит ID сотрудника: в печать уходит его имя, в заявку RPA — сам ID.
+ */
+export const SUPPLY_REPORT_MANAGER_CODE: string = PBX_SALES_EVENT_FIELD_CODES.manager_op;
 
 /** Код поля сделки с id комплектов в АРМ (легаси getComplectArmIdsValue); в каноне нет */
 export const RPA_ARM_COMPLECT_CODE = 'rpa_arm_complect_id';

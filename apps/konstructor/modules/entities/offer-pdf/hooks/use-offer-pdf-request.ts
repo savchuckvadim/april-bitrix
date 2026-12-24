@@ -6,7 +6,7 @@ import { useAppSelector } from '@/modules/app/lib/hooks/redux';
 import type { RootState } from '@/modules/app/model/store';
 import { selectCatalog } from '../../catalog';
 import { selectOfferComposition } from '../../complect-variant';
-import { selectClientType } from '../../deal';
+import { selectClientType, selectDocumentSigner } from '../../deal';
 import { selectOfferVariantsPayload } from '../../offer-document';
 import {
     buildOfferPdfGenerateRequest,
@@ -49,6 +49,8 @@ export const useOfferPdfRequest = ({ enabled, templateCode, palette }: OfferPdfR
     // режим сделки в запрос не входит, его смена превью не трогает
     const variants = useAppSelector(selectOfferVariantsPayload);
     const composition = useAppSelector(selectOfferComposition);
+    // ответственный сделки прочитался после открытия экрана — превью перерисует подвал менеджера
+    const signer = useAppSelector(selectDocumentSigner);
 
     const request = useMemo<OfferPdfGenerateRequest | null>(() => {
         if (!enabled || blocker || !templateCode) return null;
@@ -77,6 +79,7 @@ export const useOfferPdfRequest = ({ enabled, templateCode, palette }: OfferPdfR
         catalog,
         variants,
         composition,
+        signer,
     ]);
 
     // ключ по содержимому: пересборка запроса с теми же данными не запускает превью заново

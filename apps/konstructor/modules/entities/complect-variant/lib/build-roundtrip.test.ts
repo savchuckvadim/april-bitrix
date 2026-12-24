@@ -44,6 +44,7 @@ const state = (general: RowSet, alternative: RowSet[]): RootState => {
         snapshot: { templateId: null, rqId: null },
         serviceOffer: { mode: 'current', smartId: null },
         offerPdf: offerPdfReducer(undefined, { type: '@@init' }),
+        documentProvider: { current: null },
         catalog: { catalog: emptyCatalog() },
     } as unknown as RootState;
 };

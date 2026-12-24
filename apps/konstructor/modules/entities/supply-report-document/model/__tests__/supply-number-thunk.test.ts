@@ -3,7 +3,7 @@ import type { RootState } from '@/modules/app/model/store';
 import type { SupplyFormItem } from '../dto';
 import { selectItemToValue } from '../../lib/supply-form.util';
 import { supplyReportActions } from '../SupplyReportSlice';
-import { setSupplyValue } from '../SupplyReportThunk';
+import { setSupplyValue } from '../SupplyFieldThunk';
 
 /** Подстановка номера договора и счёта при ответе «Да»: чтение сделки, портала и экрана «Договор». */
 

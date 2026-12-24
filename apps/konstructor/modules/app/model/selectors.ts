@@ -21,3 +21,6 @@ export const selectIsSmallDisplay = (state: RootState): boolean =>
     // та же проверка, что isDetailTabPlacement в @workspace/bitrix: селекторы
     // читает публичная версия, Битрикс ей не нужен (сторож no-bitrix)
     Boolean(state.app.placement?.code.endsWith('_DETAIL_TAB'));
+
+/** Окно «Документ будет подписан вами»; null — окна нет. */
+export const selectSignerConfirm = (state: RootState) => state.app.signerConfirm;

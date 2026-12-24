@@ -9,6 +9,27 @@ export interface DocumentProviderState {
     current: Provider | null;
     status: DocumentProviderStatus;
     error: string | null;
+    /**
+     * Поставщика выбрали в этой сессии: менеджер или откат формы счёта. Поле
+     * сделки и слепок его больше не перебивают, даже пока запись в сделку в
+     * пути или если она не удалась.
+     */
+    pinned: boolean;
+    /**
+     * Выбор сделан, пока портал не загружен: ключа поля `document_provider`
+     * ещё нет. Запись последнего выбора ждёт портал (слушатель initPortal).
+     */
+    dealWritePending: boolean;
+}
+
+/** Выбор поставщика в этой сессии: кто выбрал и сменился ли поставщик. */
+export interface ProviderChosenPayload {
+    /** Выбрал менеджер; false — откат формы счёта */
+    byManager: boolean;
+    /** Id поставщика стал другим */
+    changed: boolean;
+    /** Поставщик до выбора; null — его не было */
+    previousId: string | null;
 }
 
 const initialState: DocumentProviderState = {
@@ -16,23 +37,33 @@ const initialState: DocumentProviderState = {
     current: null,
     status: 'idle',
     error: null,
+    pinned: false,
+    dealWritePending: false,
 };
 
 export const documentProviderSlice = createSlice({
     name: 'documentProvider',
     initialState,
     reducers: {
+        /** Загрузка для сделки из плейсмента: выбор прошлой сессии больше не держится */
         loading(state: DocumentProviderState) {
             state.status = 'loading';
             state.error = null;
+            state.pinned = false;
+            state.dealWritePending = false;
         },
-        /** Список загружен; текущий — переданный id, иначе прежний, иначе первый. */
+        /**
+         * Список загружен; текущий — выбор этой сессии, иначе переданный id,
+         * иначе прежний, иначе первый. Выбор сессии сильнее id из настроек
+         * пользователя: список мог прийти позже выбора.
+         */
         setFetched(
             state: DocumentProviderState,
             action: PayloadAction<{ providers: Provider[]; currentId: string | null }>,
         ) {
             const { providers, currentId } = action.payload;
-            const wantedId = currentId ?? state.current?.id ?? null;
+            const sessionId = state.pinned ? (state.current?.id ?? null) : null;
+            const wantedId = sessionId ?? currentId ?? state.current?.id ?? null;
             state.items = providers;
             state.current =
                 providers.find(provider => provider.id === wantedId) ??
@@ -45,6 +76,22 @@ export const documentProviderSlice = createSlice({
             state.current =
                 state.items.find(provider => provider.id === action.payload) ??
                 state.current;
+        },
+        /**
+         * Поставщика выбрали в этой сессии (идёт после setCurrent). Что устарело
+         * от прежнего поставщика, решают слушатели по `byManager` и `changed`.
+         */
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars -- полезная нагрузка нужна слушателям
+        chosen(state: DocumentProviderState, _action: PayloadAction<ProviderChosenPayload>) {
+            state.pinned = true;
+        },
+        /** Запись выбора в сделку ждёт портал */
+        dealWriteDeferred(state: DocumentProviderState) {
+            state.dealWritePending = true;
+        },
+        /** Отложенная запись ушла или писать некуда (портал упал) */
+        dealWriteSettled(state: DocumentProviderState) {
+            state.dealWritePending = false;
         },
         failed(state: DocumentProviderState, action: PayloadAction<string>) {
             state.status = 'error';

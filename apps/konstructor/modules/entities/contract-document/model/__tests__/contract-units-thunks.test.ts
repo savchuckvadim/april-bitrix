@@ -15,6 +15,7 @@ import type {
     ContractSpecificationFormResponse,
     ContractSpecificationItem,
 } from '../dto';
+import { documentProvidertAC, documentProviderReducer } from '../../../provider/model/DocumentProviderSlice';
 import { contractDocumentActions, contractDocumentReducer } from '../ContractDocumentSlice';
 import {
     generateContractUnit,
@@ -279,5 +280,44 @@ describe('формирование договоров единиц', () => {
 
         expect(await store.dispatch(generateContractUnits())).toBe(true);
         expect(mocks.generate).toHaveBeenCalledTimes(2);
+    });
+});
+
+describe('смена поставщика, пока договор формируется', () => {
+    /** Стор, где кроме договора живёт и поставщик: его меняют посреди запроса. */
+    const makeProviderStore = (initial: RootState) => {
+        const store = configureStore({
+            reducer: (state: RootState = initial, action: UnknownAction): RootState => ({
+                ...state,
+                contractDocument: contractDocumentReducer(state.contractDocument, action),
+                documentProvider: documentProviderReducer(state.documentProvider, action),
+            }),
+            middleware: getDefault => getDefault({ immutableCheck: false, serializableCheck: false }),
+        });
+        const current = initial.documentProvider.current!;
+        const other = { ...current, id: 'другой', name: 'Другой поставщик' };
+        store.dispatch(documentProvidertAC.setFetched({ providers: [current, other], currentId: current.id }));
+        return store;
+    };
+
+    it('поставщика сменили во время запроса: готовый результат единицы помечен устаревшим', async () => {
+        const store = makeProviderStore(multiState());
+        mocks.generate.mockImplementation(async () => {
+            store.dispatch(documentProvidertAC.setCurrent('другой'));
+            return { link: 'https://disk/x', documentName: 'Договор', savedToDisk: true };
+        });
+
+        const done = await store.dispatch(generateContractUnit('202'));
+
+        expect(done).toBe(true);
+        expect(store.getState().contractDocument.units['202']?.generate.status).toBe('idle');
+    });
+
+    it('поставщик тот же — результат остаётся готовым', async () => {
+        const store = makeProviderStore(multiState());
+
+        await store.dispatch(generateContractUnit('202'));
+
+        expect(store.getState().contractDocument.units['202']?.generate.status).toBe('done');
     });
 });

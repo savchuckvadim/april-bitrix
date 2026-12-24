@@ -14,15 +14,15 @@ import {
     type InvoiceGenerateRequest,
     type InvoiceGenerateResponse,
 } from '@/modules/entities/deal-invoice';
+import type { OfferManager } from '@/modules/entities/document-payload';
 import {
-    documentSignerOf,
-    managerFromBxUser,
+    ensureDocumentManager,
     offerDocumentActions,
     resolveRecipientDefaults,
     selectOfferSalesFlowFields,
     toOfferClientType,
 } from '@/modules/entities/offer-document';
-import { saveSnapshot, selectSnapshotSaveError, type SaveDonePayload } from '@/modules/entities/snapshot';
+import { saveSnapshot, selectSnapshotSaveError, snapshotActions, type SaveDonePayload } from '@/modules/entities/snapshot';
 // прямой путь, мимо барреля: селектор читают блокеры и слушатели оболочки
 import { selectCurrentRequisiteInn } from '@/modules/entities/client-inn/model/selectors';
 import { saveDealInBackground } from '@/modules/features/deal-send';
@@ -66,6 +66,8 @@ interface Frozen {
     variantSmartId: number | null;
     invoiceDate: string;
     invoiceNumber: string;
+    /** Подписант по правилу documentSignerOf; на новом нажатии — после ожидания ответственного */
+    manager: OfferManager;
 }
 
 /** Запрос из состояния: сборка живая, остальное задано отправкой. */
@@ -101,7 +103,7 @@ const requestOf = (
             defaults,
             requisiteInn: selectCurrentRequisiteInn(state),
         }),
-        manager: managerFromBxUser(documentSignerOf(app.bitrix)),
+        manager: frozen.manager,
         format: params.format,
         withStamps: params.withStamps,
         invoiceNumber: frozen.invoiceNumber,
@@ -180,21 +182,27 @@ const prepareBuild =
  * Номер выданного счёта запоминается отдельным полем `lastIssuedInvoiceNumber`:
  * следующая форма в этой сессии не подставит старый номер. Сделку (`app.bitrix.deal`) не трогаем: её смена
  * перезапускает загрузку портала, поставщика и реквизитов. Сервер пишет поле
- * сделки сам, но только когда сменил номер или взял его у нумератора.
+ * сделки сам, но только когда сменил номер или взял его у нумератора. Номер
+ * помечается поставщиком, на которого выдан счёт (тем, что был при отправке):
+ * сменили поставщика, пока счёт выдавался, — номер новому не подставится.
+ * Тем же поставщиком помечается номер сделки (уходит в слепок).
  */
 const rememberIssuedNumber =
-    (number: string | null): AppThunk =>
+    (number: string | null, providerId: string | null): AppThunk =>
     dispatch => {
         const value = number?.trim();
-        if (value) dispatch(offerDocumentActions.setLastIssuedInvoiceNumber(value));
+        if (!value) return;
+        dispatch(offerDocumentActions.setLastIssuedInvoiceNumber({ number: value, providerId }));
+        if (providerId) dispatch(snapshotActions.invoiceNumberOwned({ number: value, providerId }));
     };
 
 /**
- * «Выставить счёт»: блокер → подготовка сборки → запрос с ключом нажатия →
- * для быстрого счёта товары сделки пишутся в фоне, как по «Далее» на «Ценах».
+ * «Выставить счёт»: блокер → подписант (ответственный сделки; пока он
+ * читается, счёт ждёт) → подготовка сборки → запрос с ключом нажатия → для
+ * быстрого счёта товары сделки пишутся в фоне, как по «Далее» на «Ценах».
  * Результат по факту ответа сервера. Повтор после обрыва идёт той же отправкой
- * (план, вариант, дата, номер и ключ прежние), пока тело запроса не изменилось;
- * изменилось — это новая отправка с новым ключом и планом с рендера.
+ * (план, вариант, дата, номер, менеджер и ключ прежние), пока тело запроса не
+ * изменилось; изменилось — это новая отправка с новым ключом и планом с рендера.
  */
 export const issueInvoice =
     (params: IssueInvoiceParams): AppThunk<Promise<IssueInvoiceOutcome>> =>
@@ -217,6 +225,7 @@ export const issueInvoice =
             variantSmartId: params.plan === 'current' ? params.targetVariantSmartId : null,
             invoiceDate: toInvoiceDate(new Date()),
             invoiceNumber: params.invoiceNumber,
+            manager: await dispatch(ensureDocumentManager()),
         };
         let prepared = retry?.variantCreated ?? false;
         const fail = (error: string, fingerprint: string, slot: IssueRetry['slot'] = null): IssueInvoiceOutcome => ({
@@ -238,6 +247,8 @@ export const issueInvoice =
         }
 
         const state = getState();
+        // поставщик, на которого уходит счёт: менеджер может сменить его, пока запрос в пути
+        const issuedProviderId = state.documentProvider.current?.id ?? null;
         let request: InvoiceGenerateRequest;
         let fingerprint: string;
         let slot: ReturnType<typeof pickOperationSlot>;
@@ -254,7 +265,7 @@ export const issueInvoice =
 
         try {
             const response = await generateDealInvoice(request);
-            dispatch(rememberIssuedNumber(response.invoiceNumber));
+            dispatch(rememberIssuedNumber(response.invoiceNumber, issuedProviderId));
             if (frozen.plan === 'first') dispatch(saveDealInBackground());
             return { ok: true, response };
         } catch (error) {

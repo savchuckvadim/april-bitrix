@@ -6,7 +6,7 @@ import { readDeal } from '../../deal/lib/service/deal-read.service';
 import { resolveInvoiceDefaults } from '../../offer-document/lib/document-defaults.util';
 import { INVOICE_DEAL_FIELD_CODE } from '../../offer-document/lib/invoice-deal-field.util';
 import { selectDealInvoiceNumber, selectDealInvoiceNumberOwner } from '../../offer-document/lib/select-invoice';
-import { readStoredInvoiceOwners, storeInvoiceOwner } from '../lib/invoice-owner-storage.util';
+import { readStoredInvoiceOwners } from '../lib/invoice-owner-storage.util';
 import { persistDealProvider, rememberDealInvoiceOwner } from './InvoiceOwnerThunk';
 import { snapshotActions } from './SnapshotSlice';
 

@@ -21,16 +21,43 @@ import { useTableConversionAnnotations } from '@/modules/feature/report-conversi
 import { usePlanAnnotations, usePlanColumns } from '@/modules/feature/plans';
 import { useReportTableView } from '@/modules/feature/report-table-view';
 import { ChartsGate, labelTableData } from '@/modules/shared';
+import { useAppSelector } from '@/modules/app/lib/hooks/redux';
+// Прямой путь до селектора, не барель фичи.
+import { selectEventsSourceStatus } from '@/modules/feature/report-flow/model/report-source-status.selectors';
+// Прямой путь (не барель фичи): нужен один хук.
+import { useCsvDownloadReady } from '@/modules/feature/download/model/use-csv-download-ready';
+import { useReportBlockView } from '../../hooks/use-report-block-view';
+import { REPORT_BLOCKS_TEXT } from '../../lib/report-blocks.texts';
+import { KpiReportSkeleton } from './KpiReportSkeleton';
 import { RatingFooter } from './RatingFooter';
+import { ReportBlockState } from './ReportBlockState';
 
 /**
  * KPI-отчёт по событиям: вкладки разбивки (сводный/отделы/группы) с
  * рейтингами-победителями. wrapped — в сворачиваемом блоке с CSV-экспортом
  * (режим «Все отчеты»). Свои названия показателей портала — в таблицах,
  * графиках, рейтингах и CSV (данные и выбор — по исходным).
+ *
+ * Пока цифр нет (selectEventsSourceStatus) — своё состояние блока, а не
+ * заставка на всю страницу: «Считаем события…» с каркасом таблицы (имена из
+ * структуры и прочерки), при долгом расчёте — подсказка; не загрузились —
+ * текст про «Повторить» над отчётом; ответ пустой — «нет данных».
+ * Предварительные цифры (отчёт по частям) показываются как цифры: колонки,
+ * которые ещё считаются, в таблицах — «…», а в графиках, рейтингах и CSV
+ * их нет вовсе (useReport отдаёт строки без них); подпись времени — в шапке.
+ * CSV — по правилу Excel: пока цифры не окончательные (предварительные,
+ * снимок прошлого раза, считаются), кнопка неактивна — в файле не было бы
+ * ни пометки, ни колонок, которые ещё считаются. Итог не пришёл — ячейки
+ * этих колонок «—» с подсказкой про «Повторить», а не «…».
  */
 export const KpiReportBlock = ({ wrapped = false }: { wrapped?: boolean }) => {
-    const { report } = useReport();
+    const { report, pendingColumns, pendingCell } = useReport();
+    const isCsvReady = useCsvDownloadReady('events');
+    const eventsStatus = useAppSelector(selectEventsSourceStatus);
+    const { view, isLongWait } = useReportBlockView(
+        eventsStatus,
+        report.length > 0,
+    );
     const labelOf = useIndicatorLabeler();
     // Аннотации «% конверсии» для ячеек таблиц (undefined = выкл).
     const annotations = useTableConversionAnnotations('kpi');
@@ -59,6 +86,8 @@ export const KpiReportBlock = ({ wrapped = false }: { wrapped?: boolean }) => {
             <ConversionTableSettings scope="kpi" />
             <KPIReportTable
                 report={report}
+                pendingColumns={pendingColumns}
+                pendingCell={pendingCell}
                 annotations={annotations}
                 planAnnotations={planAnnotations}
                 labelOf={labelOf}
@@ -72,6 +101,8 @@ export const KpiReportBlock = ({ wrapped = false }: { wrapped?: boolean }) => {
             </ChartsGate>
             <KPIReportTotalTable
                 report={report}
+                pendingColumns={pendingColumns}
+                pendingCell={pendingCell}
                 labelOf={labelOf}
                 withPlanTotals={planColumns?.applyToTotals}
                 withTableView={tableView}
@@ -93,6 +124,8 @@ export const KpiReportBlock = ({ wrapped = false }: { wrapped?: boolean }) => {
             <>
                 <KPIReportTable
                     report={sectionReport}
+                    pendingColumns={pendingColumns}
+                    pendingCell={pendingCell}
                     annotations={annotations}
                     planAnnotations={planAnnotations}
                     labelOf={labelOf}
@@ -101,6 +134,8 @@ export const KpiReportBlock = ({ wrapped = false }: { wrapped?: boolean }) => {
                 />
                 <KPIReportTotalTable
                     report={sectionReport}
+                    pendingColumns={pendingColumns}
+                    pendingCell={pendingCell}
                     labelOf={labelOf}
                     withPlanTotals={planColumns?.applyToTotals}
                     withTableView={tableView}
@@ -122,22 +157,32 @@ export const KpiReportBlock = ({ wrapped = false }: { wrapped?: boolean }) => {
             />
         );
 
-    const tabs = (
-        <ReportGroupTabs
-            presentUserIds={presentUserIds}
-            renderSummary={renderSummary}
-            renderSection={renderSection}
-            renderDepartmentsFooter={renderRating('отделы')}
-            renderGroupsFooter={renderRating('группы')}
-        />
-    );
+    const content =
+        view === 'data' ? (
+            <ReportGroupTabs
+                presentUserIds={presentUserIds}
+                renderSummary={renderSummary}
+                renderSection={renderSection}
+                renderDepartmentsFooter={renderRating('отделы')}
+                renderGroupsFooter={renderRating('группы')}
+            />
+        ) : (
+            <ReportBlockState
+                view={view}
+                pendingText={REPORT_BLOCKS_TEXT.eventsPending}
+                failedText={REPORT_BLOCKS_TEXT.eventsFailed}
+                isLongWait={isLongWait}
+                skeleton={<KpiReportSkeleton />}
+            />
+        );
 
-    if (!wrapped) return tabs;
+    if (!wrapped) return content;
 
     return (
         <ReportBlockWrapper
             blockId="kpi-report"
             title="KPI отчет по событиям"
+            downloadDisabled={!isCsvReady}
             onDownload={() => {
                 exportTableToCSV(
                     labelTableData(getReportTableData(report), labelOf),
@@ -145,7 +190,7 @@ export const KpiReportBlock = ({ wrapped = false }: { wrapped?: boolean }) => {
                 );
             }}
         >
-            {tabs}
+            {content}
         </ReportBlockWrapper>
     );
 };

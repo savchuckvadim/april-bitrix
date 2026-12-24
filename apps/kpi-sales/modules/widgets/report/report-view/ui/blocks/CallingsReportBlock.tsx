@@ -16,24 +16,31 @@ import {
     labelRatingDataset,
 } from '@/modules/feature/report-rating';
 import { useIndicatorLabeler } from '@/modules/feature/portal-view';
-import { labelTableData, SourceStatusNote } from '@/modules/shared';
+import { labelTableData } from '@/modules/shared';
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
-// Прямой путь до селектора, не барель фичи.
+// Прямые пути до селектора и хука, не барели фич.
 import { selectCallingsSourceStatus } from '@/modules/feature/report-flow/model/report-source-status.selectors';
+import { useCsvDownloadReady } from '@/modules/feature/download/model/use-csv-download-ready';
+import { useReportBlockView } from '../../hooks/use-report-block-view';
 import { REPORT_BLOCKS_TEXT } from '../../lib/report-blocks.texts';
 import { ConversionTableSettings } from '@/modules/feature/report-conversions/ui/ConversionTableSettings';
 import { useTableConversionAnnotations } from '@/modules/feature/report-conversions/hooks/use-conversions.hook';
 import { usePlanAnnotations, usePlanColumns } from '@/modules/feature/plans';
 import { useReportTableView } from '@/modules/feature/report-table-view';
 import { RatingFooter } from './RatingFooter';
+import { ReportBlockState } from './ReportBlockState';
 
 /**
  * Статистика фактических звонков: вкладки разбивки с рейтингами.
  * wrapped — в сворачиваемом блоке с CSV-экспортом (режим «Все отчеты»).
  * Свои названия бакетов — в таблице, графике, рейтингах и CSV.
  *
- * Пока статистики нет (selectCallingsSourceStatus): грузится — спиннер,
- * не загрузилась — текст про «Повторить» над отчётом, а не пустой блок.
+ * Пока статистики нет (selectCallingsSourceStatus): грузится — спиннер
+ * (долго — с подсказкой «ещё считается»), не загрузилась — текст про
+ * «Повторить» над отчётом, пришла пустой — «нет данных», а не пустой блок
+ * (те же состояния, что у блоков событий: useReportBlockView). CSV — по
+ * правилу Excel: пока статистика считается или на экране снимок прошлого
+ * раза, кнопка неактивна.
  */
 export const CallingsReportBlock = ({
     wrapped = false,
@@ -42,6 +49,11 @@ export const CallingsReportBlock = ({
 }) => {
     const { isLoading, data: callingsReport } = useCallingStatistics();
     const callingsStatus = useAppSelector(selectCallingsSourceStatus);
+    const { view, isLongWait } = useReportBlockView(
+        callingsStatus,
+        (callingsReport?.length ?? 0) > 0,
+    );
+    const isCsvReady = useCsvDownloadReady('callings');
     const annotations = useTableConversionAnnotations('callings');
     const labelOf = useIndicatorLabeler();
     const ratingDataset = labelRatingDataset(
@@ -114,31 +126,31 @@ export const CallingsReportBlock = ({
             />
         );
 
-    const tabs = (
-        <ReportGroupTabs
-            presentUserIds={presentUserIds}
-            renderSummary={renderSummary}
-            renderSection={renderSection}
-            renderDepartmentsFooter={renderRating('отделы (звонки)')}
-            renderGroupsFooter={renderRating('группы (звонки)')}
-        />
-    );
-
-    const callingsNote =
-        callingsStatus === 'ready' ? null : (
-            <SourceStatusNote
-                status={callingsStatus}
+    const content =
+        view === 'data' ? (
+            <ReportGroupTabs
+                presentUserIds={presentUserIds}
+                renderSummary={renderSummary}
+                renderSection={renderSection}
+                renderDepartmentsFooter={renderRating('отделы (звонки)')}
+                renderGroupsFooter={renderRating('группы (звонки)')}
+            />
+        ) : (
+            <ReportBlockState
+                view={view}
                 pendingText={REPORT_BLOCKS_TEXT.callingsPending}
                 failedText={REPORT_BLOCKS_TEXT.callingsFailed}
+                isLongWait={isLongWait}
             />
         );
 
-    if (!wrapped) return callingsNote ?? tabs;
+    if (!wrapped) return content;
 
     return (
         <ReportBlockWrapper
             blockId="calling-statistics"
             title="Статистика фактических звонков"
+            downloadDisabled={!isCsvReady}
             onDownload={() => {
                 if (callingsReport && callingsReport.length > 0) {
                     exportTableToCSV(
@@ -151,7 +163,7 @@ export const CallingsReportBlock = ({
                 }
             }}
         >
-            {callingsNote ?? tabs}
+            {content}
         </ReportBlockWrapper>
     );
 };

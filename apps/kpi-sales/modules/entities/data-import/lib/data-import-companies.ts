@@ -1,3 +1,4 @@
+import type { DataImportPreviewContactView } from '../model/review-types';
 import type { DataImportPreviewCompany } from '../model/types';
 import { DATA_IMPORT_PREVIEW_TEXT } from './data-import-preview.texts';
 
@@ -41,11 +42,16 @@ const CURRENCY_SIGN: Readonly<Record<DataImportPreviewCompany['currency'], strin
     BYN: 'бел. руб.',
 };
 
-/** Сумма с валютой: «12 500,5 ₽»; суммы нет — «—». */
-export const amountText = (company: DataImportPreviewCompany): string => {
-    if (company.amount === null) return EMPTY;
-    const sum = company.amount.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
-    return `${sum} ${CURRENCY_SIGN[company.currency]}`;
+/**
+ * Сумма компании или контакта с валютой: «12 500,5 ₽»; суммы нет — «—».
+ */
+export const amountText = ({
+    amount,
+    currency = 'RUB',
+}: Pick<DataImportPreviewContactView, 'amount' | 'currency'>): string => {
+    if (amount === null || amount === undefined) return EMPTY;
+    const sum = amount.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
+    return `${sum} ${CURRENCY_SIGN[currency]}`;
 };
 
 /**

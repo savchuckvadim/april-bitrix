@@ -3,6 +3,10 @@ export const DATA_IMPORT_PATH = '/data-import';
 
 /** Параметр адреса: какая загрузка открыта (`/data-import?import=<номер>`). */
 export const DATA_IMPORT_ID_PARAM = 'import';
+/** Шаг открытой загрузки (`&step=duplicates`). */
+export const DATA_IMPORT_STEP_PARAM = 'step';
+/** Экран новой загрузки (`?new=1`). */
+export const DATA_IMPORT_NEW_PARAM = 'new';
 
 /** Предел размера файла — как у бэка (10 МБ). */
 export const DATA_IMPORT_MAX_FILE_BYTES = 10 * 1024 * 1024;

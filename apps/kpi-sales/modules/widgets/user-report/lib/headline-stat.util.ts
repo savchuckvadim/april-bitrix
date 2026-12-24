@@ -3,8 +3,25 @@ import type { ReportData } from '@/modules/entities/report';
 
 export interface HeadlineStat {
     label: string;
-    value: number;
+    /**
+     * Число; null — ещё не посчитано (события команды считаются, не
+     * загрузились или эта колонка в предварительных цифрах ещё считается):
+     * на плитке «—», не ноль.
+     */
+    value: number | null;
 }
+
+/**
+ * События команды для заглавного показателя: строки отчёта и колонки,
+ * которые в предварительных цифрах ещё считаются.
+ */
+export interface HeadlineTeamEvents {
+    report: ReportData[];
+    pending: readonly string[];
+}
+
+/** Код показателя «Результативные» в отчёте по событиям. */
+const RESULT_COMMUNICATION_CODE = 'result_communication_done';
 
 /** Счётчики звонков менеджера из эфирного времени (для merged/callings). */
 export interface HeadlineAirtime {
@@ -24,11 +41,12 @@ export const headlineUsesTeamReport = (reportType: EReportType): boolean =>
  * — merged → исходящие звонки (эфирное время),
  * — callings → всего звонков,
  * — иначе (события/все) → результативные коммуникации (result_communication_done)
- *   из командного KPI-отчёта по пользователю.
+ *   из командного KPI-отчёта по пользователю; teamEvents null (отчёт ещё
+ *   считается или не загрузился) или колонка ещё считается — null, а не 0.
  */
 export const pickHeadlineStat = (
     reportType: EReportType,
-    teamReport: ReportData[],
+    teamEvents: HeadlineTeamEvents | null,
     userId: number,
     airtime: HeadlineAirtime | null,
 ): HeadlineStat => {
@@ -42,10 +60,19 @@ export const pickHeadlineStat = (
         return { label: 'Звонков', value: airtime?.callsCount ?? 0 };
     }
 
-    const userRow = teamReport.find(row => Number(row.user.ID) === userId);
+    const label = 'Результативные';
+    if (
+        teamEvents === null ||
+        teamEvents.pending.includes(RESULT_COMMUNICATION_CODE)
+    ) {
+        return { label, value: null };
+    }
+    const userRow = teamEvents.report.find(
+        row => Number(row.user.ID) === userId,
+    );
     const value =
         userRow?.kpi.find(
-            kpi => kpi.action.innerCode === 'result_communication_done',
+            kpi => kpi.action.innerCode === RESULT_COMMUNICATION_CODE,
         )?.count ?? 0;
-    return { label: 'Результативные', value };
+    return { label, value };
 };

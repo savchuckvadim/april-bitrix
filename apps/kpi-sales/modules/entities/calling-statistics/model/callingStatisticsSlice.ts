@@ -22,6 +22,12 @@ const initialState = {
      * null — сервер их не прислал: период открытый или сервер старый.
      */
     calculation: null as CalculationInfo | null,
+    /**
+     * Сервер уже отвечал на запрос статистики с открытия страницы: «в
+     * очереди», цифрами или ошибкой. До первого ответа вкладку «Звонки»
+     * держит заставка, потом — никогда (блок показывает своё состояние).
+     */
+    isAnswered: false as boolean,
 };
 
 interface FetchedPayload {
@@ -51,7 +57,12 @@ const callingStatisticsSlice = createSlice({
             action: PayloadAction<ReportLoadFailure>,
         ) => {
             state.isLoading = false;
+            state.isAnswered = true;
             state.failure = action.payload;
+        },
+        /** Сервер ответил «в очереди»: заставка больше не нужна. */
+        setAnswered: (state: CallingStatisticsState) => {
+            state.isAnswered = true;
         },
         /**
          * Запрошен новый ключ (период/сотрудники): статистика и сведения о
@@ -79,6 +90,7 @@ const callingStatisticsSlice = createSlice({
                 state.items = action.payload.items;
                 state.calculation = action.payload.calculation;
                 state.isFetched = true;
+                state.isAnswered = true;
                 state.isLoading = false;
                 state.failure = null;
             },

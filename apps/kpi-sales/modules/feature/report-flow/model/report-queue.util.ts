@@ -20,6 +20,14 @@ export type ReportFlowKind = 'report' | 'calling';
 
 export const REPORT_FLOW_POLL_INTERVAL_MS = 7_000;
 
+/**
+ * Первые опросы запроса — чаще: короткий расчёт (хранилище, кэш) готов за
+ * секунды, и без WS-«готово» (сокет не успел, вторая вкладка) цифры
+ * приходили бы только через 7 с. Дальше — прежний интервал.
+ */
+export const REPORT_FLOW_FAST_POLL_INTERVAL_MS = 2_000;
+export const REPORT_FLOW_FAST_POLLS = 5;
+
 const currentKeys: Record<ReportFlowKind, string | null> = {
     report: null,
     calling: null,
@@ -44,6 +52,12 @@ const pollTimers: Record<ReportFlowKind, ReturnType<typeof setTimeout> | null> =
         report: null,
         calling: null,
     };
+
+/** Сколько опросов поставлено с последнего нового запроса (не опроса). */
+const pollCounts: Record<ReportFlowKind, number> = {
+    report: 0,
+    calling: 0,
+};
 
 export const buildReportFlowRequestKey = (
     from: string,
@@ -146,21 +160,38 @@ export const clearPoll = (kind: ReportFlowKind): void => {
 };
 
 /**
+ * Новый запрос источника (не опрос и не автоповтор): его опросы снова
+ * начинаются с частых.
+ */
+export const restartPollPace = (kind: ReportFlowKind): void => {
+    pollCounts[kind] = 0;
+};
+
+/** Интервал следующего опроса: первые REPORT_FLOW_FAST_POLLS — 2 с, дальше — 7 с. */
+const nextPollDelay = (kind: ReportFlowKind): number => {
+    pollCounts[kind] += 1;
+    return pollCounts[kind] <= REPORT_FLOW_FAST_POLLS
+        ? REPORT_FLOW_FAST_POLL_INTERVAL_MS
+        : REPORT_FLOW_POLL_INTERVAL_MS;
+};
+
+/**
  * Один отложенный повторный POST; выполняется только если ключ всё ещё
  * актуален (смена фильтра отменяет поллинг устаревшего ключа). Задержка —
- * интервал поллинга, если не задана другая.
+ * по счёту опросов (первые чаще, см. REPORT_FLOW_FAST_POLLS), если не задана
+ * своя (автоповтор после сбоя, окно стрелок): своя задержка счёт не трогает.
  */
 export const schedulePoll = (
     kind: ReportFlowKind,
     key: string,
     poll: () => void,
-    delayMs: number = REPORT_FLOW_POLL_INTERVAL_MS,
+    delayMs?: number,
 ): void => {
     clearPoll(kind);
     pollTimers[kind] = setTimeout(() => {
         pollTimers[kind] = null;
         if (isCurrentKey(kind, key)) poll();
-    }, delayMs);
+    }, delayMs ?? nextPollDelay(kind));
 };
 
 /** Сбросить всю память флоу (ключи, отметки, таймеры) — для тестов. */
@@ -169,6 +200,7 @@ export const resetReportFlowMemory = (): void => {
         currentKeys[kind] = null;
         loadedKeys[kind] = null;
         clearPoll(kind);
+        restartPollPace(kind);
     }
     savedFilterApplied = false;
 };

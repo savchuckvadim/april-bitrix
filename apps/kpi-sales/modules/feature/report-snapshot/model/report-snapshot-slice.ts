@@ -39,7 +39,9 @@ const failed = (shown: ShownSnapshot | null): void => {
  *
  * Показ снимка — те же действия данных (setFetchedReport, setFetched,
  * showSnapshot), а отметка `shown` приходит СЛЕДОМ: поэтому любое действие
- * данных снимает отметку, а показ снимка тут же ставит её снова.
+ * данных снимает отметку, а показ снимка тут же ставит её снова. Так и
+ * предварительные цифры отчёта по частям (setFetchedReport с provisional)
+ * заменяют снимок: его подпись уходит, у них — своя («Данные на …»).
  */
 const reportSnapshotSlice = createSlice({
     name: 'reportSnapshot',

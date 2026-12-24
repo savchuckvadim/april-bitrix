@@ -5,11 +5,15 @@ import { useAppSelector } from '@/modules/app/lib/hooks/redux';
 import type { IUserReportItem } from '@/modules/entities/user-report/type/user-report.type';
 // Прямой путь (не барель фичи): нужен один хук.
 import { useReportDataDemand } from '@/modules/feature/report-flow/hooks/use-report-data-demand';
+import { selectEventsSourceStatus } from '@/modules/feature/report-flow/model/report-source-status.selectors';
 import {
     HeadlineStat,
     headlineUsesTeamReport,
     pickHeadlineStat,
 } from '../lib/headline-stat.util';
+
+/** Предварительных цифр нет — нет и колонок, которые ещё считаются. */
+const NO_PENDING: readonly string[] = [];
 
 export interface UserReportStatsData {
     headline: HeadlineStat;
@@ -29,6 +33,13 @@ export const useUserReportStats = (
 ): UserReportStatsData => {
     const reportType = useAppSelector(state => state.reportType.current);
     const teamReport = useAppSelector(state => state.report.report);
+    // Командный отчёт ещё считается или не загрузился — заглавного числа
+    // нет («—»), а не 0: заставка снимается по первому ответу сервера, и
+    // страница сотрудника видна раньше событий команды.
+    const eventsStatus = useAppSelector(selectEventsSourceStatus);
+    const pending = useAppSelector(
+        state => state.report.provisional?.pending ?? NO_PENDING,
+    );
     const airtimeData = useAppSelector(state => state.airtime.user.data);
     // «Результативные» берутся из командного отчёта по событиям. На страницу
     // сотрудника можно прийти с вкладки, где события не загружались
@@ -58,7 +69,7 @@ export const useUserReportStats = (
         );
         return pickHeadlineStat(
             reportType,
-            teamReport,
+            eventsStatus === 'ready' ? { report: teamReport, pending } : null,
             userId,
             row
                 ? {
@@ -67,7 +78,7 @@ export const useUserReportStats = (
                   }
                 : null,
         );
-    }, [reportType, teamReport, airtimeData, userId]);
+    }, [reportType, teamReport, eventsStatus, pending, airtimeData, userId]);
 
     return { headline, ...eventStats };
 };

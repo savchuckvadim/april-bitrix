@@ -11,6 +11,8 @@ export * from './lib/data-import-competitors';
 export * from './lib/data-import-merge';
 export * from './lib/data-import-employees';
 export * from './lib/data-import-status';
+export * from './lib/data-import-steps';
+export * from './lib/data-import-route';
 export * from './lib/data-import-access';
 export * from './lib/data-import-requests';
 export * from './lib/data-import-error';

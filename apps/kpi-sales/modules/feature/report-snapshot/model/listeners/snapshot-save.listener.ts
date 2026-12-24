@@ -29,11 +29,17 @@ const flowAnswerKey = (state: RootState, kind: ReportFlowKind) => {
     return requestKey && isCurrentKey(kind, requestKey) ? requestKey : null;
 };
 
-/** Запись снимков по свежим ответам (запрос, опрос, WS-«готово», автообновление). */
+/**
+ * Запись снимков по свежим ответам (запрос, опрос, WS-«готово»,
+ * автообновление). Только итог: предварительные цифры отчёта по частям
+ * (provisional) снимком не пишутся никогда — следующее открытие показало бы
+ * их за окончательные цифры прошлого раза.
+ */
 export const startSnapshotSaveListeners = (listener: SnapshotListener) => {
     listener.startListening({
         actionCreator: reportActions.setFetchedReport,
         effect: (action, { getState }) => {
+            if (action.payload.provisional) return;
             const state = getState();
             const requestKey = flowAnswerKey(state, 'report');
             if (!requestKey) return;

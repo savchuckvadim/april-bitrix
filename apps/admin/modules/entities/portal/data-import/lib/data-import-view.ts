@@ -1,11 +1,17 @@
 import type { ComboboxOption } from '@workspace/april-ui/fields';
-import { DATA_IMPORT_LIMIT_CODES, DATA_IMPORT_STATUS_VIEW } from '../consts/data-import.const';
-import type {
-    DataImportColumn,
-    DataImportFieldRow,
-    DataImportFieldStatus,
-    DataImportInstallRequest,
-    DataImportMappingRequest,
+import {
+    BITRIX_FIELD_SECTION,
+    DATA_IMPORT_LIMIT_CODES,
+    DATA_IMPORT_STATUS_VIEW,
+} from '../consts/data-import.const';
+import {
+    DATA_IMPORT_ENTITY,
+    type DataImportColumn,
+    type DataImportEntity,
+    type DataImportFieldRow,
+    type DataImportFieldStatus,
+    type DataImportInstallRequest,
+    type DataImportMappingRequest,
 } from '../model';
 
 /** Подпись, цвет и подсказка статуса; незнакомый статус — нейтрально. */
@@ -17,18 +23,42 @@ export const statusView = (status: DataImportFieldStatus | string) =>
     };
 
 /**
- * Страница поля компании в настройках CRM портала (там поле правят и
- * удаляют): `https://<домен>/crm/configs/fields/CRM_COMPANY/edit/<UF_…>/`.
+ * Страница поля компании или контакта в настройках CRM портала (там поле
+ * правят и удаляют): `https://<домен>/crm/configs/fields/<раздел>/edit/<UF_…>/`.
  */
-export const bitrixCompanyFieldUrl = (
+export const bitrixFieldUrl = (
     domain: string,
     fieldName: string,
+    entity: DataImportEntity,
 ): string => {
     const host = domain
         .trim()
         .replace(/^https?:\/\//i, '')
         .replace(/\/+$/, '');
-    return `https://${host}/crm/configs/fields/CRM_COMPANY/edit/${encodeURIComponent(fieldName)}/`;
+    const section = BITRIX_FIELD_SECTION[entity];
+    return `https://${host}/crm/configs/fields/${section}/edit/${encodeURIComponent(fieldName)}/`;
+};
+
+/** Сущность строки; поля нет (бэк старой версии) — компания. */
+export const rowEntity = (row: DataImportFieldRow): DataImportEntity =>
+    row.entity === DATA_IMPORT_ENTITY.contact
+        ? DATA_IMPORT_ENTITY.contact
+        : DATA_IMPORT_ENTITY.company;
+
+export type DataImportRowsByEntity = Record<
+    DataImportEntity,
+    DataImportFieldRow[]
+>;
+
+/** Строки по разделам «Компания» и «Контакт»; порядок внутри — как с сервера. */
+export const rowsByEntity = (
+    rows: readonly DataImportFieldRow[],
+): DataImportRowsByEntity => {
+    const grouped: DataImportRowsByEntity = { company: [], contact: [] };
+    for (const row of rows) {
+        grouped[rowEntity(row)].push(row);
+    }
+    return grouped;
 };
 
 /** Поле портала, которое показывается в строке. */
@@ -84,12 +114,16 @@ export const rowActions = (
     install: !busy && row.canInstall && row.ownField !== null,
 });
 
-/** Текст подтверждения установки нашего поля. */
+/** Текст подтверждения установки нашего поля: компании или контакта. */
 export const installConfirmText = (
     domain: string,
     row: DataImportFieldRow,
-): string =>
-    `На портал ${domain} будет добавлено поле «${row.ownField?.name ?? row.label}» для колонки «${row.label}».`;
+): string => {
+    const name = row.ownField?.name ?? row.label;
+    const kind =
+        rowEntity(row) === DATA_IMPORT_ENTITY.contact ? 'контакта' : 'компании';
+    return `На портал ${domain} будет добавлено поле ${kind} «${name}».`;
+};
 
 /** Запрос сопоставления: UF-имя — сопоставить, null — убрать. */
 export const buildMappingRequest = (

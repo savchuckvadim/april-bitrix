@@ -29,26 +29,39 @@ import { useTableConversionAnnotations } from '@/modules/feature/report-conversi
 import { usePlanAnnotations, usePlanColumns } from '@/modules/feature/plans';
 import { useReportTableView } from '@/modules/feature/report-table-view';
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
-import { ChartsGate, SourceStatusNote, labelTableData } from '@/modules/shared';
-// Прямой путь до селектора, не барель фичи.
-import { selectCallingsSourceStatus } from '@/modules/feature/report-flow/model/report-source-status.selectors';
+import { ChartsGate, labelTableData } from '@/modules/shared';
+// Прямые пути до селекторов и правила готовности, не барель фичи.
+import {
+    selectCallingsSourceStatus,
+    selectEventsSourceStatus,
+} from '@/modules/feature/report-flow/model/report-source-status.selectors';
+import { combineReportSourceStatuses } from '@/modules/feature/report-flow/lib/report-source-status.util';
+// Прямой путь (не барель фичи): нужен один хук.
+import { useCsvDownloadReady } from '@/modules/feature/download/model/use-csv-download-ready';
+import { useReportBlockView } from '../../hooks/use-report-block-view';
 import { REPORT_BLOCKS_TEXT } from '../../lib/report-blocks.texts';
 import { RatingFooter } from './RatingFooter';
+import { ReportBlockState } from './ReportBlockState';
 
 /**
  * Объединённый отчёт KPI + звонки: вкладки разбивки с рейтингами
  * (датасет дополнительно режется выбором показателей таблицы из
  * mergedReport-слайса). wrapped — в сворачиваемом блоке с CSV-экспортом.
  *
- * Пока статистика звонков загружается, объединять не с чем (страницу
- * блокируют события, звонки идут следом) — вместо пустого блока
- * показывается индикатор загрузки. Не загрузилась — короткий текст про
- * «Повторить» без спиннера: упавший запрос сам не повторяется, и вечная
- * «загрузка» противоречила бы плашке ошибки над отчётом (состояние — по
- * selectCallingsSourceStatus, а не по isFetched: ошибка его не ставит).
+ * Пока события или статистика звонков загружаются, объединять не с чем —
+ * вместо пустого блока «считаем…» того источника, которого ждём (половинный
+ * расчёт не показывается), при долгом расчёте — подсказка. Не загрузились —
+ * короткий текст про «Повторить» без спиннера: упавший запрос сам не
+ * повторяется, и вечная «загрузка» противоречила бы плашке ошибки над
+ * отчётом (состояние — по селекторам готовности, а не по isFetched: ошибка
+ * его не ставит). Оба пусты — «нет данных».
  *
  * Свои названия показателей — только в выводе (рейтинги, CSV): состав и
- * выбор колонок объединённого отчёта — по исходным названиям.
+ * выбор колонок объединённого отчёта — по исходным названиям. Колонок
+ * событий, которые ещё считаются (предварительные цифры), здесь нет до
+ * итога: useReport отдаёт строки без них — нулём они не показываются.
+ * CSV — по правилу Excel: пока события или звонки не окончательные
+ * (предварительные, снимок прошлого раза, считаются), кнопка неактивна.
  */
 export const MergedReportBlock = ({
     wrapped = false,
@@ -57,7 +70,13 @@ export const MergedReportBlock = ({
 }) => {
     const { report } = useReport();
     const { data: callingsReport } = useCallingStatistics();
+    const isCsvReady = useCsvDownloadReady('events', 'callings');
+    const eventsStatus = useAppSelector(selectEventsSourceStatus);
     const callingsStatus = useAppSelector(selectCallingsSourceStatus);
+    const { view, isLongWait } = useReportBlockView(
+        combineReportSourceStatuses([eventsStatus, callingsStatus]),
+        report.length > 0 || (callingsReport?.length ?? 0) > 0,
+    );
     const mergedSelection = useAppSelector(state => state.mergedReport);
     const annotations = useTableConversionAnnotations('merged');
     const labelOf = useIndicatorLabeler();
@@ -142,36 +161,41 @@ export const MergedReportBlock = ({
             />
         );
 
-    const tabs = (
-        <ReportGroupTabs
-            presentUserIds={presentUserIds}
-            renderSummary={renderSummary}
-            renderSection={renderSection}
-            renderDepartmentsFooter={renderRating('отделы (объединённый)')}
-            renderGroupsFooter={renderRating('группы (объединённый)')}
-        />
-    );
-
-    const callingsNote =
-        callingsStatus === 'ready' ? null : (
-            <SourceStatusNote
-                status={callingsStatus}
-                pendingText={REPORT_BLOCKS_TEXT.callingsPending}
-                failedText={REPORT_BLOCKS_TEXT.callingsFailed}
+    // Ждём или не дождались — того источника, который не готов (события
+    // первыми: без них объединять нечего).
+    const content =
+        view === 'data' ? (
+            <ReportGroupTabs
+                presentUserIds={presentUserIds}
+                renderSummary={renderSummary}
+                renderSection={renderSection}
+                renderDepartmentsFooter={renderRating('отделы (объединённый)')}
+                renderGroupsFooter={renderRating('группы (объединённый)')}
+            />
+        ) : (
+            <ReportBlockState
+                view={view}
+                pendingText={
+                    eventsStatus === 'pending'
+                        ? REPORT_BLOCKS_TEXT.eventsPending
+                        : REPORT_BLOCKS_TEXT.callingsPending
+                }
+                failedText={
+                    eventsStatus === 'failed'
+                        ? REPORT_BLOCKS_TEXT.eventsFailed
+                        : REPORT_BLOCKS_TEXT.callingsFailed
+                }
+                isLongWait={isLongWait}
             />
         );
 
-    if (!wrapped) {
-        if (callingsNote) return callingsNote;
-        // Отдельная вкладка «Объединённый» ждёт оба датасета.
-        if (!report || !callingsReport) return null;
-        return tabs;
-    }
+    if (!wrapped) return content;
 
     return (
         <ReportBlockWrapper
             blockId="merged-report"
             title="Объединенный отчет KPI и звонков"
+            downloadDisabled={!isCsvReady}
             onDownload={() => {
                 if (report && callingsReport) {
                     const mergedData = getMergedReportsData(
@@ -185,7 +209,7 @@ export const MergedReportBlock = ({
                 }
             }}
         >
-            {callingsNote ?? tabs}
+            {content}
         </ReportBlockWrapper>
     );
 };

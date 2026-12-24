@@ -8,6 +8,7 @@ export type { ReportState } from './model';
 export { reportActions } from './model';
 export * from './model/report-thunks';
 export * from './model/types/report/report-type';
+export type { ReportProvisional } from './model/types/report/report-provisional.type';
 
 // api
 export { ReportHelper } from './lib/api/report-helper';

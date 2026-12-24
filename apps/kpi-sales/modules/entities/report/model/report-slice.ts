@@ -11,6 +11,7 @@ import {
     ReportDetalization,
     ReportPeriod,
 } from './types/report/report-type';
+import type { ReportProvisional } from './types/report/report-provisional.type';
 import type { CalculationInfo } from '@/modules/shared/lib/calculation-info/calculation-info';
 import type { ReportLoadFailure } from '@/modules/shared/lib/report-load-failure/report-load-failure';
 // Прямой путь к слайсу, не барель: барель отделов тянет thunks и хуки.
@@ -95,6 +96,18 @@ const initialState = {
      * сервер их не прислал: период открытый или сервер старый.
      */
     calculation: null as CalculationInfo | null,
+    /**
+     * На экране предварительные цифры (промежуточный ответ отчёта по
+     * частям): итог ещё считается. null — цифры окончательные, из снимка
+     * браузера или их нет. Снимается итогом и запросом нового ключа.
+     */
+    provisional: null as ReportProvisional | null,
+    /**
+     * Сервер уже отвечал на запрос событий с открытия страницы: «в
+     * очереди», цифрами или ошибкой. До первого ответа каркас держит
+     * заставку, потом — никогда (блоки показывают своё состояние).
+     */
+    isAnswered: false as boolean,
     detalization: {
         report: null as ReportData | null,
         action: null as KPIAction | null,
@@ -143,27 +156,43 @@ const reportSlice = createSlice({
                  * очищаются: они относились к другим данным.
                  */
                 calculation?: CalculationInfo | null;
+                /**
+                 * Цифры предварительные (промежуточный ответ): итог ещё
+                 * считается. Не переданы — цифры окончательные.
+                 */
+                provisional?: ReportProvisional | null;
             }>,
         ) => {
 
             state.report = action.payload.report;
             state.calculation = action.payload.calculation ?? null;
+            state.provisional = action.payload.provisional ?? null;
 
             state.isFetched = true;
+            state.isAnswered = true;
             state.isLoading = false;
             state.failure = null;
         },
         /**
-         * Запрошен новый ключ (период/сотрудники): строки и сведения о
-         * расчёте относятся к прежнему и до ответа не показываются. isFetched
-         * и список действий не трогаются: «ответ был» и выбор действий
-         * переживают перезапрос. Уже пустые строки не заменяются — повторная
-         * очистка (поллинг) не перерисовывает потребителей. Отметка ошибки
-         * относилась к прежнему запросу и тоже снимается.
+         * Сервер ответил «в очереди»: цифр ещё нет, но заставка больше не
+         * нужна — блоки покажут «считаем…».
+         */
+        setReportAnswered: (state: ReportState) => {
+            state.isAnswered = true;
+        },
+        /**
+         * Запрошен новый ключ (период/сотрудники): строки, сведения о
+         * расчёте и пометка предварительных цифр относятся к прежнему и до
+         * ответа не показываются. isFetched, isAnswered и список действий не
+         * трогаются: «ответ был» и выбор действий переживают перезапрос. Уже
+         * пустые строки не заменяются — повторная очистка (поллинг) не
+         * перерисовывает потребителей. Отметка ошибки относилась к прежнему
+         * запросу и тоже снимается.
          */
         clearReportData: (state: ReportState) => {
             if (state.report.length) state.report = [];
             state.calculation = null;
+            state.provisional = null;
             state.failure = null;
         },
         setUserReport: (
@@ -346,12 +375,17 @@ const reportSlice = createSlice({
             state.isLoading = action.payload;
             if (action.payload) state.failure = null;
         },
-        /** Запрос по действующему ключу не удался — см. failure. */
+        /**
+         * Запрос по действующему ключу не удался — см. failure. Показанные
+         * предварительные цифры остаются с пометкой (provisional): итога нет,
+         * и выдавать их за окончательные нельзя.
+         */
         setReportFailed: (
             state: ReportState,
             action: PayloadAction<ReportLoadFailure>,
         ) => {
             state.isLoading = false;
+            state.isAnswered = true;
             state.failure = action.payload;
         },
         /** См. isPeriodRequestScheduled. */

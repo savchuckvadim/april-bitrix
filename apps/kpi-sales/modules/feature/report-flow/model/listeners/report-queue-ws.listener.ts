@@ -15,7 +15,7 @@ import { callingStatisticsActions } from '@/modules/entities/calling-statistics'
 import type { ReportCallingData } from '@/modules/entities/calling-statistics';
 import { reportActions } from '@/modules/entities/report/model/report-slice';
 import type { ReportData } from '@/modules/entities/report/model/types/report/report-type';
-import { applyReportData } from '../report-flow-thunks';
+import { applyReportData, getReportData } from '../report-flow-thunks';
 // Прямой путь, не барель фичи: нужен один thunk (без UI и хуков планов).
 import { receiveReportPlans } from '@/modules/feature/plans/model/ready-plans.thunks';
 import {
@@ -23,12 +23,17 @@ import {
     isCurrentKey,
     isLoadedKey,
     markLoadedKey,
+    schedulePoll,
 } from '../report-queue.util';
 import { calculationFailure } from '../report-flow-fetch-options';
+import { receiveReportPartial } from '../receive-report-partial.thunk';
+import type { ReportPartialPayload } from '../report-partial.types';
 
 /** WS-события queue-флоу отчёта (зеркало KPI_REPORT_WS_EVENTS бэка). */
 export const REPORT_QUEUE_WS_EVENTS = {
     REPORT_DONE: 'kpi-report:done',
+    /** Промежуточный ответ отчёта (запросам с progressive): итогом не бывает. */
+    REPORT_PARTIAL: 'kpi-report:partial',
     REPORT_ERROR: 'kpi-report:error',
     CALLING_DONE: 'kpi-report:calling-statistic:done',
     CALLING_ERROR: 'kpi-report:calling-statistic:error',
@@ -59,6 +64,11 @@ let handlersWired = false;
  * данные — применяем сразу, без дополнительного POST. Матчинг по
  * requestKey отбрасывает события устаревших фильтров; поллинг остаётся
  * самодостаточным фолбэком (WS может не подняться).
+ *
+ * kpi-report:partial — предварительные цифры отчёта: показать и ждать итог
+ * дальше. Опрос гасит только итог (done) или ошибка, partial его не гасит,
+ * а ставит заново, если он погас (П19 ревью): иначе вкладка, пришедшая в
+ * предварительные цифры после сбоя опроса, ждала бы только WS.
  */
 export const startReportQueueWsListener = (
     listener: ListenerMiddlewareInstance<
@@ -90,6 +100,25 @@ export const startReportQueueWsListener = (
                     // Планы по дням: готовые планы периода в том же событии
                     dispatch(receiveReportPlans(payload));
                     markLoadedKey('report', payload.requestKey);
+                },
+            );
+            wsClient.on(
+                REPORT_QUEUE_WS_EVENTS.REPORT_PARTIAL,
+                (payload: ReportPartialPayload) => {
+                    if (!payload?.requestKey) return;
+                    const { requestKey } = payload;
+                    // На экране предварительные цифры ключа — итог ещё
+                    // впереди: опрос идёт дальше (и ставится, если погас).
+                    if (dispatch(receiveReportPartial(payload))) {
+                        schedulePoll('report', requestKey, () =>
+                            void dispatch(
+                                getReportData({
+                                    poll: true,
+                                    expectedKey: requestKey,
+                                }),
+                            ),
+                        );
+                    }
                 },
             );
             wsClient.on(

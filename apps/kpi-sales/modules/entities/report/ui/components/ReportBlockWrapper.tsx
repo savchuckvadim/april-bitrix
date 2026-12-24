@@ -11,6 +11,12 @@ interface ReportBlockWrapperProps {
     title: string;
     children: React.ReactNode;
     onDownload?: () => void;
+    /**
+     * Кнопка выгрузки видна, но неактивна: данные блока ещё не окончательные
+     * (считаются, снимок прошлого раза, предварительные цифры) — то же
+     * правило, что у Excel.
+     */
+    downloadDisabled?: boolean;
     downloadLabel?: string;
     className?: string;
 }
@@ -20,6 +26,7 @@ export const ReportBlockWrapper: React.FC<ReportBlockWrapperProps> = ({
     title,
     children,
     onDownload,
+    downloadDisabled = false,
     downloadLabel = 'Скачать',
     className,
 }) => {
@@ -42,7 +49,7 @@ export const ReportBlockWrapper: React.FC<ReportBlockWrapperProps> = ({
     };
 
     const handleDownload = () => {
-        if (onDownload) {
+        if (onDownload && !downloadDisabled) {
             onDownload();
         }
     };
@@ -86,6 +93,7 @@ export const ReportBlockWrapper: React.FC<ReportBlockWrapperProps> = ({
                                 variant="outline"
                                 size="sm"
                                 onClick={handleDownload}
+                                disabled={downloadDisabled}
                                 className="flex items-center gap-2"
                             >
                                 <Download className="h-4 w-4" />

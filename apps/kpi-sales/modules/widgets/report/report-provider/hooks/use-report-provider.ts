@@ -11,51 +11,43 @@ import {
     useReportFilterPanel,
 } from '@/modules/feature/report-flow';
 import { useReportType } from '@/modules/feature/report-widget-type/hooks/report-type.hook';
-import { isBlockingFailure } from '@/modules/shared/lib/report-load-failure/report-load-failure';
 import {
     resolveReportFrameView,
     resolveReportGate,
 } from '../lib/report-gate.util';
 
 /**
- * Кап полноэкранного Processing: счётчик 60с + «почти готово» 3с —
- * дальше рендерим каркас страницы (фильтры доступны, можно изменить
- * период/состав и переотправить запрос), а незавершённая загрузка
- * показывается индикаторами самих виджетов.
+ * Кап стартовой заставки Processing (счётчик 60с + «почти готово» 3с): если
+ * сервер так и не ответил на первый запрос, дальше рендерим каркас страницы
+ * (фильтры доступны, можно изменить период/состав и переотправить запрос),
+ * а незавершённая загрузка показывается состояниями самих блоков.
  */
 const PROCESSING_CAP_MS = 63_000;
 
 /**
  * Состояние каркаса отчёта: mounted-гейт (стор гидрируется на клиенте —
  * до маунта не рендерим, чтобы не ловить hydration mismatch), dev-байпас
- * превью Processing, статус загрузки/наличия данных и открытость фильтров
- * (она живёт в стор вместе с черновиком фильтра: открытие делает снимок
- * действующего фильтра, закрытие без «Применить» его выбрасывает).
+ * превью Processing, стартовая заставка и открытость фильтров (она живёт в
+ * стор вместе с черновиком фильтра: открытие делает снимок действующего
+ * фильтра, закрытие без «Применить» его выбрасывает).
  *
- * Страницу блокирует только главный источник текущей вкладки (карта нужд
- * getReportDataNeeds): у «Все», «События», «Объединённый» — события, у
- * «Звонков» — статистика звонков, у «Дайджеста», «Финансов» и «AI
- * аналитики» — ничего: их содержимое рисуется сразу, без заставки и без
- * «нет данных».
- *
- * Что именно рисовать (заставка, тело, «ещё считается», «нет данных»,
- * ошибка с «Повторить», ожидание запроса после стрелок) —
- * resolveReportFrameView.
+ * Заставка — только при старте, до первого ответа сервера главному
+ * источнику вкладки (карта нужд getReportDataNeeds: у «Все», «События»,
+ * «Объединённый» — события, у «Звонков» — статистика звонков, у
+ * «Дайджеста», «Финансов» и «AI аналитики» — ничего). Как только страница
+ * показалась, заставка больше не возвращается: шапка, фильтры и вкладки
+ * видны всегда, «считаем…», «не загрузилось» и «нет данных» показывают
+ * сами блоки (resolveReportFrameView).
  */
 export const useReportProvider = () => {
-    const {
-        report,
-        isLoading,
-        isFetched,
-        failure,
-        isPeriodRequestScheduled,
-    } = useReport();
+    const { isAnswered, isPeriodRequestScheduled } = useReport();
     const calling = useCallingStatistics();
     const { current: reportType } = useReportType();
     const { isOpen: isFilterOpen, setOpen: setIsFilterOpen } =
         useReportFilterPanel();
     const [mounted, setMounted] = useState(false);
     const [processingCapped, setProcessingCapped] = useState(false);
+    const [started, setStarted] = useState(false);
     const pathname = usePathname();
 
     useEffect(() => {
@@ -70,45 +62,36 @@ export const useReportProvider = () => {
     const gate = resolveReportGate(
         getReportDataNeeds(reportType).blocking,
         {
-            report: {
-                isLoading,
-                isFetched,
-                hasData: Boolean(report?.length),
-                // Упал пересчёт показанного ключа — данные валидны, ошибка
-                // только плашкой (keepsData).
-                isFailed: isBlockingFailure(failure),
-            },
-            calling: {
-                isLoading: calling.isLoading,
-                isFetched: calling.isFetched,
-                hasData: Boolean(calling.data?.length),
-                isFailed: isBlockingFailure(calling.failure),
-            },
+            report: { isAnswered },
+            calling: { isAnswered: calling.isAnswered },
         },
         isPeriodRequestScheduled,
     );
-    const reportPending = gate.isPending;
+    const view = resolveReportFrameView(gate, { processingCapped, started });
+    const isProcessing = view === 'processing';
+
+    // Страница показалась — заставка больше не возвращается.
+    useEffect(() => {
+        if (mounted && !isProcessing) setStarted(true);
+    }, [mounted, isProcessing]);
 
     useEffect(() => {
-        if (!reportPending) {
-            setProcessingCapped(false);
-            return;
-        }
+        if (!isProcessing) return;
         const timer = setTimeout(
             () => setProcessingCapped(true),
             PROCESSING_CAP_MS,
         );
         return () => clearTimeout(timer);
-    }, [reportPending]);
+    }, [isProcessing]);
 
     return {
         mounted,
         // Dev-превью Processing-вариантов не зависит от состояния отчёта.
         isDevProcessingPreview:
             pathname?.startsWith('/dev/processing') ?? false,
-        // Что рисует каркас: полноэкранный Processing — только до капа,
-        // дальше страница живёт; строк чужого периода не бывает.
-        view: resolveReportFrameView(gate, processingCapped),
+        // Что рисует каркас: заставка — только при старте и до капа, дальше
+        // страница живёт; строк чужого периода не бывает.
+        view,
         isFilterOpen,
         setIsFilterOpen,
     };

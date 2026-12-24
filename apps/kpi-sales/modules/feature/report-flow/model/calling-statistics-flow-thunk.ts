@@ -22,6 +22,8 @@ import {
     isLoadedKey,
     markLoadedKey,
     abandonCurrentKey,
+    REPORT_FLOW_POLL_INTERVAL_MS,
+    restartPollPace,
     schedulePoll,
     setCurrentKey,
 } from './report-queue.util';
@@ -43,8 +45,10 @@ const callingStatisticsHelper = new CallingStatisticsHelper();
 /**
  * Статистика звонков по текущему выбору сотрудников и датам отчёта.
  *
- * Режим очереди (mode=queue): мгновенный конверт; queued → поллинг 7с +
- * WS kpi-report:calling-statistic:done. Прежний guard по isLoading УДАЛЁН —
+ * Режим очереди (mode=queue): мгновенный конверт; queued → поллинг (первые
+ * опросы раз в 2 с, дальше раз в 7 с) + WS kpi-report:calling-statistic:done;
+ * ответ «в очереди» снимает стартовую заставку вкладки «Звонки» (дальше блок
+ * сам пишет «загружаем…»). Прежний guard по isLoading УДАЛЁН —
  * он был причиной бага «смена периода не перезапрашивает»: пока первый
  * запрос висел под задушенным лимитером, isLoading залипал и все
  * последующие вызовы молча выходили, а доехавший старый ответ записывал
@@ -124,6 +128,8 @@ export const getCallingStatistics =
         // Загрузка — раньше очистки: кто читает стор по действию очистки
         // (награды), видит «грузится», а не «готово, но пусто».
         if (!isRepeatRequest(options)) {
+            // Новый запрос — его опросы снова начинаются с частых.
+            restartPollPace('calling');
             dispatch(callingStatisticsActions.setLoading(true));
         }
         // Новый ключ: статистика прежнего периода/состава под новым фильтром
@@ -159,6 +165,10 @@ export const getCallingStatistics =
             if (!isCurrentKey('calling', requestKey)) return;
 
             if (envelope.status === 'queued') {
+                // Сервер ответил: стартовая заставка «Звонков» больше не нужна.
+                if (!getState().callingStatistics.isAnswered) {
+                    dispatch(callingStatisticsActions.setAnswered());
+                }
                 schedulePoll('calling', requestKey, () =>
                     void dispatch(
                         getCallingStatistics({ poll: true, expectedKey: requestKey }),
@@ -194,16 +204,21 @@ export const getCallingStatistics =
             console.error('calling statistics error:', error);
             if (transportFailureStep(options) === 'retry') {
                 // Тот же запрос ещё раз (с тем же forceRefresh), загрузка
-                // продолжается: бэк мог перезапускаться.
-                schedulePoll('calling', requestKey, () =>
-                    void dispatch(
-                        getCallingStatistics({
-                            ...options,
-                            forceRefresh,
-                            transportRetry: true,
-                            expectedKey: requestKey,
-                        }),
-                    ),
+                // продолжается: бэк мог перезапускаться — ему дают прежний
+                // интервал, а не частый опрос.
+                schedulePoll(
+                    'calling',
+                    requestKey,
+                    () =>
+                        void dispatch(
+                            getCallingStatistics({
+                                ...options,
+                                forceRefresh,
+                                transportRetry: true,
+                                expectedKey: requestKey,
+                            }),
+                        ),
+                    REPORT_FLOW_POLL_INTERVAL_MS,
                 );
                 return;
             }

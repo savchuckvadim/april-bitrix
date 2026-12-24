@@ -1,6 +1,7 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 // прямым путём: баррель слепка тянет его thunk'и
 import { snapshotActions } from '../../snapshot/model/SnapshotSlice';
+import type { InvoiceDealField } from '../lib/invoice-deal-field.util';
 import {
     CASE_FIELD_OF,
     DEFAULT_INVOICE,
@@ -41,8 +42,8 @@ export interface OfferDocumentState {
     invoiceWithoutInn: boolean;
     /** Что хранит нумератор счёта у выбранного поставщика (подсказка под номером) */
     invoicePeek: OfferInvoicePeek;
-    /** Дата или номер счёта не записались в сделку; null — записалось или писать нечего */
-    invoiceSaveError: string | null;
+    /** Что из даты и номера счёта не записалось в сделку: у каждого поля своя подсказка */
+    invoiceSaveErrors: Partial<Record<InvoiceDealField, string>>;
     /**
      * Номер последнего счёта, выданного формой «Выставить счёт» в этой сессии. Лежит
      * отдельно от `invoice`: умолчания экрана КП его не перезаписывают, а форма читает
@@ -74,7 +75,7 @@ const initialState: OfferDocumentState = {
     isInvoiceNumberUnsaved: false,
     invoiceWithoutInn: false,
     invoicePeek: INITIAL_INVOICE_PEEK,
-    invoiceSaveError: null,
+    invoiceSaveErrors: {},
     lastIssuedInvoiceNumber: null,
     lastIssuedInvoiceProviderId: null,
     presentation: INITIAL_PRESENTATION,
@@ -153,9 +154,10 @@ export const offerDocumentSlice = createSlice({
             state.invoiceNumberProviderId = action.payload.providerId;
             state.isInvoiceNumberUnsaved = true;
         },
-        /** Этот номер теперь в сделке; пока запись шла, ввели другой — он ещё не записан */
+        /** Этот номер теперь в сделке; пока запись шла, ввели другой — он и подсказка о нём остаются */
         invoiceNumberSaved(state: OfferDocumentState, action: PayloadAction<string>) {
             if (state.invoice.invoiceNumber.trim() === action.payload) state.isInvoiceNumberUnsaved = false;
+            if (!state.isInvoiceNumberUnsaved) delete state.invoiceSaveErrors.invoiceNumber;
         },
         /**
          * Менеджер ушёл от поставщика: номера, чей поставщик неизвестен, с этого
@@ -183,8 +185,13 @@ export const offerDocumentSlice = createSlice({
             if (state.invoicePeek.rqId !== action.payload) return;
             state.invoicePeek = { status: 'failed', rqId: action.payload, value: null };
         },
-        setInvoiceSaveError(state: OfferDocumentState, action: PayloadAction<string | null>) {
-            state.invoiceSaveError = action.payload;
+        setInvoiceSaveError(
+            state: OfferDocumentState,
+            action: PayloadAction<{ field: InvoiceDealField; error: string | null }>,
+        ) {
+            const { field, error } = action.payload;
+            if (error) state.invoiceSaveErrors[field] = error;
+            else delete state.invoiceSaveErrors[field];
         },
         presentationLoading(state: OfferDocumentState) {
             state.presentation.status = 'loading';

@@ -93,6 +93,14 @@ describe('отчёт о поставке: «Менеджер ОП» именем
         expect(printedManager()).toBe('7');
     });
 
+    it('готовый отчёт помнит номер счёта, который в нём напечатан', async () => {
+        mocks.getByIds.mockResolvedValue([]);
+        const store = makeStore();
+        store.dispatch(supplyReportActions.formLoaded([formItem('invoice_number', { value: 'Г3-1' })]));
+        await store.dispatch(generateSupplyReport());
+        expect(store.getState().supplyReport.generate).toMatchObject({ status: 'done', printedInvoiceNumber: 'Г3-1' });
+    });
+
     it('номер счёта в форме сменился, пока отчёт формировался — результат устарел', async () => {
         mocks.getByIds.mockResolvedValue([]);
         const store = makeStore();

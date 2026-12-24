@@ -22,13 +22,15 @@ const within = (promise: Promise<void>, limitMs: number): Promise<void> => {
  */
 export const enqueueProviderSync = (domain: string, dealId: number, task: () => Promise<void>): Promise<void> => {
     const key = keyOf(domain, dealId);
-    const run = (syncsByDeal.get(key) ?? Promise.resolve()).then(task);
-    const tail = within(
-        run.catch(() => undefined),
-        SYNC_LIMIT_MS,
-    ).then(() => {
-        if (syncsByDeal.get(key) === tail) syncsByDeal.delete(key);
-    });
+    const previous = syncsByDeal.get(key) ?? Promise.resolve();
+    const run = previous.then(task);
+    const settled = run.catch(() => undefined);
+    // предел считается от начала этой смены: ожидание предыдущих в него не входит
+    const tail = previous
+        .then(() => within(settled, SYNC_LIMIT_MS))
+        .then(() => {
+            if (syncsByDeal.get(key) === tail) syncsByDeal.delete(key);
+        });
     syncsByDeal.set(key, tail);
     return run;
 };

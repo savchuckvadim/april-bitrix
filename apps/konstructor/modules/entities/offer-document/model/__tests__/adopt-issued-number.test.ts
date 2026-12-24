@@ -14,6 +14,7 @@ import {
 } from '../../lib/select-invoice';
 import { adoptIssuedInvoiceNumber, applyRenumberedInvoice, saveOfferInvoiceField } from '../InvoiceNumberThunk';
 import { offerDocumentReducer } from '../OfferDocumentSlice';
+import { selectOfferInvoiceSaveError } from '../selectors';
 
 /** Номер выданного счёта: виден в сделке без перезагрузки и принадлежит своему поставщику. */
 
@@ -101,7 +102,11 @@ describe('adoptIssuedInvoiceNumber', () => {
         expect(selectDealInvoiceNumberForProvider(store.getState())).toBe('');
         // о сбое знают и тот, кто выдал счёт, и окно счёта на экране КП
         expect(isSaved).toBe(false);
-        expect(store.getState().offerDocument.invoiceSaveError).toContain('не записался в сделку');
+        expect(selectOfferInvoiceSaveError(store.getState())).toContain('не записался в сделку');
+
+        // следующий счёт до сделки дошёл: подсказка о прежнем больше не нужна
+        await store.dispatch(adoptIssuedInvoiceNumber({ number: 'Г1-16', providerId: '1', isWrittenByServer: true }));
+        expect(selectOfferInvoiceSaveError(store.getState())).toBeNull();
     });
 
     it('поля номера на портале нет: пара всё равно запоминается', async () => {
@@ -118,7 +123,7 @@ describe('adoptIssuedInvoiceNumber', () => {
         );
 
         expect(isSaved).toBe(true);
-        expect(store.getState().offerDocument.invoiceSaveError).toBeNull();
+        expect(selectOfferInvoiceSaveError(store.getState())).toBeNull();
     });
 });
 
@@ -161,11 +166,11 @@ describe('applyRenumberedInvoice', () => {
         dealApi.updateDeal.mockRejectedValueOnce(new Error('сеть'));
         const store = makeStore({ dealNumber: 'Г1-15' });
         store.dispatch(applyRenumberedInvoice('Г1-16', '1'));
-        await vi.waitFor(() => expect(store.getState().offerDocument.invoiceSaveError).toEqual(expect.any(String)));
+        await vi.waitFor(() => expect(selectOfferInvoiceSaveError(store.getState())).toEqual(expect.any(String)));
 
         await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
         expect(selectDealInvoiceNumber(store.getState())).toBe('Г1-16');
-        expect(store.getState().offerDocument.invoiceSaveError).toBeNull();
+        expect(selectOfferInvoiceSaveError(store.getState())).toBeNull();
 
         await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
         expect(dealApi.updateDeal).toHaveBeenCalledTimes(2);

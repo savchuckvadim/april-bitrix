@@ -243,8 +243,8 @@ export const buildCurrentSnapshotV2 = (
  * v1-запись перезаписывается v2-форматом; чтение поддерживает оба. Тело
  * собирается в момент вызова. Поставщика только что сменили или чей номер счёта,
  * ещё неизвестно — запрос ждёт выяснения, и пара «номер — поставщик» берётся
- * после него (settleInvoiceOwner). Начали за это время новое сохранение — уйдёт
- * только оно. Запись пары, которая уже в пути, запрос тоже пропускает вперёд
+ * после него (settleInvoiceOwner). Начали за это время новое сохранение того же
+ * периода — уйдёт только оно. Запись пары, которая уже в пути, запрос тоже пропускает вперёд
  * (snapshotWritesOf).
  */
 export const saveSnapshot =
@@ -270,7 +270,10 @@ export const saveSnapshot =
                 ownerSettled
                     ? { ...snapshot, ...invoiceNumberOwnerFields(selectDealInvoiceOwnerPair(getState())) }
                     : snapshot;
-            await snapshotWritesOf(domain, dealId).save(() => snapshotHelper.saveSnapshot(bodyNow()), ownerSettled);
+            await snapshotWritesOf(domain, dealId).save(() => snapshotHelper.saveSnapshot(bodyNow()), {
+                ready: ownerSettled,
+                recordKey: String(snapshot.serviceSmartId ?? ''),
+            });
             dispatch(snapshotActions.saveDone(options.variantsWrittenByCaller ? options : undefined));
             return true;
         } catch (error) {

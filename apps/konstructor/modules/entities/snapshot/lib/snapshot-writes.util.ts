@@ -1,6 +1,13 @@
 // прямым путём: баррель поставщика тянет его thunk'и, здесь нужна одна очередь
 import { createLatestWriteQueue } from '../../provider/lib/latest-write-queue.util';
 
+export interface SnapshotSaveOptions {
+    /** Что нужно выяснить до отправки; null — отправить сразу */
+    ready?: Promise<void> | null;
+    /** Какая запись сделки: у каждого периода сервисного отдела своя */
+    recordKey?: string;
+}
+
 /**
  * Порядок записей слепка одной сделки. Пишут двое: `save` кладёт сборку
  * целиком, `amend` дописывает поле в запись, прочитанную с сервера. Наложись
@@ -15,15 +22,16 @@ import { createLatestWriteQueue } from '../../provider/lib/latest-write-queue.ut
  *
  * Сохранению бывает нужно сначала кое-что выяснить (`ready`). Если за это время
  * началось новое, прежнее не отправляется и отдаёт результат нового: иначе старая
- * сборка легла бы поверх новой. `ready` не должен ждать сохранений, которые ещё
- * не ушли.
+ * сборка легла бы поверх новой. У периодов сервисного отдела записи разные
+ * (`recordKey`), друг другу они не уступают. `ready` не должен ждать сохранений,
+ * которые ещё не ушли.
  */
 export const createSnapshotWrites = () => {
     const enqueueAmend = createLatestWriteQueue();
     const saves = new Set<Promise<unknown>>();
     let savesStarted = 0;
     let amendRequest: Promise<void> | null = null;
-    let latestSave: Promise<void> = Promise.resolve();
+    const latestSaves = new Map<string, Promise<void>>();
 
     const send = (request: () => Promise<void>): Promise<void> => {
         savesStarted += 1;
@@ -36,11 +44,16 @@ export const createSnapshotWrites = () => {
         return run;
     };
 
-    const save = (request: () => Promise<void>, ready: Promise<void> | null = null): Promise<void> => {
-        const run: Promise<void> = ready
-            ? ready.then(() => (latestSave === run ? send(request) : latestSave))
-            : send(request);
-        latestSave = run;
+    const save = (
+        request: () => Promise<void>,
+        { ready = null, recordKey = '' }: SnapshotSaveOptions = {},
+    ): Promise<void> => {
+        const sendLatest = (): Promise<void> => {
+            const latest = latestSaves.get(recordKey);
+            return latest && latest !== run ? latest : send(request);
+        };
+        const run: Promise<void> = ready ? ready.then(sendLatest) : send(request);
+        latestSaves.set(recordKey, run);
         return run;
     };
 

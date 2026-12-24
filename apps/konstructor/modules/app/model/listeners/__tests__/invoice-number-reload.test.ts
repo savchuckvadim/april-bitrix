@@ -577,9 +577,9 @@ describe('действия, пока смена поставщика не зап
         await settle();
 
         store.dispatch(setOfferInvoiceNumber('Г1-15'));
-        await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
+        const second = store.dispatch(saveOfferInvoiceField('invoiceNumber'));
         answer();
-        await first;
+        await Promise.all([first, second]);
 
         expect(selectOfferInvoice(store.getState()).invoiceNumber).toBe('Г1-15');
         expect(deal[NUMBER_KEY]).toBe('Г1-15');

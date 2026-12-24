@@ -136,7 +136,7 @@ describe('порядок записей слепка сделки', () => {
         const old = vi.fn(async () => undefined);
         const isOldDone = vi.fn();
 
-        const first = writes.save(old, ready.promise);
+        const first = writes.save(old, { ready: ready.promise });
         const second = writes.save(() => sending.promise);
         void first.then(isOldDone);
         ready.resolve();
@@ -154,8 +154,8 @@ describe('порядок записей слепка сделки', () => {
         const [readyOld, readyNew] = [deferred(), deferred()];
         const old = vi.fn(async () => undefined);
         const results = Promise.allSettled([
-            writes.save(old, readyOld.promise),
-            writes.save(() => Promise.reject(new Error('сеть')), readyNew.promise),
+            writes.save(old, { ready: readyOld.promise }),
+            writes.save(() => Promise.reject(new Error('сеть')), { ready: readyNew.promise }),
         ]);
 
         readyNew.resolve();
@@ -166,11 +166,27 @@ describe('порядок записей слепка сделки', () => {
         expect(old).not.toHaveBeenCalled();
     });
 
+    it('новое сохранение — другого периода: уходят оба', async () => {
+        const writes = createSnapshotWrites();
+        const ready = deferred();
+        const current = vi.fn(async () => undefined);
+        const next = vi.fn(async () => undefined);
+        const saves = [
+            writes.save(current, { ready: ready.promise }),
+            writes.save(next, { ready: ready.promise, recordKey: '555' }),
+        ];
+
+        ready.resolve();
+        await Promise.all(saves);
+        expect(current).toHaveBeenCalledTimes(1);
+        expect(next).toHaveBeenCalledTimes(1);
+    });
+
     it('новых сохранений не было: дождалось и ушло', async () => {
         const writes = createSnapshotWrites();
         const ready = deferred();
         const request = vi.fn(async () => undefined);
-        const saved = writes.save(request, ready.promise);
+        const saved = writes.save(request, { ready: ready.promise });
         await tick();
         expect(request).not.toHaveBeenCalled();
 

@@ -14,6 +14,7 @@ import {
     takeInvoiceNumber,
 } from '../InvoiceNumberThunk';
 import { offerDocumentActions, offerDocumentReducer } from '../OfferDocumentSlice';
+import { selectOfferInvoiceSaveError } from '../selectors';
 import type { OfferInvoiceForm } from '../types';
 
 const counter = vi.hoisted(() => ({ next: vi.fn(), peek: vi.fn() }));
@@ -99,6 +100,19 @@ describe('takeInvoiceNumber', () => {
         });
     });
 
+    it('введённый номер до сделки не дошёл: формирование дописывает его и не ждёт', async () => {
+        const store = makeStore({ invoice: { needGeneralInvoice: true } });
+        store.dispatch(setOfferInvoiceNumber('77'));
+        dealApi.updateDeal.mockRejectedValueOnce(new Error('сеть'));
+        await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
+
+        const taken = await store.dispatch(takeInvoiceNumber(REQUEST));
+        expect(taken).toMatchObject({ error: null, invoice: { invoiceNumber: '77' } });
+        await vi.waitFor(() => expect(selectOfferInvoiceSaveError(store.getState())).toBeNull());
+        expect(dealApi.updateDeal).toHaveBeenCalledTimes(2);
+        expect(counter.next).not.toHaveBeenCalled();
+    });
+
     it('счёт просят, номер пуст — next, номер в состоянии, запись в поле сделки invoice_number', async () => {
         counter.next.mockResolvedValue('INV-8');
         const store = makeStore({ invoice: { needGeneralInvoice: true, invoiceDate: '2026-12-01' } });
@@ -139,7 +153,7 @@ describe('takeInvoiceNumber', () => {
         const taken = await store.dispatch(takeInvoiceNumber(REQUEST));
         expect(taken.error).toBeNull();
         expect(taken.invoice.invoiceNumber).toBe('INV-9');
-        expect(store.getState().offerDocument.invoiceSaveError).toEqual(expect.any(String));
+        expect(selectOfferInvoiceSaveError(store.getState())).toEqual(expect.any(String));
     });
 
     it('поля invoice_number нет на портале — запись молча пропущена, подсказки нет', async () => {
@@ -149,7 +163,7 @@ describe('takeInvoiceNumber', () => {
         expect(taken.error).toBeNull();
         expect(taken.invoice.invoiceNumber).toBe('INV-10');
         expect(dealApi.updateDeal).not.toHaveBeenCalled();
-        expect(store.getState().offerDocument.invoiceSaveError).toBeNull();
+        expect(selectOfferInvoiceSaveError(store.getState())).toBeNull();
     });
 
     it('нумератор не ответил — формирование прерывается ошибкой, номер и запись в сделку не появляются', async () => {
@@ -201,14 +215,14 @@ describe('saveOfferInvoiceField', () => {
         const store = makeStore({ invoice: { needGeneralInvoice: true, invoiceDate: ' 2026-12-05 ' } });
         await store.dispatch(saveOfferInvoiceField('invoiceDate'));
         expect(dealApi.updateDeal).toHaveBeenCalledWith(DEAL_ID, 'UF_CRM_FIRST_PAY', '2026-12-05');
-        expect(store.getState().offerDocument.invoiceSaveError).toBeNull();
+        expect(selectOfferInvoiceSaveError(store.getState())).toBeNull();
     });
 
     it('поля нет на портале (Field not found) — молча пропускаем', async () => {
         const store = makeStore({ portal: portalWith([]), invoice: { invoiceDate: '2026-12-05' } });
         await store.dispatch(saveOfferInvoiceField('invoiceDate'));
         expect(dealApi.updateDeal).not.toHaveBeenCalled();
-        expect(store.getState().offerDocument.invoiceSaveError).toBeNull();
+        expect(selectOfferInvoiceSaveError(store.getState())).toBeNull();
     });
 
     it('другая ошибка — подсказка, затем успешная запись её снимает', async () => {
@@ -216,9 +230,9 @@ describe('saveOfferInvoiceField', () => {
         store.dispatch(setOfferInvoiceNumber('12'));
         dealApi.updateDeal.mockRejectedValueOnce(new Error('сеть'));
         await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
-        expect(store.getState().offerDocument.invoiceSaveError).toEqual(expect.any(String));
+        expect(selectOfferInvoiceSaveError(store.getState())).toEqual(expect.any(String));
         await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
-        expect(store.getState().offerDocument.invoiceSaveError).toBeNull();
+        expect(selectOfferInvoiceSaveError(store.getState())).toBeNull();
     });
 
     it('номер не правили: выход из поля ничего не пишет и подсказку о дате не снимает', async () => {
@@ -230,7 +244,82 @@ describe('saveOfferInvoiceField', () => {
         await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
 
         expect(dealApi.updateDeal).not.toHaveBeenCalled();
-        expect(store.getState().offerDocument.invoiceSaveError).toEqual(expect.any(String));
+        expect(selectOfferInvoiceSaveError(store.getState())).toEqual(expect.any(String));
+    });
+
+    it('подсказки о дате и номере живут отдельно: записанная дата не прячет незаписанный номер', async () => {
+        const store = makeStore({ invoice: { invoiceDate: '2026-12-05' } });
+        dealApi.updateDeal.mockRejectedValueOnce(new Error('сеть'));
+        store.dispatch(setOfferInvoiceNumber('77'));
+        await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
+        await store.dispatch(saveOfferInvoiceField('invoiceDate'));
+        expect(selectOfferInvoiceSaveError(store.getState())).toContain('Номер счёта');
+
+        await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
+        expect(selectOfferInvoiceSaveError(store.getState())).toBeNull();
+    });
+
+    it('пока номер писался, ввели другой: он не считается записанным и уходит при выходе из поля', async () => {
+        const store = makeStore();
+        store.dispatch(setOfferInvoiceNumber('55'));
+        const writing = store.dispatch(saveOfferInvoiceField('invoiceNumber'));
+        store.dispatch(setOfferInvoiceNumber('56'));
+        await writing;
+
+        await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
+        expect(dealApi.updateDeal.mock.calls.map(call => call[2])).toEqual(['55', '56']);
+    });
+
+    it.each([
+        ['55', '56'],
+        ['55', '56', '55'],
+    ])('быстрые правки %s → %s: в сделку последним уходит номер с экрана', async (...typed) => {
+        const releases: Array<() => void> = [];
+        dealApi.updateDeal.mockImplementation(() => new Promise<void>(resolve => releases.push(resolve)));
+        const store = makeStore();
+        const saves: Array<Promise<void>> = [];
+        for (const number of typed) {
+            store.dispatch(setOfferInvoiceNumber(number));
+            saves.push(store.dispatch(saveOfferInvoiceField('invoiceNumber')));
+            // первая запись уже в пути, остальные ждут её
+            await vi.waitFor(() => expect(releases).toHaveLength(1));
+        }
+        releases[0]!();
+        await vi.waitFor(() => expect(releases).toHaveLength(2));
+        releases[1]!();
+        await Promise.all(saves);
+
+        expect(dealApi.updateDeal.mock.lastCall?.[2]).toBe(typed.at(-1));
+        dealApi.updateDeal.mockClear();
+        await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
+        expect(dealApi.updateDeal).not.toHaveBeenCalled();
+    });
+
+    it('пока 55 писался, ввели 56 и снова 55: пока 56 ждёт очереди, 55 записанным не считается', async () => {
+        const releases: Array<() => void> = [];
+        dealApi.updateDeal.mockImplementationOnce(() => new Promise<void>(resolve => releases.push(resolve)));
+        const store = makeStore();
+        store.dispatch(setOfferInvoiceNumber('55'));
+        const first = store.dispatch(saveOfferInvoiceField('invoiceNumber'));
+        await vi.waitFor(() => expect(releases).toHaveLength(1));
+        store.dispatch(setOfferInvoiceNumber('56'));
+        const second = store.dispatch(saveOfferInvoiceField('invoiceNumber'));
+        store.dispatch(setOfferInvoiceNumber('55'));
+        releases[0]!();
+        await Promise.all([first, second]);
+
+        // в сделке сейчас 56, на экране 55: выход из поля приводит сделку к экрану
+        await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
+        expect(dealApi.updateDeal.mock.calls.map(call => call[2])).toEqual(['55', '56', '55']);
+    });
+
+    it('экран КП открыт заново: введённый раньше и незаписанный номер в сделку не уходит', async () => {
+        const store = makeStore();
+        store.dispatch(setOfferInvoiceNumber('55'));
+        const { recipient } = store.getState().offerDocument;
+        store.dispatch(offerDocumentActions.setDefaults({ recipient, invoice: { invoiceNumber: 'Г1-15' } }));
+        await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
+        expect(dealApi.updateDeal).not.toHaveBeenCalled();
     });
 
     it('номер записан: повторный выход из поля его не переписывает', async () => {

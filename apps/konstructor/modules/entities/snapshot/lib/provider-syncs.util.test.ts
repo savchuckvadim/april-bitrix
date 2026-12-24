@@ -66,4 +66,22 @@ describe('очередь смен поставщика', () => {
         await vi.advanceTimersByTimeAsync(0);
         expect(pendingProviderSync(DOMAIN, 5)).toBeNull();
     });
+
+    it('после зависшей смены остальные идут по одной, сохранение их ждёт', async () => {
+        vi.useFakeTimers();
+        const order: string[] = [];
+        const slow = (name: string) => async () => {
+            order.push(`${name} начата`);
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            order.push(`${name} закончена`);
+        };
+        void enqueueProviderSync(DOMAIN, 6, () => held().promise);
+        void enqueueProviderSync(DOMAIN, 6, slow('вторая'));
+        void enqueueProviderSync(DOMAIN, 6, slow('третья'));
+
+        await vi.advanceTimersByTimeAsync(20500);
+        expect(pendingProviderSync(DOMAIN, 6)).not.toBeNull();
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(order).toEqual(['вторая начата', 'вторая закончена', 'третья начата', 'третья закончена']);
+    });
 });

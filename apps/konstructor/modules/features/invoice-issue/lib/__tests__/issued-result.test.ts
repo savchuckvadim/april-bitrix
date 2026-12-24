@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    attentionWarnings,
     issuedFileLinks,
     issuedNumbersText,
     manualCheckText,
@@ -46,6 +47,13 @@ describe('результат выдачи', () => {
         expect(issuedNumbersText({ invoiceNumber: '121', invoices: [item()] })).toBe('121');
         expect(issuedNumbersText({ invoiceNumber: null, invoices: [item(), item({ id: 'b' })] })).toBe('120');
         expect(warningsText(['а', 'б'])).toBe('• а\n• б');
+    });
+
+    it('номер от нумератора — обычный случай, запасной номер остаётся предупреждением', () => {
+        const spare = 'Номер счёта не указан, нумератор счетов у поставщика не настроен: выдан запасной номер № 412-77';
+        expect(
+            attentionWarnings(['Номер счёта не указан: взят следующий номер нумератора № Г1-1', spare, 'Товары не записаны']),
+        ).toEqual([spare, 'Товары не записаны']);
     });
 });
 

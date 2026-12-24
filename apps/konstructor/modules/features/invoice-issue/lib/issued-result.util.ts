@@ -37,5 +37,16 @@ export const manualCheckText = (response: Pick<InvoiceGenerateResponse, 'savedTo
 export const issuedNumbersText = (response: Pick<InvoiceGenerateResponse, 'invoiceNumber' | 'invoices'>): string =>
     response.invoiceNumber ?? [...new Set(response.invoices.map(invoice => invoice.number))].join(', ');
 
+/** Так сервер сообщает, что пустой номер присвоил нумератор поставщика. */
+const NUMBER_ASSIGNED_PREFIX = 'Номер счёта не указан: взят следующий номер нумератора';
+
+/**
+ * Замечания, на которые менеджеру надо обратить внимание. Номер от нумератора —
+ * обычный случай, его уже называет тост об успехе; запасной номер без
+ * настроенного нумератора остаётся предупреждением.
+ */
+export const attentionWarnings = (warnings: readonly string[]): string[] =>
+    warnings.filter(warning => !warning.startsWith(NUMBER_ASSIGNED_PREFIX));
+
 /** Замечания сервера списком строк для тоста. */
 export const warningsText = (warnings: readonly string[]): string => warnings.map(item => `• ${item}`).join('\n');

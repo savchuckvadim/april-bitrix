@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { DataImportFieldRow } from '../model';
+import { DATA_IMPORT_ENTITY, type DataImportFieldRow } from '../model';
 import {
-    bitrixCompanyFieldUrl,
+    bitrixFieldUrl,
     buildInstallRequest,
     buildMappingRequest,
     candidateOptions,
     installConfirmText,
     pickLimitDescriptors,
     rowActions,
+    rowsByEntity,
     shownField,
     statusView,
 } from './data-import-view';
@@ -72,17 +73,63 @@ describe('statusView', () => {
     });
 });
 
-describe('bitrixCompanyFieldUrl', () => {
-    it('страница поля компании в настройках CRM портала', () => {
-        expect(bitrixCompanyFieldUrl(DOMAIN, 'UF_CRM_1791463469310')).toBe(
+describe('bitrixFieldUrl', () => {
+    it('поле компании — в настройках полей компании CRM портала', () => {
+        expect(
+            bitrixFieldUrl(
+                DOMAIN,
+                'UF_CRM_1791463469310',
+                DATA_IMPORT_ENTITY.company,
+            ),
+        ).toBe(
             'https://garantservisvoronezh.bitrix24.ru/crm/configs/fields/CRM_COMPANY/edit/UF_CRM_1791463469310/',
         );
     });
 
-    it('протокол и слэш в домене не ломают ссылку', () => {
-        expect(bitrixCompanyFieldUrl(`https://${DOMAIN}/`, 'UF_CRM_A')).toBe(
-            `https://${DOMAIN}/crm/configs/fields/CRM_COMPANY/edit/UF_CRM_A/`,
+    it('поле контакта — в настройках полей контакта CRM портала', () => {
+        expect(
+            bitrixFieldUrl(DOMAIN, 'UF_CRM_CONTACT_A', DATA_IMPORT_ENTITY.contact),
+        ).toBe(
+            `https://${DOMAIN}/crm/configs/fields/CRM_CONTACT/edit/UF_CRM_CONTACT_A/`,
         );
+    });
+
+    it('протокол и слэш в домене не ломают ссылку', () => {
+        expect(
+            bitrixFieldUrl(
+                `https://${DOMAIN}/`,
+                'UF_CRM_A',
+                DATA_IMPORT_ENTITY.company,
+            ),
+        ).toBe(`https://${DOMAIN}/crm/configs/fields/CRM_COMPANY/edit/UF_CRM_A/`);
+    });
+});
+
+describe('rowsByEntity — разделы «Компания» и «Контакт»', () => {
+    it('строка без entity — компания (бэк старой версии); порядок сохраняется', () => {
+        const first = row({ label: 'Первая' });
+        const contact = row({
+            label: 'Контакт',
+            entity: DATA_IMPORT_ENTITY.contact,
+        });
+        const second = row({
+            label: 'Вторая',
+            entity: DATA_IMPORT_ENTITY.company,
+        });
+        const another = row({
+            label: 'Ещё контакт',
+            entity: DATA_IMPORT_ENTITY.contact,
+        });
+
+        const grouped = rowsByEntity([first, contact, second, another]);
+
+        expect(grouped.company).toEqual([first, second]);
+        expect(grouped.contact).toEqual([contact, another]);
+    });
+
+    it('без строк контакта раздел контакта пуст; пустой список — оба пусты', () => {
+        expect(rowsByEntity([row()]).contact).toEqual([]);
+        expect(rowsByEntity([])).toEqual({ company: [], contact: [] });
     });
 });
 
@@ -167,10 +214,29 @@ describe('сборка запросов', () => {
         });
     });
 
-    it('подтверждение установки называет портал и поле', () => {
+    it('подтверждение установки называет портал, раздел и поле', () => {
         expect(installConfirmText(DOMAIN, row())).toBe(
-            `На портал ${DOMAIN} будет добавлено поле «Регион» для колонки «Регион».`,
+            `На портал ${DOMAIN} будет добавлено поле компании «Регион».`,
         );
+        expect(
+            installConfirmText(
+                DOMAIN,
+                row({ entity: DATA_IMPORT_ENTITY.contact }),
+            ),
+        ).toBe(`На портал ${DOMAIN} будет добавлено поле контакта «Регион».`);
+    });
+
+    it('подтверждение без нашего поля берёт название колонки', () => {
+        expect(
+            installConfirmText(
+                DOMAIN,
+                row({
+                    label: 'Конкурент',
+                    ownField: null,
+                    entity: DATA_IMPORT_ENTITY.contact,
+                }),
+            ),
+        ).toBe(`На портал ${DOMAIN} будет добавлено поле контакта «Конкурент».`);
     });
 
     it('варианты выбора: название, код подсказкой и для поиска', () => {

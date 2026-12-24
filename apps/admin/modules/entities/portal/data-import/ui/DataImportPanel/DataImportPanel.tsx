@@ -11,6 +11,7 @@ import { DATA_IMPORT_TEXT } from '../../consts/data-import.const';
 import {
     buildInstallRequest,
     buildMappingRequest,
+    rowsByEntity,
 } from '../../lib/data-import-view';
 import {
     useDataImportFields,
@@ -44,6 +45,10 @@ export const DataImportPanel = ({ portalId }: { portalId: number }) => {
     );
     const busy =
         saveMapping.isPending || install.isPending || refresh.isPending;
+    const rows = useMemo(
+        () => rowsByEntity(fields.data?.rows ?? []),
+        [fields.data],
+    );
 
     const columns = useMemo<Column<DataImportFieldRow>[]>(
         () => [
@@ -128,12 +133,30 @@ export const DataImportPanel = ({ portalId }: { portalId: number }) => {
                         </ul>
                     </div>
                 )}
-                <DataTable
-                    data={fields.data?.rows ?? []}
-                    columns={columns}
-                    isLoading={fields.isLoading}
-                    emptyMessage={DATA_IMPORT_TEXT.loading}
-                />
+                <div className="space-y-6">
+                    <section className="space-y-2">
+                        <h3 className="text-sm font-semibold">
+                            {DATA_IMPORT_TEXT.sectionCompany}
+                        </h3>
+                        <DataTable
+                            data={rows.company}
+                            columns={columns}
+                            isLoading={fields.isLoading}
+                            emptyMessage={DATA_IMPORT_TEXT.loading}
+                        />
+                    </section>
+                    {rows.contact.length > 0 && (
+                        <section className="space-y-2">
+                            <h3 className="text-sm font-semibold">
+                                {DATA_IMPORT_TEXT.sectionContact}
+                            </h3>
+                            <p className="text-sm text-muted-foreground">
+                                {DATA_IMPORT_TEXT.contactHint}
+                            </p>
+                            <DataTable data={rows.contact} columns={columns} />
+                        </section>
+                    )}
+                </div>
             </SectionCard>
 
             <DataImportLimits portalId={portalId} />

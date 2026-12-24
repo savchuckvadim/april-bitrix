@@ -1,6 +1,7 @@
 export * from './model/dto';
 export * from './model/ComplectVariantSlice';
 export * from './model/ComplectVariantThunk';
+export * from './model/auto-variant.selectors';
 export * from './lib/stage';
 export * from './lib/stage-tone';
 export * from './lib/delete-variant';

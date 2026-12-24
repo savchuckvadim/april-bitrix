@@ -1,6 +1,6 @@
 'use client';
 
-import { useAppSelector } from '@/modules/app';
+import { useAppDispatch, useAppSelector } from '@/modules/app';
 import {
     COMPLECT_VARIANT_STAGE_TITLE,
     COMPLECT_VARIANT_STAGE_TONE,
@@ -11,6 +11,7 @@ import {
     useComplectVariants,
     useNewVariant,
 } from '@/modules/features/complect-variant-select';
+import { saveDealIfChanged } from '@/modules/features/deal-send';
 import {
     ROUTE_KONSTRUCTOR,
     useKonstructorNavigation,
@@ -22,6 +23,7 @@ import {
  * попадает, когда однозначного варианта нет, и из шапки кнопкой «Варианты».
  */
 export const useVariantPicker = () => {
+    const dispatch = useAppDispatch();
     const variants = useComplectVariants();
     const isSnapshotRestored = useAppSelector(selectSnapshotRestored);
     const hasRows = useAppSelector(state => state.rowSet.general.rows.length > 0);
@@ -49,8 +51,14 @@ export const useVariantPicker = () => {
         };
     });
 
+    // «Цены» остаются в стороне: поля и товары выбранной сборки уходят в сделку здесь
+    const toDocument = () => {
+        dispatch(saveDealIfChanged());
+        nav.to(ROUTE_KONSTRUCTOR.DOCUMENT);
+    };
+
     const open = async (record: ComplectVariantRecordDto) => {
-        if (await variants.open(record)) nav.to(ROUTE_KONSTRUCTOR.DOCUMENT);
+        if (await variants.open(record)) toDocument();
     };
 
     return {
@@ -66,6 +74,6 @@ export const useVariantPicker = () => {
             isSnapshotRestored && hasRows && variants.openVariantSmartId === null,
         newVariant,
         open,
-        continueCurrent: () => nav.to(ROUTE_KONSTRUCTOR.DOCUMENT),
+        continueCurrent: toDocument,
     };
 };

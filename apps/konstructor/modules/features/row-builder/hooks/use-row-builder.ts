@@ -20,6 +20,7 @@ import {
     selectGeneralSet,
     selectMainRow,
     selectRowSetContext,
+    setContractCode as contractCodeOfSet,
 } from '@/modules/entities/row-set';
 import type { RowBuilderTarget } from '../model/types';
 
@@ -47,7 +48,7 @@ export const useRowBuilder = (target: RowBuilderTarget, onDone: () => void) => {
     const [supplyCode, setSupply] = useState(
         () => mainRow?.refs.supplyCode ?? FALLBACK_REFS.supplyCode,
     );
-    const [contractCode, setContract] = useState(
+    const [chosenContractCode, setContract] = useState(
         () => mainRow?.refs.contractCode ?? FALLBACK_REFS.contractCode,
     );
 
@@ -58,6 +59,11 @@ export const useRowBuilder = (target: RowBuilderTarget, onDone: () => void) => {
     const availableContracts = selectedComplect
         ? filterContractsForSupply(catalog, selectedComplect.type, supplyCode)
         : [];
+
+    // договор один на набор: новый товар основного блока берёт его, если он ему подходит
+    const generalContractCode = target === 'general' ? contractCodeOfSet(general) : null;
+    const fixedContract = availableContracts.find(contract => contract.code === generalContractCode);
+    const contractCode = fixedContract?.code ?? chosenContractCode;
 
     /** Смена комплекта тянет цепочку сброса поставки → договора */
     const setComplectCode = (code: string) => {
@@ -130,6 +136,8 @@ export const useRowBuilder = (target: RowBuilderTarget, onDone: () => void) => {
         complectCode,
         supplyCode,
         contractCode,
+        /** Договор задан набором, выбирать его в мастере не нужно */
+        isContractFixed: Boolean(fixedContract),
         setComplectCode,
         setSupplyCode,
         setContractCode: setContract,

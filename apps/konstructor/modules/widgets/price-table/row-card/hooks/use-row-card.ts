@@ -9,11 +9,13 @@ import {
     selectCatalog,
 } from '@/modules/entities/catalog';
 import {
+    contractsForSet,
     explainRefsRebuildFailure,
     rebuildRowWithRefs,
     rowSetActions,
     selectEditingSetId,
     selectRowSetContext,
+    selectSetById,
     type CommercialEdit,
     type KRow,
     type RowRefsPatch,
@@ -31,6 +33,7 @@ export const useRowCard = (row: KRow, collapsed: boolean) => {
     const context = useAppSelector(selectRowSetContext);
     const editingSetId = useAppSelector(selectEditingSetId);
     const generalSetId = useAppSelector(state => state.rowSet.general.id);
+    const set = useAppSelector(state => selectSetById(state, row.setId));
 
     const contract = catalog.contracts.byCode[row.refs.contractCode] ?? null;
     const complect = row.refs.complectCode
@@ -113,6 +116,8 @@ export const useRowCard = (row: KRow, collapsed: boolean) => {
             row.productType === 'garant' && !rowsLocked && !isBlurred,
         // комплект основного набора выбран на шаге «Комплект» — здесь не меняется
         complectLocked: isMainProduct,
+        // договор один на набор и выбирается в его строке; у товара — только если общего договора нет
+        contractLocked: set !== null && contractsForSet(catalog, set).length > 0,
         commercialDisabled,
         availableSupplies,
         availableContracts,

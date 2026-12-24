@@ -15,7 +15,8 @@ export interface RowBuilderPanelProps {
 
 /**
  * Мастер добавления Гаранта под заголовком своего раздела: комплект × ОД ×
- * договор и одна кнопка — «Добавить к основным» или «Добавить набор».
+ * договор и одна кнопка — «Добавить к основным» или «Добавить набор». Товар
+ * основного блока берёт договор набора, селекта договора тогда нет.
  */
 export const RowBuilderPanel = ({ target, onDone }: RowBuilderPanelProps) => {
     const builder = useRowBuilder(target, onDone);
@@ -45,18 +46,20 @@ export const RowBuilderPanel = ({ target, onDone }: RowBuilderPanelProps) => {
                     onChange={builder.setSupplyCode}
                 />
             </label>
-            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                Тип договора
-                <ChipSelect
-                    ariaLabel="Тип договора"
-                    value={builder.contractCode}
-                    options={builder.availableContracts.map(contract => ({
-                        code: contract.code,
-                        name: contract.name,
-                    }))}
-                    onChange={builder.setContractCode}
-                />
-            </label>
+            {builder.isContractFixed ? null : (
+                <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+                    Тип договора
+                    <ChipSelect
+                        ariaLabel="Тип договора"
+                        value={builder.contractCode}
+                        options={builder.availableContracts.map(contract => ({
+                            code: contract.code,
+                            name: contract.name,
+                        }))}
+                        onChange={builder.setContractCode}
+                    />
+                </label>
+            )}
             <div className="ml-auto flex gap-2">
                 <Button size="sm" variant="outline" onClick={onDone}>
                     Отмена

@@ -130,8 +130,11 @@ const performDealSend = (): AppThunk<Promise<boolean>> => async (dispatch, getSt
             );
             return false;
         }
-        // снимок на начало отправки: правки, сделанные за время записи, ещё не в сделке
-        dispatch(dealSendActions.saved(takeSavedBuild(state)));
+        // снимок на начало отправки: правки, сделанные за время записи, ещё не в сделке.
+        // Запись не подтвердилась (опрос истёк, статуса нет) — следующий переход её повторит
+        dispatch(
+            dealSendActions.saved(write.kind === 'written' ? takeSavedBuild(state, response.dealId) : null),
+        );
         const contractWarning = contractTypeWarning(selectCatalog(state), mainRow);
         const writeWarning: DealSendWarning[] =
             write.kind === 'pending' || write.kind === 'unknown' ? [dealWriteWarning(write.kind)] : [];
@@ -161,14 +164,15 @@ const performDealSend = (): AppThunk<Promise<boolean>> => async (dispatch, getSt
  * «Сохранить сделку»: отправка (см. performDealSend). Повторное нажатие, пока
  * идёт отправка, второй запрос не запускает. Если за время отправки менеджер
  * ещё раз попросил сохранить (`resaveQueued`, см. saveDealInBackground), сразу
- * после неё уходит следующая, уже по актуальному состоянию.
+ * после неё уходит следующая, уже по актуальному состоянию; если с начала
+ * отправки ничего не поменялось, второго запроса нет.
  */
 export const sendDeal = (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
     if (getState().dealSend.status === 'sending') return false;
     let saved = await dispatch(performDealSend());
     while (getState().dealSend.resaveQueued) {
         dispatch(dealSendActions.resaveTaken());
-        saved = await dispatch(performDealSend());
+        if (isDealSaveNeeded(getState())) saved = await dispatch(performDealSend());
     }
     return saved;
 };
@@ -189,9 +193,11 @@ export const saveDealInBackground = (): AppThunk<void> => (dispatch, getState) =
 };
 
 /**
- * Переход к документам («Далее: Документ», степпер): сборка менялась — сделка
- * сохраняется в фоне, не менялась — запросов нет. Без сделки ничего не делает:
- * её создаёт кнопка «Создать сделку».
+ * Переход к документам («Далее: Документ», степпер, открытие варианта, заготовка
+ * «Избранного»): сборка с подтверждённого сохранения менялась — сделка
+ * сохраняется в фоне, не менялась — запросов нет. Первый переход за сессию
+ * сохраняет всегда: что лежит в сделке, ещё неизвестно. Без сделки ничего не
+ * делает: её создаёт кнопка «Создать сделку».
  */
 export const saveDealIfChanged = (): AppThunk<void> => (dispatch, getState) => {
     const state = getState();

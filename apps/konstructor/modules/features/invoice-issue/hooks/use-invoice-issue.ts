@@ -27,6 +27,7 @@ import {
 } from '../lib/invoice-issue-plan.util';
 import {
     alternativeSetTitle,
+    choiceKeyOf,
     effectiveChoice,
     hasSetsToChoose,
     initialSetsChoice,
@@ -80,7 +81,10 @@ export const useInvoiceIssue = ({ onAgain }: UseInvoiceIssueParams) => {
     // без наборов для сравнения выбирать не из чего: счёт идёт по основному блоку
     const choice = useMemo(() => effectiveChoice(chosenSets, alternative), [chosenSets, alternative]);
     const blocker = useAppSelector(state => selectInvoiceIssueBlocker(state, choice));
-    const [cancelOld, setCancelOld] = useState(false);
+    // «аннулировать прежний» относится к счетам отмеченных наборов: выбор стал другим — отметка снята
+    const choiceKey = choiceKeyOf(choice, alternative);
+    const [cancelForKey, setCancelForKey] = useState<string | null>(null);
+    const cancelOld = cancelForKey === choiceKey;
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [result, setResult] = useState<InvoiceGenerateResponse | null>(null);
@@ -160,8 +164,7 @@ export const useInvoiceIssue = ({ onAgain }: UseInvoiceIssueParams) => {
 
     const changeChoice = (update: (current: typeof choice) => typeof choice) => {
         setChoice(update);
-        // другой набор: прежняя отметка относилась к другим счетам
-        setCancelOld(false);
+        setCancelForKey(null);
     };
 
     const finish = (response: InvoiceGenerateResponse) => {
@@ -255,7 +258,7 @@ export const useInvoiceIssue = ({ onAgain }: UseInvoiceIssueParams) => {
                     ? 'Аннулировать прежние неоплаченные счета этих наборов'
                     : 'Аннулировать прежний неоплаченный счёт этого набора',
             details: cancelCandidates.map(invoice => `№ ${invoice.number} (${invoiceSetTitle(invoice)})`).join(', '),
-            toggle: (next: boolean) => setCancelOld(next),
+            toggle: (next: boolean) => setCancelForKey(next ? choiceKey : null),
         },
         freeLt: freeLtNote(mainRow?.composition, catalog, Boolean(context.serviceDepartment)),
     };

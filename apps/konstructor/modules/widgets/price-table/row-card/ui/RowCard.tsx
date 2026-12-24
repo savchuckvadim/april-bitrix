@@ -78,6 +78,7 @@ export const RowCard = ({ row, collapsed }: RowCardProps) => {
                     availableSupplies={card.availableSupplies}
                     availableContracts={card.availableContracts}
                     complectLocked={card.complectLocked}
+                    contractLocked={card.contractLocked}
                     canEdit={card.canEditRefs}
                     onChange={card.changeRefs}
                 />

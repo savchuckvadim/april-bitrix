@@ -1,83 +1,75 @@
 import type { RootState } from '@/modules/app/model/store';
 import {
+    buildOfRecord,
     COMPLECT_MODE,
     isSameBuild,
     selectComplectMode,
-    type BuildLike,
+    selectIsVariantAwaited,
 } from '@/modules/entities/complect-variant';
 import { selectDealProductRows } from '@/modules/entities/offer-document';
-import { getComplectVariantPbxSmartEntityId } from '@/modules/entities/portal';
 import { findMainRow, type BitrixProductRow } from '@/modules/entities/row-set';
 import type { ServicePeriodMode } from '@/modules/entities/service-offer';
-import type { InvoiceNumberOwner, SnapshotDocumentDrafts } from '@/modules/entities/snapshot';
+import { buildCurrentSnapshotV2, type SnapshotV2 } from '@/modules/entities/snapshot';
 
 /**
- * Что лежит в сделке: сборка и то, что сохранение пишет вместе с ней. Ссылки на
- * куски стора, сравнение идёт только при переходе к документам.
+ * Что подтверждённая отправка этой сессии записала в сделку: слепок целиком
+ * (сборка, поставщик, реквизиты, шаблон и стиль КП, черновики) и строки всех
+ * участников, когда варианты продаются вместе. Слепок из базы сюда не попадает:
+ * его пишут и без полей сделки (открытие варианта, выпуск документов), поэтому о
+ * содержимом сделки он не говорит.
  */
-export interface SavedBuild extends BuildLike {
+export interface SavedBuild {
+    snapshot: SnapshotV2;
     period: ServicePeriodMode;
     /** Строки всех участников, когда варианты продаются вместе; иначе null */
     jointRows: BitrixProductRow[] | null;
-    /** null — слепок поставщика не помнит, по нему не сравниваем */
-    providerId: string | null;
-    rqId: number | null;
-    invoiceNumberOwner: InvoiceNumberOwner | null;
-    supplyDraft: SnapshotDocumentDrafts['supplyReport'] | null;
 }
 
-const isSameValue = (left: unknown, right: unknown): boolean =>
-    left === right || JSON.stringify(left) === JSON.stringify(right);
+/** Состояние, которое уходит в сделку этой отправкой; у созданной сделки номер приходит с ответом. */
+export const takeSavedBuild = (state: RootState, dealId: number | null = state.app.dealId): SavedBuild | null => {
+    if (!findMainRow(state.rowSet.general)) return null;
+    const snapshot = buildCurrentSnapshotV2(
+        { ...state, app: { ...state.app, dealId } },
+        { withDocuments: true },
+    );
+    return (
+        snapshot && {
+            snapshot,
+            period: state.serviceOffer.mode,
+            jointRows:
+                selectComplectMode(state) === COMPLECT_MODE.compare ? null : selectDealProductRows(state).rows,
+        }
+    );
+};
 
-const currentBuild = (state: RootState): SavedBuild => ({
-    regionCode: state.rowSet.context.regionCode,
-    general: state.rowSet.general,
-    alternative: state.rowSet.alternative,
-    period: state.serviceOffer.mode,
-    jointRows:
-        selectComplectMode(state) === COMPLECT_MODE.compare ? null : selectDealProductRows(state).rows,
-    providerId: state.documentProvider.current?.id ?? null,
-    rqId: state.snapshot.rqId,
-    invoiceNumberOwner: state.snapshot.invoiceNumberOwner,
-    supplyDraft: state.supplyReport.draft,
-});
+/** Сравниваются данные: время записи, автор и номер элемента сервисного смарта их не меняют. */
+const fingerprint = ({ snapshot, period, jointRows }: SavedBuild): string =>
+    JSON.stringify({
+        snapshot: { ...snapshot, savedAt: null, userId: null, serviceSmartId: null },
+        period,
+        jointRows,
+    });
 
-/** Состояние, которое уходит в сделку этой отправкой. */
-export const takeSavedBuild = (state: RootState): SavedBuild | null =>
-    findMainRow(state.rowSet.general) ? currentBuild(state) : null;
+/** Запись открытого варианта отстала от сборки: прошлое сохранение дошло до сделки, но не до варианта. */
+const isOpenVariantBehind = (state: RootState): boolean => {
+    const { records, openVariantSmartId } = state.complectVariant;
+    const record =
+        openVariantSmartId === null
+            ? undefined
+            : records.find(candidate => candidate.variantSmartId === openVariantSmartId);
+    const recorded = record ? buildOfRecord(record) : null;
+    if (!recorded) return false;
+    const { general, alternative, context } = state.rowSet;
+    return !isSameBuild(recorded, { regionCode: context.regionCode, general, alternative });
+};
 
 /**
- * Слепок сделки только что разложен: он и лежит в сделке. Поставщик берётся из
- * слепка: список поставщиков может быть ещё в пути.
+ * Сделку нужно сохранить: что в ней лежит, в этой сессии ещё не подтверждено,
+ * сборка с тех пор менялась, вариант ещё не заведён или его запись отстала.
  */
-export const takeRestoredBuild = (state: RootState): SavedBuild | null => {
-    const build = takeSavedBuild(state);
-    return build && { ...build, providerId: state.snapshot.provider?.id ?? null };
-};
-
-/** Сборка ждёт свой вариант: его заводит сохранение, поэтому сохранить нужно. */
-const isVariantPending = (state: RootState): boolean => {
-    const { status, openVariantSmartId, records, isNewVariantPending } = state.complectVariant;
-    return (
-        Boolean(getComplectVariantPbxSmartEntityId(state.portal.current)) &&
-        status === 'ready' &&
-        openVariantSmartId === null &&
-        (records.length === 0 || isNewVariantPending)
-    );
-};
-
-/** В сделке не то, что на экране: сборка менялась, прошлое сохранение упало или вариант ещё не заведён. */
 export const isDealSaveNeeded = (state: RootState): boolean => {
-    const { saved, failure, status } = state.dealSend;
-    if (!saved || failure || status === 'error' || isVariantPending(state)) return true;
-    const live = currentBuild(state);
-    return (
-        !isSameBuild(saved, live) ||
-        saved.period !== live.period ||
-        (saved.providerId !== null && saved.providerId !== live.providerId) ||
-        !isSameValue(saved.jointRows, live.jointRows) ||
-        saved.rqId !== live.rqId ||
-        !isSameValue(saved.invoiceNumberOwner, live.invoiceNumberOwner) ||
-        !isSameValue(saved.supplyDraft, live.supplyDraft)
-    );
+    const { saved } = state.dealSend;
+    if (!saved || selectIsVariantAwaited(state) || isOpenVariantBehind(state)) return true;
+    const live = takeSavedBuild(state);
+    return !live || fingerprint(saved) !== fingerprint(live);
 };

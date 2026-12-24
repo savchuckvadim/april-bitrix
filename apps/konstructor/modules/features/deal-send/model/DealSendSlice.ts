@@ -1,4 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { appActions } from '@/modules/app/model/AppSlice';
 import type { DealSendWarning } from '../lib/deal-send-warnings.util';
 import type { SavedBuild } from './saved-build';
 
@@ -32,7 +33,7 @@ export interface DealSendState {
     lastDealId: number | null;
     lastCreated: boolean;
     warnings: DealSendWarning[];
-    /** Что сейчас лежит в сделке; null — неизвестно, сохранять нужно */
+    /** Что подтверждённо лежит в сделке; null — неизвестно, сохранять нужно */
     saved: SavedBuild | null;
 }
 
@@ -84,8 +85,10 @@ const dealSendSlice = createSlice({
             state.phase = null;
             state.error = action.payload;
             state.failure = action.payload;
+            // часть полей могла дойти: что лежит в сделке, теперь неизвестно
+            state.saved = null;
         },
-        /** Слепок сделки разложен или отправка прошла: сделка равна этой сборке */
+        /** Запись дошла до сделки: она равна этой сборке; null — дошла ли, неизвестно */
         saved(state: DealSendState, action: PayloadAction<SavedBuild | null>) {
             state.saved = action.payload;
         },
@@ -106,6 +109,12 @@ const dealSendSlice = createSlice({
             state.phase = null;
             state.error = null;
         },
+    },
+    extraReducers: builder => {
+        // обновление приложения перечитывает сделку: её могли поменять в Битриксе
+        builder.addCase(appActions.reload, (state: DealSendState) => {
+            state.saved = null;
+        });
     },
 });
 

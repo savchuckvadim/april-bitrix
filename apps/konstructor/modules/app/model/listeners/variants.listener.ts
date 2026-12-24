@@ -36,10 +36,15 @@ function setupOpenVariantSyncListener(
 ) {
     typed(listenerMiddleware)({
         actionCreator: snapshotActions.saveDone,
-        effect: (action, listenerApi) => {
+        effect: async (action, listenerApi) => {
             // форма «Выставить счёт» пишет вариант сама и ждёт запись: вторая запись не нужна
             if (action.payload?.variantsWrittenByCaller) return;
-            void listenerApi.dispatch(syncOpenComplectVariant());
+            if (await listenerApi.dispatch(syncOpenComplectVariant())) return;
+            // экран вариантов может быть закрыт: о сбое говорит тост, повторит запись следующее сохранение
+            const reason = listenerApi.getState().complectVariant.error ?? 'причина неизвестна';
+            listenerApi.dispatch(
+                complectVariantActions.notify({ kind: 'error', text: `Правки не записаны в вариант: ${reason}` }),
+            );
         },
     });
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createSet, type RowSet } from '@/modules/entities/row-set';
 import {
     alternativeSetTitle,
+    choiceKeyOf,
     effectiveChoice,
     hasSetsToChoose,
     invoiceSetTitle,
@@ -70,5 +71,22 @@ describe('отметки наборов', () => {
         expect(alternativeSetTitle(1)).toBe('Набор 2 для сравнения');
         expect(invoiceSetTitle({ setKind: 'general', setIndex: null })).toBe('Основной блок');
         expect(invoiceSetTitle({ setKind: 'alternative', setIndex: 1 })).toBe('Набор 2 для сравнения');
+    });
+});
+
+describe('ключ действующего выбора', () => {
+    const choice = toggleAlternative(initialSetsChoice(), 'a2');
+
+    it('прежний, пока счета выходят по тем же наборам', () => {
+        expect(choiceKeyOf(choice, alternative)).toBe(choiceKeyOf({ ...choice }, [...alternative]));
+    });
+
+    it('меняется, когда отмеченный набор удалили', () => {
+        const rest = alternative.filter(set => set.id !== 'a2');
+        expect(choiceKeyOf(choice, rest)).not.toBe(choiceKeyOf(choice, alternative));
+    });
+
+    it('меняется, когда набор сдвинулся: в журнале счетов наборы различаются по номеру', () => {
+        expect(choiceKeyOf(choice, alternative.slice(1))).not.toBe(choiceKeyOf(choice, alternative));
     });
 });

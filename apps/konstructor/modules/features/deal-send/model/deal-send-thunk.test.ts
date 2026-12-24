@@ -137,6 +137,7 @@ const deferredResponse = () => {
 const OK_RESPONSE: DealSendResponseDto = { dealId: 129487, created: false, skipped: [] };
 
 describe('сохранение сделки в фоне: «Далее: Документ» не ждёт результата', () => {
+    // запись открытого варианта («Юрист») отстаёт от сборки («Бухгалтер»): очередной отправке есть что сохранять
     const newStore = () => makeStore(stateOf(COMPLECT_MODE.compare, [recordOf(1, OPEN_ID, 'ur')]));
     const settled = (store: ReturnType<typeof newStore>) =>
         vi.waitFor(() => expect(store.getState().dealSend.status).not.toBe('sending'));

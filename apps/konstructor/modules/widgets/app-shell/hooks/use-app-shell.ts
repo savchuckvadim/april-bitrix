@@ -2,7 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import { useReload } from '@/modules/app/lib/hooks/app';
-import { useAppSelector } from '@/modules/app';
+import { useAppDispatch, useAppSelector } from '@/modules/app';
 import { selectInvoicesEnabled } from '@/modules/entities/app-settings';
 import {
     useNewVariant,
@@ -15,19 +15,34 @@ import {
 } from '@/modules/shared/lib/routing';
 import { isInvoicesButtonVisible } from '../lib/invoices-button.util';
 
+/** Шаги, на которых меняется сборка сделки. */
+const BUILD_STEPS = [ROUTE_KONSTRUCTOR.PARAMS, ROUTE_KONSTRUCTOR.COMPLECT, ROUTE_KONSTRUCTOR.PRICES];
+
 /** Действия шапки: «домой», варианты, служебные разделы, обновление. */
 export const useAppShell = () => {
+    const dispatch = useAppDispatch();
     const pathname = usePathname();
     const nav = useKonstructorNavigation();
     const { reload, isLoading } = useReload();
     const newVariant = useNewVariant();
     useVariantsNotice();
-    const hasVariants = useAppSelector(state => state.complectVariant.records.length > 0);
+    // список не загрузился: кнопка остаётся, причину показывает экран вариантов
+    const hasVariants = useAppSelector(
+        state => state.complectVariant.records.length > 0 || state.complectVariant.status === 'error',
+    );
     const invoicesEnabled = useAppSelector(selectInvoicesEnabled);
     const dealId = useAppSelector(state => state.app.dealId);
 
     const isAt = (route: ROUTE_KONSTRUCTOR) =>
         pathname.startsWith(KONSTRUCTOR_ROUTE_PATH[route]);
+
+    // вход может увести сразу к документам: правки шагов сборки уходят в сделку, как по «Далее».
+    // Отправка сделки в стартовый чанк не входит, её код приходит по нажатию
+    const saveOnLeave = async () => {
+        if (!BUILD_STEPS.some(isAt)) return;
+        const { saveDealIfChanged } = await import('@/modules/features/deal-send');
+        dispatch(saveDealIfChanged());
+    };
 
     return {
         isSettings: isAt(ROUTE_KONSTRUCTOR.SETTINGS),
@@ -43,7 +58,11 @@ export const useAppShell = () => {
         isVariants: isAt(ROUTE_KONSTRUCTOR.VARIANTS),
         toVariants: () => nav.to(ROUTE_KONSTRUCTOR.VARIANTS),
         // «Домой» — на вход: он сам решит, где сейчас «дом» сделки
-        toHome: () => nav.to(ROUTE_KONSTRUCTOR.ENTRY),
+        toHome: () => {
+            // код отправки не загрузился: сделку сохранит следующее «Далее»
+            void saveOnLeave().catch(() => undefined);
+            nav.to(ROUTE_KONSTRUCTOR.ENTRY);
+        },
         toSettings: () => nav.to(ROUTE_KONSTRUCTOR.SETTINGS),
         toRequisites: () => nav.to(ROUTE_KONSTRUCTOR.REQUISITES),
         toContacts: () => nav.to(ROUTE_KONSTRUCTOR.CONTACTS),

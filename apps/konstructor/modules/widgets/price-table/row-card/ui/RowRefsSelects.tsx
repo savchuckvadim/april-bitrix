@@ -18,6 +18,8 @@ interface RowRefsSelectsProps {
     availableContracts: KContract[];
     /** Комплект основного набора: выбран на шаге «Комплект», селекта нет */
     complectLocked: boolean;
+    /** Договор выбирается в строке набора, селекта нет */
+    contractLocked: boolean;
     disabled: boolean;
     onChange: (
         next: Partial<{
@@ -28,7 +30,7 @@ interface RowRefsSelectsProps {
     ) => void;
 }
 
-/** Per-row селекты комплект × ОД (с X-ОД) × договор — у каждой garant-строки СВОИ */
+/** Селекты товара Гаранта: комплект × ОД (с X-ОД); договор — когда общего для набора нет */
 export const RowRefsSelects = ({
     row,
     catalog,
@@ -36,6 +38,7 @@ export const RowRefsSelects = ({
     availableSupplies,
     availableContracts,
     complectLocked,
+    contractLocked,
     disabled,
     onChange,
 }: RowRefsSelectsProps) => (
@@ -60,15 +63,17 @@ export const RowRefsSelects = ({
             disabled={disabled}
             onChange={supplyCode => onChange({ supplyCode })}
         />
-        <MicroSelect
-            ariaLabel="Тип договора"
-            value={row.refs.contractCode}
-            disabled={disabled}
-            options={availableContracts.map(contract => ({
-                value: contract.code,
-                label: contract.name,
-            }))}
-            onChange={contractCode => onChange({ contractCode })}
-        />
+        {contractLocked ? null : (
+            <MicroSelect
+                ariaLabel="Тип договора"
+                value={row.refs.contractCode}
+                disabled={disabled}
+                options={availableContracts.map(contract => ({
+                    value: contract.code,
+                    label: contract.name,
+                }))}
+                onChange={contractCode => onChange({ contractCode })}
+            />
+        )}
     </div>
 );

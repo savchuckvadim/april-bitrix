@@ -11,7 +11,6 @@ import {
     saveSnapshot,
     type SnapshotV2,
 } from '../../snapshot';
-import { selectIsServiceSmartMode } from '../../service-offer/model/ServiceOfferSlice';
 import {
     ComplectVariantHelper,
     type ComplectVariantItem,
@@ -21,10 +20,10 @@ import {
     type ComplectVariantDeleteResult,
 } from '../lib/delete-variant';
 import { requestErrorText } from '@/modules/shared/lib/request-error.util';
-import { shouldCreateVariantOnSave } from '../lib/auto-variant.util';
 import { mergeComposition } from '../lib/merge-composition';
 import { buildVariantStageId, type ComplectVariantStage } from '../lib/stage';
 import { buildVariantTitle, resolveVariantTitle } from '../lib/variant-title.util';
+import { selectIsVariantAwaited } from './auto-variant.selectors';
 import {
     complectVariantActions,
     selectComposition,
@@ -346,21 +345,7 @@ export const ensureFirstVariant =
     (): AppThunk<Promise<boolean>> => (dispatch, getState) => {
         if (ensuring) return ensuring;
         const state = getState();
-        const variants = state.complectVariant;
-        const canCreate = shouldCreateVariantOnSave({
-            hasSmart: Boolean(
-                getComplectVariantPbxSmartEntityId(state.portal.current),
-            ),
-            dealId: state.app.dealId,
-            isListReady: variants.status === 'ready',
-            recordsCount: variants.records.length,
-            openVariantSmartId: variants.openVariantSmartId,
-            isBusy: variants.isBusy,
-            isNewVariantPending: variants.isNewVariantPending,
-            hasMainRow: Boolean(findMainRow(state.rowSet.general)),
-            isServiceSmartMode: selectIsServiceSmartMode(state),
-        });
-        if (!canCreate) return Promise.resolve(false);
+        if (!selectIsVariantAwaited(state)) return Promise.resolve(false);
 
         const run = dispatch(createVariant(buildAutoVariantTitle(state), 'auto')).then(
             () => getState().complectVariant.openVariantSmartId !== null,

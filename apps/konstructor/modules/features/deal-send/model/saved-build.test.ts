@@ -1,27 +1,31 @@
 import { configureStore, type UnknownAction } from '@reduxjs/toolkit';
-import type { DealSendResponseDto } from '@workspace/nest-konstructor-api';
+import type { DealSendResponseDto, DealSendStatusResponseDto } from '@workspace/nest-konstructor-api';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { APP_DEP, appActions } from '@/modules/app/model/AppSlice';
 import type { AppThunk, RootState } from '@/modules/app/model/store';
 import { COMPLECT_MODE } from '@/modules/entities/complect-variant/model/dto';
-import { recordOf } from '@/modules/entities/offer-document/lib/__fixtures__/variant-records';
+import { recordOf, snapshotRowsOf } from '@/modules/entities/offer-document/lib/__fixtures__/variant-records';
 import {
+    oneGarantGeneral,
     rootStateWithVariants,
     twoGarantGeneral,
 } from '@/modules/entities/offer-document/lib/__fixtures__/variants-state';
 import type { DealSendRequest } from '../lib/build-deal-send.util';
 import { dealSendActions, dealSendReducer } from './DealSendSlice';
 import { saveDealIfChanged, sendDeal } from './deal-send-thunk';
-import { isDealSaveNeeded, takeRestoredBuild, takeSavedBuild } from './saved-build';
+import { isDealSaveNeeded, takeSavedBuild } from './saved-build';
 
 /** Переход к документам сохраняет сделку, только если сборка менялась. */
 const mocks = vi.hoisted(() => ({
     send: vi.fn<(request: DealSendRequest) => Promise<DealSendResponseDto>>(),
+    status: vi.fn<(id: string) => Promise<DealSendStatusResponseDto>>(),
     saveSnapshot: vi.fn<() => AppThunk<Promise<boolean>>>(),
 }));
 
 vi.mock('../lib/api/deal-send-helper', () => ({
     DealSendHelper: class {
         send = mocks.send;
+        status = mocks.status;
     },
 }));
 vi.mock('@/modules/entities/snapshot', async importOriginal => ({
@@ -30,6 +34,9 @@ vi.mock('@/modules/entities/snapshot', async importOriginal => ({
 }));
 
 const OPEN_ID = 201;
+
+/** Запись открытого варианта: та же сборка, что на экране. */
+const openRows = (): string => snapshotRowsOf(oneGarantGeneral());
 
 /** Смарт «Варианты комплекта» на портале: с ним сборка без варианта ждёт сохранения. */
 const withVariantSmart = (state: RootState): RootState => {
@@ -41,7 +48,7 @@ const withVariantSmart = (state: RootState): RootState => {
 const baseState = (openVariantSmartId: number | null = OPEN_ID): RootState =>
     withVariantSmart(
         rootStateWithVariants(
-            openVariantSmartId === null ? [] : [recordOf(1, OPEN_ID, 'ur')],
+            openVariantSmartId === null ? [] : [recordOf(1, OPEN_ID, 'buh', openRows())],
             [{ id: OPEN_ID, title: 'Бухгалтеру', stageId: 'DT1:NEW' }],
             undefined,
             { mode: COMPLECT_MODE.compare, openVariantSmartId },
@@ -87,7 +94,14 @@ describe('нужно ли сохранять сделку при переход�
 
     it('прошлое сохранение упало: повторять, даже если сборка та же', () => {
         const state = withSaved(baseState());
-        const dealSend = dealSendReducer(state.dealSend, dealSendActions.failed('Network Error'));
+        let dealSend = dealSendReducer(state.dealSend, dealSendActions.failed('Network Error'));
+        dealSend = dealSendReducer(dealSend, dealSendActions.failureDismissed());
+        expect(isDealSaveNeeded({ ...state, dealSend })).toBe(true);
+    });
+
+    it('приложение обновили: что в сделке, снова неизвестно', () => {
+        const state = withSaved(baseState());
+        const dealSend = dealSendReducer(state.dealSend, appActions.reload());
         expect(isDealSaveNeeded({ ...state, dealSend })).toBe(true);
     });
 
@@ -97,17 +111,28 @@ describe('нужно ли сохранять сделку при переход�
         expect(isDealSaveNeeded({ ...state, supplyReport: { ...state.supplyReport, draft } })).toBe(true);
     });
 
-    it('слепок поставщика не помнит: приход поставщика сам по себе не повод сохранять', () => {
-        const state = baseState();
-        const saved = takeRestoredBuild({ ...state, snapshot: { ...state.snapshot, provider: null } });
-        expect(saved?.providerId).toBeNull();
-        expect(isDealSaveNeeded({ ...state, dealSend: { ...state.dealSend, saved } })).toBe(false);
+    it('выбрали другого поставщика: сохранять', () => {
+        const state = withSaved(baseState());
+        const current = { ...state.documentProvider.current!, id: '999', name: 'Другой' };
+        expect(isDealSaveNeeded({ ...state, documentProvider: { ...state.documentProvider, current } })).toBe(true);
     });
 
-    it('слепок помнит другого поставщика: сохранять', () => {
-        const state = baseState();
-        const saved = takeRestoredBuild({ ...state, snapshot: { ...state.snapshot, provider: { id: '999', name: 'Другой' } } });
-        expect(isDealSaveNeeded({ ...state, dealSend: { ...state.dealSend, saved } })).toBe(true);
+    it('сменили шаблон КП: он лежит в слепке сделки, сохранять', () => {
+        const state = withSaved(baseState());
+        expect(isDealSaveNeeded({ ...state, snapshot: { ...state.snapshot, templateId: 77 } })).toBe(true);
+    });
+
+    it('запись открытого варианта отстала от сборки: сохранять', () => {
+        const state = withSaved(baseState());
+        const records = [recordOf(1, OPEN_ID, 'ur')];
+        expect(isDealSaveNeeded({ ...state, complectVariant: { ...state.complectVariant, records } })).toBe(true);
+    });
+
+    it('«следующий период» вариантов не заводит: без правок сохранять нечего', () => {
+        const state = baseState(null);
+        const serviceOffer = { ...state.serviceOffer, mode: 'smart' as const };
+        const app = { ...state.app, department: APP_DEP.SERVICE };
+        expect(isDealSaveNeeded(withSaved({ ...state, app, serviceOffer }))).toBe(false);
     });
 });
 
@@ -146,5 +171,23 @@ describe('переход к документам', () => {
         await store.dispatch(sendDeal());
         expect(store.getState().dealSend.saved).toBeNull();
         expect(isDealSaveNeeded(store.getState())).toBe(true);
+    });
+
+    it('запись не подтвердилась: следующий переход её повторит', async () => {
+        mocks.send.mockResolvedValue({ dealId: 129487, created: false, skipped: [], operationId: 'op-1' });
+        mocks.status.mockResolvedValue({ operationId: 'op-1', state: 'not_found', done: false, ok: false, error: null } as unknown as DealSendStatusResponseDto);
+        const store = makeStore(baseState());
+        await store.dispatch(sendDeal());
+        expect(store.getState().dealSend.status).toBe('done');
+        expect(isDealSaveNeeded(store.getState())).toBe(true);
+    });
+
+    it('«Далее» во время сохранения без новых правок: второго запроса нет', async () => {
+        const store = makeStore(baseState());
+        const sending = store.dispatch(sendDeal());
+        store.dispatch(saveDealIfChanged());
+        await sending;
+        expect(mocks.send).toHaveBeenCalledTimes(1);
+        expect(store.getState().dealSend.resaveQueued).toBe(false);
     });
 });

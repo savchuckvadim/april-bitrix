@@ -10,6 +10,7 @@ import type {
     KContract,
     KSupply,
 } from '@/modules/entities/catalog';
+import { rowRefsEditLabel } from '../lib/row-refs-edit-label.util';
 import { RowRefsSelects } from './RowRefsSelects';
 
 interface RowRefsLineProps {
@@ -21,6 +22,8 @@ interface RowRefsLineProps {
     canEdit: boolean;
     /** Комплект основного набора: выбран на шаге «Комплект», здесь не меняется */
     complectLocked: boolean;
+    /** Договор выбирается в строке набора, один на все его товары */
+    contractLocked: boolean;
     onChange: (
         next: Partial<{
             complectCode: string;
@@ -33,8 +36,8 @@ interface RowRefsLineProps {
 /**
  * Рефы garant-строки — читаемой строкой «Вид поставки • Договор • мера»
  * (легаси NoFunctionalSupplyArea); ⚙ раскрывает селекты правки
- * (комплект / ОД с X-ОД / договор) — редактирование по требованию,
- * а не вечные селекты.
+ * (комплект / ОД с X-ОД) — редактирование по требованию. Договор меняют в
+ * строке набора.
  */
 export const RowRefsLine = ({
     row,
@@ -44,11 +47,13 @@ export const RowRefsLine = ({
     availableContracts,
     canEdit,
     complectLocked,
+    contractLocked,
     onChange,
 }: RowRefsLineProps) => {
     const [editing, setEditing] = useState(false);
     const supply = resolveSupply(catalog, row.refs.supplyCode);
     const contract = catalog.contracts.byCode[row.refs.contractCode];
+    const editLabel = rowRefsEditLabel({ complectLocked, contractLocked });
 
     if (editing && canEdit) {
         return (
@@ -60,6 +65,7 @@ export const RowRefsLine = ({
                     availableSupplies={availableSupplies}
                     availableContracts={availableContracts}
                     complectLocked={complectLocked}
+                    contractLocked={contractLocked}
                     disabled={false}
                     onChange={onChange}
                 />
@@ -98,8 +104,8 @@ export const RowRefsLine = ({
                 <button
                     type="button"
                     onClick={() => setEditing(true)}
-                    aria-label="Изменить комплект / ОД / договор"
-                    title="Изменить комплект / ОД / договор"
+                    aria-label={editLabel}
+                    title={editLabel}
                     className="rounded p-0.5 hover:bg-muted hover:text-foreground"
                 >
                     <Settings2 className="h-3.5 w-3.5" />

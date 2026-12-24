@@ -80,6 +80,7 @@ export const withClientType = (state: RootState, itemCode: ClientTypeItemCode | 
     const portal = {
         company: { bitrixfields: [{ code: 'op_client_type', bitrixId: 'OP_CLIENT_TYPE', items: CLIENT_TYPE_ITEMS }] },
         bitrixDeal: { bitrixfields: [] },
+        smarts: [],
     } as unknown as Portal;
     const company = (item ? { ID: '1', UF_CRM_OP_CLIENT_TYPE: String(item.bitrixId) } : { ID: '1' }) as unknown as NonNullable<
         RootState['app']['bitrix']['company']

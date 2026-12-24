@@ -19,6 +19,7 @@ import {
     type LibraryScopeFilter,
     type LibraryVisibility,
 } from '@/modules/entities/library';
+import { saveDealIfChanged } from '@/modules/features/deal-send';
 import { ROUTE_KONSTRUCTOR, useKonstructorNavigation } from '@/modules/shared/lib/routing';
 
 /**
@@ -55,7 +56,10 @@ export const useLibraryScreen = (kind: LibraryKind) => {
 
     const load = async (id: number) => {
         const ok = await dispatch(loadFromLibrary(id));
-        if (ok) nav.to(hasDeal ? ROUTE_KONSTRUCTOR.DOCUMENT : ROUTE_KONSTRUCTOR.PRICES);
+        if (!ok) return;
+        // со сделкой заготовка открывает сразу документы: сборка уходит в сделку здесь
+        dispatch(saveDealIfChanged());
+        nav.to(hasDeal ? ROUTE_KONSTRUCTOR.DOCUMENT : ROUTE_KONSTRUCTOR.PRICES);
     };
 
     return {

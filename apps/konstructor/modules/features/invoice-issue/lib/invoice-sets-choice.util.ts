@@ -50,6 +50,15 @@ export const hasSetsToChoose = (alternative: readonly RowSet[]): boolean => alte
 export const effectiveChoice = (choice: SetsChoice, alternative: readonly RowSet[]): SetsChoice =>
     hasSetsToChoose(alternative) ? choice : initialSetsChoice();
 
+/** Ключ действующего выбора: меняется, когда счета выйдут уже по другим наборам (отметили, сняли, удалили набор). */
+export const choiceKeyOf = (choice: SetsChoice, alternative: readonly RowSet[]): string =>
+    JSON.stringify([
+        choice.includeGeneral,
+        ...alternative.flatMap((set, index) =>
+            isSelectableSet(set) && choice.alternativeIds.includes(set.id) ? [`${index}:${set.id}`] : [],
+        ),
+    ]);
+
 /** Подсказка к выбору наборов: заголовок и абзацы. */
 export const SETS_CHOICE_HINT = {
     title: 'По каким наборам выставить счёт',

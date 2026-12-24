@@ -13,6 +13,11 @@ interface WithRowSet {
 export const selectGeneralSet = (state: WithRowSet) => state.rowSet.general;
 export const selectAlternativeSets = (state: WithRowSet) =>
     state.rowSet.alternative;
+/** Набор по id: общий или один из наборов для сравнения. */
+export const selectSetById = (state: WithRowSet, setId: string) =>
+    state.rowSet.general.id === setId
+        ? state.rowSet.general
+        : (state.rowSet.alternative.find(set => set.id === setId) ?? null);
 export const selectSelectedRow = (state: WithRowSet): KRow | null => {
     const key = state.rowSet.selectedRowKey;
     if (!key) return null;

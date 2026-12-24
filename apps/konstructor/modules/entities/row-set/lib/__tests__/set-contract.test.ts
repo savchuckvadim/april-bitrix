@@ -49,7 +49,7 @@ describe('договор набора', () => {
         ]);
     });
 
-    it('товары с этим договором не пересобираются: их ручные цены целы', () => {
+    it('товары, у которых этот договор уже стоит, в список правок не попадают', () => {
         const change = changeSetContract(catalog, context, setOf(garant('a'), garant('b', { contractCode: other })), other);
         expect(change.ok && change.rows.map(row => row.key)).toEqual(['a']);
     });

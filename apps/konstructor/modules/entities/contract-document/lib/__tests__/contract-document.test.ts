@@ -3,7 +3,6 @@ import oldInit from '../../../catalog/lib/__fixtures__/oldinit.json';
 import { catalogFromOldInit } from '../../../catalog';
 import { ALL_REGIONS_LEGISLATION, defaultComposition } from '../../../composition';
 import { CONTRACT_RQ_GROUP, RQ_TYPE, type RqRecord } from '../../../bx-rq/model/types';
-import { buildGarantRow } from '../../../row-set';
 import { buildContractLt } from '../contract-lt.util';
 import { missingDealFields, missingRequisites, toBitrixDate } from '../contract-validation';
 import { buildDocRegions } from '../doc-regions.util';

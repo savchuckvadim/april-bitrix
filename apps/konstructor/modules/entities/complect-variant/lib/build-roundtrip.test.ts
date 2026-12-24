@@ -39,9 +39,10 @@ const state = (general: RowSet, alternative: RowSet[]): RootState => {
     rowSet = rowSetReducer(rowSet, rowSetActions.setContext({ regionCode: '77' }));
     rowSet = rowSetReducer(rowSet, rowSetActions.restore({ general, alternative }));
     return {
-        app: { dealId: 1, domain: 'p', bitrix: { user: { ID: '3' } }, department: 'sales' },
+        app: { dealId: 1, domain: 'p', bitrix: { user: { ID: '3' }, deal: null }, department: 'sales' },
+        portal: { current: null },
         rowSet,
-        snapshot: { templateId: null, rqId: null },
+        snapshot: { templateId: null, rqId: null, provider: null, invoiceNumberOwner: null },
         serviceOffer: { mode: 'current', smartId: null },
         offerPdf: offerPdfReducer(undefined, { type: '@@init' }),
         documentProvider: { current: null },

@@ -4,7 +4,9 @@ const { updateDeal } = vi.hoisted(() => ({ updateDeal: vi.fn(async () => undefin
 
 vi.mock('../../lib/service/deal-update.service', () => ({ updateDeal }));
 
+import { errorHandler } from '@/modules/app/lib/error-handler';
 import { appActions } from '@/modules/app/model/AppSlice';
+import { dealReducer } from '../DealSlice';
 import { updateDealField } from '../DealThunk';
 
 /** Слепок портала: bitrixId поля сделки — без префикса, как на проде. */
@@ -64,4 +66,20 @@ describe('updateDealField', () => {
         expect(action.payload).toBe('crm.deal.update: отказ');
         expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: appActions.patchDeal.type }));
     });
+
+    it.each(['Network Error', 'Request failed with status code 500'])(
+        'сбой «%s» остаётся в состоянии поля, экран ошибки вместо конструктора не выходит',
+        async message => {
+            updateDeal.mockRejectedValueOnce(new Error(message));
+            const onCritical = vi.fn();
+            const unsubscribe = errorHandler.subscribeToCriticalErrors(onCritical);
+
+            const state = dealReducer(undefined, await run('garant_client_email'));
+            unsubscribe();
+
+            expect(state.error).toBe(message);
+            expect(state.isUpdating).toBe(false);
+            expect(onCritical).not.toHaveBeenCalled();
+        },
+    );
 });

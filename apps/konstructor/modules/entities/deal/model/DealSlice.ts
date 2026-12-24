@@ -1,6 +1,5 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 
-import { handleSliceError } from '@/modules/app/lib/thunk-error-handler';
 import { updateDealField } from './DealThunk';
 
 export interface IDealState {
@@ -83,12 +82,11 @@ const pbxDealSlice = createSlice({
             state.error = null;
             state.fetched = true;
         });
+        // о сбое говорит тот, кто писал поле (подсказка у поля или тост): экран ошибки
+        // вместо конструктора здесь не нужен, документ мог уже выйти
         builder.addCase(updateDealField.rejected, (state, action) => {
             state.isUpdating = false;
-            state.error = handleSliceError(
-                action,
-                'Ошибка обновления поля сделки',
-            );
+            state.error = typeof action.payload === 'string' ? action.payload : 'Ошибка обновления поля сделки';
             state.fetched = true;
         });
     },

@@ -7,6 +7,7 @@ import { Button } from '@workspace/ui/components/button';
 import { cn } from '@workspace/ui/lib/utils';
 import { ScreenBackButton } from '@/modules/shared';
 import { useFlowStepActions } from '../hooks/use-flow-step-actions';
+import { COMPLECT_ACTION_CLASS } from '../lib/complect-action.const';
 import { flowSummaryButtons } from '../lib/flow-summary-buttons.util';
 
 export interface FlowSummaryProps {
@@ -63,11 +64,7 @@ export const FlowSummary = ({
                             <Button
                                 onClick={step.goNext}
                                 disabled={nextDisabled}
-                                className={cn(
-                                    'w-full',
-                                    step.isComplectTone &&
-                                        'bg-complect-current text-complect-current-foreground hover:bg-complect-current/90',
-                                )}
+                                className={cn('w-full', step.isComplectTone && COMPLECT_ACTION_CLASS)}
                             >
                                 Далее: {buttons.nextLabel}
                                 <ArrowRight aria-hidden />

@@ -1,6 +1,8 @@
 'use client';
 
+import { cn } from '@workspace/ui/lib/utils';
 import { DealSendButton } from '@/modules/features/deal-send';
+import { COMPLECT_ACTION_CLASS } from '@/modules/features/flow-summary';
 import { SaveToLibraryButton } from '@/modules/features/save-to-library';
 import { ServicePeriodSwitch } from '@/modules/features/service-period';
 import { PriceTableWidget } from '@/modules/widgets/price-table';
@@ -37,7 +39,11 @@ export const DealPriceTable = () => {
                             {table.summary.nextSavesDeal ? <DealSendButton variant="outline" /> : null}
                         </div>
                         {table.summary.showDealSend ? (
-                            <DealSendButton navigateAfter size="default" className="w-full" />
+                            <DealSendButton
+                                navigateAfter
+                                size="default"
+                                className={cn('w-full', COMPLECT_ACTION_CLASS)}
+                            />
                         ) : null}
                     </>
                 ),

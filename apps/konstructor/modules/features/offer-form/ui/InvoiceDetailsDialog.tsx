@@ -1,16 +1,12 @@
 'use client';
 
-import { GlassDialog } from '@workspace/april-ui';
 import { Button } from '@workspace/ui/components/button';
-import {
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@workspace/ui/components/dialog';
 import { Checkbox } from '@workspace/ui/components/checkbox';
 import { Input } from '@workspace/ui/components/input';
 import { Label } from '@workspace/ui/components/label';
+import { cn } from '@workspace/ui/lib/utils';
+import { PlainDialog } from '@/modules/shared/ui/PlainDialog/PlainDialog';
+import { VISIBLE_CONTROL_CLASS } from '@/modules/shared/ui/PlainDialog/control-class.const';
 import { RequisitesLink } from '@/modules/shared/ui/RequisitesLink/RequisitesLink';
 import type { InvoiceAsideState } from '../hooks/use-invoice-aside';
 
@@ -24,17 +20,45 @@ export interface InvoiceDetailsDialogProps {
  * «Разрешить счёт без ИНН».
  */
 export const InvoiceDetailsDialog = ({ invoice }: InvoiceDetailsDialogProps) => (
-    <GlassDialog
+    <PlainDialog
         open={invoice.dialogOpen}
         onOpenChange={invoice.setDialogOpen}
-        size="xs"
-        intensity="soft"
-        cardClassName="gap-4"
+        title="Счёт"
+        description="Срок оплаты и номер запишутся в сделку. Пустой номер присвоит нумератор."
+        footer={
+            <Button type="button" onClick={() => invoice.setDialogOpen(false)}>
+                Готово
+            </Button>
+        }
     >
-        <DialogHeader>
-            <DialogTitle>Счёт</DialogTitle>
-            <DialogDescription>Срок оплаты и номер запишутся в сделку. Пустой номер присвоит нумератор.</DialogDescription>
-        </DialogHeader>
+        <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-1">
+                <Label htmlFor="offer-invoice-date">Оплатить счёт до</Label>
+                <Input
+                    id="offer-invoice-date"
+                    type="date"
+                    className={VISIBLE_CONTROL_CLASS}
+                    value={invoice.invoiceDate}
+                    onChange={event => invoice.setDate(event.target.value)}
+                    onBlur={invoice.saveDate}
+                />
+            </div>
+            <div className="flex flex-col gap-1">
+                <Label htmlFor="offer-invoice-number">Номер счёта</Label>
+                <Input
+                    id="offer-invoice-number"
+                    className={VISIBLE_CONTROL_CLASS}
+                    value={invoice.invoiceNumber}
+                    placeholder="присвоит нумератор"
+                    onChange={event => invoice.setNumber(event.target.value)}
+                    onBlur={invoice.saveNumber}
+                />
+            </div>
+            {invoice.numberHint ? (
+                <p className="text-xs text-muted-foreground sm:col-span-2">{invoice.numberHint}</p>
+            ) : null}
+            {invoice.saveError ? <p className="text-xs text-destructive sm:col-span-2">{invoice.saveError}</p> : null}
+        </div>
         {invoice.innNotice ? (
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-warning">
                 <span>{invoice.innNotice}</span>
@@ -42,9 +66,9 @@ export const InvoiceDetailsDialog = ({ invoice }: InvoiceDetailsDialogProps) => 
             </div>
         ) : null}
         {invoice.canAllowWithoutInn ? (
-            <label className="flex items-start gap-2 text-sm">
+            <label className="flex cursor-pointer items-start gap-2 text-sm">
                 <Checkbox
-                    className="mt-0.5"
+                    className={cn('mt-0.5', VISIBLE_CONTROL_CLASS)}
                     checked={invoice.withoutInn}
                     onCheckedChange={checked => invoice.setWithoutInn(checked === true)}
                 />
@@ -57,34 +81,5 @@ export const InvoiceDetailsDialog = ({ invoice }: InvoiceDetailsDialogProps) => 
                 </span>
             </label>
         ) : null}
-        <div className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1">
-                <Label htmlFor="offer-invoice-date">Оплатить счёт до</Label>
-                <Input
-                    id="offer-invoice-date"
-                    type="date"
-                    value={invoice.invoiceDate}
-                    onChange={event => invoice.setDate(event.target.value)}
-                    onBlur={invoice.saveDate}
-                />
-            </div>
-            <div className="flex flex-col gap-1">
-                <Label htmlFor="offer-invoice-number">Номер счёта</Label>
-                <Input
-                    id="offer-invoice-number"
-                    value={invoice.invoiceNumber}
-                    placeholder="присвоит нумератор"
-                    onChange={event => invoice.setNumber(event.target.value)}
-                    onBlur={invoice.saveNumber}
-                />
-                {invoice.numberHint ? <p className="text-xs text-muted-foreground">{invoice.numberHint}</p> : null}
-            </div>
-            {invoice.saveError ? <p className="text-xs text-destructive">{invoice.saveError}</p> : null}
-        </div>
-        <DialogFooter>
-            <Button type="button" onClick={() => invoice.setDialogOpen(false)}>
-                Готово
-            </Button>
-        </DialogFooter>
-    </GlassDialog>
+    </PlainDialog>
 );

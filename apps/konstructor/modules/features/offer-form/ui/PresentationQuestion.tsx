@@ -1,7 +1,8 @@
 'use client';
 
-import { RadioGroup, RadioGroupItem } from '@workspace/ui/components/radio-group';
+import { RadioGroup } from '@workspace/ui/components/radio-group';
 import type { PresentationView } from '../lib/presentation-view.util';
+import { PresentationAnswerOption } from './PresentationAnswerOption';
 import { PresentationPicker } from './PresentationPicker';
 
 export interface PresentationQuestionProps {
@@ -20,16 +21,10 @@ export const PresentationQuestion = ({ view, onAnswer, onSelect }: PresentationQ
             aria-label="Документы в продолжение презентации?"
             value={view.answer ? 'yes' : 'no'}
             onValueChange={value => onAnswer(value === 'yes')}
-            className="flex gap-4"
+            className="grid-cols-2 gap-2"
         >
-            <label className="flex items-center gap-2 text-sm">
-                <RadioGroupItem value="yes" />
-                Да
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-                <RadioGroupItem value="no" />
-                Нет
-            </label>
+            <PresentationAnswerOption value="yes" title="Да" selected={view.answer} />
+            <PresentationAnswerOption value="no" title="Нет" selected={!view.answer} />
         </RadioGroup>
         {view.singleLabel ? <p className="text-xs text-muted-foreground">Презентация: {view.singleLabel}</p> : null}
         {view.isPickerVisible ? (

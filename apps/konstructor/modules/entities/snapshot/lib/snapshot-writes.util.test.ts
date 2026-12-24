@@ -64,7 +64,7 @@ describe('порядок записей слепка сделки', () => {
     it('сохранение ждёт дописывание, запрос которого уже ушёл', async () => {
         const writes = createSnapshotWrites();
         const amending = deferred();
-        const request = vi.fn(async () => 'ок');
+        const request = vi.fn(async () => undefined);
 
         const amended = writes.amend(async () => 'запись', () => amending.promise);
         await tick();
@@ -73,8 +73,8 @@ describe('порядок записей слепка сделки', () => {
         expect(request).not.toHaveBeenCalled();
 
         amending.resolve();
-        await amended;
-        await expect(saved).resolves.toBe('ок');
+        await Promise.all([amended, saved]);
+        expect(request).toHaveBeenCalledTimes(1);
     });
 
     it('дописывание упало или оборвалось по пределу — сохранение всё равно уходит, следующее дописывание тоже', async () => {
@@ -82,11 +82,13 @@ describe('порядок записей слепка сделки', () => {
         const amending = deferred();
         const amended = writes.amend(async () => 'запись', () => amending.promise);
         await tick();
-        const saved = writes.save(async () => 'ок');
+        const request = vi.fn(async () => undefined);
+        const saved = writes.save(request);
 
         amending.reject(new Error('сеть'));
         await expect(amended).rejects.toThrow('сеть');
-        await expect(saved).resolves.toBe('ок');
+        await saved;
+        expect(request).toHaveBeenCalledTimes(1);
 
         const write = vi.fn(async () => undefined);
         await writes.amend(async () => 'запись', write);
@@ -101,7 +103,7 @@ describe('порядок записей слепка сделки', () => {
         amending.reject(new Error('timeout'));
         await expect(amended).rejects.toThrow('timeout');
 
-        const request = vi.fn(async () => 'ок');
+        const request = vi.fn(async () => undefined);
         void writes.save(request);
         expect(request).toHaveBeenCalledTimes(1);
     });
@@ -125,6 +127,56 @@ describe('порядок записей слепка сделки', () => {
         amending.resolve();
         await Promise.all([first, saved, second]);
         expect(order).toEqual(['сохранение', 'дописывание']);
+    });
+
+    it('пока сохранение ждало, началось новое: прежняя сборка не уходит и отдаёт результат новой', async () => {
+        const writes = createSnapshotWrites();
+        const ready = deferred();
+        const sending = deferred();
+        const old = vi.fn(async () => undefined);
+        const isOldDone = vi.fn();
+
+        const first = writes.save(old, ready.promise);
+        const second = writes.save(() => sending.promise);
+        void first.then(isOldDone);
+        ready.resolve();
+        await tick();
+        expect(old).not.toHaveBeenCalled();
+        expect(isOldDone).not.toHaveBeenCalled();
+
+        sending.resolve();
+        await Promise.all([first, second]);
+        expect(isOldDone).toHaveBeenCalledTimes(1);
+    });
+
+    it('ждут два сохранения, новое готово раньше: уходит одно, его сбой виден обоим', async () => {
+        const writes = createSnapshotWrites();
+        const [readyOld, readyNew] = [deferred(), deferred()];
+        const old = vi.fn(async () => undefined);
+        const results = Promise.allSettled([
+            writes.save(old, readyOld.promise),
+            writes.save(() => Promise.reject(new Error('сеть')), readyNew.promise),
+        ]);
+
+        readyNew.resolve();
+        await tick();
+        readyOld.resolve();
+
+        expect((await results).map(result => result.status)).toEqual(['rejected', 'rejected']);
+        expect(old).not.toHaveBeenCalled();
+    });
+
+    it('новых сохранений не было: дождалось и ушло', async () => {
+        const writes = createSnapshotWrites();
+        const ready = deferred();
+        const request = vi.fn(async () => undefined);
+        const saved = writes.save(request, ready.promise);
+        await tick();
+        expect(request).not.toHaveBeenCalled();
+
+        ready.resolve();
+        await saved;
+        expect(request).toHaveBeenCalledTimes(1);
     });
 
     it('несколько дописываний подряд: из ожидающих выполняется последнее', async () => {

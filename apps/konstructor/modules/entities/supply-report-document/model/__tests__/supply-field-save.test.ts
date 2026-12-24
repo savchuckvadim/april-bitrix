@@ -5,6 +5,7 @@ import { setupSupplyReportListeners } from '@/modules/app/model/listeners/supply
 import type { RootState } from '@/modules/app/model/store';
 import { GARANT_SUPPLY_DEAL_FIELDS, NO, YES, supplyFormItems } from '../../lib/__fixtures__/supply-deal-fields';
 import { selectItemToValue } from '../../lib/supply-form.util';
+import { selectSupplySaveError } from '../selectors';
 import { supplyReportReducer } from '../SupplyReportSlice';
 import {
     flushSupplyFieldsToDeal,
@@ -91,6 +92,7 @@ beforeEach(() => {
     mocks.updateDeal.mockReset();
     mocks.updateDeal.mockResolvedValue(undefined);
     mocks.form.mockReset();
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
 
 describe('блок «Поставка» сохраняется в сделку', () => {
@@ -172,9 +174,34 @@ describe('блок «Поставка» сохраняется в сделку',
         store.dispatch(setSupplyValue('situation_comments', 'Звонить после 15:00'));
         await store.dispatch(saveSupplyField('situation_comments'));
 
-        expect(store.getState().supplyReport.saveError).toBe('Network Error');
+        const error = selectSupplySaveError(store.getState());
+        expect(error).toContain('не записано в сделку: Network Error');
         expect(store.getState().supplyReport.saving).toEqual([]);
         expect(valueOf(store, 'situation_comments')).toBe('Звонить после 15:00');
+
+        // другое поле записалось: о несохранённом экран всё ещё говорит
+        mocks.updateDeal.mockResolvedValue(undefined);
+        store.dispatch(setSupplyValue('sale_date', '2026-12-23'));
+        await store.dispatch(saveSupplyField('sale_date'));
+        expect(selectSupplySaveError(store.getState())).toBe(error);
+
+        await store.dispatch(saveSupplyField('situation_comments'));
+        expect(selectSupplySaveError(store.getState())).toBeNull();
+    });
+
+    it('поле не записалось, менеджер вернул прежнее значение: ошибки больше нет, лишней записи тоже', async () => {
+        mocks.updateDeal.mockRejectedValueOnce(new Error('Network Error'));
+        const store = makeStore(stateOf({ UF_CRM_SALE_DATE: '2026-12-22T03:00:00+03:00' }));
+        await openForm(store);
+        store.dispatch(setSupplyValue('sale_date', '2026-12-23'));
+        await store.dispatch(saveSupplyField('sale_date'));
+        expect(selectSupplySaveError(store.getState())).not.toBeNull();
+
+        store.dispatch(setSupplyValue('sale_date', '2026-12-22'));
+        await store.dispatch(saveSupplyField('sale_date'));
+
+        expect(selectSupplySaveError(store.getState())).toBeNull();
+        expect(mocks.updateDeal).toHaveBeenCalledTimes(1);
     });
 
     it('два быстрых выбора одного списка: в сделке остаётся последний, крутилка у поля до конца записи', async () => {
@@ -237,6 +264,23 @@ describe('работа из компании: сделки ещё нет', () =>
         ]);
         // номер счёта живёт в черновике: его запишет слепок сделки
         expect(store.getState().supplyReport.draft).toEqual({ invoice_number: '№ 3' });
+    });
+
+    it('одно поле в созданную сделку не записалось: видно какое, остальные дописаны', async () => {
+        const store = makeStore(stateOf(null));
+        await openForm(store);
+        store.dispatch(setSupplyValue('sale_date', '2026-12-23'));
+        store.dispatch(setSupplyValue('situation_comments', 'Звонить после 15:00'));
+        const saleDate = store.getState().supplyReport.items.find(item => item.code === 'sale_date');
+        mocks.updateDeal.mockRejectedValueOnce(new Error('Network Error'));
+
+        store.dispatch(appActions.setDeal({ ID: DEAL_ID } as never));
+        await settle();
+
+        expect(mocks.updateDeal).toHaveBeenCalledTimes(2);
+        expect(selectSupplySaveError(store.getState())).toBe(
+            `Поле «${saleDate?.name}» не записано в сделку: Network Error`,
+        );
     });
 
     it('в созданной сделке уже то же значение — повторной записи нет', async () => {

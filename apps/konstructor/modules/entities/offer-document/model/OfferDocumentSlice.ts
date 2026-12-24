@@ -35,6 +35,8 @@ export interface OfferDocumentState {
      * неизвестно: номер годится любому.
      */
     invoiceNumberProviderId: string | null;
+    /** Номер ввели или взяли у нумератора, а в сделку он ещё не записан: уход с поля его запишет */
+    isInvoiceNumberUnsaved: boolean;
     /** Менеджер разрешил счёт без ИНН клиента в реквизитах: блокер ИНН снят */
     invoiceWithoutInn: boolean;
     /** Что хранит нумератор счёта у выбранного поставщика (подсказка под номером) */
@@ -69,6 +71,7 @@ const initialState: OfferDocumentState = {
     caseLoading: [],
     invoice: DEFAULT_INVOICE,
     invoiceNumberProviderId: null,
+    isInvoiceNumberUnsaved: false,
     invoiceWithoutInn: false,
     invoicePeek: INITIAL_INVOICE_PEEK,
     invoiceSaveError: null,
@@ -95,6 +98,7 @@ export const offerDocumentSlice = createSlice({
             state.recipientInnManual = false;
             state.invoice = { ...DEFAULT_INVOICE, ...action.payload.invoice };
             state.invoiceNumberProviderId = action.payload.invoiceNumberProviderId ?? null;
+            state.isInvoiceNumberUnsaved = false;
             state.invoiceWithoutInn = false;
             state.initialized = true;
             state.generate = initialGenerate;
@@ -147,6 +151,11 @@ export const offerDocumentSlice = createSlice({
         ) {
             state.invoice.invoiceNumber = action.payload.number;
             state.invoiceNumberProviderId = action.payload.providerId;
+            state.isInvoiceNumberUnsaved = true;
+        },
+        /** Этот номер теперь в сделке; пока запись шла, ввели другой — он ещё не записан */
+        invoiceNumberSaved(state: OfferDocumentState, action: PayloadAction<string>) {
+            if (state.invoice.invoiceNumber.trim() === action.payload) state.isInvoiceNumberUnsaved = false;
         },
         /**
          * Менеджер ушёл от поставщика: номера, чей поставщик неизвестен, с этого

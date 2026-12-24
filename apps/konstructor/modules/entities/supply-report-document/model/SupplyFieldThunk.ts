@@ -61,13 +61,15 @@ export const refreshSupplyInvoiceNumber =
     (previousNumber: string): AppThunk<void> =>
     (dispatch, getState) => {
         const state = getState();
-        const { formStatus, items, touched } = state.supplyReport;
+        const { formStatus, items, touched, generate } = state.supplyReport;
         if (formStatus !== 'ready') return;
         const patch = supplyInvoiceNumberPatch(items, touched, previousNumber, supplyNumberSourcesOf(state));
         if (!patch) return;
         dispatch(supplyReportActions.setValue(patch));
         dispatch(supplyReportActions.untouch(patch.code));
-        if (printedInvoiceNumberOf(getState().supplyReport.items) !== printedInvoiceNumberOf(items)) {
+        // после формирования ответ могли сменить: в готовом отчёте стоит номер, с которым он собран
+        const printed = generate.status === 'done' ? generate.printedInvoiceNumber : printedInvoiceNumberOf(items);
+        if (printedInvoiceNumberOf(getState().supplyReport.items) !== printed) {
             dispatch(supplyReportActions.generateStale());
         }
     };
@@ -76,8 +78,8 @@ export const refreshSupplyInvoiceNumber =
  * Поле формы → сделка, когда менеджер ушёл с поля (вариант списка — сразу
  * при выборе), тем же путём, что блок «Сделка и поставка». Поле живёт не в
  * сделке или там уже то же значение — запроса нет. Пока поле пишется, новый
- * выбор ждёт: после записи уходит последний. Ошибка записи видна в блоке,
- * значение на экране остаётся.
+ * выбор ждёт: после записи уходит последний. Ошибка записи видна в блоке, пока
+ * это поле не запишут, значение на экране остаётся.
  */
 export const saveSupplyField =
     (code: string): AppThunk<Promise<void>> =>
@@ -91,12 +93,16 @@ export const saveSupplyField =
             return;
         }
         const write = supplyDealWrite(item, supplyDealFieldsOf(state), state.app.bitrix.deal);
-        if (!write) return;
+        if (!write) {
+            if (state.supplyReport.saveErrors[code]) dispatch(supplyReportActions.fieldSaved(code));
+            return;
+        }
         dispatch(supplyReportActions.fieldSaving(code));
         const result = await dispatch(updateDealField({ dealId, value: write.value, fieldCode: code }));
         if (updateDealField.rejected.match(result)) {
-            const message =
-                typeof result.payload === 'string' ? result.payload : `Поле «${item.name}» не записано в сделку`;
+            const reason = typeof result.payload === 'string' ? `: ${result.payload}` : '';
+            const message = `Поле «${item.name}» не записано в сделку${reason}`;
+            console.warn('supply-report: поле не записано в сделку', code, result.payload);
             dispatch(supplyReportActions.fieldSaveFailed({ code, message }));
         } else {
             dispatch(supplyReportActions.fieldSaved(code));

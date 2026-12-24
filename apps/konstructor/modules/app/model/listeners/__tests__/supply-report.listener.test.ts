@@ -122,6 +122,9 @@ const makeStore = ({ deal = {}, owner = null, current = A }: StoreInput = {}) =>
 };
 
 const openForm = (store: AppStore) => store.dispatch(fetchSupplyForm());
+/** Отчёт сформирован: в нём напечатан этот номер счёта. */
+const reportDone = (store: AppStore, printedInvoiceNumber: string) =>
+    store.dispatch(supplyReportActions.generateDone({ link: 'https://report', rpaId: null, printedInvoiceNumber }));
 const numberInForm = (store: AppStore) =>
     store.getState().supplyReport.items.find(item => item.code === 'invoice_number')?.value;
 
@@ -193,7 +196,7 @@ describe('отчёт открыт, выдан счёт', () => {
     it('стоял номер прежнего счёта: заменяется, готовый отчёт устарел', async () => {
         const store = makeStore({ deal: { ...INVOICE_DONE, UF_CRM_INVOICE_NUMBER: 'Г3-1' }, owner: OWNED_BY_A });
         await openForm(store);
-        store.dispatch(supplyReportActions.generateDone({ link: 'https://report', rpaId: null }));
+        reportDone(store, 'Г3-1');
 
         await issue(store, 'Г3-2');
         expect(numberInForm(store)).toBe('Г3-2');
@@ -212,7 +215,7 @@ describe('отчёт открыт, выдан счёт', () => {
     it('ответ «Нет»: номер ждёт ответа «Да», готовый отчёт остаётся', async () => {
         const store = makeStore();
         await openForm(store);
-        store.dispatch(supplyReportActions.generateDone({ link: 'https://report', rpaId: null }));
+        reportDone(store, '');
 
         await issue(store, 'Г3-1');
         expect(numberInForm(store)).toBe('');
@@ -223,18 +226,29 @@ describe('отчёт открыт, выдан счёт', () => {
         const store = makeStore({ deal: { ...INVOICE_DONE, UF_CRM_INVOICE_NUMBER: 'Г3-1' }, owner: OWNED_BY_A });
         await openForm(store);
         await store.dispatch(pickSupplyOption('is_invoice_done', selectItemToValue(NO)));
-        store.dispatch(supplyReportActions.generateDone({ link: 'https://report', rpaId: null }));
+        reportDone(store, '');
 
         await issue(store, 'Г3-2');
         expect(numberInForm(store)).toBe('Г3-2');
         expect(store.getState().supplyReport.generate.status).toBe('done');
     });
 
+    it('отчёт напечатан с номером, затем ответ сменили на «Нет»: новый счёт делает отчёт устаревшим', async () => {
+        const store = makeStore({ deal: { ...INVOICE_DONE, UF_CRM_INVOICE_NUMBER: 'Г3-1' }, owner: OWNED_BY_A });
+        await openForm(store);
+        reportDone(store, 'Г3-1');
+        await store.dispatch(pickSupplyOption('is_invoice_done', selectItemToValue(NO)));
+        expect(store.getState().supplyReport.generate.status).toBe('done');
+
+        await issue(store, 'Г3-2');
+        expect(store.getState().supplyReport.generate.status).toBe('idle');
+    });
+
     it('введённый менеджером номер и готовый с ним отчёт остаются', async () => {
         const store = makeStore({ deal: INVOICE_DONE });
         await openForm(store);
         store.dispatch(setSupplyValue('invoice_number', '№ 5'));
-        store.dispatch(supplyReportActions.generateDone({ link: 'https://report', rpaId: null }));
+        reportDone(store, '№ 5');
 
         await issue(store, 'Г3-1');
         expect(numberInForm(store)).toBe('№ 5');

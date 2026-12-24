@@ -12,14 +12,20 @@ import { createLatestWriteQueue } from '../../provider/lib/latest-write-queue.ut
  * Чтение и запись дописывания обязаны иметь свой предел ожидания
  * (SnapshotHelper): зависший запрос держал бы очередь и сохранения.
  * Из нескольких ожидающих дописываний выполняется последнее.
+ *
+ * Сохранению бывает нужно сначала кое-что выяснить (`ready`). Если за это время
+ * началось новое, прежнее не отправляется и отдаёт результат нового: иначе старая
+ * сборка легла бы поверх новой. `ready` не должен ждать сохранений, которые ещё
+ * не ушли.
  */
 export const createSnapshotWrites = () => {
     const enqueueAmend = createLatestWriteQueue();
     const saves = new Set<Promise<unknown>>();
     let savesStarted = 0;
     let amendRequest: Promise<void> | null = null;
+    let latestSave: Promise<void> = Promise.resolve();
 
-    const save = <T>(request: () => Promise<T>): Promise<T> => {
+    const send = (request: () => Promise<void>): Promise<void> => {
         savesStarted += 1;
         const run = amendRequest ? amendRequest.then(request, request) : request();
         const done = () => {
@@ -27,6 +33,14 @@ export const createSnapshotWrites = () => {
         };
         saves.add(run);
         run.then(done, done);
+        return run;
+    };
+
+    const save = (request: () => Promise<void>, ready: Promise<void> | null = null): Promise<void> => {
+        const run: Promise<void> = ready
+            ? ready.then(() => (latestSave === run ? send(request) : latestSave))
+            : send(request);
+        latestSave = run;
         return run;
     };
 

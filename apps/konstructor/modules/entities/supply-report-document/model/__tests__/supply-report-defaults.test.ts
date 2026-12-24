@@ -12,7 +12,7 @@ describe('«Запустить процесс поставки»: значени
         const state = [
             supplyReportActions.setNeedProcess(true),
             supplyReportActions.generateStarted(),
-            supplyReportActions.generateDone({ link: 'https://report', rpaId: 7 }),
+            supplyReportActions.generateDone({ link: 'https://report', rpaId: 7, printedInvoiceNumber: '' }),
             supplyReportActions.generateStale(),
         ].reduce(supplyReportReducer, initial);
         expect(state.needProcess).toBe(true);

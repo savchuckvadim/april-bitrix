@@ -36,8 +36,8 @@ export interface SupplyReportState {
     saving: string[];
     /** Поля, выбор которых сменился во время записи: после неё уйдёт последний выбор */
     resaveQueued: string[];
-    /** Почему последнее поле не записалось в сделку */
-    saveError: string | null;
+    /** Почему поле не записалось в сделку: у каждого поля своя причина, пока его не запишут */
+    saveErrors: Record<string, string>;
     /** Файлы по коду поля (current_contract / current_invoice) */
     files: Record<string, SupplyFormFile>;
     /**
@@ -63,6 +63,7 @@ const initialGenerate: SupplyGenerateResult = {
     error: null,
     link: null,
     rpaId: null,
+    printedInvoiceNumber: '',
 };
 
 const initialState: SupplyReportState = {
@@ -74,7 +75,7 @@ const initialState: SupplyReportState = {
     touched: [],
     saving: [],
     resaveQueued: [],
-    saveError: null,
+    saveErrors: {},
     files: {},
     needProcess: false,
     format: SUPPLY_REPORT_DEFAULT_FORMAT,
@@ -126,14 +127,16 @@ export const supplyReportSlice = createSlice({
         },
         fieldSaving(state: SupplyReportState, action: PayloadAction<string>) {
             if (!state.saving.includes(action.payload)) state.saving.push(action.payload);
-            state.saveError = null;
+            delete state.saveErrors[action.payload];
         },
+        /** В сделке то же, что на экране: записали или менеджер вернул прежнее значение */
         fieldSaved(state: SupplyReportState, action: PayloadAction<string>) {
             state.saving = state.saving.filter(code => code !== action.payload);
+            delete state.saveErrors[action.payload];
         },
         fieldSaveFailed(state: SupplyReportState, action: PayloadAction<{ code: string; message: string }>) {
             state.saving = state.saving.filter(code => code !== action.payload.code);
-            state.saveError = action.payload.message;
+            state.saveErrors[action.payload.code] = action.payload.message;
         },
         fieldResaveQueued(state: SupplyReportState, action: PayloadAction<string>) {
             if (!state.resaveQueued.includes(action.payload)) state.resaveQueued.push(action.payload);
@@ -166,7 +169,10 @@ export const supplyReportSlice = createSlice({
         generateStarted(state: SupplyReportState) {
             state.generate = { ...initialGenerate, status: 'generating' };
         },
-        generateDone(state: SupplyReportState, action: PayloadAction<{ link: string; rpaId: number | null }>) {
+        generateDone(
+            state: SupplyReportState,
+            action: PayloadAction<Pick<SupplyGenerateResult, 'rpaId' | 'printedInvoiceNumber'> & { link: string }>,
+        ) {
             state.generate = { ...initialGenerate, status: 'done', ...action.payload };
             if (action.payload.rpaId) state.rpaId = action.payload.rpaId;
         },

@@ -12,7 +12,7 @@ import {
     selectDealInvoiceNumberForProvider,
     selectDealInvoiceOwnerPair,
 } from '../../lib/select-invoice';
-import { adoptIssuedInvoiceNumber, applyRenumberedInvoice } from '../InvoiceNumberThunk';
+import { adoptIssuedInvoiceNumber, applyRenumberedInvoice, saveOfferInvoiceField } from '../InvoiceNumberThunk';
 import { offerDocumentReducer } from '../OfferDocumentSlice';
 
 /** Номер выданного счёта: виден в сделке без перезагрузки и принадлежит своему поставщику. */
@@ -59,6 +59,7 @@ const makeStore = ({ dealNumber = '', withField = true } = {}): AppStore => {
 beforeEach(() => {
     dealApi.updateDeal.mockReset();
     dealApi.updateDeal.mockResolvedValue(undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
 
 describe('adoptIssuedInvoiceNumber', () => {
@@ -92,10 +93,15 @@ describe('adoptIssuedInvoiceNumber', () => {
         dealApi.updateDeal.mockRejectedValue(new Error('сеть'));
         const store = makeStore({ dealNumber: 'Г1-15' });
         store.dispatch(snapshotActions.invoiceNumberOwned({ number: 'Г1-15', providerId: '2' }));
-        await store.dispatch(adoptIssuedInvoiceNumber({ number: '77', providerId: '1', isWrittenByServer: false }));
+        const isSaved = await store.dispatch(
+            adoptIssuedInvoiceNumber({ number: '77', providerId: '1', isWrittenByServer: false }),
+        );
 
         expect(store.getState().snapshot.invoiceNumberOwner).toEqual({ number: 'Г1-15', providerId: '2' });
         expect(selectDealInvoiceNumberForProvider(store.getState())).toBe('');
+        // о сбое знают и тот, кто выдал счёт, и окно счёта на экране КП
+        expect(isSaved).toBe(false);
+        expect(store.getState().offerDocument.invoiceSaveError).toContain('не записался в сделку');
     });
 
     it('поля номера на портале нет: пара всё равно запоминается', async () => {
@@ -103,6 +109,16 @@ describe('adoptIssuedInvoiceNumber', () => {
         await store.dispatch(adoptIssuedInvoiceNumber({ number: 'Г1-16', providerId: '1', isWrittenByServer: true }));
 
         expect(store.getState().snapshot.invoiceNumberOwner).toEqual({ number: 'Г1-16', providerId: '1' });
+    });
+
+    it('номер ввели сами, а поля на портале нет: сбоем это не считается', async () => {
+        const store = makeStore({ withField: false });
+        const isSaved = await store.dispatch(
+            adoptIssuedInvoiceNumber({ number: '77', providerId: '1', isWrittenByServer: false }),
+        );
+
+        expect(isSaved).toBe(true);
+        expect(store.getState().offerDocument.invoiceSaveError).toBeNull();
     });
 });
 
@@ -139,6 +155,20 @@ describe('applyRenumberedInvoice', () => {
         expect(store.getState().snapshot.invoiceNumberOwner).toEqual({ number: 'Г1-15', providerId: '1' });
         store.dispatch(documentProvidertAC.setCurrent('2'));
         expect(selectDealInvoiceNumberForProvider(store.getState())).toBe('');
+    });
+
+    it('запись не прошла: выход из поля номера на экране КП пишет его снова, записанный — нет', async () => {
+        dealApi.updateDeal.mockRejectedValueOnce(new Error('сеть'));
+        const store = makeStore({ dealNumber: 'Г1-15' });
+        store.dispatch(applyRenumberedInvoice('Г1-16', '1'));
+        await vi.waitFor(() => expect(store.getState().offerDocument.invoiceSaveError).toEqual(expect.any(String)));
+
+        await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
+        expect(selectDealInvoiceNumber(store.getState())).toBe('Г1-16');
+        expect(store.getState().offerDocument.invoiceSaveError).toBeNull();
+
+        await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
+        expect(dealApi.updateDeal).toHaveBeenCalledTimes(2);
     });
 });
 

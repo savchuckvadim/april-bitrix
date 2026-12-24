@@ -11,10 +11,10 @@ describe('смена режима вариантов: результат отч�
     it('готовый отчёт сбрасывается, заявка RPA остаётся известной', () => {
         const state = run(
             initial,
-            supplyReportActions.generateDone({ link: 'https://report', rpaId: 55 }),
+            supplyReportActions.generateDone({ link: 'https://report', rpaId: 55, printedInvoiceNumber: 'Г1-15' }),
             supplyReportActions.generateStale(),
         );
-        expect(state.generate).toEqual({ status: 'idle', error: null, link: null, rpaId: null });
+        expect(state.generate).toEqual({ status: 'idle', error: null, link: null, rpaId: null, printedInvoiceNumber: '' });
         expect(state.rpaId).toBe(55);
     });
 
@@ -37,7 +37,7 @@ describe('смена режима вариантов: результат отч�
         const state = run(
             initial,
             supplyReportActions.setNeedProcess(false),
-            supplyReportActions.generateDone({ link: 'https://report', rpaId: null }),
+            supplyReportActions.generateDone({ link: 'https://report', rpaId: null, printedInvoiceNumber: '' }),
             supplyReportActions.generateStale(),
         );
         expect(state.needProcess).toBe(false);

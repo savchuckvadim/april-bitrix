@@ -52,4 +52,18 @@ describe('очередь смен поставщика', () => {
         await vi.advanceTimersByTimeAsync(1);
         expect(waited).toHaveBeenCalledOnce();
     });
+
+    it('зависшая смена не держит следующую дольше 20 секунд, после них ждать нечего', async () => {
+        vi.useFakeTimers();
+        void enqueueProviderSync(DOMAIN, 5, () => held().promise);
+        const next = vi.fn(async () => undefined);
+        void enqueueProviderSync(DOMAIN, 5, next);
+
+        await vi.advanceTimersByTimeAsync(19999);
+        expect(next).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(next).toHaveBeenCalledOnce();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(pendingProviderSync(DOMAIN, 5)).toBeNull();
+    });
 });

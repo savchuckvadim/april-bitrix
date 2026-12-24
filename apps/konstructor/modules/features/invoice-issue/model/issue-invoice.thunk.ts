@@ -61,7 +61,8 @@ export interface IssueInvoiceParams {
 }
 
 export type IssueInvoiceOutcome =
-    | { ok: true; response: InvoiceGenerateResponse }
+    /** `isNumberSaved` — номер счёта дошёл до сделки: пишется в фоне, счёт его не ждёт */
+    | { ok: true; response: InvoiceGenerateResponse; isNumberSaved: Promise<boolean> }
     | { ok: false; error: string; retry: IssueRetry | null };
 
 /** Что берётся у отправки: на повторе всё из `IssueRetry`, на новом нажатии с рендера. */
@@ -188,13 +189,13 @@ const prepareBuild =
  * КП номер меняется, только пока там номер сделки или пусто: введённое
  * менеджером остаётся. Номер помечается поставщиком, на которого выдан счёт
  * (тем, что был при отправке): сменили поставщика, пока счёт выдавался, —
- * номер новому не подставится.
+ * номер новому не подставится. Отдаёт, дошёл ли номер до сделки.
  */
 const rememberIssuedNumber =
-    (response: InvoiceGenerateResponse, sentNumber: string, providerId: string | null): AppThunk =>
-    (dispatch, getState) => {
+    (response: InvoiceGenerateResponse, sentNumber: string, providerId: string | null): AppThunk<Promise<boolean>> =>
+    async (dispatch, getState) => {
         const value = response.invoiceNumber?.trim();
-        if (!value) return;
+        if (!value) return true;
         const state = getState();
         const { initialized, invoice } = state.offerDocument;
         const shown = invoice.invoiceNumber.trim();
@@ -203,7 +204,7 @@ const rememberIssuedNumber =
         }
         dispatch(offerDocumentActions.setLastIssuedInvoiceNumber({ number: value, providerId }));
         const isWrittenByServer = isNumberWrittenByServer(response, sentNumber);
-        void dispatch(adoptIssuedInvoiceNumber({ number: value, providerId, isWrittenByServer }));
+        return dispatch(adoptIssuedInvoiceNumber({ number: value, providerId, isWrittenByServer }));
     };
 
 /**
@@ -286,7 +287,7 @@ export const issueInvoice =
         }
         // счёт выдан: дальнейшие сбои записи отказом не считаются, иначе менеджер выставит второй
         // поставщик тот, на которого ушёл запрос: пока он был в пути, менеджер мог выбрать другого
-        dispatch(rememberIssuedNumber(response, frozen.invoiceNumber, providerId));
+        const isNumberSaved = dispatch(rememberIssuedNumber(response, frozen.invoiceNumber, providerId));
         if (frozen.plan === 'first') dispatch(saveDealInBackground());
-        return { ok: true, response };
+        return { ok: true, response, isNumberSaved };
     };

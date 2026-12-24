@@ -18,6 +18,7 @@ import {
     saveOfferInvoiceField,
     selectDealInvoiceNumber,
     selectOfferInvoice,
+    setOfferInvoiceNumber,
 } from '@/modules/entities/offer-document';
 import { selectDealInvoiceNumberOwner } from '@/modules/entities/offer-document/lib/select-invoice';
 import { EMPTY_RECIPIENT } from '@/modules/entities/offer-document/model/types';
@@ -37,6 +38,7 @@ import {
     restoreSnapshot,
     saveSnapshot,
     serializeV2,
+    snapshotActions,
     snapshotReducer,
     type InvoiceNumberOwner,
 } from '@/modules/entities/snapshot';
@@ -540,6 +542,61 @@ describe('действия, пока смена поставщика не зап
         expect(deal[NUMBER_KEY]).toBe('Г2-7');
         expect(recorded()?.invoiceNumberOwner).toEqual({ number: 'Г2-7', providerId: B.id });
     });
+
+    it('владелец неизвестен, счёт на Б выдан на другом компьютере: выход из поля номера его паре не мешает', async () => {
+        putSnapshot(null);
+        deal = { [PROVIDER_KEY]: A.name, [NUMBER_KEY]: 'Г1-15' };
+        const store = await open();
+        openOfferScreen(store);
+        putSnapshot(B, { number: 'Г2-7', providerId: B.id });
+        deal[NUMBER_KEY] = 'Г2-7';
+
+        await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
+        await settle();
+
+        otherBrowser();
+        const next = await open();
+        expect(await numberFor(next, A)).toBe('');
+        expect(await numberFor(next, B)).toBe('Г2-7');
+    });
+
+    it.each<[string, boolean]>([
+        ['прежняя запись ещё в пути', false],
+        ['ответ прежней записи потерян', true],
+    ])('ввели номер и вернули прежний (%s): в сделке тот, что на экране', async (_title, isAnswerLost) => {
+        const store = await openOnA();
+        openOfferScreen(store);
+        let answer: () => void = () => undefined;
+        mocks.updateDeal.mockImplementationOnce(async (_dealId: number, key: string, value: string) => {
+            deal[key] = value;
+            if (isAnswerLost) throw new Error('Network Error');
+            await new Promise<void>(resolve => (answer = resolve));
+        });
+        store.dispatch(setOfferInvoiceNumber('Г1-99'));
+        const first = store.dispatch(saveOfferInvoiceField('invoiceNumber'));
+        await settle();
+
+        store.dispatch(setOfferInvoiceNumber('Г1-15'));
+        await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
+        answer();
+        await first;
+
+        expect(selectOfferInvoice(store.getState()).invoiceNumber).toBe('Г1-15');
+        expect(deal[NUMBER_KEY]).toBe('Г1-15');
+    });
+
+    it('сделка прочиталась со второго раза: номер соседней вкладки остаётся за А', async () => {
+        const store = await openOnA();
+        deal[NUMBER_KEY] = 'Г1-16';
+        mocks.readDeal.mockResolvedValueOnce(null);
+
+        await choose(store, B);
+
+        expect(recorded()).toMatchObject({
+            providerId: B.id,
+            invoiceNumberOwner: { number: 'Г1-16', providerId: A.id },
+        });
+    });
 });
 
 describe('слепок при входе не прочитался', () => {
@@ -577,6 +634,38 @@ describe('слепок при входе не прочитался', () => {
 
         await saveBuild(store);
 
+        expect(recorded()?.invoiceNumberOwner).toEqual({ number: 'Г1-15', providerId: A.id });
+    });
+
+    it('вышли из поля номера без правки: владелец записи не меняется', async () => {
+        putSnapshot(B, { number: 'Г1-15', providerId: A.id });
+        deal = { [PROVIDER_KEY]: B.name, [NUMBER_KEY]: 'Г1-15' };
+        const store = await openWithFailedRead();
+        openOfferScreen(store);
+
+        await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
+        await settle();
+
+        expect(recorded()?.invoiceNumberOwner).toEqual({ number: 'Г1-15', providerId: A.id });
+    });
+
+    it('сохранение ждёт сверку, началось новое: в записи остаётся новая сборка', async () => {
+        putSnapshot(B, { number: 'Г1-15', providerId: A.id });
+        deal = { [PROVIDER_KEY]: B.name, [NUMBER_KEY]: 'Г1-15' };
+        const store = await openWithFailedRead();
+        let failCheck: (error: Error) => void = () => undefined;
+        mocks.find.mockReturnValueOnce(new Promise((_resolve, reject) => (failCheck = reject)));
+
+        store.dispatch(snapshotActions.setRqId(111));
+        const older = saveBuild(store);
+        await settle();
+        store.dispatch(snapshotActions.setRqId(222));
+        expect(await saveBuild(store)).toBe(true);
+        failCheck(new Error('обрыв'));
+
+        expect(await older).toBe(true);
+        await settle();
+        expect(recorded()?.rqId).toBe(222);
         expect(recorded()?.invoiceNumberOwner).toEqual({ number: 'Г1-15', providerId: A.id });
     });
 

@@ -243,8 +243,9 @@ export const buildCurrentSnapshotV2 = (
  * v1-запись перезаписывается v2-форматом; чтение поддерживает оба. Тело
  * собирается в момент вызова. Поставщика только что сменили или чей номер счёта,
  * ещё неизвестно — запрос ждёт выяснения, и пара «номер — поставщик» берётся
- * после него (settleInvoiceOwner). Запись пары, которая уже в пути, запрос тоже
- * пропускает вперёд (snapshotWritesOf).
+ * после него (settleInvoiceOwner). Начали за это время новое сохранение — уйдёт
+ * только оно. Запись пары, которая уже в пути, запрос тоже пропускает вперёд
+ * (snapshotWritesOf).
  */
 export const saveSnapshot =
     (options: SaveDonePayload = {}): AppThunk<Promise<boolean>> =>
@@ -265,11 +266,11 @@ export const saveSnapshot =
         dispatch(snapshotActions.saveStarted());
         try {
             const ownerSettled = dispatch(settleInvoiceOwner());
-            if (ownerSettled) await ownerSettled;
-            const body = ownerSettled
-                ? { ...snapshot, ...invoiceNumberOwnerFields(selectDealInvoiceOwnerPair(getState())) }
-                : snapshot;
-            await snapshotWritesOf(domain, dealId).save(() => snapshotHelper.saveSnapshot(body));
+            const bodyNow = (): SnapshotV2 =>
+                ownerSettled
+                    ? { ...snapshot, ...invoiceNumberOwnerFields(selectDealInvoiceOwnerPair(getState())) }
+                    : snapshot;
+            await snapshotWritesOf(domain, dealId).save(() => snapshotHelper.saveSnapshot(bodyNow()), ownerSettled);
             dispatch(snapshotActions.saveDone(options.variantsWrittenByCaller ? options : undefined));
             return true;
         } catch (error) {

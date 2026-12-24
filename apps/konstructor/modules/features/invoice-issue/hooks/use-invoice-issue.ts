@@ -42,7 +42,7 @@ import {
 import type { IssueRetry } from '../lib/issue-retry.util';
 import { issuedFileLinks, manualCheckText, needsManualCheck } from '../lib/issued-result.util';
 import { findMatchingVariant, type VariantCandidate } from '../lib/match-open-variant.util';
-import { notifyIssued } from '../lib/notify-issued';
+import { notifyIssued, notifyNumberNotSaved } from '../lib/notify-issued';
 import { invoiceIssueErrorText } from '../lib/invoice-issue-error.util';
 import { selectHasVariantSmart, selectInvoiceIssueBlocker } from '../model/invoice-issue.selectors';
 import { issueInvoice } from '../model/issue-invoice.thunk';
@@ -206,6 +206,9 @@ export const useInvoiceIssue = ({ onAgain }: UseInvoiceIssueParams) => {
             if (outcome.ok) {
                 retryRef.current = null;
                 keepBusy = finish(outcome.response);
+                void outcome.isNumberSaved.then(isSaved => {
+                    if (!isSaved) notifyNumberNotSaved(outcome.response);
+                });
             } else {
                 retryRef.current = outcome.retry;
                 if (mountedRef.current) setError(outcome.error);

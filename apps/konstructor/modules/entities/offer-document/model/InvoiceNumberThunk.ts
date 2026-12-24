@@ -16,6 +16,7 @@ import { offerDocumentActions } from './OfferDocumentSlice';
 const counter = new InvoiceCounterHelper();
 
 const SAVE_ERROR = 'Дата или номер счёта не записались в сделку. Формированию это не мешает.';
+const ISSUED_SAVE_ERROR = 'Счёт выдан, но его номер не записался в сделку.';
 const NUMBER_ERROR = 'Не удалось получить номер счёта у нумератора. Повторите или введите номер вручную.';
 const NO_RQ_ERROR = 'У поставщика нет реквизитов для нумерации счетов. Введите номер счёта вручную.';
 
@@ -49,9 +50,10 @@ export const peekInvoiceNumber =
  * пишет `first_pay_date`). Поля нет на портале — молча пропускаем; другая
  * ошибка — ненавязчивая подсказка на экране. Формирование не блокирует ни то,
  * ни другое. Номер другого поставщика (скрыт на экране) не пишется: поле
- * сделки с ним не стирается. Номер, который не меняли, тоже не пишется: в
- * сделке уже мог появиться новый, выданный в другой вкладке. Номер помечается
- * текущим поставщиком.
+ * сделки с ним не стирается. Номер, который не правили, тоже не пишется, и чей
+ * он, не решается: в сделке уже мог появиться новый, выданный в другой вкладке.
+ * Правка пишется, даже если вернула номер сделки: прежняя запись могла дойти до
+ * Битрикса без ответа. Записанный номер помечается текущим поставщиком.
  */
 export const saveOfferInvoiceField =
     (field: InvoiceDealField): AppThunk<Promise<void>> =>
@@ -59,23 +61,23 @@ export const saveOfferInvoiceField =
         const state = getState();
         const dealId = state.app.dealId;
         if (!dealId) return;
+        const { invoiceNumberProviderId, isInvoiceNumberUnsaved } = state.offerDocument;
         const providerId = state.documentProvider.current?.id ?? null;
-        if (field === 'invoiceNumber' && !isNumberOfProvider(state.offerDocument.invoiceNumberProviderId, providerId)) {
+        const isNumber = field === 'invoiceNumber';
+        if (isNumber && !(isInvoiceNumberUnsaved && isNumberOfProvider(invoiceNumberProviderId, providerId))) return;
+
+        const value = toInvoiceDealValue(selectOfferInvoice(state)[field]);
+        const result = await dispatch(updateDealField({ dealId, value, fieldCode: INVOICE_DEAL_FIELD_CODE[field] }));
+        if (updateDealField.rejected.match(result)) {
+            if (result.payload === DEAL_FIELD_NOT_FOUND) return;
+            console.warn('offer-document: поле счёта не записано в сделку', result.payload);
+            dispatch(offerDocumentActions.setInvoiceSaveError(SAVE_ERROR));
             return;
         }
-        const value = toInvoiceDealValue(selectOfferInvoice(state)[field]);
-        const settle = (): void => {
-            dispatch(offerDocumentActions.setInvoiceSaveError(null));
-            if (field === 'invoiceNumber' && value && providerId) {
-                dispatch(snapshotActions.invoiceNumberOwned({ number: value, providerId }));
-            }
-        };
-        if (field === 'invoiceNumber' && value === selectDealInvoiceNumber(state).trim()) return settle();
-        const result = await dispatch(updateDealField({ dealId, value, fieldCode: INVOICE_DEAL_FIELD_CODE[field] }));
-        if (!updateDealField.rejected.match(result)) return settle();
-        if (result.payload === DEAL_FIELD_NOT_FOUND) return;
-        console.warn('offer-document: поле счёта не записано в сделку', result.payload);
-        dispatch(offerDocumentActions.setInvoiceSaveError(SAVE_ERROR));
+        dispatch(offerDocumentActions.setInvoiceSaveError(null));
+        if (!isNumber) return;
+        dispatch(offerDocumentActions.invoiceNumberSaved(value));
+        if (value && providerId) dispatch(snapshotActions.invoiceNumberOwned({ number: value, providerId }));
     };
 
 /** Собранный запрос документа, для которого берётся номер счёта. */
@@ -155,14 +157,16 @@ export interface IssuedInvoiceNumber {
  * уже в Битриксе: правится только сделка в сторе, чтобы экраны КП, счёта и
  * отчёта о поставке показали его без перезагрузки. Номер, который ввёл
  * менеджер или который сервер записать не смог, пишется отсюда, сбой документу
- * не мешает. Поставщик помечается, только если номер действительно стал номером
- * сделки: иначе пара прежнего номера потерялась бы.
+ * не мешает: он виден в окне счёта на экране КП, а false отдаётся тому, кто
+ * выдавал счёт. Поставщик помечается, только если номер действительно стал
+ * номером сделки: иначе пара прежнего номера потерялась бы.
  */
 export const adoptIssuedInvoiceNumber =
-    ({ number, providerId, isWrittenByServer }: IssuedInvoiceNumber): AppThunk<Promise<void>> =>
+    ({ number, providerId, isWrittenByServer }: IssuedInvoiceNumber): AppThunk<Promise<boolean>> =>
     async (dispatch, getState) => {
         const state = getState();
         const { dealId } = state.app;
+        let isSaved = true;
         if (isWrittenByServer) {
             const fieldKey = findUfKey(
                 state.portal.current?.bitrixDeal?.bitrixfields,
@@ -170,14 +174,21 @@ export const adoptIssuedInvoiceNumber =
             );
             if (fieldKey) dispatch(appActions.patchDeal({ [fieldKey]: number }));
         } else if (dealId && selectDealInvoiceNumber(state).trim() !== number) {
-            await dispatch(
+            const result = await dispatch(
                 updateDealField({ dealId, value: number, fieldCode: INVOICE_DEAL_FIELD_CODE.invoiceNumber }),
             );
+            if (updateDealField.rejected.match(result) && result.payload !== DEAL_FIELD_NOT_FOUND) {
+                isSaved = false;
+                console.warn('offer-document: номер выданного счёта не записан в сделку', result.payload);
+                dispatch(offerDocumentActions.setInvoiceSaveError(ISSUED_SAVE_ERROR));
+            }
         }
         const dealNumber = selectDealInvoiceNumber(getState()).trim();
+        if (dealNumber === number) dispatch(offerDocumentActions.invoiceNumberSaved(number));
         if (providerId && (!dealNumber || dealNumber === number)) {
             dispatch(snapshotActions.invoiceNumberOwned({ number, providerId }));
         }
+        return isSaved;
     };
 
 /**

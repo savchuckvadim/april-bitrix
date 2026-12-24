@@ -26,6 +26,8 @@ export interface SupplyGenerateResult {
     link: string | null;
     /** Заявка RPA «Поставка», если процесс запускали */
     rpaId: number | null;
+    /** Номер счёта, напечатанный в готовом отчёте; пусто — номера в нём нет */
+    printedInvoiceNumber: string;
 }
 
 /** Коды select-полей, за которыми прячутся зависимые поля группы (легаси SUPPLY_COMPONENTS) */

@@ -168,6 +168,7 @@ export const generateSupplyReport = (): AppThunk<Promise<boolean>> => async (dis
     dispatch(supplyReportActions.generateStarted());
     // из того же состояния, что и запрос (после ожидания «Менеджера ОП»)
     const printedPair = printedPairOf(getState());
+    const printedInvoiceNumber = printedInvoiceNumberOf(getState().supplyReport.items);
     try {
         await dispatch(saveSnapshot());
         const { result } = await helper.generate(request);
@@ -186,7 +187,7 @@ export const generateSupplyReport = (): AppThunk<Promise<boolean>> => async (dis
             const response = await helper.initSupply(initRequest);
             rpaId = response.id_rpa;
         }
-        dispatch(supplyReportActions.generateDone({ link: result.link, rpaId }));
+        dispatch(supplyReportActions.generateDone({ link: result.link, rpaId, printedInvoiceNumber }));
         // пока отчёт формировался, сменили поставщика или выдан новый счёт: результат уже прежний
         if (printedPairOf(getState()) !== printedPair) dispatch(supplyReportActions.generateStale());
         return true;

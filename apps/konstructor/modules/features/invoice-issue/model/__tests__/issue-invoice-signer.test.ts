@@ -288,6 +288,20 @@ describe('номер выданного счёта на экране КП', () =
         await vi.waitFor(() => expect(selectDealInvoiceNumber(store.getState())).toBe('120'));
     });
 
+    it('номер ввёл менеджер, запись в сделку сорвалась: счёт выдан, форма узнаёт о сбое', async () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        mocks.generateDealInvoice.mockResolvedValue({ ...RESPONSE, invoiceNumber: '77' });
+        const writing = deferred<void>();
+        mocks.updateDeal.mockReturnValue(writing.promise.then(() => Promise.reject(new Error('Network Error'))));
+        const store = makeStore([NUMBER_FIELD]);
+
+        // счёт записи не ждёт: ответ уже здесь, а запись ещё идёт
+        const outcome = await store.dispatch(issueInvoice(params({ invoiceNumber: '77' })));
+        expect(outcome.ok).toBe(true);
+        writing.resolve();
+        expect(outcome.ok && (await outcome.isNumberSaved)).toBe(false);
+    });
+
     it('менеджер ввёл на экране КП свой номер: он остаётся', async () => {
         const state = await issueWithOfferNumber('СВОЙ-7');
         expect(state.offerDocument.invoice.invoiceNumber).toBe('СВОЙ-7');

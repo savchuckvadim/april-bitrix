@@ -35,7 +35,7 @@ const readyStore = () => {
             savedToDisk: true,
         }),
     );
-    store.dispatch(supplyReportActions.generateDone({ link: 'https://report', rpaId: 5 }));
+    store.dispatch(supplyReportActions.generateDone({ link: 'https://report', rpaId: 5, printedInvoiceNumber: '' }));
     return store;
 };
 
@@ -60,7 +60,7 @@ describe('смена режима вариантов в сторе', () => {
     it('«Все варианты одним договором» ↔ «каждому свой договор»: результаты тоже сбрасываются', async () => {
         const store = setupStore();
         store.dispatch(complectVariantActions.setComposition(compositionOf(COMPLECT_MODE.single_contract)));
-        store.dispatch(supplyReportActions.generateDone({ link: 'https://report', rpaId: null }));
+        store.dispatch(supplyReportActions.generateDone({ link: 'https://report', rpaId: null, printedInvoiceNumber: '' }));
         store.dispatch(complectVariantActions.setComposition(compositionOf(COMPLECT_MODE.multi_contract)));
         await flush();
 

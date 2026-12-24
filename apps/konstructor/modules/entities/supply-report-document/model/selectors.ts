@@ -14,4 +14,6 @@ export const selectSupplyReportFormat = (state: WithSupplyReport) => state.suppl
 /** Поле сейчас пишется в сделку: крутилка у каждого поля своя. */
 export const selectSupplyFieldSaving = (state: WithSupplyReport, code: string) =>
     state.supplyReport.saving.includes(code);
-export const selectSupplySaveError = (state: WithSupplyReport) => state.supplyReport.saveError;
+/** Какие поля не записались в сделку; null — записались все. */
+export const selectSupplySaveError = (state: WithSupplyReport): string | null =>
+    Object.values(state.supplyReport.saveErrors).join('. ') || null;

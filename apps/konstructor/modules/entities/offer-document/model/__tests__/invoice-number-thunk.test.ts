@@ -7,7 +7,12 @@ import type { Portal } from '../../../portal';
 import { documentProvidertAC, documentProviderReducer } from '../../../provider/model/DocumentProviderSlice';
 import type { Provider } from '../../../provider';
 import { rowSetReducer } from '../../../row-set/model/RowSetSlice';
-import { peekInvoiceNumber, saveOfferInvoiceField, takeInvoiceNumber } from '../InvoiceNumberThunk';
+import {
+    peekInvoiceNumber,
+    saveOfferInvoiceField,
+    setOfferInvoiceNumber,
+    takeInvoiceNumber,
+} from '../InvoiceNumberThunk';
 import { offerDocumentActions, offerDocumentReducer } from '../OfferDocumentSlice';
 import type { OfferInvoiceForm } from '../types';
 
@@ -207,12 +212,33 @@ describe('saveOfferInvoiceField', () => {
     });
 
     it('другая ошибка — подсказка, затем успешная запись её снимает', async () => {
-        const store = makeStore({ invoice: { invoiceNumber: '12' } });
+        const store = makeStore();
+        store.dispatch(setOfferInvoiceNumber('12'));
         dealApi.updateDeal.mockRejectedValueOnce(new Error('сеть'));
         await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
         expect(store.getState().offerDocument.invoiceSaveError).toEqual(expect.any(String));
         await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
         expect(store.getState().offerDocument.invoiceSaveError).toBeNull();
+    });
+
+    it('номер не правили: выход из поля ничего не пишет и подсказку о дате не снимает', async () => {
+        const store = makeStore({ invoice: { invoiceNumber: 'Г1-15', invoiceDate: '2026-12-05' } });
+        dealApi.updateDeal.mockRejectedValueOnce(new Error('сеть'));
+        await store.dispatch(saveOfferInvoiceField('invoiceDate'));
+        dealApi.updateDeal.mockClear();
+
+        await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
+
+        expect(dealApi.updateDeal).not.toHaveBeenCalled();
+        expect(store.getState().offerDocument.invoiceSaveError).toEqual(expect.any(String));
+    });
+
+    it('номер записан: повторный выход из поля его не переписывает', async () => {
+        const store = makeStore();
+        store.dispatch(setOfferInvoiceNumber('12'));
+        await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
+        await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
+        expect(dealApi.updateDeal).toHaveBeenCalledTimes(1);
     });
 });
 

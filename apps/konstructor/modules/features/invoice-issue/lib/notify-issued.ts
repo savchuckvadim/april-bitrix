@@ -20,3 +20,11 @@ export const notifyIssued = (response: InvoiceGenerateResponse, withLink = false
         classNames: { description: 'whitespace-pre-line' },
     });
 };
+
+/** Счёт выдан, а его номер до сделки не дошёл: форма счёта и роботы увидят прежний. */
+export const notifyNumberNotSaved = (response: InvoiceGenerateResponse): void => {
+    toast.warning('Номер счёта не записался в сделку', {
+        duration: 15000,
+        description: `Счёт выставлен. Впишите в поле сделки номер ${response.invoiceNumber?.trim() ?? ''}.`,
+    });
+};

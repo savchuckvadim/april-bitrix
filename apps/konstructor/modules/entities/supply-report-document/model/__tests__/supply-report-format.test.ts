@@ -32,10 +32,10 @@ describe('формат отчёта в состоянии', () => {
     it('готовый отчёт собран в прежнем формате: смена формата его сбрасывает', () => {
         const done = supplyReportReducer(
             initial,
-            supplyReportActions.generateDone({ link: 'https://report', rpaId: 4 }),
+            supplyReportActions.generateDone({ link: 'https://report', rpaId: 4, printedInvoiceNumber: 'Г1-15' }),
         );
         const changed = supplyReportReducer(done, supplyReportActions.setFormat('pdf'));
-        expect(changed.generate).toEqual({ status: 'idle', error: null, link: null, rpaId: null });
+        expect(changed.generate).toEqual({ status: 'idle', error: null, link: null, rpaId: null, printedInvoiceNumber: '' });
         expect(changed.rpaId).toBe(4);
     });
 

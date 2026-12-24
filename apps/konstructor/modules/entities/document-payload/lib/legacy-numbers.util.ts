@@ -32,9 +32,14 @@ const SUPPLY_CODE_TO_NUMBER: Record<string, number> = Object.fromEntries(
     ]),
 );
 
-/** Неизвестный код — 0: легаси-рендер по номерам не ветвится, кроме явных случаев. */
-export const complectNumberOf = (code: string | undefined | null): number =>
-    code ? (COMPLECT_CODE_TO_NUMBER[code] ?? 0) : 0;
+/**
+ * Комплект новее легаси-таблицы («Максимум. Вся Россия») берёт номер из
+ * справочника (поле «Номер комплекта» в админке): по нему бэк находит комплект
+ * счёта для выгрузки в 1С. Неизвестный код — 0: легаси-рендер по номерам не
+ * ветвится, кроме явных случаев.
+ */
+export const complectNumberOf = (catalog: Catalog, code: string | undefined | null): number =>
+    code ? (COMPLECT_CODE_TO_NUMBER[code] ?? catalog.complects.byCode[code]?.order ?? 0) : 0;
 
 export const contractNumberOf = (code: string): number => CONTRACT_CODE_TO_NUMBER[code] ?? 0;
 

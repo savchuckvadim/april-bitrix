@@ -20,8 +20,13 @@ export interface ComplectRuleFlags {
     noChanged?: readonly string[];
     /** СТАР встроен в комплект: не переключается, строка бесплатна */
     withStar?: boolean;
-    /** Вес состава допустим ≥ эталонного (Максимум) */
+    /**
+     * Вес состава допустим ≥ эталонного: семейство «Максимум» («Максимум» и
+     * «Максимум. Вся Россия»), выбор комплекта отмечает весь набор «Максимума»
+     */
     weightAtLeast?: boolean;
+    /** В комплект входят все регионы каталога («Максимум. Вся Россия») */
+    allRegions?: boolean;
 }
 
 /** Переопределения по коду комплекта. */
@@ -35,6 +40,7 @@ export const COMPLECT_RULE_FLAGS: Record<string, ComplectRuleFlags> = {
     exbuild: { noChanged: ['rus', 'buildspec'] },
     exjobsec: { ltDefaultsPaid: true },
     maximum: { weightAtLeast: true },
+    maximumRussia: { weightAtLeast: true, allRegions: true },
 };
 
 export const getComplectRuleFlags = (

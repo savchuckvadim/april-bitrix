@@ -2,7 +2,10 @@ import type { Catalog, KInfoblock, KRegion } from '../../catalog';
 import { STAR_SUBSERVICES } from '../../catalog';
 import type { Composition } from '../../composition';
 import {
+    ALL_REGIONS_LEGISLATION,
     allLtServiceCodes,
+    compositionRegionCodes,
+    hasAllRegions,
     ltServiceCount,
     ltServiceSubtitle,
     REGION_ROOT_CODE,
@@ -75,47 +78,68 @@ interface DocRegionEntry {
 
 /** Регионы наполнения: сначала считающие вес, затем без веса; каждый код один раз */
 const docRegionEntries = (catalog: Catalog, composition: Composition): DocRegionEntry[] => {
-    const entries = [
-        ...composition.regions.map(code => ({ code, weight: REGION_DOC_WEIGHT })),
-        ...composition.regionsUnweighted.map(code => ({ code, weight: 0 })),
-    ];
-    return entries
-        .filter((entry, index) => entries.findIndex(item => item.code === entry.code) === index)
-        .map(entry => ({ ...entry, region: catalog.regions.byCode[entry.code] }));
+    const counted = new Set(composition.regions);
+    return compositionRegionCodes(composition).map(code => ({
+        code,
+        weight: counted.has(code) ? REGION_DOC_WEIGHT : 0,
+        region: catalog.regions.byCode[code],
+    }));
 };
 
 /** Законодательство региона: полное название блока, иначе название региона */
 const legislationOf = ({ region, code }: DocRegionEntry): string => region?.infoblock || region?.title || code;
+
+const toRegionBlock = (
+    block: Pick<DocInfoblock, 'code' | 'name' | 'title' | 'weight' | 'description'>,
+): DocInfoblock => ({
+    ...block,
+    number: 0,
+    checked: true,
+    isLa: false,
+    isRegion: true,
+    subtitle: null,
+});
+
+/** Все регионы одним блоком: нужен, только когда рутового блока reg в наполнении нет */
+const ALL_REGIONS_BLOCK = toRegionBlock({
+    code: 'all_regions',
+    name: ALL_REGIONS_LEGISLATION,
+    title: ALL_REGIONS_LEGISLATION,
+    weight: REGION_DOC_WEIGHT,
+    description: ALL_REGIONS_LEGISLATION,
+});
 
 /**
  * Региональное законодательство в форме легаси (document-infoblocks-utils):
  * рутовый блок reg несёт законодательство первого региона наполнения (регион
  * клиента, пока он в составе), остальные регионы идут блоками isRegion со
  * своим законодательством в title и без повторов. Блок региона, чьё название
- * совпало с рутовым, не дублируется: бэк тоже отсекает такой дубль.
+ * совпало с рутовым, не дублируется: бэк тоже отсекает такой дубль. В составе
+ * все регионы каталога (hasAllRegions) — перечня нет, одна строка
+ * ALL_REGIONS_LEGISLATION в рутовом блоке (без него отдельным блоком isRegion).
  */
 const buildRegionBlocks = (
     catalog: Catalog,
     composition: Composition,
 ): { root: Partial<DocInfoblock>; regions: DocInfoblock[] } => {
-    const entries = docRegionEntries(catalog, composition);
     const hasRoot = composition.infoblocks.includes(REGION_ROOT_CODE);
+    if (hasAllRegions(composition, catalog)) {
+        return hasRoot
+            ? { root: { title: ALL_REGIONS_LEGISLATION }, regions: [] }
+            : { root: {}, regions: [ALL_REGIONS_BLOCK] };
+    }
+    const entries = docRegionEntries(catalog, composition);
     const primary = hasRoot ? entries[0] : undefined;
     const rootTitle = primary ? legislationOf(primary) : null;
     const regions = entries
         .filter(entry => legislationOf(entry) !== rootTitle)
-        .map(
-            (entry): DocInfoblock => ({
+        .map(entry =>
+            toRegionBlock({
+                code: entry.code,
                 name: entry.region?.title ?? entry.code,
                 title: legislationOf(entry),
-                number: 0,
-                code: entry.code,
-                checked: true,
                 weight: entry.weight,
                 description: entry.region?.infoblock ?? null,
-                isLa: false,
-                isRegion: true,
-                subtitle: null,
             }),
         );
     return { root: rootTitle ? { title: rootTitle } : {}, regions };

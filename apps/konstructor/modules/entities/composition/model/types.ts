@@ -124,6 +124,8 @@ export type CompositionAction =
     /** Перевод региона между «считать вес» и «не считать» */
     | { kind: 'toggleRegionWeight'; code: string; counted: boolean }
     | { kind: 'removeRegion'; code: string }
+    /** Снять наполнение: блоки, ЭР, пакеты ЭР, регионы, бесплатные блоки (кнопка «Очистить») */
+    | { kind: 'clearFilling' }
     | { kind: 'addLtOtherPacket'; id: string }
     | { kind: 'removeLtOtherPacket'; id: string }
     | { kind: 'toggleLtOtherService'; id: string; code: string; checked: boolean }

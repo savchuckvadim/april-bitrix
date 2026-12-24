@@ -39,10 +39,10 @@ const toDocProduct = (catalog: Catalog, row: KRow): DocProduct => {
     const supply = resolveSupply(catalog, row.refs.supplyCode);
     if (!contract) throw new Error(`document-payload: нет договора ${row.refs.contractCode}`);
     return {
-        number: complectNumberOf(row.refs.complectCode),
+        number: complectNumberOf(catalog, row.refs.complectCode),
         name: complect?.fullTitle ?? row.names.name,
         productId: contract.bitrixItemId,
-        complectNumber: complectNumberOf(row.refs.complectCode),
+        complectNumber: complectNumberOf(catalog, row.refs.complectCode),
         complectName: complect?.fullTitle ?? row.names.name,
         withConsalting: complect?.withConsalting ?? false,
         complectType: complect?.type ?? 'prof',
@@ -84,7 +84,7 @@ export const toDocRow = (
         setId,
         isUpdating: false,
         productType: row.productType,
-        complect: { type: complect?.type ?? 'prof', number: complectNumberOf(row.refs.complectCode) },
+        complect: { type: complect?.type ?? 'prof', number: complectNumberOf(catalog, row.refs.complectCode) },
         contract: { name: contract?.name ?? row.refs.contractCode, number: contractNumber },
         supply: docSupply
             ? {

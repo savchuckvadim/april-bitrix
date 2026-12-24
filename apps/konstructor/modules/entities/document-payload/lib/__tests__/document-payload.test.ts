@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import oldInit from '../../../catalog/lib/__fixtures__/oldinit.json';
+import { maximumRussiaCatalog } from '../../../catalog/lib/__fixtures__/maximum-russia-catalog';
 import { catalogFromOldInit } from '../../../catalog';
 import { defaultComposition } from '../../../composition';
 import { buildGarantRow, createSet, upsertRow } from '../../../row-set';
@@ -58,14 +59,20 @@ const general = upsertRow(upsertRow(createSet('general', 'general'), main), seco
 
 describe('legacy-numbers', () => {
     it('коды → легаси-номера, X-ОД → номер ближайшей справочной', () => {
-        expect(complectNumberOf('buh')).toBe(0);
-        expect(complectNumberOf('exzak')).toBe(18);
+        expect(complectNumberOf(catalog, 'buh')).toBe(0);
+        expect(complectNumberOf(catalog, 'exzak')).toBe(18);
         expect(contractNumberOf('abonYear')).toBe(3);
         expect(contractNumberOf('key')).toBe(9);
         expect(supplyNumberOf(catalog, catalog.supplies.byCode['internet_5']!)).toBe(4);
         expect(supplyNumberOf(catalog, catalog.supplies.byCode['proxima_flash']!)).toBe(10);
         const custom = { ...catalog.supplies.byCode['internet_5']!, code: 'x_internet_7', usersQuantity: 7 };
         expect(supplyNumberOf(catalog, custom)).toBe(4); // ближайшая снизу — 5 ОД
+    });
+
+    it('комплект, которого нет в легаси-таблице, берёт номер из каталога; неизвестный код — 0', () => {
+        expect(complectNumberOf(maximumRussiaCatalog, 'maximumRussia')).toBe(21);
+        expect(complectNumberOf(maximumRussiaCatalog, 'maximum')).toBe(complectNumberOf(catalog, 'maximum'));
+        expect(complectNumberOf(catalog, 'maximumRussia')).toBe(0);
     });
 });
 

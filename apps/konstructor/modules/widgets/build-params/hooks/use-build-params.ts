@@ -94,7 +94,7 @@ export const useBuildParams = () => {
         // иначе upsertRow ниже вернул бы в состав прежний регион
         const base =
             mainRow && previousRegion
-                ? replaceClientRegionInRow(mainRow, previousRegion, draft.regionCode)
+                ? replaceClientRegionInRow(mainRow, previousRegion, draft.regionCode, catalog)
                 : mainRow;
         const row = buildMainRowWithRefs(catalog, nextContext, base, refs);
         if (!row) return false;

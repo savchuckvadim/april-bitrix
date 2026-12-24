@@ -1,15 +1,10 @@
 import type { Catalog, KComplect } from '../../catalog';
 import { defaultComposition, type Composition } from '../model/types';
-import { isMaximumComplect, maximumSet } from './maximum-set.util';
+import { hasAllRegions, withAllRegions } from './all-regions.util';
+import { isMaximumFamilyComplect, isMaximumRussiaComplect, maximumSet } from './maximum-set.util';
 import { withClientRegion } from './regions-edit';
-import { courtArchivesFor } from './rules/infoblock-links';
+import { courtArchivesFor, linkedZeroWeightChildren } from './rules/infoblock-links';
 import { union } from './utils';
-
-/** «... Дополнительные материалы» (вес 0) идут вместе со своим справочником, как при отметке блока */
-const linkedZeroWeightChildren = (codes: readonly string[], catalog: Catalog): string[] =>
-    codes.flatMap(code =>
-        (catalog.infoblocks[code]?.children ?? []).filter(child => catalog.infoblocks[child]?.weight === 0),
-    );
 
 /**
  * Весь набор «Максимума» в составе: блоки набора вместе с их «Доп. материалами»
@@ -40,32 +35,67 @@ export const withMaximumSet = (composition: Composition, catalog: Catalog): Comp
 };
 
 /**
- * Умолчания комплекта без региона клиента: наполнение комплекта из БД, у
- * «Максимума» к нему добавляется весь его набор (в БД у «Максимума» наполнение
- * пустое). Для остальных комплектов это ровно defaultComposition.
+ * Умолчания комплекта без регионов: наполнение комплекта из БД, у семейства
+ * «Максимум» к нему добавляется весь набор «Максимума» (в БД у «Максимума»
+ * наполнение пустое). Для остальных комплектов это ровно defaultComposition.
  */
 export const complectDefaultComposition = (complect: KComplect, catalog: Catalog): Composition => {
     const defaults = defaultComposition(complect);
-    return isMaximumComplect(complect) ? withMaximumSet(defaults, catalog) : defaults;
+    return isMaximumFamilyComplect(complect) ? withMaximumSet(defaults, catalog) : defaults;
 };
 
 /**
+ * Регионы комплекта: у «Максимум. Вся Россия» все регионы каталога (регион
+ * клиента первым), у остальных регион клиента, если блок региона в составе, а
+ * регионов ещё нет.
+ */
+const withComplectRegions = (
+    composition: Composition,
+    complect: KComplect,
+    catalog: Catalog,
+    regionCode: string | null | undefined,
+): Composition =>
+    isMaximumRussiaComplect(complect)
+        ? withAllRegions(composition, catalog, regionCode)
+        : withClientRegion(composition, regionCode);
+
+/**
  * Состав комплекта по умолчанию при новом выборе комплекта: умолчания комплекта
- * (у «Максимума» весь набор) и регион клиента, если блок региона в составе.
+ * (у семейства «Максимум» весь набор) и регионы комплекта (withComplectRegions).
  * Восстановленные слепки сюда не ходят: их состав берётся из слепка.
  */
 export const defaultCompositionFor = (
     complect: KComplect,
     catalog: Catalog,
     regionCode: string | null | undefined,
-): Composition => withClientRegion(complectDefaultComposition(complect, catalog), regionCode);
+): Composition => withComplectRegions(complectDefaultComposition(complect, catalog), complect, catalog, regionCode);
+
+/**
+ * Уход с «Максимум. Вся Россия» на другой комплект: все регионы поставил
+ * комплект, вместе с ним они и уходят, остаётся регион клиента. Иначе «Максимум»
+ * по цене одного региона печатал бы в документах законодательство всей России.
+ * Если менеджер менял перечень (регионы в составе не все), он остаётся как есть.
+ */
+const withoutComplectRegions = (
+    composition: Composition,
+    target: KComplect,
+    catalog: Catalog,
+    regionCode: string | null | undefined,
+): Composition => {
+    const isLeaving =
+        isMaximumRussiaComplect({ code: composition.complectCode }) && !isMaximumRussiaComplect(target);
+    if (!isLeaving || !regionCode || !hasAllRegions(composition, catalog)) return composition;
+    return { ...composition, regions: [regionCode], regionsUnweighted: [] };
+};
 
 /**
  * Состав менеджера переезжает на новый комплект (переход с сохранением состава
  * на экране «Комплект» и кнопка «Выбрать» подсказки): меняется только комплект.
  * Нажатие на «Максимум» всегда отмечает весь его набор: к составу менеджера
  * добавляются блоки и ЭР набора, регион клиента встаёт под блок региона, если
- * регионов ещё нет. Остальные комплекты получают состав как есть.
+ * регионов ещё нет. «Максимум. Вся Россия» так же добавляет набор и все регионы
+ * каталога; при уходе с неё все регионы сменяет регион клиента. Остальные
+ * комплекты получают состав как есть.
  */
 export const keptCompositionFor = (
     composition: Composition,
@@ -73,14 +103,20 @@ export const keptCompositionFor = (
     catalog: Catalog,
     regionCode: string | null | undefined,
 ): Composition => {
-    const moved = { ...composition, complectCode: complect.code };
-    return isMaximumComplect(complect) ? withClientRegion(withMaximumSet(moved, catalog), regionCode) : moved;
+    const moved = {
+        ...withoutComplectRegions(composition, complect, catalog, regionCode),
+        complectCode: complect.code,
+    };
+    return isMaximumFamilyComplect(complect)
+        ? withComplectRegions(withMaximumSet(moved, catalog), complect, catalog, regionCode)
+        : moved;
 };
 
 /**
  * Повторное нажатие на уже выбранный комплект. «Максимум» снова отмечает весь
- * набор тем же объединением, что при переходе (keptCompositionFor). null:
- * состав не меняется, нажатие идёт прежним путём (остальные комплекты).
+ * набор, «Максимум. Вся Россия» ещё и все регионы: тем же объединением, что при
+ * переходе (keptCompositionFor). null: состав не меняется, нажатие идёт прежним
+ * путём (остальные комплекты).
  */
 export const reselectedComplectComposition = (
     composition: Composition,
@@ -88,4 +124,4 @@ export const reselectedComplectComposition = (
     catalog: Catalog,
     regionCode: string | null | undefined,
 ): Composition | null =>
-    isMaximumComplect(complect) ? keptCompositionFor(composition, complect, catalog, regionCode) : null;
+    isMaximumFamilyComplect(complect) ? keptCompositionFor(composition, complect, catalog, regionCode) : null;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import oldInit from '../../../catalog/lib/__fixtures__/oldinit.json';
+import { maximumRussiaCatalog } from '../../../catalog/lib/__fixtures__/maximum-russia-catalog';
 import { catalogFromOldInit, type Catalog } from '../../../catalog';
 import { buildGarantRow, buildServiceRow } from '../row';
 
@@ -92,5 +93,34 @@ describe('цены от рабса с НДС', () => {
         const stv = base.regions.byCode['stv']!;
         expect(stv.taxAbs).toBe(stv.abs);
         expect(universal(base)?.price.base).toBe(9939);
+    });
+});
+
+describe('цена «Максимум. Вся Россия»: АБС 36 × рабс с НДС × коэффициент поставки', () => {
+    const stv = { ...maximumRussiaCatalog.regions.byCode['stv']!, abs: 3000, taxAbs: 3660 };
+    const catalog: Catalog = {
+        ...maximumRussiaCatalog,
+        // строк прайса у нового комплекта нет: цена универсальной линейки от них не зависит
+        prices: { items: [] },
+        regions: {
+            items: maximumRussiaCatalog.regions.items.map(region => (region.code === 'stv' ? stv : region)),
+            byCode: { ...maximumRussiaCatalog.regions.byCode, stv },
+        },
+    };
+
+    it.each(['internet_1', 'internet_2', 'internet_3', 'internet_5'])('%s', supplyCode => {
+        const row = buildGarantRow({
+            catalog,
+            regionCode: 'stv',
+            withTax: false,
+            key: 'r1',
+            setId: 'general',
+            role: 'main',
+            complectCode: 'maximumRussia',
+            supplyCode,
+            contractCode: 'internet',
+        });
+        const { coefficient } = catalog.supplies.byCode[supplyCode]!;
+        expect(row?.price.base).toBe(Math.round(36 * 3660 * coefficient * 100) / 100);
     });
 });

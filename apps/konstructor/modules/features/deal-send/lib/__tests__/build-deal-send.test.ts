@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import oldInit from '@/modules/entities/catalog/lib/__fixtures__/oldinit.json';
 import { catalogFromOldInit } from '@/modules/entities/catalog';
-import { defaultComposition } from '@/modules/entities/composition';
+import { ALL_REGIONS_LEGISLATION, defaultComposition } from '@/modules/entities/composition';
 import { buildGarantRow, createSet, upsertRow } from '@/modules/entities/row-set';
 import { buildDealSendRequest, buildInfoblockFields, buildProductFields } from '../build-deal-send.util';
 
@@ -111,6 +111,17 @@ describe('поле НПА: региональное законодательст
             'Законодательство России',
             legislation('stv'),
         ]);
+    });
+
+    it('все регионы каталога: одна строка и в обычном поле, и в множественном', () => {
+        const all = {
+            ...composition,
+            regions: catalog.regions.items.map(region => region.code),
+            regionsUnweighted: [],
+        };
+        const expected = ['Законодательство России', ALL_REGIONS_LEGISLATION];
+        expect(npaOf(all, { clientRegionCode: 'stv', npaMultiple: true })).toEqual(expected);
+        expect(npaOf(all, { clientRegionCode: 'stv', npaMultiple: false })).toEqual(expected);
     });
 
     it('региона нигде нет: остаётся название блока', () => {

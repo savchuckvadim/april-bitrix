@@ -66,8 +66,11 @@ export const setDraftRegionCounted = (draft: RegionsDraft, code: string, counted
 export const draftWeight = (draft: RegionsDraft, catalog: Catalog): number =>
     regionCodesWeight(draft.counted, catalog);
 
-const sameCodes = (a: string[], b: string[]): boolean =>
-    a.length === b.length && a.every(code => b.includes(code));
+const sameCodes = (a: string[], b: string[]): boolean => {
+    if (a.length !== b.length) return false;
+    const codes = new Set(b);
+    return a.every(code => codes.has(code));
+};
 
 export const isDraftChanged = (draft: RegionsDraft, initial: RegionsDraft): boolean =>
     !sameCodes(draft.counted, initial.counted) || !sameCodes(draft.unweighted, initial.unweighted);
@@ -92,7 +95,8 @@ export const pickerRegions = (
             region => region.code,
         ),
     );
-    const regions = all.filter(region => visible.has(region.code) || options.selectedCodes.includes(region.code));
+    const selected = new Set(options.selectedCodes);
+    const regions = all.filter(region => visible.has(region.code) || selected.has(region.code));
     return options.showAll ? [...regions].sort((a, b) => Number(b.inPortal) - Number(a.inPortal)) : regions;
 };
 
@@ -120,14 +124,17 @@ export const buildPickerRows = (
     draft: RegionsDraft,
     query: string,
     filter: RegionsFilter,
-): RegionPickerRow[] =>
-    regions
+): RegionPickerRow[] => {
+    const selected = new Set(draftCodes(draft));
+    const counted = new Set(draft.counted);
+    return regions
         .map(region => ({
             region,
-            selected: isRegionSelected(draft, region.code),
-            counted: draft.counted.includes(region.code),
+            selected: selected.has(region.code),
+            counted: counted.has(region.code),
         }))
         .filter(row => matchesQuery(row.region, query) && matchesFilter(row, filter));
+};
 
 /** Сколько регионов в каждом фильтре: число на чипе помогает не пропустить отмеченное */
 export const filterCounts = (draft: RegionsDraft): Record<RegionsFilter, number | null> => ({

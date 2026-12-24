@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import oldInit from '../../../catalog/lib/__fixtures__/oldinit.json';
 import { catalogFromOldInit } from '../../../catalog';
-import { defaultComposition } from '../../../composition';
+import { ALL_REGIONS_LEGISLATION, defaultComposition } from '../../../composition';
 import { CONTRACT_RQ_GROUP, RQ_TYPE, type RqRecord } from '../../../bx-rq/model/types';
 import { buildGarantRow } from '../../../row-set';
 import { buildContractLt } from '../contract-lt.util';
@@ -116,6 +116,20 @@ describe('buildDocRegions', () => {
         expect(regions.inComplect.map(region => region.name)).toEqual(['stv', 'spb']);
         expect(regions.noWidth.map(region => region.name)).toEqual(['msk']);
         expect(regions.noWidth[0]!.infoblock).toBe(catalog.regions.byCode['msk']!.infoblock);
+        expect(regions.favorite).toEqual([]);
+    });
+
+    it('все регионы каталога: одна запись вместо перечня, без веса ничего не остаётся', () => {
+        const codes = catalog.regions.items.map(region => region.code);
+        const regions = buildDocRegions(catalog, {
+            ...defaultComposition(complect),
+            infoblocks: ['rus', 'reg'],
+            regions: codes.slice(0, 5),
+            regionsUnweighted: codes.slice(5),
+        });
+        expect(regions.inComplect).toHaveLength(1);
+        expect(regions.inComplect[0]!.infoblock).toBe(ALL_REGIONS_LEGISLATION);
+        expect(regions.noWidth).toEqual([]);
         expect(regions.favorite).toEqual([]);
     });
 

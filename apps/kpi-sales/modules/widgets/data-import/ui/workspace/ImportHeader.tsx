@@ -1,6 +1,6 @@
 'use client';
 
-import { RefreshCw, X } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import { IconAction, ToneBadge } from '@workspace/april-ui';
 import {
     DATA_IMPORT_TEXT,
@@ -15,11 +15,10 @@ interface ImportHeaderProps {
     session: DataImportState['session'];
     names: ReadonlyMap<string, string>;
     onRefresh: () => void;
-    onClose: () => void;
 }
 
-/** Заголовок открытой загрузки: файл, кто и когда, состояние, обновить, закрыть. */
-export const ImportHeader = ({ session, names, onRefresh, onClose }: ImportHeaderProps) => {
+/** Заголовок открытой загрузки: файл, кто и когда, состояние, обновить. */
+export const ImportHeader = ({ session, names, onRefresh }: ImportHeaderProps) => {
     const view = dataImportStatusView(session.status);
     const { totals } = session;
     return (
@@ -40,7 +39,6 @@ export const ImportHeader = ({ session, names, onRefresh, onClose }: ImportHeade
             </div>
             <div className="flex items-center gap-1">
                 <IconAction icon={RefreshCw} label={DATA_IMPORT_TEXT.refresh} onClick={onRefresh} />
-                <IconAction icon={X} label={DATA_IMPORT_TEXT.close} onClick={onClose} />
             </div>
         </div>
     );

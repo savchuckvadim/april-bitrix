@@ -3,6 +3,7 @@ import type {
     DataImportColumnDestination,
     DataImportColumnOutcome,
     DataImportColumnRow,
+    DataImportDestinationEntity,
 } from '../model/review-types';
 import { DATA_IMPORT_PREVIEW_TEXT } from './data-import-preview.texts';
 
@@ -39,9 +40,24 @@ export const columnOutcomeView = (row: DataImportColumnRow): DataImportColumnOut
     };
 };
 
-/** Настройки поля компании портала в Битриксе. */
-export const companyFieldSettingsUrl = (domain: string, fieldName: string): string =>
-    `https://${domain}/crm/configs/fields/CRM_COMPANY/edit/${encodeURIComponent(fieldName)}/`;
+/** Раздел настроек полей в Битриксе; у реквизита своих полей портала нет. */
+const FIELD_SECTION: Readonly<Record<DataImportDestinationEntity, string | null>> = {
+    company: 'CRM_COMPANY',
+    contact: 'CRM_CONTACT',
+    requisite: null,
+};
+
+/** Настройки поля компании или контакта портала в Битриксе. */
+export const fieldSettingsUrl = (
+    domain: string,
+    entity: DataImportDestinationEntity,
+    fieldName: string,
+): string | null => {
+    const section = FIELD_SECTION[entity];
+    return section
+        ? `https://${domain}/crm/configs/fields/${section}/edit/${encodeURIComponent(fieldName)}/`
+        : null;
+};
 
 /** Одно назначение колонки для показа. */
 export interface DataImportDestinationView {
@@ -67,7 +83,7 @@ export const destinationView = (
             : null,
     url:
         destination.fieldName && destination.outcome === 'write'
-            ? companyFieldSettingsUrl(domain, destination.fieldName)
+            ? fieldSettingsUrl(domain, destination.entity, destination.fieldName)
             : null,
 });
 

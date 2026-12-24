@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
     columnFilledText,
     columnOutcomeView,
-    companyFieldSettingsUrl,
     destinationView,
+    fieldSettingsUrl,
 } from '../lib/data-import-columns';
 import type { DataImportColumnDestination, DataImportColumnRow } from '../model/review-types';
 
@@ -83,9 +83,13 @@ describe('куда в Битриксе', () => {
         ).toMatchObject({ skipped: true, reason: 'поле на портале другого типа', url: null });
     });
 
-    it('ссылка на настройки поля компании портала', () => {
-        expect(companyFieldSettingsUrl(DOMAIN, 'UF_CRM_X')).toBe(
+    it('ссылка на настройки поля — в раздел своей сущности', () => {
+        expect(fieldSettingsUrl(DOMAIN, 'company', 'UF_CRM_X')).toBe(
             `https://${DOMAIN}/crm/configs/fields/CRM_COMPANY/edit/UF_CRM_X/`,
         );
+        expect(fieldSettingsUrl(DOMAIN, 'contact', 'UF_CRM_X')).toBe(
+            `https://${DOMAIN}/crm/configs/fields/CRM_CONTACT/edit/UF_CRM_X/`,
+        );
+        expect(fieldSettingsUrl(DOMAIN, 'requisite', 'UF_CRM_X')).toBeNull();
     });
 });

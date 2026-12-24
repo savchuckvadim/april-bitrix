@@ -13,7 +13,6 @@ import { ActionButton } from '../common/ActionButton';
 interface ImportRowActionsProps {
     item: DataImportListItem;
     viewer: DataImportViewer;
-    isOpen: boolean;
     pending: DataImportListPending | null;
     onOpen: (importId: string) => void;
     onCancel: (importId: string) => void;
@@ -30,7 +29,6 @@ const T = DATA_IMPORT_TEXT.list;
 export const ImportRowActions = ({
     item,
     viewer,
-    isOpen,
     pending,
     onOpen,
     onCancel,
@@ -40,11 +38,9 @@ export const ImportRowActions = ({
     const busy = pending && pending.importId === item.importId ? pending.command : null;
     return (
         <div className="flex flex-wrap justify-end gap-1">
-            {!isOpen && (
-                <ActionButton variant="outline" onClick={() => onOpen(item.importId)}>
-                    {T.open}
-                </ActionButton>
-            )}
+            <ActionButton variant="outline" onClick={() => onOpen(item.importId)}>
+                {T.open}
+            </ActionButton>
             {actions.cancel && (
                 <ActionButton variant="outline" pending={busy === 'cancel'} onClick={() => onCancel(item.importId)}>
                     {T.stop}

@@ -54,7 +54,7 @@ export type DataImportRollbackSummary = DataImportRollbackSummaryDto;
 export type DataImportWriteRequest = DataImportWriteStartRequestDto;
 export type DataImportWriteStarted = DataImportWriteStartResponseDto;
 
-/** Что сделать с компанией: создать, дописать пустые поля, пропустить. */
+/** Что сделать с компанией: создать, дописать найденную, пропустить. */
 export type DataImportCompanyAction = DataImportCompanyActionDtoAction;
 /** Решение по умолчанию для компаний без совпадений. */
 export type DataImportNewAction = DataImportWriteActionsDtoNewCompanies;

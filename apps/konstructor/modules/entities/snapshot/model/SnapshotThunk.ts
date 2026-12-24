@@ -3,12 +3,13 @@ import { rowSetActions, findMainRow } from '../../row-set';
 import { parseV1, hasDealData } from '../lib/v1/parse-v1';
 import { mapV1 } from '../lib/v1/map-v1';
 import { parseSnapshotV2, restoreV2, serializeV2 } from '../lib/v2/serialize';
-import { toSnapshotProvider } from '../lib/v2/snapshot-provider.util';
+import { invoiceNumberOwnerFields, toSnapshotProvider } from '../lib/v2/snapshot-provider.util';
 import type { RestoredState, SnapshotDocumentDrafts, SnapshotV2 } from './types';
 import type { V1Record } from '../lib/v1/types';
 import { SnapshotHelper, hasSnapshotApi } from '../lib/api/snapshot-helper';
 import { readStoredInvoiceOwners } from '../lib/invoice-owner-storage.util';
 import { snapshotWritesOf } from '../lib/snapshot-writes.util';
+import { settleInvoiceOwner } from './ConfirmOwnerThunk';
 import { snapshotActions, type SaveDonePayload } from './SnapshotSlice';
 import { selectServiceSmartId } from '../../service-offer/model/ServiceOfferSlice';
 // утилита напрямую, мимо барреля: offer-pdf сам зовёт saveSnapshot перед генерацией
@@ -240,8 +241,10 @@ export const buildCurrentSnapshotV2 = (
  * Сохранение текущего состояния как слепка v2 (POST upsert по domain+dealId).
  * Возвращает успех — UI показывает «Сохранено» ПО ФАКТУ ответа (front-refactor).
  * v1-запись перезаписывается v2-форматом; чтение поддерживает оба. Тело
- * собирается в момент вызова; запрос ждёт дописывание пары «номер счёта —
- * поставщик», если оно уже в пути (snapshotWritesOf).
+ * собирается в момент вызова. Поставщика только что сменили или чей номер счёта,
+ * ещё неизвестно — запрос ждёт выяснения, и пара «номер — поставщик» берётся
+ * после него (settleInvoiceOwner). Запись пары, которая уже в пути, запрос тоже
+ * пропускает вперёд (snapshotWritesOf).
  */
 export const saveSnapshot =
     (options: SaveDonePayload = {}): AppThunk<Promise<boolean>> =>
@@ -261,7 +264,12 @@ export const saveSnapshot =
 
         dispatch(snapshotActions.saveStarted());
         try {
-            await snapshotWritesOf(domain, dealId).save(() => snapshotHelper.saveSnapshot(snapshot));
+            const ownerSettled = dispatch(settleInvoiceOwner());
+            if (ownerSettled) await ownerSettled;
+            const body = ownerSettled
+                ? { ...snapshot, ...invoiceNumberOwnerFields(selectDealInvoiceOwnerPair(getState())) }
+                : snapshot;
+            await snapshotWritesOf(domain, dealId).save(() => snapshotHelper.saveSnapshot(body));
             dispatch(snapshotActions.saveDone(options.variantsWrittenByCaller ? options : undefined));
             return true;
         } catch (error) {

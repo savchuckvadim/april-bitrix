@@ -1,4 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+// прямым путём: баррель слепка тянет его thunk'и
+import { snapshotActions } from '../../snapshot/model/SnapshotSlice';
 import {
     CASE_FIELD_OF,
     DEFAULT_INVOICE,
@@ -219,6 +221,13 @@ export const offerDocumentSlice = createSlice({
         reset() {
             return initialState;
         },
+    },
+    extraReducers: builder => {
+        // чей номер сделки, выяснилось: тот же номер на экране КП и выданный в сессии получают того же поставщика
+        builder.addCase(snapshotActions.invoiceNumberOwned, (state, { payload }) => {
+            if (state.invoice.invoiceNumber.trim() === payload.number) state.invoiceNumberProviderId = payload.providerId;
+            if (state.lastIssuedInvoiceNumber === payload.number) state.lastIssuedInvoiceProviderId = payload.providerId;
+        });
     },
 });
 

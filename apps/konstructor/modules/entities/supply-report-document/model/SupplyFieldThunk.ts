@@ -5,6 +5,7 @@ import { supplyDealWrite } from '../lib/supply-deal-value.util';
 import { buildSupplyDraft, normalizeSupplyDraft } from '../lib/supply-draft.util';
 import { supplyFieldStore } from '../lib/supply-field-store.util';
 import {
+    printedInvoiceNumberOf,
     supplyInvoiceNumberPatch,
     supplyNumberDefaultPatch,
     withSupplyNumberDefaults,
@@ -53,8 +54,8 @@ export const setSupplyValue =
 
 /**
  * Номер счёта, положенный текущему поставщику, сменился (другой поставщик,
- * выдан счёт), а форма открыта: подстановка пересчитывается, отчёт с прежним
- * номером устарел. Введённый менеджером номер остаётся.
+ * выдан счёт), а форма открыта: подстановка пересчитывается, отчёт, в котором
+ * напечатан прежний номер, устарел. Введённый менеджером номер остаётся.
  */
 export const refreshSupplyInvoiceNumber =
     (previousNumber: string): AppThunk<void> =>
@@ -66,7 +67,9 @@ export const refreshSupplyInvoiceNumber =
         if (!patch) return;
         dispatch(supplyReportActions.setValue(patch));
         dispatch(supplyReportActions.untouch(patch.code));
-        dispatch(supplyReportActions.generateStale());
+        if (printedInvoiceNumberOf(getState().supplyReport.items) !== printedInvoiceNumberOf(items)) {
+            dispatch(supplyReportActions.generateStale());
+        }
     };
 
 /**

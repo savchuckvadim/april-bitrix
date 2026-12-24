@@ -61,9 +61,15 @@ const INVOICE_TRIGGER = 'is_invoice_done';
 const INVOICE_NUMBER = 'invoice_number';
 
 /** Номер счёта, который стоит в форме. */
-export const supplyInvoiceNumberOf = (items: readonly SupplyFormItem[]): string => {
+const supplyInvoiceNumberOf = (items: readonly SupplyFormItem[]): string => {
     const item = items.find(entry => entry.code === INVOICE_NUMBER);
     return item ? textValueOf(item).trim() : '';
+};
+
+/** Номер счёта, который попадёт в отчёт: при ответе «Нет» поле скрыто и не печатается. */
+export const printedInvoiceNumberOf = (items: readonly SupplyFormItem[]): string => {
+    const trigger = items.find(entry => entry.code === INVOICE_TRIGGER);
+    return trigger && selectValueOf(trigger)?.code !== 'yes' ? '' : supplyInvoiceNumberOf(items);
 };
 
 /**

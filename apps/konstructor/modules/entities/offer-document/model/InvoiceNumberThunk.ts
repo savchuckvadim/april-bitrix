@@ -49,7 +49,9 @@ export const peekInvoiceNumber =
  * пишет `first_pay_date`). Поля нет на портале — молча пропускаем; другая
  * ошибка — ненавязчивая подсказка на экране. Формирование не блокирует ни то,
  * ни другое. Номер другого поставщика (скрыт на экране) не пишется: поле
- * сделки с ним не стирается. Записанный номер помечается текущим поставщиком.
+ * сделки с ним не стирается. Номер, который не меняли, тоже не пишется: в
+ * сделке уже мог появиться новый, выданный в другой вкладке. Номер помечается
+ * текущим поставщиком.
  */
 export const saveOfferInvoiceField =
     (field: InvoiceDealField): AppThunk<Promise<void>> =>
@@ -62,14 +64,15 @@ export const saveOfferInvoiceField =
             return;
         }
         const value = toInvoiceDealValue(selectOfferInvoice(state)[field]);
-        const result = await dispatch(updateDealField({ dealId, value, fieldCode: INVOICE_DEAL_FIELD_CODE[field] }));
-        if (!updateDealField.rejected.match(result)) {
+        const settle = (): void => {
             dispatch(offerDocumentActions.setInvoiceSaveError(null));
             if (field === 'invoiceNumber' && value && providerId) {
                 dispatch(snapshotActions.invoiceNumberOwned({ number: value, providerId }));
             }
-            return;
-        }
+        };
+        if (field === 'invoiceNumber' && value === selectDealInvoiceNumber(state).trim()) return settle();
+        const result = await dispatch(updateDealField({ dealId, value, fieldCode: INVOICE_DEAL_FIELD_CODE[field] }));
+        if (!updateDealField.rejected.match(result)) return settle();
         if (result.payload === DEAL_FIELD_NOT_FOUND) return;
         console.warn('offer-document: поле счёта не записано в сделку', result.payload);
         dispatch(offerDocumentActions.setInvoiceSaveError(SAVE_ERROR));

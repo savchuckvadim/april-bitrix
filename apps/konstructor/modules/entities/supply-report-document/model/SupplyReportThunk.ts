@@ -13,7 +13,7 @@ import {
 import { fileToBase64 } from '../lib/supply-contacts.util';
 import { readStoredSupplyReportFormat, storeSupplyReportFormat } from '../lib/supply-report-format-storage.util';
 import { withSelectDefaults } from '../lib/supply-form.util';
-import { supplyInvoiceNumberOf, withSupplyNumberDefaults } from '../lib/supply-number-defaults.util';
+import { printedInvoiceNumberOf, withSupplyNumberDefaults } from '../lib/supply-number-defaults.util';
 import { buildSupplyRpaFilter, pickSupplyRpaId } from '../lib/supply-rpa.util';
 import { supplyNumberSourcesOf, supplyStoredSourceOf } from '../lib/supply-sources.util';
 import { withStoredSupplyValues } from '../lib/supply-stored-values.util';
@@ -140,7 +140,7 @@ export const chooseSupplyReportFormat =
 
 /** Поставщик и номер счёта, с которыми печатается отчёт: сменились за время формирования — отчёт устарел. */
 const printedPairOf = (state: RootState): string =>
-    JSON.stringify([state.documentProvider.current?.id ?? null, supplyInvoiceNumberOf(state.supplyReport.items)]);
+    JSON.stringify([state.documentProvider.current?.id ?? null, printedInvoiceNumberOf(state.supplyReport.items)]);
 
 /**
  * «Сформировать отчёт»: блокер → имя «Менеджера ОП» для строки «Менеджер»

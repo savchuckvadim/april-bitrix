@@ -219,6 +219,17 @@ describe('отчёт открыт, выдан счёт', () => {
         expect(store.getState().supplyReport.generate.status).toBe('done');
     });
 
+    it('номер скрыт ответом «Нет»: подстановка новая, готовый отчёт остаётся', async () => {
+        const store = makeStore({ deal: { ...INVOICE_DONE, UF_CRM_INVOICE_NUMBER: 'Г3-1' }, owner: OWNED_BY_A });
+        await openForm(store);
+        await store.dispatch(pickSupplyOption('is_invoice_done', selectItemToValue(NO)));
+        store.dispatch(supplyReportActions.generateDone({ link: 'https://report', rpaId: null }));
+
+        await issue(store, 'Г3-2');
+        expect(numberInForm(store)).toBe('Г3-2');
+        expect(store.getState().supplyReport.generate.status).toBe('done');
+    });
+
     it('введённый менеджером номер и готовый с ним отчёт остаются', async () => {
         const store = makeStore({ deal: INVOICE_DONE });
         await openForm(store);

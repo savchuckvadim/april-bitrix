@@ -1,6 +1,5 @@
 import type { AppThunk } from '@/modules/app/model/store';
-// прямыми путями: баррель экрана КП тянет UI, здесь нужны селекторы и чистое правило
-import { dealInvoiceNumberOwner } from '../../offer-document/lib/invoice-number-owner.util';
+// прямыми путями: баррель экрана КП тянет UI, здесь нужны селекторы
 import {
     selectDealInvoiceNumber,
     selectDealInvoiceNumberOwner,
@@ -8,6 +7,7 @@ import {
 } from '../../offer-document/lib/select-invoice';
 import { SnapshotHelper } from '../lib/api/snapshot-helper';
 import { storeInvoiceOwner } from '../lib/invoice-owner-storage.util';
+import { recordedInvoiceNumberOwner } from '../lib/recorded-invoice-owner.util';
 import { snapshotWritesOf } from '../lib/snapshot-writes.util';
 import { parseSnapshotV2 } from '../lib/v2/serialize';
 import {
@@ -87,10 +87,7 @@ export const persistDealProvider =
                         return null;
                     }
                     const recordedOwner = readInvoiceNumberOwner(recorded);
-                    const knownId =
-                        owner && isGuess
-                            ? dealInvoiceNumberOwner(owner.number, [recordedOwner], recorded.providerId ?? null)
-                            : null;
+                    const knownId = owner && isGuess ? recordedInvoiceNumberOwner(owner.number, recorded) : null;
                     if (knownId && knownId !== owner?.providerId) {
                         yieldGuess(knownId);
                         return null;

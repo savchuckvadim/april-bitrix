@@ -9,8 +9,19 @@ import { appActions, appReducer, type InitApp } from '@/modules/app/model/AppSli
 import type { AppStore } from '@/modules/app/model/store';
 import oldInit from '@/modules/entities/catalog/lib/__fixtures__/oldinit.json';
 import { catalogActions, catalogFromOldInit, catalogReducer } from '@/modules/entities/catalog';
+import { defaultComposition } from '@/modules/entities/composition';
 import { contractDocumentReducer } from '@/modules/entities/contract-document';
-import { adoptIssuedInvoiceNumber, offerDocumentReducer } from '@/modules/entities/offer-document';
+import {
+    adoptIssuedInvoiceNumber,
+    offerDocumentActions,
+    offerDocumentReducer,
+    saveOfferInvoiceField,
+    selectDealInvoiceNumber,
+    selectOfferInvoice,
+} from '@/modules/entities/offer-document';
+import { selectDealInvoiceNumberOwner } from '@/modules/entities/offer-document/lib/select-invoice';
+import { EMPTY_RECIPIENT } from '@/modules/entities/offer-document/model/types';
+import { offerPdfReducer } from '@/modules/entities/offer-pdf/model/OfferPdfSlice';
 import { initPortal, portalReducer, type Portal } from '@/modules/entities/portal';
 import {
     documentProviderReducer,
@@ -19,10 +30,12 @@ import {
     setDealProvider,
     type Provider,
 } from '@/modules/entities/provider';
-import { createSet, rowSetReducer } from '@/modules/entities/row-set';
+import { buildGarantRow, createSet, rowSetActions, rowSetReducer } from '@/modules/entities/row-set';
+import { serviceOfferReducer } from '@/modules/entities/service-offer';
 import {
     parseSnapshotV2,
     restoreSnapshot,
+    saveSnapshot,
     serializeV2,
     snapshotReducer,
     type InvoiceNumberOwner,
@@ -47,6 +60,7 @@ const NUMBER_KEY = 'UF_CRM_INV_NUMBER';
 const A = { id: '1', rqId: '1', name: 'Гарант-Специалист', domain: DOMAIN, withTax: false } as Provider;
 const B = { id: '2', rqId: '2', name: 'Гарант-Юг', domain: DOMAIN, withTax: false } as Provider;
 const C = { id: '3', rqId: '3', name: 'Гарант-Сервис', domain: DOMAIN, withTax: false } as Provider;
+const CATALOG = catalogFromOldInit(oldInit);
 const PORTAL = {
     bitrixDeal: {
         bitrixfields: [
@@ -137,6 +151,8 @@ const open = async () => {
             offerDocument: offerDocumentReducer,
             contractDocument: contractDocumentReducer,
             supplyReport: supplyReportReducer,
+            offerPdf: offerPdfReducer,
+            serviceOffer: serviceOfferReducer,
         }),
         middleware: getDefault =>
             getDefault({ serializableCheck: false, immutableCheck: false }).concat(listenerMiddleware.middleware),
@@ -144,7 +160,7 @@ const open = async () => {
     setupDealProviderListener(listenerMiddleware as ListenerMiddlewareInstance);
     setupProviderChangeListener(listenerMiddleware as ListenerMiddlewareInstance);
     setupInvoiceOwnerListener(listenerMiddleware as ListenerMiddlewareInstance);
-    store.dispatch(catalogActions.setCatalog(catalogFromOldInit(oldInit)));
+    store.dispatch(catalogActions.setCatalog(CATALOG));
     store.dispatch(
         appActions.setAppData({
             domain: DOMAIN,
@@ -169,6 +185,41 @@ const choose = async (store: AppStore, provider: Provider) => {
 const numberFor = async (store: AppStore, provider: Provider) => {
     if (store.getState().documentProvider.current?.id !== provider.id) await choose(store, provider);
     return selectInitialInvoiceNumber(store.getState());
+};
+
+/** Обычное сохранение сделки: сборка уходит в слепок целиком. */
+const saveBuild = (store: AppStore) => {
+    const row = buildGarantRow({
+        catalog: CATALOG,
+        regionCode: 'stv',
+        withTax: false,
+        key: 'general_main',
+        setId: 'general',
+        role: 'main',
+        complectCode: 'buh',
+        supplyCode: 'internet_1',
+        contractCode: 'abonYear',
+        composition: defaultComposition(CATALOG.complects.byCode['buh']!),
+    });
+    store.dispatch(rowSetActions.upsertRow(row!));
+    return store.dispatch(saveSnapshot());
+};
+/** Экран КП взял номер сделки и его поставщика (initOfferDocument). */
+const openOfferScreen = (store: AppStore) => {
+    const state = store.getState();
+    store.dispatch(
+        offerDocumentActions.setDefaults({
+            recipient: EMPTY_RECIPIENT,
+            invoice: { invoiceNumber: selectDealInvoiceNumber(state) },
+            invoiceNumberProviderId: selectDealInvoiceNumberOwner(state),
+        }),
+    );
+};
+/** Чтение сделки, которое отвечает, когда скажут. */
+const heldDealRead = () => {
+    let answer: (value: unknown) => void = () => undefined;
+    mocks.readDeal.mockReturnValueOnce(new Promise(resolve => (answer = resolve)));
+    return (number: string) => answer({ ID: String(DEAL_ID), ...deal, [NUMBER_KEY]: number });
 };
 
 beforeEach(() => {
@@ -377,14 +428,13 @@ describe('номер сделки сменился без этой вкладк�
         await expectNumberOfA();
     });
 
-    it('пока читалась сделка, номер сменился здесь: прочитанный прежний его не перетирает', async () => {
+    it.each(['Г1-15', NEW_NUMBER])('пока читалась сделка, здесь выдан счёт: прочитанный %s его номер не перетирает', async read => {
         const store = await openOnA();
-        let answer: (value: unknown) => void = () => undefined;
-        mocks.readDeal.mockReturnValueOnce(new Promise(resolve => (answer = resolve)));
+        const answer = heldDealRead();
         await choose(store, B);
         await store.dispatch(adoptIssuedInvoiceNumber({ number: 'Г2-7', providerId: B.id, isWrittenByServer: true }));
 
-        answer({ ID: String(DEAL_ID), [NUMBER_KEY]: A_NUMBER.number });
+        answer(read);
         await settle();
 
         expect(selectInitialInvoiceNumber(store.getState())).toBe('Г2-7');
@@ -392,6 +442,103 @@ describe('номер сделки сменился без этой вкладк�
             providerId: B.id,
             invoiceNumberOwner: { number: 'Г2-7', providerId: B.id },
         });
+    });
+});
+
+describe('действия, пока смена поставщика не записана', () => {
+    const A_NUMBER = { number: 'Г1-15', providerId: A.id };
+    const openOnA = async () => {
+        putSnapshot(A, A_NUMBER);
+        deal = { [PROVIDER_KEY]: A.name, [NUMBER_KEY]: A_NUMBER.number };
+        return open();
+    };
+
+    it.each<[string, Provider, () => void]>([
+        ['ответ на выдачу потерян, номер А', A, () => undefined],
+        ['на другом компьютере счёт выдан на Б', B, () => putSnapshot(B, { number: 'Г9-1', providerId: B.id })],
+    ])('сохранили сразу после смены (%s): номер новому поставщику не достался', async (_title, owner, elsewhere) => {
+        const store = await openOnA();
+        const answer = heldDealRead();
+        elsewhere();
+        deal[NUMBER_KEY] = 'Г9-1';
+        await choose(store, C);
+
+        const saved = saveBuild(store);
+        await settle();
+        answer('Г9-1');
+        expect(await saved).toBe(true);
+        await settle();
+
+        expect(recorded()).toMatchObject({
+            providerId: C.id,
+            invoiceNumberOwner: { number: 'Г9-1', providerId: owner.id },
+        });
+        expect(recorded()?.general.rows).toHaveLength(1);
+        otherBrowser();
+        const next = await open();
+        expect(await numberFor(next, C)).toBe('');
+        expect(await numberFor(next, owner)).toBe('Г9-1');
+    });
+
+    it('смены нет: сохранение уходит сразу и сделку не перечитывает', async () => {
+        const store = await openOnA();
+        mocks.find.mockClear();
+
+        expect(await saveBuild(store)).toBe(true);
+
+        expect(mocks.readDeal).not.toHaveBeenCalled();
+        expect(mocks.find).not.toHaveBeenCalled();
+        expect(recorded()?.invoiceNumberOwner).toEqual(A_NUMBER);
+    });
+
+    it('быстро А → Б → В, слепка нет, на А выдан счёт без ответа: незнакомый номер остаётся за А', async () => {
+        deal = { [PROVIDER_KEY]: A.name };
+        const store = await open();
+        const answer = heldDealRead();
+        await choose(store, B);
+        deal[NUMBER_KEY] = 'Г1-16';
+        await choose(store, C);
+        answer('Г1-16');
+        await settle();
+
+        const next = await open();
+        expect(await numberFor(next, C)).toBe('');
+        expect(await numberFor(next, B)).toBe('');
+        expect(await numberFor(next, A)).toBe('Г1-16');
+    });
+
+    it.each<[string, boolean]>([
+        ['сделка ещё читалась', true],
+        ['сделка не прочиталась', false],
+    ])('форма счёта вернула поставщика (%s): номер другого компьютера не присвоен', async (_title, isRead) => {
+        const store = await openOnA();
+        putSnapshot(B, { number: 'Г2-7', providerId: B.id });
+        deal[NUMBER_KEY] = 'Г2-7';
+        const answer = isRead ? heldDealRead() : null;
+        if (!isRead) mocks.readDeal.mockResolvedValue(null);
+        await choose(store, C);
+
+        await store.dispatch(setDealProvider(A.id));
+        answer?.('Г2-7');
+        await settle();
+
+        otherBrowser();
+        const next = await open();
+        expect(await numberFor(next, A)).toBe('');
+        expect(await numberFor(next, B)).toBe('Г2-7');
+    });
+
+    it('зашли в поле номера и вышли: номер, выданный на другом компьютере, в сделке остаётся', async () => {
+        const store = await openOnA();
+        openOfferScreen(store);
+        putSnapshot(B, { number: 'Г2-7', providerId: B.id });
+        deal[NUMBER_KEY] = 'Г2-7';
+
+        await store.dispatch(saveOfferInvoiceField('invoiceNumber'));
+        await settle();
+
+        expect(deal[NUMBER_KEY]).toBe('Г2-7');
+        expect(recorded()?.invoiceNumberOwner).toEqual({ number: 'Г2-7', providerId: B.id });
     });
 });
 
@@ -421,6 +568,54 @@ describe('слепок при входе не прочитался', () => {
         const next = await open();
         expect(await numberFor(next, B)).toBe('');
         expect(await numberFor(next, A)).toBe('Г1-15');
+    });
+
+    it('поставщика не меняли, сохранили: пара записи не стёрта', async () => {
+        putSnapshot(B, { number: 'Г1-15', providerId: A.id });
+        deal = { [PROVIDER_KEY]: B.name, [NUMBER_KEY]: 'Г1-15' };
+        const store = await openWithFailedRead();
+
+        await saveBuild(store);
+
+        expect(recorded()?.invoiceNumberOwner).toEqual({ number: 'Г1-15', providerId: A.id });
+    });
+
+    it.each<[string, boolean]>([
+        ['проверка ещё идёт', false],
+        ['проверка сорвалась', true],
+    ])('сменили поставщика и сохранили (%s): догадка запись не перебила', async (_title, isCheckFailed) => {
+        putSnapshot(B, { number: 'Г1-15', providerId: A.id });
+        deal = { [PROVIDER_KEY]: B.name, [NUMBER_KEY]: 'Г1-15' };
+        const store = await openWithFailedRead();
+        if (isCheckFailed) {
+            mocks.find.mockRejectedValueOnce(new Error('сеть'));
+            await choose(store, C);
+        } else {
+            void store.dispatch(setCurrentProvider(C.id));
+        }
+
+        await saveBuild(store);
+        await settle();
+
+        expect(recorded()).toMatchObject({
+            providerId: C.id,
+            invoiceNumberOwner: { number: 'Г1-15', providerId: A.id },
+        });
+        expect(await numberFor(store, B)).toBe('');
+    });
+
+    it('запись опровергла догадку: экран КП тоже знает владельца', async () => {
+        putSnapshot(B, { number: 'Г1-15', providerId: A.id });
+        deal = { [PROVIDER_KEY]: B.name, [NUMBER_KEY]: 'Г1-15' };
+        const store = await openWithFailedRead();
+        openOfferScreen(store);
+        expect(selectOfferInvoice(store.getState()).invoiceNumber).toBe('Г1-15');
+        await choose(store, C);
+
+        await choose(store, B);
+        expect(selectOfferInvoice(store.getState()).invoiceNumber).toBe('');
+        await choose(store, A);
+        expect(selectOfferInvoice(store.getState()).invoiceNumber).toBe('Г1-15');
     });
 
     it('записи на сервере нет: догадку помнит браузер', async () => {

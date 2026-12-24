@@ -1,5 +1,6 @@
 import type { Rule } from '../../model/types';
 import { academyRule } from './academy';
+import { clearFillingRule } from './clear-filling';
 import { consaltingRule } from './consalting';
 import { erRule } from './er-packets';
 import { freeBlocksRule } from './free-blocks';
@@ -25,6 +26,7 @@ export const COMPOSITION_RULES: readonly Rule[] = [
     starRule,
     academyRule,
     regionsRule,
+    clearFillingRule,
     notChangingRule,
     weightRule,
 ];

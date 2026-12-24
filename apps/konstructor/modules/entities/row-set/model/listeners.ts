@@ -85,7 +85,7 @@ export function setupRowSetSyncListener(
                 if (!current) continue;
                 const set =
                     previousRegion && previousRegion !== context.regionCode
-                        ? replaceClientRegionInSet(current, previousRegion, context.regionCode)
+                        ? replaceClientRegionInSet(current, previousRegion, context.regionCode, catalog)
                         : current;
                 const synced = syncSetWithComposition(set, catalog, context);
                 if (synced !== current) {

@@ -24,9 +24,20 @@ export interface MaximumSet {
     ers: string[];
 }
 
-/** «Гарант-Максимум»: комплект, вес которого допустим не меньше эталона */
-export const isMaximumComplect = (complect: Pick<KComplect, 'code'>): boolean =>
+/**
+ * Семейство «Максимум»: «Гарант-Максимум» и «Гарант-Максимум. Вся Россия».
+ * Выбор любого из них отмечает весь набор maximumSet.
+ */
+export const isMaximumFamilyComplect = (complect: Pick<KComplect, 'code'>): boolean =>
     Boolean(getComplectRuleFlags(complect).weightAtLeast);
+
+/** «Гарант-Максимум. Вся Россия»: набор «Максимума» и все регионы каталога */
+export const isMaximumRussiaComplect = (complect: Pick<KComplect, 'code'>): boolean =>
+    Boolean(getComplectRuleFlags(complect).allRegions);
+
+/** «Гарант-Максимум»: набор «Максимума» и один региональный блок */
+export const isMaximumComplect = (complect: Pick<KComplect, 'code'>): boolean =>
+    isMaximumFamilyComplect(complect) && !isMaximumRussiaComplect(complect);
 
 /**
  * Набор «Максимума» (решение владельца 21.12.2026, правила Гаранта на декабрь
@@ -36,7 +47,8 @@ export const isMaximumComplect = (complect: Pick<KComplect, 'code'>): boolean =>
  * (подключаются по желанию клиента), консалтинг («Премиум», «Советы
  * экспертов»), LT и СТАР: это другие группы каталога (consalting, lt, star) и
  * отдельные поля состава. Одним набором пользуются и опознание «ваш набор =
- * Максимум», и наполнение «Максимума» при выборе комплекта.
+ * Максимум», и наполнение «Максимума» при выборе комплекта. У «Максимум. Вся
+ * Россия» набор тот же, отличаются только регионы (withAllRegions).
  */
 export const maximumSet = (catalog: Catalog): MaximumSet => {
     // в набор не входят: бесплатные, «Отображается = нет» (их у универсальных

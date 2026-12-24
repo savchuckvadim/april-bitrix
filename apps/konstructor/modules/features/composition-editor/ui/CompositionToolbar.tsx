@@ -7,12 +7,13 @@ import { MicroSegmented } from '@workspace/april-ui/fields';
 import { Button } from '@workspace/ui/components/button';
 import type { CompositionEditorState } from '../hooks/use-composition-editor';
 import { COMPOSITION_VIEW_OPTIONS } from '../model/types';
+import { ClearFillingButton } from './ClearFillingButton';
 
 export interface CompositionToolbarProps {
     editor: CompositionEditorState;
 }
 
-/** Вес против эталона, режим правил, вид наполнения и его собственные настройки. */
+/** Вес против эталона, режим правил, «Очистить», вид наполнения и его собственные настройки. */
 export const CompositionToolbar = ({ editor }: CompositionToolbarProps) => {
     const { composition, weightCheck, sections, view } = editor;
     if (!composition) return null;
@@ -37,6 +38,7 @@ export const CompositionToolbar = ({ editor }: CompositionToolbarProps) => {
             <Button variant="outline" size="sm" onClick={editor.toggleMode}>
                 {composition.mode === 'rules' ? 'По правилам' : 'Без правил'}
             </Button>
+            <ClearFillingButton state={editor.clearing} />
             {view.mode === 'dense' ? (
                 <IconAction
                     icon={ListFilter}

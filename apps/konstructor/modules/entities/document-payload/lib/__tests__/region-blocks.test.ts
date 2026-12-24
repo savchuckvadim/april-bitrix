@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import oldInit from '../../../catalog/lib/__fixtures__/oldinit.json';
 import { catalogFromOldInit, type Catalog } from '../../../catalog';
-import { defaultComposition, type Composition } from '../../../composition';
+import { ALL_REGIONS_LEGISLATION, defaultComposition, type Composition } from '../../../composition';
 import { buildComplectGroups } from '../build-complect-groups';
 
 /**
@@ -97,5 +97,37 @@ describe('региональное законодательство в КП', ()
     it('регион, которого нет в каталоге, печатается кодом', () => {
         const npa = npaOf(compositionOf({ regions: ['stv', 'nowhere'] }));
         expect(npa.find(block => block.code === 'nowhere')).toMatchObject({ name: 'nowhere', title: 'nowhere' });
+    });
+});
+
+describe('все регионы каталога в составе («Максимум. Вся Россия»)', () => {
+    const allCodes = base.regions.items.map(region => region.code);
+
+    it('рутовый блок несёт одну строку, отдельных блоков регионов нет', () => {
+        const npa = npaOf(compositionOf({ regions: allCodes }));
+        expect(npa.map(block => block.code)).toEqual(['rus', 'reg']);
+        expect(npa[1]).toMatchObject({
+            name: 'Региональное законодательство',
+            title: ALL_REGIONS_LEGISLATION,
+            isRegion: false,
+        });
+    });
+
+    it('часть регионов без веса: строка та же', () => {
+        const npa = npaOf(compositionOf({ regions: allCodes.slice(0, 3), regionsUnweighted: allCodes.slice(3) }));
+        expect(npa.map(block => block.code)).toEqual(['rus', 'reg']);
+        expect(npa[1]!.title).toBe(ALL_REGIONS_LEGISLATION);
+    });
+
+    it('рутового блока нет: строка идёт одним блоком региона', () => {
+        const npa = npaOf(compositionOf({ infoblocks: ['rus'], regions: allCodes }));
+        expect(npa).toHaveLength(2);
+        expect(npa[1]).toMatchObject({ title: ALL_REGIONS_LEGISLATION, isRegion: true, checked: true });
+    });
+
+    it('без одного региона печатается перечень, как раньше', () => {
+        const npa = npaOf(compositionOf({ regions: allCodes.slice(0, -1) }));
+        expect(npa.some(block => block.title === ALL_REGIONS_LEGISLATION)).toBe(false);
+        expect(npa.filter(block => block.isRegion)).toHaveLength(allCodes.length - 2);
     });
 });

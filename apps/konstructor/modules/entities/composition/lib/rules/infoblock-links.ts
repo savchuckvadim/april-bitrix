@@ -1,4 +1,4 @@
-import { getComplectRuleFlags } from '../../../catalog';
+import { getComplectRuleFlags, type Catalog } from '../../../catalog';
 import {
     violation,
     type Composition,
@@ -37,6 +37,12 @@ export const courtArchivesFor = (codes: readonly string[]): string[] => [
     ...(codes.some(code => ARBITRATION_CODES.includes(code)) ? [ARBITRATION_FREE] : []),
     ...(codes.includes(GENERAL_COURT_CODE) ? [GENERAL_FREE] : []),
 ];
+
+/** «... Дополнительные материалы» (вес 0) идут вместе со своим справочником, как при отметке блока */
+export const linkedZeroWeightChildren = (codes: readonly string[], catalog: Catalog): string[] =>
+    codes.flatMap(code =>
+        (catalog.infoblocks[code]?.children ?? []).filter(child => catalog.infoblocks[child]?.weight === 0),
+    );
 
 export const applyInfoblockToggle = (
     composition: Composition,

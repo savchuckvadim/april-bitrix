@@ -33,7 +33,8 @@ import {
  * комплект (решение только этого экрана, остальные места пересобирают состав).
  * Нажатие на «Максимум» всегда отмечает весь его набор: с собранным составом —
  * добавлением к нему, без него — умолчаниями «Максимума», повторное нажатие на
- * уже выбранный «Максимум» — тем же добавлением.
+ * уже выбранный «Максимум» — тем же добавлением. «Максимум. Вся Россия» так же
+ * отмечает набор «Максимума» и все регионы каталога.
  */
 export const useComplectBuilder = () => {
     const dispatch = useAppDispatch();
@@ -68,7 +69,7 @@ export const useComplectBuilder = () => {
             toast.error(explainRefsRebuildFailure(catalog, context, mainRow, { complectCode }));
             return;
         }
-        // повторное нажатие на выбранный «Максимум» снова отмечает весь набор
+        // повторное нажатие на выбранный «Максимум» (и «Вся Россия») снова отмечает весь набор
         const reselected =
             current?.code === target.code && mainRow.composition
                 ? reselectedComplectComposition(mainRow.composition, target, catalog, context.regionCode)

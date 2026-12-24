@@ -141,7 +141,7 @@ describe('итог документа: развёрнутый общий наб�
 
         expect(total.contract.number).toBe(contractNumberOf('abonYear'));
         expect(total.product.productId).toBe(catalog.contracts.byCode['abonYear']!.bitrixItemId);
-        expect(total.product.complectNumber).toBe(complectNumberOf('buh'));
+        expect(total.product.complectNumber).toBe(complectNumberOf(catalog, 'buh'));
         expect(total.supply?.number).toBe(4);
         expect(total.currentSupply.code).toBe('internet_5');
     });
@@ -213,7 +213,7 @@ describe('итог документа: главная строка стоит в
         const { total } = bodyOf(setOf(rows));
 
         expect(total.id).toBe(0);
-        expect(total.product.complectNumber).toBe(complectNumberOf('buh'));
+        expect(total.product.complectNumber).toBe(complectNumberOf(catalog, 'buh'));
         expect(total.product.productId).toBe(catalog.contracts.byCode['abonYear']!.bitrixItemId);
         expect(total.product.supplyNumber).toBe(4);
         expect(total.contract.number).toBe(contractNumberOf('abonYear'));

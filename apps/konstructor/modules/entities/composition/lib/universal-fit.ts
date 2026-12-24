@@ -1,7 +1,13 @@
 import type { Catalog, KComplect } from '../../catalog';
 import type { Composition, CompositionCtx } from '../model/types';
+import { hasAllRegions } from './all-regions.util';
 import { complectDefaultComposition } from './default-composition.util';
-import { isMaximumComplect, maximumSet } from './maximum-set.util';
+import {
+    isMaximumComplect,
+    isMaximumFamilyComplect,
+    isMaximumRussiaComplect,
+    maximumSet,
+} from './maximum-set.util';
 import { compositionWeight, pickUniversalComplect } from './weight';
 
 const sameSet = (a: readonly string[], b: readonly string[]): boolean =>
@@ -26,8 +32,9 @@ const isCompositionEmpty = (composition: Composition): boolean =>
 /**
  * Состав отличается от наполнения комплекта по умолчанию хоть одним полем:
  * блоки, ЭР, пакеты ЭР, LT, пакеты LT-other, бесплатные блоки, СТАР, академия,
- * консалтинг. Регионы не считаются: их задаёт клиент. У
- * «Максимума» умолчание — весь его набор (complectDefaultComposition).
+ * консалтинг. Регионы не считаются: их задаёт клиент, а у «Максимум. Вся
+ * Россия» сам комплект. У семейства «Максимум» умолчание — весь его набор
+ * (complectDefaultComposition).
  */
 export const isCompositionCustomized = (composition: Composition, complect: KComplect, catalog: Catalog): boolean => {
     const defaults = complectDefaultComposition(complect, catalog);
@@ -70,7 +77,7 @@ export const shouldKeepCompositionOnComplectChange = (
     );
 
 const regularUniversals = (catalog: Catalog): KComplect[] =>
-    catalog.complects.universal.filter(complect => !isMaximumComplect(complect));
+    catalog.complects.universal.filter(complect => !isMaximumFamilyComplect(complect));
 
 /** Отмечен весь набор «Максимума»; лишнее сверх набора (входящие в bbb, LT, СТАР, консалтинг) не мешает */
 const coversMaximum = (composition: Composition, catalog: Catalog): boolean => {
@@ -83,24 +90,37 @@ const coversMaximum = (composition: Composition, catalog: Catalog): boolean => {
 };
 
 /**
+ * Комплект семейства «Максимум» под отмеченный набор: весь набор и все регионы
+ * каталога — «Максимум. Вся Россия», весь набор без всех регионов — «Максимум».
+ * Нет «Всей России» в каталоге: всегда «Максимум». null: набор неполный.
+ */
+const fitMaximumFamily = (composition: Composition, catalog: Catalog): KComplect | null => {
+    const { universal } = catalog.complects;
+    const maximum = universal.find(isMaximumComplect);
+    const russia = universal.find(isMaximumRussiaComplect);
+    if (!(maximum || russia) || !coversMaximum(composition, catalog)) return null;
+    return (russia && hasAllRegions(composition, catalog) ? russia : maximum) ?? null;
+};
+
+/**
  * Комплект универсальной линейки, под который подходят отмеченные блоки.
- * Отмечен весь набор «Максимума» (maximumSet): это «Максимум» (если он уже
- * выбран, подсказки нет). Иначе вес решает среди обычных комплектов: ближайший
- * меньший; выбран «Максимум» с неполным набором: подсказка только когда вес
- * меньше веса самого тяжёлого обычного, иначе молчим. null: блоков нет, вес
- * меньше самого лёгкого комплекта или подсказывать нечего.
+ * Отмечен весь набор «Максимума» (maximumSet): это комплект семейства «Максимум»
+ * (fitMaximumFamily; если он уже выбран, подсказки нет). Иначе вес решает среди
+ * обычных комплектов: ближайший меньший; выбран комплект семейства «Максимум» с
+ * неполным набором: подсказка только когда вес меньше веса самого тяжёлого
+ * обычного, иначе молчим. null: блоков нет, вес меньше самого лёгкого комплекта
+ * или подсказывать нечего.
  */
 export const fitUniversalComplect = (composition: Composition, ctx: CompositionCtx): KComplect | null => {
     if (ctx.complect.type !== 'universal' || !hasMarkedBlocks(composition)) return null;
-    const { catalog } = ctx;
-    const maximum = catalog.complects.universal.find(isMaximumComplect);
-    const isMaximumSelected = Boolean(maximum && ctx.complect.code === maximum.code);
+    const { catalog, complect: selected } = ctx;
 
-    if (maximum && coversMaximum(composition, catalog)) return isMaximumSelected ? null : maximum;
+    const maximumFit = fitMaximumFamily(composition, catalog);
+    if (maximumFit) return maximumFit.code === selected.code ? null : maximumFit;
 
     const regular = regularUniversals(catalog);
     const weight = compositionWeight(composition, ctx);
-    if (isMaximumSelected) {
+    if (isMaximumFamilyComplect(selected)) {
         const heaviest = Math.max(0, ...regular.map(complect => complect.weight));
         if (weight >= heaviest) return null;
     }

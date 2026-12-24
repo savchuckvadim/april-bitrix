@@ -11,8 +11,10 @@ import {
 } from '@/modules/entities/catalog';
 import { buildProductRows, type BitrixProductRow, type KRow, type RowSet } from '@/modules/entities/row-set';
 import {
+    ALL_REGIONS_LEGISLATION,
     compositionRegionCodes,
     describeLtPackets,
+    hasAllRegions,
     ltPackageName,
     REGION_ROOT_CODE,
     type Composition,
@@ -100,7 +102,8 @@ export interface DealRegionOptions {
 const NO_REGION_OPTIONS: DealRegionOptions = { clientRegionCode: null, npaMultiple: false };
 
 /**
- * Что писать в поле НПА вместо блока «Региональное законодательство»:
+ * Что писать в поле НПА вместо блока «Региональное законодательство»: в составе
+ * все регионы каталога — одна строка ALL_REGIONS_LEGISLATION; иначе
  * множественное поле — законодательства всех регионов состава, обычное —
  * законодательство региона клиента (легаси писал title рутового блока). Нет
  * данных региона — пусто, и в поле остаётся общее название блока.
@@ -110,6 +113,7 @@ const regionLegislationNames = (
     composition: Composition,
     options: DealRegionOptions,
 ): string[] => {
+    if (hasAllRegions(composition, catalog)) return [ALL_REGIONS_LEGISLATION];
     const legislationOf = (code: string | null): string[] => {
         const region = code ? catalog.regions.byCode[code] : undefined;
         return region ? [region.infoblock || region.title] : [];

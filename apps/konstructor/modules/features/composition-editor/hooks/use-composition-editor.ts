@@ -12,11 +12,13 @@ import {
     validateComposition,
     type CompositionAction,
     type CompositionCtx,
+    type RuleResult,
     type RuleViolation,
 } from '@/modules/entities/composition';
 import { rowSetActions, setTermMonths, type KRow } from '@/modules/entities/row-set';
 import { toggleSectionItem, type SectionKind } from '../lib/composition-sections.util';
 import { describeLtPacketLines } from '../lib/lt-packet-line.util';
+import { useClearFilling } from './use-clear-filling';
 import { useCompositionRegions } from './use-composition-regions';
 import { useCompositionSections } from './use-composition-sections';
 import { useCompositionView } from './use-composition-view';
@@ -105,22 +107,38 @@ export const useCompositionEditor = (
         );
     };
 
-    /** false — действие отклонено блокирующим нарушением: состав прежний, причина в messages.blocked */
-    const applyComposition = (action: CompositionAction): boolean => {
-        if (!composition || !ctx) return false;
-        const result = applyAction(composition, action, ctx);
-        // блокирующее нарушение действия — состав не изменился, но причину показать надо
-        const blockingViolations = result.violations.filter(isBlocking);
-        setAutoFixes(result.autoFixes);
-        setBlocked(blockingViolations);
-        writeComposition(result.composition);
-        return blockingViolations.length === 0;
-    };
-
     const [blocked, setBlocked] = useState<RuleViolation[]>([]);
     useEffect(() => {
         setBlocked([]);
     }, [rowKey, complectCode]);
+
+    const runAction = (action: CompositionAction): RuleResult | null => {
+        if (!composition || !ctx) return null;
+        const result = applyAction(composition, action, ctx);
+        setAutoFixes(result.autoFixes);
+        // блокирующее нарушение действия — состав не изменился, но причину показать надо
+        setBlocked(result.violations.filter(isBlocking));
+        writeComposition(result.composition);
+        return result;
+    };
+
+    /** false — действие отклонено блокирующим нарушением: состав прежний, причина в messages.blocked */
+    const applyComposition = (action: CompositionAction): boolean => {
+        const result = runAction(action);
+        return result !== null && !result.violations.some(isBlocking);
+    };
+
+    const clearing = useClearFilling({
+        composition,
+        ctx,
+        rowKey,
+        clear: () => runAction({ kind: 'clearFilling' })?.composition ?? null,
+        restore: previous => {
+            setAutoFixes([]);
+            setBlocked([]);
+            writeComposition(previous);
+        },
+    });
 
     const toggleMode = () => {
         if (!composition) return;
@@ -160,6 +178,8 @@ export const useCompositionEditor = (
         toggleItem: (kind: SectionKind, code: string, next: boolean) =>
             applyComposition(toggleSectionItem(kind, code, next)),
         toggleMode,
+        /** «Очистить» наполнение и возврат снятого */
+        clearing,
         /** Что сказать менеджеру: живые нарушения + отказ последнего действия + автоправки */
         messages: { violations, blocked, autoFixes },
         weightCheck,

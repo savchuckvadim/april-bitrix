@@ -1,20 +1,30 @@
-import { replaceClientRegion, compositionRegionCodes } from '../../../composition';
+import type { Catalog } from '../../../catalog';
+import {
+    compositionRegionCodes,
+    hasAllRegions,
+    replaceClientRegion,
+    withAllRegions,
+} from '../../../composition';
 import type { KRow, RowSet } from '../../model/types';
 
 /**
  * Смена региона клиента в наполнениях: старый регион клиента, если он стоит в
  * составе строки, заменяется новым (см. replaceClientRegion). Строки без
- * наполнения и составы без старого региона остаются теми же объектами.
+ * наполнения и составы без старого региона остаются теми же объектами. В
+ * составе, где есть все регионы каталога («Максимум. Вся Россия»), замена убрала
+ * бы прежний регион клиента: там все регионы остаются, новый встаёт первым.
  */
 
-export const replaceClientRegionInRow = (row: KRow, from: string, to: string): KRow => {
-    if (!row.composition) return row;
-    const composition = replaceClientRegion(row.composition, from, to);
+export const replaceClientRegionInRow = (row: KRow, from: string, to: string, catalog: Catalog): KRow => {
+    if (!row.composition || from === to) return row;
+    const composition = hasAllRegions(row.composition, catalog)
+        ? withAllRegions(row.composition, catalog, to)
+        : replaceClientRegion(row.composition, from, to);
     return composition === row.composition ? row : { ...row, composition };
 };
 
-export const replaceClientRegionInSet = (set: RowSet, from: string, to: string): RowSet => {
-    const rows = set.rows.map(row => replaceClientRegionInRow(row, from, to));
+export const replaceClientRegionInSet = (set: RowSet, from: string, to: string, catalog: Catalog): RowSet => {
+    const rows = set.rows.map(row => replaceClientRegionInRow(row, from, to, catalog));
     return rows.some((row, index) => row !== set.rows[index]) ? { ...set, rows } : set;
 };
 

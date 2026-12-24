@@ -94,6 +94,20 @@ describe('смена региона клиента в составах', () => {
         expect(after.composition?.regions).toContain('msk');
     });
 
+    it('в составе все регионы: остаются все, новый регион клиента встаёт первым', () => {
+        const store = makeStore();
+        const codes = catalog.regions.items.map(region => region.code);
+        const regions = ['stv', ...codes.filter(code => code !== 'stv')];
+        store.dispatch(rowSetActions.setContext({ regionCode: 'stv' }));
+        store.dispatch(
+            rowSetActions.upsertRow(garantRow('general_main', 'general', 'main', compositionOf({ regions }))),
+        );
+        store.dispatch(rowSetActions.setContext({ regionCode: 'msk' }));
+        const main = store.getState().rowSet.general.rows.find(row => row.key === 'general_main')!;
+        expect(main.composition!.regions[0]).toBe('msk');
+        expect([...main.composition!.regions].sort()).toEqual([...codes].sort());
+    });
+
     it('первый выбор региона (прежнего нет) составы не трогает', () => {
         const store = makeStore();
         store.dispatch(
@@ -113,13 +127,25 @@ describe('смена региона клиента в составах', () => {
     });
 });
 
+describe('запись состава в строку', () => {
+    // на этом держится «Вернуть» после «Очистить»: состав узнаётся по ссылке
+    it('состав лежит в строке тем же объектом, который записали', () => {
+        const store = makeStore();
+        fill(store);
+        const composition = compositionOf({ regions: ['stv'] });
+        store.dispatch(rowSetActions.setRowComposition({ setId: 'general', key: 'general_main', composition }));
+        const main = store.getState().rowSet.general.rows.find(row => row.key === 'general_main');
+        expect(main?.composition).toBe(composition);
+    });
+});
+
 describe('утилиты замены региона в наборе', () => {
     const row = garantRow('a', 'general', 'main', compositionOf({ regions: ['stv'] }));
     const set = upsertRow(createSet('general', 'general'), row);
 
     it('набор без старого региона остаётся тем же объектом', () => {
-        expect(replaceClientRegionInSet(set, 'spb', 'msk')).toBe(set);
-        expect(replaceClientRegionInRow(row, 'spb', 'msk')).toBe(row);
+        expect(replaceClientRegionInSet(set, 'spb', 'msk', catalog)).toBe(set);
+        expect(replaceClientRegionInRow(row, 'spb', 'msk', catalog)).toBe(row);
     });
 
     it('считает строки с регионом в любом из списков', () => {

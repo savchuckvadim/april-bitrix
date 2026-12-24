@@ -9,6 +9,7 @@ import { isBlocking } from '../model/types';
 import { addUnique, remove } from './utils';
 import { applyRegionsEdit } from './regions-edit';
 import { COMPOSITION_RULES } from './rules/registry';
+import { clearFilling } from './rules/clear-filling';
 import { erRule } from './rules/er-packets';
 import {
     addLtOtherPacket,
@@ -82,6 +83,8 @@ export const applyNaive = (
         case 'toggleRegionWeight':
         case 'removeRegion':
             return applyRegionsEdit(composition, action);
+        case 'clearFilling':
+            return clearFilling(composition, ctx);
         // пакеты LT-other: без правил сборка та же, разница — в подборе пакета
         case 'addLtOtherPacket':
             return addLtOtherPacket(composition, action.id);

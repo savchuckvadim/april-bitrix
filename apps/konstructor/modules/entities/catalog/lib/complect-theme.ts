@@ -13,17 +13,14 @@ import type { KComplect } from '../model/types';
 
 /**
  * Цвет/иконка комплекта (аналог event-type-token.ts из event-sales).
- * Механика: контейнер получает data-complect="<code>" — токены
+ * Механика: контейнер получает data-complect — токены
  * --complect-current/*-foreground переключаются в april-tokens.css и
  * наследуются вниз по DOM (utility-классы bg-complect-current и т.п.).
+ * Значение атрибута — семейство комплекта (getComplectAttr): новый код
+ * добавляется в FAMILY_BY_CODE и сразу получает цвет своей линейки.
  * Если админ задал complect.color в БД — он побеждает токен через
  * инлайн-переменную (getComplectStyleOverride).
  */
-
-/** Значение data-complect для контейнера */
-export const getComplectAttr = (
-    code: string | null | undefined,
-): string | undefined => code ?? undefined;
 
 /**
  * Инлайн-override цвета из БД: вешается на тот же контейнер, что и
@@ -70,7 +67,19 @@ const FAMILY_BY_CODE: Record<string, ComplectFamily> = {
     analyst: 'universal',
     analystPlus: 'universal',
     maximum: 'universal',
+    maximumRussia: 'universal',
 };
+
+/**
+ * Значение data-complect для контейнера. Цвет в april-tokens.css общий на
+ * семейство, а имя семейства совпадает с кодом комплекта, для которого там есть
+ * селектор (buh, ur, expert, office, universal). Поэтому атрибутом идёт
+ * семейство: комплект, которого в списке селекторов нет («Максимум. Вся
+ * Россия»), красится как вся его линейка. Неизвестный код отдаётся как есть.
+ */
+export const getComplectAttr = (
+    code: string | null | undefined,
+): string | undefined => (code ? (FAMILY_BY_CODE[code] ?? code) : undefined);
 
 /** Иконка карточки комплекта: по семейству кода, fallback — портфель */
 export const getComplectIcon = (

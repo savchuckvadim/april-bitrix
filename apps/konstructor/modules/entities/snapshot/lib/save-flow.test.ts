@@ -24,6 +24,7 @@ import { setupSupplyReportListeners } from '@/modules/app/model/listeners/supply
 import { snapshotReducer } from '../model/SnapshotSlice';
 import { serviceOfferReducer } from '../../service-offer/model/ServiceOfferSlice';
 import { offerPdfReducer } from '../../offer-pdf/model/OfferPdfSlice';
+import { portalReducer } from '../../portal/model/PortalSlice';
 import { documentProvidertAC, documentProviderReducer } from '../../provider/model/DocumentProviderSlice';
 import type { Provider } from '../../provider/model/dto';
 import { supplyReportActions, supplyReportReducer } from '../../supply-report-document/model/SupplyReportSlice';
@@ -55,6 +56,7 @@ const makeStore = () => {
             serviceOffer: serviceOfferReducer,
             offerPdf: offerPdfReducer,
             documentProvider: documentProviderReducer,
+            portal: portalReducer,
             supplyReport: supplyReportReducer,
         }),
         middleware: getDefault =>

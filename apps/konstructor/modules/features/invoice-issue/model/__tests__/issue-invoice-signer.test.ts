@@ -7,8 +7,10 @@ import { setupDealAssigneeListener } from '@/modules/app/model/listeners/deal-as
 import type { RootState } from '@/modules/app/model/store';
 import { resetEmployeeReads } from '@/modules/entities/deal';
 import type { InvoiceGenerateRequest, InvoiceGenerateResponse } from '@/modules/entities/deal-invoice';
+import { offerDocumentActions, offerDocumentReducer } from '@/modules/entities/offer-document';
 import { recordOf, variantItems } from '@/modules/entities/offer-document/lib/__fixtures__/variant-records';
 import { rootStateWithVariantsAndTemplate } from '@/modules/entities/offer-document/lib/__fixtures__/variants-state';
+import { snapshotReducer } from '@/modules/entities/snapshot/model/SnapshotSlice';
 import { initialSetsChoice } from '../../lib/invoice-sets-choice.util';
 import { issueInvoice, type IssueInvoiceParams } from '../issue-invoice.thunk';
 
@@ -66,6 +68,8 @@ const makeStore = () => {
         reducer: (current: RootState = base, action: UnknownAction): RootState => ({
             ...current,
             app: appReducer(current.app, action),
+            offerDocument: offerDocumentReducer(current.offerDocument, action),
+            snapshot: snapshotReducer(current.snapshot, action),
         }),
         middleware: getDefault =>
             getDefault({ serializableCheck: false, immutableCheck: false }).prepend(listenerMiddleware.middleware),
@@ -147,5 +151,37 @@ describe('счёт: подписант — ответственный сделк
         expect(second.ok).toBe(true);
         expect(sent(1)?.manager).toEqual(sent(0)?.manager);
         expect(sent(1)?.operationId).toBe(sent(0)?.operationId);
+    });
+});
+
+describe('номер выданного счёта на экране КП', () => {
+    beforeEach(() => {
+        vi.resetAllMocks();
+        resetEmployeeReads();
+        mocks.getByIds.mockResolvedValue([assignee]);
+        mocks.generateDealInvoice.mockResolvedValue(RESPONSE);
+    });
+
+    const issueWithOfferNumber = async (invoiceNumber: string) => {
+        const store = makeStore();
+        const { recipient } = store.getState().offerDocument;
+        store.dispatch(offerDocumentActions.setDefaults({ recipient, invoice: { invoiceNumber } }));
+        await store.dispatch(issueInvoice(params()));
+        return store.getState();
+    };
+
+    it('поле пустое: показывает номер, который присвоил сервер', async () => {
+        const state = await issueWithOfferNumber('');
+        expect(state.offerDocument.invoice.invoiceNumber).toBe('120');
+        expect(state.offerDocument.invoiceNumberProviderId).toBe(state.documentProvider.current?.id);
+        expect(state.snapshot.invoiceNumberOwner).toEqual({
+            number: '120',
+            providerId: state.documentProvider.current?.id,
+        });
+    });
+
+    it('менеджер ввёл на экране КП свой номер: он остаётся', async () => {
+        const state = await issueWithOfferNumber('СВОЙ-7');
+        expect(state.offerDocument.invoice.invoiceNumber).toBe('СВОЙ-7');
     });
 });

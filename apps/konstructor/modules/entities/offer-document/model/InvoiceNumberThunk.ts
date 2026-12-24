@@ -1,3 +1,5 @@
+import { findUfKey } from '@workspace/pbx';
+import { appActions } from '@/modules/app/model/AppSlice';
 import type { AppThunk } from '@/modules/app/model/store';
 import { DEAL_FIELD_NOT_FOUND, updateDealField } from '../../deal';
 // прямым путём: баррель слепка тянет его thunk'и
@@ -8,7 +10,7 @@ import { INVOICE_DEAL_FIELD_CODE, toInvoiceDealValue, type InvoiceDealField } fr
 import { providerRqId } from '../lib/invoice-number.util';
 import { isNumberOfProvider } from '../lib/invoice-number-owner.util';
 import { isInvoiceRequested } from '../lib/invoice-request.util';
-import { selectOfferInvoice, selectOfferRequestInvoice } from '../lib/select-invoice';
+import { selectDealInvoiceNumber, selectOfferInvoice, selectOfferRequestInvoice } from '../lib/select-invoice';
 import { offerDocumentActions } from './OfferDocumentSlice';
 
 const counter = new InvoiceCounterHelper();
@@ -118,15 +120,53 @@ export const setOfferInvoiceNumber =
         dispatch(offerDocumentActions.setInvoiceNumber({ number, providerId: getState().documentProvider.current?.id ?? null }));
     };
 
+/** Номер счёта, под которым документ вышел с сервера. */
+export interface IssuedInvoiceNumber {
+    number: string;
+    /** Поставщик, на которого ушёл запрос: менеджер мог сменить его, пока ответ в пути */
+    providerId: string | null;
+    /** Номер назначил сервер: в поле сделки он уже записан */
+    isAssignedByServer: boolean;
+}
+
+/**
+ * Номер выданного счёта → сделка и его поставщик. Номер, назначенный сервером,
+ * уже в Битриксе: правится только сделка в сторе, чтобы экраны КП, счёта и
+ * отчёта о поставке показали его без перезагрузки. Номер, который ввёл
+ * менеджер, сервер в сделку не пишет: запись уходит отсюда, сбой документу не
+ * мешает. Поставщик помечается, только если номер действительно стал номером
+ * сделки: иначе пара прежнего номера потерялась бы.
+ */
+export const adoptIssuedInvoiceNumber =
+    ({ number, providerId, isAssignedByServer }: IssuedInvoiceNumber): AppThunk<Promise<void>> =>
+    async (dispatch, getState) => {
+        const state = getState();
+        const { dealId } = state.app;
+        if (isAssignedByServer) {
+            const fieldKey = findUfKey(
+                state.portal.current?.bitrixDeal?.bitrixfields,
+                INVOICE_DEAL_FIELD_CODE.invoiceNumber,
+            );
+            if (fieldKey) dispatch(appActions.patchDeal({ [fieldKey]: number }));
+        } else if (dealId && selectDealInvoiceNumber(state).trim() !== number) {
+            await dispatch(
+                updateDealField({ dealId, value: number, fieldCode: INVOICE_DEAL_FIELD_CODE.invoiceNumber }),
+            );
+        }
+        const dealNumber = selectDealInvoiceNumber(getState()).trim();
+        if (providerId && (!dealNumber || dealNumber === number)) {
+            dispatch(snapshotActions.invoiceNumberOwned({ number, providerId }));
+        }
+    };
+
 /**
  * Сервер выдал КП с другим номером счёта (прежний занят счётом с другим
- * составом): он взял номер у нумератора текущего поставщика и сам записал его
- * в сделку. Номер ложится в поле экрана и помечается этим поставщиком.
+ * составом): он взял номер у нумератора поставщика из запроса и сам записал
+ * его в сделку. Номер ложится в поле экрана и в сделку стора.
  */
 export const applyRenumberedInvoice =
-    (number: string): AppThunk =>
-    (dispatch, getState) => {
-        const providerId = getState().documentProvider.current?.id ?? null;
+    (number: string, providerId: string | null): AppThunk =>
+    dispatch => {
         dispatch(offerDocumentActions.setInvoiceNumber({ number, providerId }));
-        if (providerId) dispatch(snapshotActions.invoiceNumberOwned({ number, providerId }));
+        void dispatch(adoptIssuedInvoiceNumber({ number, providerId, isAssignedByServer: true }));
     };

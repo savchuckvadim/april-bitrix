@@ -11,6 +11,7 @@ import { snapshotActions, type SaveDonePayload } from './SnapshotSlice';
 import { selectServiceSmartId } from '../../service-offer/model/ServiceOfferSlice';
 // утилита напрямую, мимо барреля: offer-pdf сам зовёт saveSnapshot перед генерацией
 import { offerPdfForSnapshot } from '../../offer-pdf/lib/offer-pdf-snapshot.util';
+import { selectDealInvoiceOwnerPair } from '../../offer-document/lib/select-invoice';
 
 const snapshotHelper = new SnapshotHelper();
 
@@ -220,7 +221,7 @@ export const buildCurrentSnapshotV2 = (
             // «неизвестный» налог (слепок без признака) не пишем как false
             withTax: context.taxUnknown ? null : context.withTax,
             provider: toSnapshotProvider(state.documentProvider.current),
-            invoiceNumberOwner: state.snapshot.invoiceNumberOwner,
+            invoiceNumberOwner: selectDealInvoiceOwnerPair(state),
             documents: withDocuments ? documentDraftsOf(state) : null,
         },
         dealId,

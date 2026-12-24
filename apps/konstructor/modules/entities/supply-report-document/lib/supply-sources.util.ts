@@ -1,5 +1,7 @@
 import { readFieldValue, type PBXField } from '@workspace/pbx';
 import type { RootState } from '@/modules/app/model/store';
+// прямым путём: баррель КП тянет его thunk'и
+import { selectDealInvoiceNumberForProvider } from '../../offer-document/lib/select-invoice';
 import type { SupplyStoredSource } from './supply-stored-values.util';
 import type { SupplyNumberSources } from './supply-number-defaults.util';
 
@@ -21,6 +23,8 @@ export const supplyStoredSourceOf = (state: RootState): SupplyStoredSource => ({
 /**
  * Номера, которые уже известны: поля сделки `contract_number` и `invoice_number`
  * (портал заводит их сам, нет поля — пусто) и номер договора с экрана «Договор».
+ * Счёт печатается в отчёте рядом с реквизитами поставщика, поэтому номер,
+ * выданный другому поставщику, не подставляется.
  */
 export const supplyNumberSourcesOf = (state: RootState): SupplyNumberSources => {
     const portalFields = supplyDealFieldsOf(state);
@@ -28,6 +32,6 @@ export const supplyNumberSourcesOf = (state: RootState): SupplyNumberSources => 
     return {
         dealContractNumber: dealText(readFieldValue(portalFields, deal, 'contract_number')),
         enteredContractNumber: state.contractDocument.contractNumber,
-        dealInvoiceNumber: dealText(readFieldValue(portalFields, deal, 'invoice_number')),
+        dealInvoiceNumber: selectDealInvoiceNumberForProvider(state),
     };
 };

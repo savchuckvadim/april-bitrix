@@ -558,6 +558,23 @@ describe('номер счёта и поставщик', () => {
         expect(selectInitialInvoiceNumber(store.getState())).toBe('Г1-15');
     });
 
+    it('поставщика сменили до загрузки портала: номер сделки помечается прежним, когда портал пришёл', async () => {
+        const store = makeStore({ dealProviderName: SPECIALIST.name, dealInvoiceNumber: 'Г1-15' });
+        providersArrive(store, SPECIALIST.id);
+        await store.dispatch(setCurrentProvider(IRKUTSK.id));
+        await store.dispatch(setCurrentProvider(YUG.id));
+        expect(store.getState().snapshot.invoiceNumberOwner).toBeNull();
+
+        portalLoaded(store);
+        await vi.waitFor(() =>
+            expect(store.getState().snapshot.invoiceNumberOwner).toEqual({
+                number: 'Г1-15',
+                providerId: SPECIALIST.id,
+            }),
+        );
+        expect(selectInitialInvoiceNumber(store.getState())).toBe('');
+    });
+
     it('тот же поставщик и откат формы номер сделки не помечают', async () => {
         const store = makeStore({ dealProviderName: IRKUTSK.name, dealInvoiceNumber: 'Г1-15' });
         providersArrive(store, SPECIALIST.id);

@@ -20,7 +20,7 @@ export interface SupplyNumberSources {
     dealContractNumber: string;
     /** Номер договора, введённый на экране «Договор» (в сделку не пишется) */
     enteredContractNumber: string;
-    /** Номер счёта из поля сделки `invoice_number` */
+    /** Номер счёта из поля сделки `invoice_number`, если он годится текущему поставщику */
     dealInvoiceNumber: string;
 }
 

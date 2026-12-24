@@ -53,13 +53,22 @@ interface StateInput {
     enteredContractNumber?: string;
     /** Поля сделки: pbx-код → значение в сделке */
     dealValues?: Record<string, string>;
+    /** Чей номер счёта в сделке; без него неизвестно */
+    invoiceOwnerId?: string;
 }
 
 /** Состояние ровно с теми срезами, которые читает thunk. */
-const stateOf = ({ items, enteredContractNumber = '', dealValues = {} }: StateInput): RootState => {
+const stateOf = ({ items, enteredContractNumber = '', dealValues = {}, invoiceOwnerId }: StateInput): RootState => {
     const codes = Object.keys(dealValues);
     return {
         supplyReport: { items },
+        documentProvider: { current: { id: '1' } },
+        snapshot: {
+            provider: null,
+            invoiceNumberOwner: invoiceOwnerId
+                ? { number: dealValues.invoice_number, providerId: invoiceOwnerId }
+                : null,
+        },
         contractDocument: { contractNumber: enteredContractNumber },
         portal: {
             current: { bitrixDeal: { bitrixfields: codes.map(code => ({ code, bitrixId: code.toUpperCase() })) } },
@@ -100,6 +109,16 @@ describe('setSupplyValue: номер договора и счёта по умо�
     it('«Да» у счёта: номер из поля сделки invoice_number', () => {
         const state = stateOf({ items: formItems('no', 'yes'), dealValues: { invoice_number: 'С-88' } });
         expect(writtenBy(state, 'is_invoice_done', selectItemToValue(YES))).toMatchObject({ invoice_number: 'С-88' });
+    });
+
+    it('номер сделки выдан другому поставщику: в отчёт не попадает', () => {
+        const dealValues = { invoice_number: 'С-88' };
+        const foreign = stateOf({ items: formItems('no', 'yes'), dealValues, invoiceOwnerId: '2' });
+        expect(writtenBy(foreign, 'is_invoice_done', selectItemToValue(YES))).toEqual({
+            is_invoice_done: selectItemToValue(YES),
+        });
+        const own = stateOf({ items: formItems('no', 'yes'), dealValues, invoiceOwnerId: '1' });
+        expect(writtenBy(own, 'is_invoice_done', selectItemToValue(YES))).toMatchObject({ invoice_number: 'С-88' });
     });
 
     it('«Нет»: пишется только сам ответ', () => {

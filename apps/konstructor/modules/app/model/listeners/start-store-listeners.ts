@@ -55,6 +55,7 @@ import {
 import { setupClientTypeDetectListener } from './client-type-detect.listener';
 import { setupDealAssigneeListener } from './deal-assignee.listener';
 import { setupInnSyncListener } from './inn-sync.listener';
+import { setupInvoiceOwnerListener } from './invoice-owner.listener';
 import { setupInvoicePeekListener } from './invoice-peek.listener';
 import { setupProviderTaxListener } from './provider-tax.listener';
 import { setupRecipientInnListener } from './recipient-inn.listener';
@@ -85,6 +86,7 @@ export function startStoreListeners(
     setupDepartmentContextListener(listenerMiddleware);
     setupDealProviderListener(listenerMiddleware);
     setupProviderChangeListener(listenerMiddleware);
+    setupInvoiceOwnerListener(listenerMiddleware);
     setupRqListener(listenerMiddleware);
     setupClientTypeDetectListener(listenerMiddleware);
     setupInnSyncListener(listenerMiddleware);
@@ -301,23 +303,28 @@ export function setupDealProviderListener(
  * не трогаем, владелец номера уходит в слепок. Готовые договор и отчёт о
  * поставке напечатаны с реквизитами прежнего и устарели. Превью КП устаревает
  * по setCurrent (isOfferPreviewStaleAction), подпись нумератора обновляет
- * invoice-peek.listener.
+ * invoice-peek.listener. Портал ещё грузится — номер сделки не прочитать (ключ
+ * поля неизвестен): пометка ждёт портал. Смен до него может быть несколько,
+ * номер достаётся первому из прежних.
  */
 export function setupProviderChangeListener(listenerMiddleware: ListenerMiddlewareInstance) {
     typed(listenerMiddleware)({
         predicate: isManagerProviderChange,
-        effect: (action, listenerApi) => {
-            const previousId = documentProvidertAC.chosen.match(action) ? action.payload.previousId : null;
-            if (previousId) {
-                const state = listenerApi.getState();
-                const dealNumber = selectDealInvoiceNumber(state);
-                if (dealNumber && !selectDealInvoiceNumberOwner(state)) {
-                    listenerApi.dispatch(snapshotActions.invoiceNumberOwned({ number: dealNumber, providerId: previousId }));
-                }
-                listenerApi.dispatch(offerDocumentActions.claimInvoiceNumbers(previousId));
-            }
+        effect: async (action, listenerApi) => {
             listenerApi.dispatch(contractDocumentActions.generateStale());
             listenerApi.dispatch(supplyReportActions.generateStale());
+            const previousId = documentProvidertAC.chosen.match(action) ? action.payload.previousId : null;
+            if (!previousId) return;
+            listenerApi.dispatch(offerDocumentActions.claimInvoiceNumbers(previousId));
+            const { status } = listenerApi.getState().portal;
+            if (status !== 'succeeded' && status !== 'failed') {
+                await listenerApi.take(isAnyOf(initPortal.fulfilled, initPortal.rejected));
+            }
+            const state = listenerApi.getState();
+            const dealNumber = selectDealInvoiceNumber(state);
+            if (dealNumber && !selectDealInvoiceNumberOwner(state)) {
+                listenerApi.dispatch(snapshotActions.invoiceNumberOwned({ number: dealNumber, providerId: previousId }));
+            }
         },
     });
 }

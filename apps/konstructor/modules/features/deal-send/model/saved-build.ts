@@ -42,10 +42,14 @@ export const takeSavedBuild = (state: RootState, dealId: number | null = state.a
     );
 };
 
-/** Сравниваются данные: время записи, автор и номер элемента сервисного смарта их не меняют. */
+/**
+ * Сравниваются данные: время записи, автор и номер элемента сервисного смарта
+ * их не меняют. Поставщик номера счёта пишется в слепок сам, как только номер
+ * получен (invoice-owner.listener): ради него сделка не пересохраняется.
+ */
 const fingerprint = ({ snapshot, period, jointRows }: SavedBuild): string =>
     JSON.stringify({
-        snapshot: { ...snapshot, savedAt: null, userId: null, serviceSmartId: null },
+        snapshot: { ...snapshot, savedAt: null, userId: null, serviceSmartId: null, invoiceNumberOwner: null },
         period,
         jointRows,
     });

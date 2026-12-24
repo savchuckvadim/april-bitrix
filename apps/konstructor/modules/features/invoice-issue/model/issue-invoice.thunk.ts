@@ -16,13 +16,15 @@ import {
 } from '@/modules/entities/deal-invoice';
 import type { OfferManager } from '@/modules/entities/document-payload';
 import {
+    adoptIssuedInvoiceNumber,
     ensureDocumentManager,
     offerDocumentActions,
     resolveRecipientDefaults,
+    selectDealInvoiceNumber,
     selectOfferSalesFlowFields,
     toOfferClientType,
 } from '@/modules/entities/offer-document';
-import { saveSnapshot, selectSnapshotSaveError, snapshotActions, type SaveDonePayload } from '@/modules/entities/snapshot';
+import { saveSnapshot, selectSnapshotSaveError, type SaveDonePayload } from '@/modules/entities/snapshot';
 // прямой путь, мимо барреля: селектор читают блокеры и слушатели оболочки
 import { selectCurrentRequisiteInn } from '@/modules/entities/client-inn/model/selectors';
 import { saveDealInBackground } from '@/modules/features/deal-send';
@@ -179,21 +181,28 @@ const prepareBuild =
     };
 
 /**
- * Номер выданного счёта запоминается отдельным полем `lastIssuedInvoiceNumber`:
- * следующая форма в этой сессии не подставит старый номер. Сделку (`app.bitrix.deal`) не трогаем: её смена
- * перезапускает загрузку портала, поставщика и реквизитов. Сервер пишет поле
- * сделки сам, но только когда сменил номер или взял его у нумератора. Номер
- * помечается поставщиком, на которого выдан счёт (тем, что был при отправке):
- * сменили поставщика, пока счёт выдавался, — номер новому не подставится.
- * Тем же поставщиком помечается номер сделки (уходит в слепок).
+ * Номер выданного счёта: `lastIssuedInvoiceNumber` для следующей формы этой
+ * сессии, поле экрана КП и поле сделки (adoptIssuedInvoiceNumber). На экране
+ * КП номер меняется, только пока там номер сделки или пусто: введённое
+ * менеджером остаётся. Номер помечается поставщиком, на которого выдан счёт
+ * (тем, что был при отправке): сменили поставщика, пока счёт выдавался, —
+ * номер новому не подставится.
  */
 const rememberIssuedNumber =
-    (number: string | null, providerId: string | null): AppThunk =>
-    dispatch => {
+    (number: string | null, sentNumber: string, providerId: string | null): AppThunk =>
+    (dispatch, getState) => {
         const value = number?.trim();
         if (!value) return;
+        const state = getState();
+        const { initialized, invoice } = state.offerDocument;
+        const shown = invoice.invoiceNumber.trim();
+        if (initialized && (!shown || shown === selectDealInvoiceNumber(state).trim())) {
+            dispatch(offerDocumentActions.setInvoiceNumber({ number: value, providerId }));
+        }
         dispatch(offerDocumentActions.setLastIssuedInvoiceNumber({ number: value, providerId }));
-        if (providerId) dispatch(snapshotActions.invoiceNumberOwned({ number: value, providerId }));
+        void dispatch(
+            adoptIssuedInvoiceNumber({ number: value, providerId, isAssignedByServer: value !== sentNumber.trim() }),
+        );
     };
 
 /**
@@ -263,12 +272,14 @@ export const issueInvoice =
             return fail(`Не удалось собрать счёт: ${reason}`, '');
         }
 
+        let response: InvoiceGenerateResponse;
         try {
-            const response = await generateDealInvoice(request);
-            dispatch(rememberIssuedNumber(response.invoiceNumber, issuedProviderId));
-            if (frozen.plan === 'first') dispatch(saveDealInBackground());
-            return { ok: true, response };
+            response = await generateDealInvoice(request);
         } catch (error) {
             return fail(invoiceIssueErrorText(error), fingerprint, isRetryableFailure(error) ? slot : null);
         }
+        // счёт выдан: дальнейшие сбои записи отказом не считаются, иначе менеджер выставит второй
+        dispatch(rememberIssuedNumber(response.invoiceNumber, frozen.invoiceNumber, issuedProviderId));
+        if (frozen.plan === 'first') dispatch(saveDealInBackground());
+        return { ok: true, response };
     };

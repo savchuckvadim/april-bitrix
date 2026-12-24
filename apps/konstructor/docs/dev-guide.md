@@ -92,8 +92,12 @@ listeners (app/model/listeners/start-store-listeners.ts):
   слепок; номер в сделке другой — поставщик слепка) подставляются только своему поставщику (selectOfferInvoice,
   selectInitialInvoiceNumber); поле invoice_number не стирается. Пару ставят запись номера в сделку с экрана КП,
   номер нумератора, renumber бэка (applyRenumberedInvoice) и выдача счёта (поставщик на момент запроса)
+  adoptIssuedInvoiceNumber: номер, назначенный сервером, правит app.bitrix.deal (patchDeal), введённый менеджером
+  пишется в поле сделки; экраны КП, счёта и «Поставка» (selectDealInvoiceNumberForProvider) видят его без перезагрузки
+  snapshot.invoiceNumberOwned → saveSnapshot сразу (invoice-owner.listener; слепок не прочитан — записи нет), в слепок
+  пара уходит явной, даже если владелец был известен только по поставщику прежнего слепка (selectDealInvoiceOwnerPair)
   documentProvider.chosen с byManager и changed (isManagerProviderChange) → ничьи номера становятся номерами прежнего
-  (claimInvoiceNumbers, invoiceNumberOwned) + generateStale договора и отчёта о поставке; результат, пришедший
+  (claimInvoiceNumbers, invoiceNumberOwned; портал ещё грузится — пометка ждёт его) + generateStale договора и отчёта о поставке; результат, пришедший
   после смены поставщика во время формирования, тоже помечается устаревшим
   bxrq.setFetched | initPortal.fulfilled | app.patchCompany | snapshot.restored → setCurrentRqItems по типу
   клиента (selectClientTypeOrDefault: компания → сделка → организация) и rqId слепка;

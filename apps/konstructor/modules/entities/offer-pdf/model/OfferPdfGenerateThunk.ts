@@ -33,6 +33,8 @@ export const generateOfferPdf =
             // слепок не сохранился — не повод не отдать документ: ошибку покажет статус слепка
             await dispatch(saveSnapshot());
             // номер берём перед самым запросом: сорвавшийся слепок не должен жечь номер нумератора
+            // поставщик, на которого уходит счёт: менеджер может сменить его, пока запрос в пути
+            const providerId = getState().documentProvider.current?.id ?? null;
             const taken = await dispatch(takeInvoiceNumber());
             if (taken.error) return { status: 'error', error: taken.error };
             const body = withOfferPdfSalesFlow(
@@ -42,7 +44,7 @@ export const generateOfferPdf =
             const result = await offerPdfApi.generate(body);
             // номер был занят счётом с другим составом: сервер выдал новый и записал его в сделку
             const renumbered = renumberedInvoiceNumber(result, taken.invoice.invoiceNumber);
-            if (renumbered) dispatch(applyRenumberedInvoice(renumbered));
+            if (renumbered) dispatch(applyRenumberedInvoice(renumbered, providerId));
             return { status: 'done', result };
         } catch (error) {
             return { status: 'error', error: await readOfferPdfError(error) };

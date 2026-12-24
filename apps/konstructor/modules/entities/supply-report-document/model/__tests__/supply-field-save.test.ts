@@ -52,6 +52,8 @@ const stateOf = (deal: Record<string, unknown> | null, contractNumber = ''): Roo
         },
         portal: { current: { bitrixDeal: { bitrixfields: GARANT_SUPPLY_DEAL_FIELDS } } },
         contractDocument: { contractNumber },
+        documentProvider: { current: { id: '1' } },
+        snapshot: { provider: null, invoiceNumberOwner: null },
         supplyReport: supplyReportReducer(undefined, { type: '@@init' }),
     } as unknown as RootState;
 };

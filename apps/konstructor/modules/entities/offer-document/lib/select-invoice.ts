@@ -1,5 +1,6 @@
 import { createSelector } from '@reduxjs/toolkit';
 import type { RootState } from '@/modules/app/model/store';
+import type { InvoiceNumberOwner } from '../../snapshot/model/types';
 import { resolveInvoiceDefaults } from './document-defaults.util';
 import { dealInvoiceNumberOwner, invoiceForProvider, numberForProvider } from './invoice-number-owner.util';
 import { buildRequestInvoice, hasComparisonSets, isInvoiceRequested } from './invoice-request.util';
@@ -47,6 +48,17 @@ export const selectDealInvoiceNumberOwner = (state: RootState): string | null =>
         state.snapshot.invoiceNumberOwner,
         state.snapshot.provider?.id ?? null,
     );
+
+/**
+ * Пара «номер счёта — поставщик» для слепка. Владелец, известный только по
+ * поставщику прежнего слепка, записывается явно: новый слепок уйдёт уже с
+ * другим поставщиком, и без пары номер достался бы ему.
+ */
+export const selectDealInvoiceOwnerPair = (state: RootState): InvoiceNumberOwner | null => {
+    const number = selectDealInvoiceNumber(state).trim();
+    const providerId = selectDealInvoiceNumberOwner(state);
+    return number && providerId ? { number, providerId } : state.snapshot.invoiceNumberOwner;
+};
 
 /** Номер счёта сделки, если он годится текущему поставщику; номер другого — пусто. */
 export const selectDealInvoiceNumberForProvider = (state: RootState): string =>

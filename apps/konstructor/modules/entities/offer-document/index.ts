@@ -5,6 +5,7 @@ export { declineRecipientCase, generateOfferDocument, initOfferDocument } from '
 export { ensureDocumentManager } from './model/DocumentManagerThunk';
 export { loadPresentationDeals } from './model/PresentationDealsThunk';
 export {
+    adoptIssuedInvoiceNumber,
     applyRenumberedInvoice,
     peekInvoiceNumber,
     saveOfferInvoiceField,

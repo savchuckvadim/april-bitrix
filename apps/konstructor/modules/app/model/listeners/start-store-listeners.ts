@@ -10,13 +10,20 @@ import {
     applyDealProvider,
     documentProvidertAC,
     initProviders,
+    isPortalSettled,
+    readDealProvider,
     writeDeferredDealProvider,
 } from '@/modules/entities/provider';
 import {
     getComplectVariantPbxSmartEntityId,
     initPortal,
 } from '@/modules/entities/portal';
-import { restoreSnapshot, snapshotActions } from '@/modules/entities/snapshot';
+import {
+    leaveDealProvider,
+    restoreSnapshot,
+    selectIsSnapshotSettled,
+    snapshotActions,
+} from '@/modules/entities/snapshot';
 import { bxrqActions, fetchBXRQ } from '@/modules/entities/bx-rq';
 import { selectClientTypeOrDefault } from '@/modules/entities/deal';
 import { fetchLibraryRights, libraryActions } from '@/modules/entities/library';
@@ -25,11 +32,7 @@ import {
     wordTemplateAC,
     wordTemplatePdfPreviewAC,
 } from '@/modules/entities/offer-template-word';
-import {
-    offerDocumentActions,
-    selectDealInvoiceNumber,
-    selectDealInvoiceNumberOwner,
-} from '@/modules/entities/offer-document';
+import { offerDocumentActions } from '@/modules/entities/offer-document';
 // прямыми путями, мимо барреля с UI: слушатели попадают в бандл оболочки
 import { setupOfferPdfManagerPrefsListener } from '@/modules/entities/offer-pdf/model/listeners';
 import { loadOfferPdfManagerPrefs } from '@/modules/entities/offer-pdf/model/OfferPdfPrefsThunk';
@@ -300,12 +303,18 @@ export function setupDealProviderListener(
  * прежнего. Номера счёта, чей поставщик неизвестен (номер сделки, экрана КП,
  * выданный в сессии), с этого момента — номера прежнего: новому они не
  * подставляются, вернули прежнего — снова годны. Поле сделки `invoice_number`
- * не трогаем, владелец номера уходит в слепок. Готовые договор и отчёт о
+ * не трогаем, владелец номера и новый поставщик уходят в слепок
+ * (leaveDealProvider): номер, взятый после смены, при входе считается номером
+ * нового. Готовые договор и отчёт о
  * поставке напечатаны с реквизитами прежнего и устарели. Превью КП устаревает
  * по setCurrent (isOfferPreviewStaleAction), подпись нумератора обновляет
- * invoice-peek.listener. Портал ещё грузится — номер сделки не прочитать (ключ
- * поля неизвестен): пометка ждёт портал. Смен до него может быть несколько,
- * номер достаётся первому из прежних.
+ * invoice-peek.listener.
+ *
+ * Пометка номера сделки ждёт портал (без него ключ поля неизвестен) и слепок
+ * сделки (он может помнить, чей это номер). До портала прежний поставщик взят из
+ * настройки пользователя, поэтому номер достаётся тому, кто записан в сделке.
+ * Смен за время ожидания может быть несколько, номер достаётся первому из
+ * прежних. Сделки нет — нет и её номера, ждать нечего.
  */
 export function setupProviderChangeListener(listenerMiddleware: ListenerMiddlewareInstance) {
     typed(listenerMiddleware)({
@@ -316,15 +325,18 @@ export function setupProviderChangeListener(listenerMiddleware: ListenerMiddlewa
             const previousId = documentProvidertAC.chosen.match(action) ? action.payload.previousId : null;
             if (!previousId) return;
             listenerApi.dispatch(offerDocumentActions.claimInvoiceNumbers(previousId));
-            const { status } = listenerApi.getState().portal;
-            if (status !== 'succeeded' && status !== 'failed') {
-                await listenerApi.take(isAnyOf(initPortal.fulfilled, initPortal.rejected));
+            if (!listenerApi.getState().app.dealId) return;
+
+            let ownerId = previousId;
+            if (!isPortalSettled(listenerApi.getState())) {
+                // состояние на момент прихода портала: следом в поле сделки уйдёт новый выбор (writeDeferredDealProvider)
+                const [, withPortal] = await listenerApi.take(isAnyOf(initPortal.fulfilled, initPortal.rejected));
+                ownerId = readDealProvider(withPortal)?.id ?? previousId;
             }
-            const state = listenerApi.getState();
-            const dealNumber = selectDealInvoiceNumber(state);
-            if (dealNumber && !selectDealInvoiceNumberOwner(state)) {
-                listenerApi.dispatch(snapshotActions.invoiceNumberOwned({ number: dealNumber, providerId: previousId }));
+            if (!selectIsSnapshotSettled(listenerApi.getState())) {
+                await listenerApi.condition((_next, current) => selectIsSnapshotSettled(current));
             }
+            void listenerApi.dispatch(leaveDealProvider(ownerId));
         },
     });
 }

@@ -75,7 +75,19 @@ export const saveOfferInvoiceField =
         dispatch(offerDocumentActions.setInvoiceSaveError(SAVE_ERROR));
     };
 
-/** Счёт для запроса и причина, по которой формировать нельзя (номер не получен). */
+/** Собранный запрос документа, для которого берётся номер счёта. */
+export interface NumberedDocument {
+    /** Поставщик, на которого собран запрос */
+    providerId: number;
+    /** Как назвать документ в сообщении: «пока готовился …» */
+    title: string;
+}
+
+/** Отказ: документ вышел бы на прежнего поставщика. */
+export const providerChangedError = (title: string): string =>
+    `Поставщика сменили, пока готовился ${title}. Сформируйте ещё раз.`;
+
+/** Счёт для запроса и причина, по которой формировать нельзя (номер не получен, поставщика сменили). */
 export interface InvoiceTaken {
     invoice: OfferInvoice;
     error: string | null;
@@ -87,11 +99,16 @@ export interface InvoiceTaken {
  * `invoice_number` (запись best-effort). Номер уже есть или счёт не просят —
  * `next` не зовётся и счётчик не растёт. Возвращает счёт для запроса; не
  * удалось получить номер — `error`, формирование прерывается: документ без
- * номера счёта бэк напечатал бы с пустым местом.
+ * номера счёта бэк напечатал бы с пустым местом. Прерывает его и смена
+ * поставщика после сборки запроса: документ вышел бы на прежнего, а номер — от
+ * нумератора нового. Сменили, пока отвечал нумератор, — номер остаётся за прежним.
  */
-export const takeInvoiceNumber = (): AppThunk<Promise<InvoiceTaken>> => async (dispatch, getState) => {
+export const takeInvoiceNumber = (document: NumberedDocument): AppThunk<Promise<InvoiceTaken>> => async (dispatch, getState) => {
+    const isProviderChanged = (): boolean =>
+        (Number(getState().documentProvider.current?.id) || 0) !== document.providerId;
     const state = getState();
     const invoice = selectOfferRequestInvoice(state);
+    if (isProviderChanged()) return { invoice, error: providerChangedError(document.title) };
     if (!isInvoiceRequested(invoice) || invoice.invoiceNumber) return { invoice, error: null };
 
     const rqId = providerRqId(state.documentProvider.current);
@@ -110,6 +127,7 @@ export const takeInvoiceNumber = (): AppThunk<Promise<InvoiceTaken>> => async (d
     await dispatch(saveOfferInvoiceField('invoiceNumber'));
     // счётчик сдвинулся: подпись под полем, если его очистят, должна показывать новое значение
     void dispatch(peekInvoiceNumber({ force: true }));
+    if (isProviderChanged()) return { invoice, error: providerChangedError(document.title) };
     return { invoice: selectOfferRequestInvoice(getState()), error: null };
 };
 
@@ -125,24 +143,24 @@ export interface IssuedInvoiceNumber {
     number: string;
     /** Поставщик, на которого ушёл запрос: менеджер мог сменить его, пока ответ в пути */
     providerId: string | null;
-    /** Номер назначил сервер: в поле сделки он уже записан */
-    isAssignedByServer: boolean;
+    /** Сервер сам записал номер в поле сделки */
+    isWrittenByServer: boolean;
 }
 
 /**
- * Номер выданного счёта → сделка и его поставщик. Номер, назначенный сервером,
+ * Номер выданного счёта → сделка и его поставщик. Номер, записанный сервером,
  * уже в Битриксе: правится только сделка в сторе, чтобы экраны КП, счёта и
  * отчёта о поставке показали его без перезагрузки. Номер, который ввёл
- * менеджер, сервер в сделку не пишет: запись уходит отсюда, сбой документу не
- * мешает. Поставщик помечается, только если номер действительно стал номером
+ * менеджер или который сервер записать не смог, пишется отсюда, сбой документу
+ * не мешает. Поставщик помечается, только если номер действительно стал номером
  * сделки: иначе пара прежнего номера потерялась бы.
  */
 export const adoptIssuedInvoiceNumber =
-    ({ number, providerId, isAssignedByServer }: IssuedInvoiceNumber): AppThunk<Promise<void>> =>
+    ({ number, providerId, isWrittenByServer }: IssuedInvoiceNumber): AppThunk<Promise<void>> =>
     async (dispatch, getState) => {
         const state = getState();
         const { dealId } = state.app;
-        if (isAssignedByServer) {
+        if (isWrittenByServer) {
             const fieldKey = findUfKey(
                 state.portal.current?.bitrixDeal?.bitrixfields,
                 INVOICE_DEAL_FIELD_CODE.invoiceNumber,
@@ -161,12 +179,14 @@ export const adoptIssuedInvoiceNumber =
 
 /**
  * Сервер выдал КП с другим номером счёта (прежний занят счётом с другим
- * составом): он взял номер у нумератора поставщика из запроса и сам записал
- * его в сделку. Номер ложится в поле экрана и в сделку стора.
+ * составом): он взял номер у нумератора поставщика из запроса. В поле сделки
+ * сервер пишет его, только когда файлы приняты Битриксом, и о сбое записи в
+ * ответе не говорит. Поэтому номер пишется и отсюда: повтор того же значения
+ * безвреден, а сбой оставит пару прежнего номера на месте.
  */
 export const applyRenumberedInvoice =
     (number: string, providerId: string | null): AppThunk =>
     dispatch => {
         dispatch(offerDocumentActions.setInvoiceNumber({ number, providerId }));
-        void dispatch(adoptIssuedInvoiceNumber({ number, providerId, isAssignedByServer: true }));
+        void dispatch(adoptIssuedInvoiceNumber({ number, providerId, isWrittenByServer: false }));
     };

@@ -15,4 +15,4 @@ export {
     setDealProvider,
     writeDeferredDealProvider,
 } from './model/DocumentProviderThunk';
-export { resolveStateProvider } from './lib/resolve-state-provider.util';
+export { isPortalSettled, readDealProvider, resolveStateProvider } from './lib/resolve-state-provider.util';

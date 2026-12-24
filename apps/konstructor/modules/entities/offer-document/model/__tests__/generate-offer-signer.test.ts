@@ -10,6 +10,8 @@ import type { OfferManager } from '../../../document-payload';
 import { recordOf, variantItems } from '../../lib/__fixtures__/variant-records';
 import { rootStateWithVariantsAndTemplate } from '../../lib/__fixtures__/variants-state';
 import { offerWordGenerateBlocker } from '../../lib/build-offer-request';
+import { documentProviderReducer } from '../../../provider/model/DocumentProviderSlice';
+import { documentProvidertAC } from '../../../provider';
 import { offerDocumentReducer } from '../OfferDocumentSlice';
 import { generateOfferDocument } from '../OfferDocumentThunk';
 
@@ -69,6 +71,7 @@ const makeStore = () => {
             ...current,
             app: appReducer(current.app, action),
             offerDocument: offerDocumentReducer(current.offerDocument, action),
+            documentProvider: documentProviderReducer(current.documentProvider, action),
         }),
         middleware: getDefault =>
             getDefault({ serializableCheck: false, immutableCheck: false }).prepend(listenerMiddleware.middleware),
@@ -123,6 +126,23 @@ describe('КП в Word: подписант — ответственный сде
             position: 'Менеджер',
         });
         expect(store.getState().app.signerConfirm).toBeNull();
+    });
+
+    it('поставщика сменили, пока готовилось КП: запрос на прежнего не уходит, причина на экране', async () => {
+        const read = deferred<IBXUser[]>();
+        mocks.getByIds.mockReturnValueOnce(read.promise);
+        const store = makeStore();
+        const { current } = store.getState().documentProvider;
+
+        const pending = store.dispatch(generateOfferDocument());
+        store.dispatch(
+            documentProvidertAC.setFetched({ providers: [{ ...current!, id: '2', name: 'Другой' }], currentId: '2' }),
+        );
+        read.resolve([assignee]);
+
+        expect(await pending).toBe(false);
+        expect(mocks.generate).not.toHaveBeenCalled();
+        expect(store.getState().offerDocument.generate.error).toMatch(/Поставщика сменили/);
     });
 
     it('не прочитался — окно подписи; КП уходит за подписью текущего только после «Подписать мной»', async () => {

@@ -7,10 +7,16 @@ import { setupDealAssigneeListener } from '@/modules/app/model/listeners/deal-as
 import type { RootState } from '@/modules/app/model/store';
 import { resetEmployeeReads } from '@/modules/entities/deal';
 import type { InvoiceGenerateRequest, InvoiceGenerateResponse } from '@/modules/entities/deal-invoice';
-import { offerDocumentActions, offerDocumentReducer } from '@/modules/entities/offer-document';
+import {
+    offerDocumentActions,
+    offerDocumentReducer,
+    selectDealInvoiceNumber,
+} from '@/modules/entities/offer-document';
 import { recordOf, variantItems } from '@/modules/entities/offer-document/lib/__fixtures__/variant-records';
 import { rootStateWithVariantsAndTemplate } from '@/modules/entities/offer-document/lib/__fixtures__/variants-state';
-import { snapshotReducer } from '@/modules/entities/snapshot/model/SnapshotSlice';
+import type { Portal } from '@/modules/entities/portal';
+import { documentProviderReducer, documentProvidertAC } from '@/modules/entities/provider/model/DocumentProviderSlice';
+import { snapshotActions, snapshotReducer } from '@/modules/entities/snapshot/model/SnapshotSlice';
 import { initialSetsChoice } from '../../lib/invoice-sets-choice.util';
 import { issueInvoice, type IssueInvoiceParams } from '../issue-invoice.thunk';
 
@@ -23,6 +29,8 @@ import { issueInvoice, type IssueInvoiceParams } from '../issue-invoice.thunk';
 const mocks = vi.hoisted(() => ({
     getByIds: vi.fn<(ids: number[], select: string[]) => Promise<IBXUser[]>>(),
     generateDealInvoice: vi.fn<(request: InvoiceGenerateRequest) => Promise<InvoiceGenerateResponse>>(),
+    updateDeal: vi.fn<(dealId: number, fieldKey: string, value: string | number) => Promise<void>>(),
+    saveSnapshot: vi.fn<() => Promise<boolean>>(),
 }));
 
 vi.mock('@bitrix/bitrix', () => ({
@@ -32,21 +40,24 @@ vi.mock('@/modules/entities/deal-invoice', async importOriginal => ({
     ...(await importOriginal<typeof import('@/modules/entities/deal-invoice')>()),
     generateDealInvoice: mocks.generateDealInvoice,
 }));
+vi.mock('@/modules/entities/deal/lib/service/deal-update.service', () => ({ updateDeal: mocks.updateDeal }));
 // блокеры счёта проверяются своими тестами: здесь важен только подписант
 vi.mock('../invoice-issue.selectors', async importOriginal => ({
     ...(await importOriginal<typeof import('../invoice-issue.selectors')>()),
     selectInvoiceIssueBlocker: () => null,
 }));
-// сеть слепка не нужна: открытого варианта нет, сборку записывать не придётся
+// сеть слепка не нужна: ответ записи сборки задаёт тест
 vi.mock('@/modules/entities/snapshot', async importOriginal => ({
     ...(await importOriginal<typeof import('@/modules/entities/snapshot')>()),
-    saveSnapshot: () => () => Promise.resolve(true),
+    saveSnapshot: () => () => mocks.saveSnapshot(),
 }));
 
 const user = { ID: '5', NAME: 'Пётр', LAST_NAME: 'Открывший' } as IBXUser;
 const assignee = { ID: '12', NAME: 'Анна', LAST_NAME: 'Ответственная', EMAIL: 'anna@april.ru' } as IBXUser;
 const DEAL = { ID: 129487, TITLE: 'Сделка', ASSIGNED_BY_ID: '12' } as unknown as IBXDeal;
-const RESPONSE = { invoiceNumber: '120' } as InvoiceGenerateResponse;
+const RESPONSE = { invoiceNumber: '120', savedToDeal: true, warnings: [] as string[] } as InvoiceGenerateResponse;
+type DealField = NonNullable<Portal['bitrixDeal']>['bitrixfields'][number];
+const NUMBER_FIELD = { code: 'invoice_number', bitrixId: 'INV_NUMBER', type: 'string', items: [] } as unknown as DealField;
 
 const deferred = <T>() => {
     let resolve: (value: T) => void = () => undefined;
@@ -60,8 +71,15 @@ const flush = async () => {
     for (let step = 0; step < 5; step += 1) await Promise.resolve();
 };
 
-const makeStore = () => {
-    const base = rootStateWithVariantsAndTemplate([recordOf(1, 102, 'buh')], variantItems);
+/** `dealFields` — поля сделки портала поверх общих. */
+const makeStore = (dealFields: DealField[] = []) => {
+    const state = rootStateWithVariantsAndTemplate([recordOf(1, 102, 'buh')], variantItems);
+    const portal = state.portal.current!;
+    const bitrixfields = [...(portal.bitrixDeal?.bitrixfields ?? []), ...dealFields];
+    const base = {
+        ...state,
+        portal: { ...state.portal, current: { ...portal, bitrixDeal: { ...portal.bitrixDeal!, bitrixfields } } },
+    };
     const listenerMiddleware = createListenerMiddleware();
     setupDealAssigneeListener(listenerMiddleware);
     const store = configureStore({
@@ -70,6 +88,7 @@ const makeStore = () => {
             app: appReducer(current.app, action),
             offerDocument: offerDocumentReducer(current.offerDocument, action),
             snapshot: snapshotReducer(current.snapshot, action),
+            documentProvider: documentProviderReducer(current.documentProvider, action),
         }),
         middleware: getDefault =>
             getDefault({ serializableCheck: false, immutableCheck: false }).prepend(listenerMiddleware.middleware),
@@ -154,6 +173,77 @@ describe('счёт: подписант — ответственный сделк
     });
 });
 
+describe('поставщика сменили, пока счёт готовился', () => {
+    const NUMBER = '101';
+    const REFUSAL = 'Поставщика сменили, пока готовился счёт. Сформируйте ещё раз.';
+
+    beforeEach(() => {
+        vi.resetAllMocks();
+        resetEmployeeReads();
+        mocks.getByIds.mockResolvedValue([assignee]);
+        mocks.generateDealInvoice.mockResolvedValue(RESPONSE);
+    });
+
+    /** Номер 101 взят для текущего поставщика (id 1). */
+    const makeOwnedStore = () => {
+        const store = makeStore([NUMBER_FIELD]);
+        store.dispatch(snapshotActions.invoiceNumberOwned({ number: NUMBER, providerId: '1' }));
+        return store;
+    };
+    const chooseOther = (store: ReturnType<typeof makeStore>) =>
+        store.dispatch(
+            documentProvidertAC.setFetched({
+                providers: [{ ...store.getState().documentProvider.current!, id: '2', name: 'Другой' }],
+                currentId: '2',
+            }),
+        );
+
+    it('ждали ответственного: сборка не пишется, счёт не уходит, номер остаётся за прежним', async () => {
+        const read = deferred<IBXUser[]>();
+        mocks.getByIds.mockReset().mockReturnValueOnce(read.promise);
+        const store = makeOwnedStore();
+
+        const pending = store.dispatch(issueInvoice(params({ plan: 'first', invoiceNumber: NUMBER })));
+        await flush();
+        chooseOther(store);
+        read.resolve([assignee]);
+
+        expect(await pending).toEqual({ ok: false, error: REFUSAL, retry: null });
+        expect(mocks.saveSnapshot).not.toHaveBeenCalled();
+        expect(mocks.generateDealInvoice).not.toHaveBeenCalled();
+        expect(store.getState().snapshot.invoiceNumberOwner).toEqual({ number: NUMBER, providerId: '1' });
+    });
+
+    it('писалась сборка: счёт не уходит, номер остаётся за прежним', async () => {
+        const saving = deferred<boolean>();
+        mocks.saveSnapshot.mockReturnValueOnce(saving.promise);
+        const store = makeOwnedStore();
+
+        const pending = store.dispatch(issueInvoice(params({ plan: 'first', invoiceNumber: NUMBER })));
+        await vi.waitFor(() => expect(mocks.saveSnapshot).toHaveBeenCalledTimes(1));
+        chooseOther(store);
+        saving.resolve(true);
+
+        expect(await pending).toMatchObject({ ok: false, error: REFUSAL });
+        expect(mocks.generateDealInvoice).not.toHaveBeenCalled();
+        expect(store.getState().snapshot.invoiceNumberOwner).toEqual({ number: NUMBER, providerId: '1' });
+    });
+
+    it('запрос уже ушёл: счёт выдан, номер — поставщика из запроса', async () => {
+        const answer = deferred<InvoiceGenerateResponse>();
+        mocks.generateDealInvoice.mockReset().mockReturnValueOnce(answer.promise);
+        const store = makeOwnedStore();
+
+        const pending = store.dispatch(issueInvoice(params()));
+        await vi.waitFor(() => expect(mocks.generateDealInvoice).toHaveBeenCalledTimes(1));
+        chooseOther(store);
+        answer.resolve(RESPONSE);
+
+        expect((await pending).ok).toBe(true);
+        expect(store.getState().snapshot.invoiceNumberOwner).toEqual({ number: '120', providerId: '1' });
+    });
+});
+
 describe('номер выданного счёта на экране КП', () => {
     beforeEach(() => {
         vi.resetAllMocks();
@@ -178,6 +268,24 @@ describe('номер выданного счёта на экране КП', () =
             number: '120',
             providerId: state.documentProvider.current?.id,
         });
+    });
+
+    it('сервер записал номер в сделку: второй записи нет', async () => {
+        const store = makeStore([NUMBER_FIELD]);
+        await store.dispatch(issueInvoice(params()));
+        expect(selectDealInvoiceNumber(store.getState())).toBe('120');
+        expect(mocks.updateDeal).not.toHaveBeenCalled();
+    });
+
+    it('сервер номер в поле сделки не записал: пишем отсюда', async () => {
+        mocks.generateDealInvoice.mockResolvedValue({
+            ...RESPONSE,
+            warnings: ['Номер № 120 не записан в поле сделки: не записано: QUERY_LIMIT_EXCEEDED'],
+        });
+        const store = makeStore([NUMBER_FIELD]);
+        await store.dispatch(issueInvoice(params()));
+        expect(mocks.updateDeal).toHaveBeenCalledWith(store.getState().app.dealId, 'UF_CRM_INV_NUMBER', '120');
+        await vi.waitFor(() => expect(selectDealInvoiceNumber(store.getState())).toBe('120'));
     });
 
     it('менеджер ввёл на экране КП свой номер: он остаётся', async () => {

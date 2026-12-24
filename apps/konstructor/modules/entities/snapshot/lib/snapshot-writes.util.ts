@@ -1,0 +1,66 @@
+// прямым путём: баррель поставщика тянет его thunk'и, здесь нужна одна очередь
+import { createLatestWriteQueue } from '../../provider/lib/latest-write-queue.util';
+
+/**
+ * Порядок записей слепка одной сделки. Пишут двое: `save` кладёт сборку
+ * целиком, `amend` дописывает поле в запись, прочитанную с сервера. Наложись
+ * они друг на друга, прочитанная раньше сборка легла бы поверх новой.
+ *
+ * Дописывание ждёт сохранения в пути и перечитывает запись, если за время
+ * чтения началось новое. Сохранение ждёт только запрос дописывания, который
+ * уже ушёл: сам этот запрос никого не ждёт, поэтому взаимной блокировки нет.
+ * Чтение и запись дописывания обязаны иметь свой предел ожидания
+ * (SnapshotHelper): зависший запрос держал бы очередь и сохранения.
+ * Из нескольких ожидающих дописываний выполняется последнее.
+ */
+export const createSnapshotWrites = () => {
+    const enqueueAmend = createLatestWriteQueue();
+    const saves = new Set<Promise<unknown>>();
+    let savesStarted = 0;
+    let amendRequest: Promise<void> | null = null;
+
+    const save = <T>(request: () => Promise<T>): Promise<T> => {
+        savesStarted += 1;
+        const run = amendRequest ? amendRequest.then(request, request) : request();
+        const done = () => {
+            saves.delete(run);
+        };
+        saves.add(run);
+        run.then(done, done);
+        return run;
+    };
+
+    /** `write` вернул null — дописывать нечего. */
+    const amend = async <T>(read: () => Promise<T>, write: (record: T) => Promise<void> | null): Promise<void> => {
+        await enqueueAmend(async () => {
+            let record: T;
+            let savesBeforeRead: number;
+            do {
+                while (saves.size) await Promise.allSettled([...saves]);
+                savesBeforeRead = savesStarted;
+                record = await read();
+            } while (savesBeforeRead !== savesStarted);
+
+            amendRequest = write(record);
+            try {
+                await amendRequest;
+            } finally {
+                amendRequest = null;
+            }
+        });
+    };
+
+    return { save, amend };
+};
+
+const writesByDeal = new Map<string, ReturnType<typeof createSnapshotWrites>>();
+
+/** Записи слепка этой сделки: у каждой сделки свой порядок, чужие её не ждут. */
+export const snapshotWritesOf = (domain: string, dealId: number): ReturnType<typeof createSnapshotWrites> => {
+    const key = `${domain}:${dealId}`;
+    const existing = writesByDeal.get(key);
+    if (existing) return existing;
+    const created = createSnapshotWrites();
+    writesByDeal.set(key, created);
+    return created;
+};

@@ -23,18 +23,19 @@ export const invoiceForProvider = (
 };
 
 /**
- * Чей номер счёта в сделке. Слепок помнит пару «номер — поставщик»: номер тот
- * же — её поставщик. Номер в сделке другой — его взяли после записи слепка, при
- * поставщике, с которым слепок записан. Номера нет или слепок ничего не помнит
- * (старые записи) — null: номер годится любому, как раньше.
+ * Чей номер счёта в сделке. Пары «номер — поставщик» помнят слепок и копия в
+ * браузере: номер тот же — поставщик первой подошедшей пары. Номер в сделке
+ * другой — его взяли после записи слепка, при поставщике, с которым слепок
+ * записан (сменили поставщика — в записи он тоже сменился, persistDealProvider).
+ * Номера нет или слепок ничего не помнит (старые записи) — null: номер годится
+ * любому, как раньше.
  */
 export const dealInvoiceNumberOwner = (
     dealNumber: string,
-    owner: InvoiceNumberOwner | null,
+    owners: ReadonlyArray<InvoiceNumberOwner | null>,
     snapshotProviderId: string | null,
 ): string | null => {
     const number = dealNumber.trim();
     if (!number) return null;
-    if (owner && owner.number === number) return owner.providerId;
-    return snapshotProviderId;
+    return owners.find(owner => owner?.number === number)?.providerId ?? snapshotProviderId;
 };

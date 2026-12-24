@@ -8,7 +8,10 @@ import type { RootState } from '@/modules/app/model/store';
 import { resetEmployeeReads } from '../../../deal';
 import { recordOf, variantItems } from '../../../offer-document/lib/__fixtures__/variant-records';
 import { rootStateWithVariants } from '../../../offer-document/lib/__fixtures__/variants-state';
-import { offerDocumentReducer } from '../../../offer-document/model/OfferDocumentSlice';
+import { InvoiceCounterHelper } from '../../../offer-document/lib/api/invoice-counter-helper';
+import { offerDocumentActions, offerDocumentReducer } from '../../../offer-document/model/OfferDocumentSlice';
+import { documentProvidertAC } from '../../../provider';
+import { documentProviderReducer } from '../../../provider/model/DocumentProviderSlice';
 import { generateOfferPdf } from '../../model/OfferPdfGenerateThunk';
 import {
     OFFER_PDF_DEFAULT_SETTINGS,
@@ -76,6 +79,7 @@ const makeStore = () => {
             ...current,
             app: appReducer(current.app, action),
             offerDocument: offerDocumentReducer(current.offerDocument, action),
+            documentProvider: documentProviderReducer(current.documentProvider, action),
         }),
         middleware: getDefault =>
             getDefault({ serializableCheck: false, immutableCheck: false }).prepend(listenerMiddleware.middleware),
@@ -131,6 +135,34 @@ describe('PDF-КП: подписант — ответственный сделк
         store.dispatch(appActions.signerConfirmAnswered('self'));
         expect(await pending).toEqual({ status: 'done', result: RESPONSE });
         expect(sentManager()?.name).toBe('Пётр Открывший');
+    });
+
+    it('поставщика сменили, пока PDF готовился: номер не берётся, PDF на прежнего не уходит', async () => {
+        const next = vi.spyOn(InvoiceCounterHelper.prototype, 'next').mockResolvedValue('INV-8');
+        const read = deferred<IBXUser[]>();
+        mocks.getByIds.mockReturnValueOnce(read.promise);
+        const store = makeStore();
+        const { offerDocument, documentProvider } = store.getState();
+        store.dispatch(
+            offerDocumentActions.setDefaults({ recipient: offerDocument.recipient, invoice: { needGeneralInvoice: true } }),
+        );
+        const preview = buildOfferPdfGenerateRequest(store.getState(), options)!;
+
+        const pending = store.dispatch(generateOfferPdf(preview));
+        store.dispatch(
+            documentProvidertAC.setFetched({
+                providers: [{ ...documentProvider.current!, id: '2', name: 'Другой' }],
+                currentId: '2',
+            }),
+        );
+        read.resolve([assignee]);
+
+        expect(await pending).toEqual({
+            status: 'error',
+            error: 'Поставщика сменили, пока готовился PDF. Сформируйте ещё раз.',
+        });
+        expect(next).not.toHaveBeenCalled();
+        expect(mocks.generate).not.toHaveBeenCalled();
     });
 
     it('прочитанный ответственный меняет ключ превью: превью перерисуется', async () => {

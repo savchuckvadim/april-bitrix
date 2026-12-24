@@ -1,4 +1,4 @@
-import { getKonstructorDeal } from '@workspace/nest-konstructor-api';
+import { customAxios, getKonstructorDeal } from '@workspace/nest-konstructor-api';
 import type { SnapshotRecordDto, SnapshotUpsertDto } from '../../model/dto';
 import type { SnapshotV2 } from '../../model/types';
 import type { V1Record } from '../v1/types';
@@ -11,6 +11,28 @@ import { findInnerDeal } from './inner-deal-find-helper';
  * Конверт {resultCode, data} разворачивает customAxios пакета.
  */
 export const hasSnapshotApi = true;
+
+type InnerDealFindResponse = Awaited<ReturnType<ReturnType<typeof getKonstructorDeal>['innerDealFind']>>;
+
+/**
+ * Дописывание записи идёт через `customAxios`: у сгенерированных методов предела
+ * ожидания нет, а этого запроса ждёт сохранение сделки (snapshotWritesOf). По
+ * пределу запрос обрывается, и прежняя сборка не ляжет поверх новой с опозданием.
+ */
+const DEAL_PATH = '/api/konstructor/deal';
+const AMEND_TIMEOUT_MS = 8_000;
+
+const toUpsertDto = (snapshot: SnapshotV2): SnapshotUpsertDto => {
+    if (!snapshot.dealId) throw new Error('saveSnapshot: нет dealId');
+    return {
+        domain: snapshot.domain,
+        dealId: snapshot.dealId,
+        userId: snapshot.userId,
+        serviceSmartId: snapshot.serviceSmartId,
+        templateId: snapshot.templateId,
+        rows: JSON.stringify(snapshot),
+    };
+};
 
 /** SnapshotRecordDto — та же плоская запись v1; null и undefined parse-v1 переваривает одинаково. */
 const toV1Record = (dto: SnapshotRecordDto): V1Record => dto;
@@ -28,6 +50,32 @@ export class SnapshotHelper {
         return result.found && result.deal ? toV1Record(result.deal) : null;
     }
 
+    /**
+     * Слепок самой сделки прямо с сервера, чтобы дописать его и вернуть. Мимо
+     * findInnerDeal: тот присоединился бы к чтению, начатому до последней записи,
+     * и отдал бы прежнюю сборку. Своей записи у сделки нет, и бэк ответил слепком
+     * периода сервисного отдела — null: дописывать нечего.
+     */
+    async readOwnDealSnapshot(domain: string, dealId: number): Promise<V1Record | null> {
+        const { found, deal } = await customAxios<InnerDealFindResponse>({
+            url: DEAL_PATH,
+            method: 'GET',
+            params: { domain, dealId },
+            timeout: AMEND_TIMEOUT_MS,
+        });
+        return found && deal && !deal.serviceSmartId ? toV1Record(deal) : null;
+    }
+
+    /** Дописанная запись самой сделки → обратно на сервер. */
+    async amendOwnDealSnapshot(snapshot: SnapshotV2): Promise<void> {
+        await customAxios<SnapshotRecordDto>({
+            url: DEAL_PATH,
+            method: 'POST',
+            data: toUpsertDto(snapshot),
+            timeout: AMEND_TIMEOUT_MS,
+        });
+    }
+
     /** Все слепки сделки (обычный + сервисные смарты) */
     async listSnapshots(domain: string, dealId: number): Promise<V1Record[]> {
         const result = await this.api.innerDealList({ domain, dealId });
@@ -40,15 +88,6 @@ export class SnapshotHelper {
      * templateId дублируется в свою колонку (чиним легаси-асимметрию).
      */
     async saveSnapshot(snapshot: SnapshotV2): Promise<void> {
-        if (!snapshot.dealId) throw new Error('saveSnapshot: нет dealId');
-        const dto: SnapshotUpsertDto = {
-            domain: snapshot.domain,
-            dealId: snapshot.dealId,
-            userId: snapshot.userId,
-            serviceSmartId: snapshot.serviceSmartId,
-            templateId: snapshot.templateId,
-            rows: JSON.stringify(snapshot),
-        };
-        await this.api.innerDealUpsert(dto);
+        await this.api.innerDealUpsert(toUpsertDto(snapshot));
     }
 }

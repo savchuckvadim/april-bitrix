@@ -9,6 +9,7 @@ import { isSameBuild, type BuildLike } from '@/modules/entities/complect-variant
 import { setDealProvider } from '@/modules/entities/provider';
 import { findMainRow, rowSetActions } from '@/modules/entities/row-set';
 import { selectSnapshotStatus } from '@/modules/entities/snapshot';
+import { leaveRevertText } from '../lib/leave-revert-text.util';
 import { selectHasVariantSmart } from '../model/invoice-issue.selectors';
 
 /**
@@ -36,14 +37,12 @@ const captureBuild = (state: RootState): IssueBaseline | null => {
 
 type Guard = 'flight' | 'done' | null;
 
-export const LEAVE_REVERT_TEXT = 'Правки формы не сохранены';
-
 /**
  * Сборка при открытии формы и отличие от неё. Базовая сборка снимается один раз,
  * когда загружены слепок, список вариантов с их стадиями и поставщик и не идёт
  * сохранение сделки. Уход со страницы без счёта возвращает правки к базовой
  * сборке (кроме плана first: в пустой сделке строки формы и есть сборка сделки)
- * и говорит об этом тостом. Пока запрос счёта в полёте или счёт выдан, откат не
+ * и говорит об этом тостом; вернулся и поставщик — тост его называет. Пока запрос счёта в полёте или счёт выдан, откат не
  * делается; если экран ушёл раньше ответа, откат выполняет `finishFlight`.
  */
 export const useIssueBaseline = () => {
@@ -116,8 +115,10 @@ export const useIssueBaseline = () => {
         const { general: liveGeneral, alternative: liveAlternative, context } = store.getState().rowSet;
         const live = { regionCode: context.regionCode, general: liveGeneral, alternative: liveAlternative };
         if (isSameBuild(base, live)) return;
+        const leftId = store.getState().documentProvider.current?.id;
         revert();
-        toast.info(LEAVE_REVERT_TEXT);
+        const returned = store.getState().documentProvider.current;
+        toast.info(leaveRevertText(returned && returned.id !== leftId ? returned.name : null));
     }, [revert, store]);
 
     useEffect(

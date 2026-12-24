@@ -24,6 +24,9 @@ vi.mock('../../../deal/lib/service/deal-update.service', () => dealApi);
 
 const DEAL_ID = 7;
 const RQ_ID = 5;
+/** Запрос документа, собранный на поставщика 1 */
+const REQUEST = { providerId: 1, title: 'PDF' };
+const PROVIDER_CHANGED = 'Поставщика сменили, пока готовился PDF. Сформируйте ещё раз.';
 
 const provider = (id: string, rqId: string): Provider => ({ id, rqId, name: `П${id}`, domain: 'd', withTax: false }) as Provider;
 
@@ -82,7 +85,7 @@ beforeEach(() => {
 describe('takeInvoiceNumber', () => {
     it('номер уже есть — next не зовётся, в сделку ничего не пишется', async () => {
         const store = makeStore({ invoice: { needGeneralInvoice: true, invoiceNumber: 'А-15' } });
-        const taken = await store.dispatch(takeInvoiceNumber());
+        const taken = await store.dispatch(takeInvoiceNumber(REQUEST));
         expect(counter.next).not.toHaveBeenCalled();
         expect(dealApi.updateDeal).not.toHaveBeenCalled();
         expect(taken).toEqual({
@@ -94,7 +97,7 @@ describe('takeInvoiceNumber', () => {
     it('счёт просят, номер пуст — next, номер в состоянии, запись в поле сделки invoice_number', async () => {
         counter.next.mockResolvedValue('INV-8');
         const store = makeStore({ invoice: { needGeneralInvoice: true, invoiceDate: '2026-12-01' } });
-        const taken = await store.dispatch(takeInvoiceNumber());
+        const taken = await store.dispatch(takeInvoiceNumber(REQUEST));
         expect(counter.next).toHaveBeenCalledTimes(1);
         expect(counter.next).toHaveBeenCalledWith(RQ_ID);
         expect(store.getState().offerDocument.invoice.invoiceNumber).toBe('INV-8');
@@ -105,7 +108,7 @@ describe('takeInvoiceNumber', () => {
 
     it('«счета для всех товаров» без наборов для сравнения счётом не считается: ничего не происходит', async () => {
         const store = makeStore({ invoice: { needManyInvoices: true } });
-        const taken = await store.dispatch(takeInvoiceNumber());
+        const taken = await store.dispatch(takeInvoiceNumber(REQUEST));
         expect(counter.next).not.toHaveBeenCalled();
         expect(dealApi.updateDeal).not.toHaveBeenCalled();
         expect(taken.invoice.needManyInvoices).toBe(false);
@@ -114,7 +117,7 @@ describe('takeInvoiceNumber', () => {
 
     it('счёт не просят — ничего не происходит', async () => {
         const store = makeStore();
-        const taken = await store.dispatch(takeInvoiceNumber());
+        const taken = await store.dispatch(takeInvoiceNumber(REQUEST));
         expect(counter.next).not.toHaveBeenCalled();
         expect(dealApi.updateDeal).not.toHaveBeenCalled();
         expect(store.getState().offerDocument.invoice.invoiceNumber).toBe('');
@@ -128,7 +131,7 @@ describe('takeInvoiceNumber', () => {
         counter.next.mockResolvedValue('INV-9');
         dealApi.updateDeal.mockRejectedValue(new Error('Bitrix недоступен'));
         const store = makeStore({ invoice: { needGeneralInvoice: true } });
-        const taken = await store.dispatch(takeInvoiceNumber());
+        const taken = await store.dispatch(takeInvoiceNumber(REQUEST));
         expect(taken.error).toBeNull();
         expect(taken.invoice.invoiceNumber).toBe('INV-9');
         expect(store.getState().offerDocument.invoiceSaveError).toEqual(expect.any(String));
@@ -137,7 +140,7 @@ describe('takeInvoiceNumber', () => {
     it('поля invoice_number нет на портале — запись молча пропущена, подсказки нет', async () => {
         counter.next.mockResolvedValue('INV-10');
         const store = makeStore({ portal: portalWith([]), invoice: { needGeneralInvoice: true } });
-        const taken = await store.dispatch(takeInvoiceNumber());
+        const taken = await store.dispatch(takeInvoiceNumber(REQUEST));
         expect(taken.error).toBeNull();
         expect(taken.invoice.invoiceNumber).toBe('INV-10');
         expect(dealApi.updateDeal).not.toHaveBeenCalled();
@@ -147,7 +150,7 @@ describe('takeInvoiceNumber', () => {
     it('нумератор не ответил — формирование прерывается ошибкой, номер и запись в сделку не появляются', async () => {
         counter.next.mockRejectedValue(new Error('500'));
         const store = makeStore({ invoice: { needGeneralInvoice: true } });
-        const taken = await store.dispatch(takeInvoiceNumber());
+        const taken = await store.dispatch(takeInvoiceNumber(REQUEST));
         expect(taken.error).toEqual(expect.any(String));
         expect(store.getState().offerDocument.invoice.invoiceNumber).toBe('');
         expect(dealApi.updateDeal).not.toHaveBeenCalled();
@@ -155,9 +158,36 @@ describe('takeInvoiceNumber', () => {
 
     it('у поставщика нет числового rqId — ошибка без запроса к нумератору', async () => {
         const store = makeStore({ providers: [provider('1', 'нет')], invoice: { needGeneralInvoice: true } });
-        const taken = await store.dispatch(takeInvoiceNumber());
+        const taken = await store.dispatch(takeInvoiceNumber(REQUEST));
         expect(taken.error).toEqual(expect.any(String));
         expect(counter.next).not.toHaveBeenCalled();
+    });
+
+    it('поставщика сменили после сборки запроса — ошибка, номер у нумератора нового не берётся', async () => {
+        for (const needGeneralInvoice of [true, false]) {
+            const store = makeStore({
+                providers: [provider('1', '5'), provider('2', '6')],
+                invoice: { needGeneralInvoice },
+            });
+            store.dispatch(documentProvidertAC.setCurrent('2'));
+            const taken = await store.dispatch(takeInvoiceNumber(REQUEST));
+            expect(taken.error).toBe(PROVIDER_CHANGED);
+        }
+        expect(counter.next).not.toHaveBeenCalled();
+    });
+
+    it('поставщика сменили, пока отвечал нумератор, — ошибка, номер остаётся за прежним', async () => {
+        const store = makeStore({
+            providers: [provider('1', '5'), provider('2', '6')],
+            invoice: { needGeneralInvoice: true },
+        });
+        counter.next.mockImplementation(async () => {
+            store.dispatch(documentProvidertAC.setCurrent('2'));
+            return 'INV-8';
+        });
+        const taken = await store.dispatch(takeInvoiceNumber(REQUEST));
+        expect(taken.error).toBe(PROVIDER_CHANGED);
+        expect(store.getState().offerDocument.invoiceNumberProviderId).toBe('1');
     });
 });
 

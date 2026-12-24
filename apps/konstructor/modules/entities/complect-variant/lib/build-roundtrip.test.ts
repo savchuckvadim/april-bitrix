@@ -42,7 +42,7 @@ const state = (general: RowSet, alternative: RowSet[]): RootState => {
         app: { dealId: 1, domain: 'p', bitrix: { user: { ID: '3' }, deal: null }, department: 'sales' },
         portal: { current: null },
         rowSet,
-        snapshot: { templateId: null, rqId: null, provider: null, invoiceNumberOwner: null },
+        snapshot: { templateId: null, rqId: null, provider: null, invoiceNumberOwner: null, rememberedInvoiceOwners: [] },
         serviceOffer: { mode: 'current', smartId: null },
         offerPdf: offerPdfReducer(undefined, { type: '@@init' }),
         documentProvider: { current: null },

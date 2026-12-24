@@ -112,6 +112,10 @@ export const supplyReportSlice = createSlice({
         touch(state: SupplyReportState, action: PayloadAction<string>) {
             if (!state.touched.includes(action.payload)) state.touched.push(action.payload);
         },
+        /** Значение снова поставил экран: правкой менеджера поле больше не считается */
+        untouch(state: SupplyReportState, action: PayloadAction<string>) {
+            state.touched = state.touched.filter(code => code !== action.payload);
+        },
         setDraft(state: SupplyReportState, action: PayloadAction<SupplyReportDraft>) {
             state.draft = action.payload;
         },
@@ -170,8 +174,8 @@ export const supplyReportSlice = createSlice({
             state.generate = { ...initialGenerate, status: 'error', error: action.payload };
         },
         /**
-         * Режим вариантов сменился: готовый отчёт и ошибка прежней проверки
-         * устарели, участники заявки поставки теперь другие. Идущее формирование
+         * Сменился режим вариантов, поставщик или подставленный номер счёта:
+         * готовый отчёт и ошибка прежней проверки устарели. Идущее формирование
          * не трогаем.
          */
         generateStale(state: SupplyReportState) {

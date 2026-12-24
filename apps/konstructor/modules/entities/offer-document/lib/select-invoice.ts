@@ -45,7 +45,7 @@ export const selectDealInvoiceNumber = (state: RootState): string =>
 export const selectDealInvoiceNumberOwner = (state: RootState): string | null =>
     dealInvoiceNumberOwner(
         selectDealInvoiceNumber(state),
-        state.snapshot.invoiceNumberOwner,
+        [state.snapshot.invoiceNumberOwner, ...state.snapshot.rememberedInvoiceOwners],
         state.snapshot.provider?.id ?? null,
     );
 

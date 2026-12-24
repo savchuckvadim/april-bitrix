@@ -30,11 +30,20 @@ export interface SnapshotState {
      */
     provider: SnapshotProvider | null;
     /**
-     * Чей номер счёта в сделке: из слепка сделки при входе, дальше — каждый
-     * раз, когда номер пишут в сделку (экран КП, выдача счёта, смена номера
-     * бэком). Пишется в слепок; номер другого поставщика не подставляется.
+     * Чей номер счёта в сделке: из слепка сделки при входе (invoiceOwnerRestored),
+     * дальше — каждый раз, когда номер пишут в сделку (invoiceNumberOwned: экран
+     * КП, выдача счёта, смена номера бэком) или менеджер уходит от поставщика
+     * номера (invoiceNumberClaimed). Номер другого поставщика не подставляется.
      */
     invoiceNumberOwner: InvoiceNumberOwner | null;
+    /**
+     * Владелец номера — догадка: слепок сделки не прочитался или номер выдан не
+     * в этой вкладке, и он достался поставщику, от которого ушёл менеджер.
+     * Запись сервера её перебивает.
+     */
+    isInvoiceOwnerGuessed: boolean;
+    /** Пары из копии в браузере: годятся, когда слепок этого номера не помнит */
+    rememberedInvoiceOwners: InvoiceNumberOwner[];
     error: string | null;
     /** Сохранение слепка v2 (POST upsert) */
     saveStatus: SnapshotSaveStatus;
@@ -48,6 +57,8 @@ const initialState: SnapshotState = {
     rqId: null,
     provider: null,
     invoiceNumberOwner: null,
+    isInvoiceOwnerGuessed: false,
+    rememberedInvoiceOwners: [],
     error: null,
     saveStatus: 'idle',
     saveError: null,
@@ -84,9 +95,28 @@ const snapshotSlice = createSlice({
         providerRestored(state, action: PayloadAction<SnapshotProvider>) {
             state.provider = action.payload;
         },
-        /** Номер счёта сделки и его поставщик (из слепка сделки или после записи номера в сделку) */
+        /**
+         * Пара «номер счёта — поставщик» из слепка сделки при входе: она уже
+         * записана. Номер, полученный в этой сессии раньше, новее слепка: его
+         * пара остаётся.
+         */
+        invoiceOwnerRestored(state, action: PayloadAction<InvoiceNumberOwner>) {
+            state.invoiceNumberOwner ??= action.payload;
+        },
+        /** Пары из браузера: прочитаны при входе или когда в сделке нашёлся незнакомый номер */
+        invoiceOwnersRemembered(state, action: PayloadAction<InvoiceNumberOwner[]>) {
+            state.rememberedInvoiceOwners = action.payload;
+        },
+        /** Номер счёта записан в сделку при этом поставщике: пара уходит в слепок сделки (invoice-owner.listener) */
         invoiceNumberOwned(state, action: PayloadAction<InvoiceNumberOwner>) {
             state.invoiceNumberOwner = action.payload;
+            state.isInvoiceOwnerGuessed = false;
+        },
+        /** Менеджер сменил поставщика: ничей номер сделки остаётся за прежним. Пару пишет слушатель смены. */
+        invoiceNumberClaimed(state, action: PayloadAction<InvoiceNumberOwner & { isGuess?: boolean }>) {
+            const { number, providerId, isGuess = false } = action.payload;
+            state.invoiceNumberOwner = { number, providerId };
+            state.isInvoiceOwnerGuessed = isGuess || state.status === 'error';
         },
         /**
          * Слепок сделки или периода сервисного отдела разложен: его черновики
@@ -148,7 +178,10 @@ const {
     started,
     restored,
     providerRestored,
+    invoiceOwnerRestored,
+    invoiceOwnersRemembered,
     invoiceNumberOwned,
+    invoiceNumberClaimed,
     documentsRestored,
     none,
     adopted,
@@ -165,7 +198,10 @@ export const snapshotActions = {
     started,
     restored,
     providerRestored,
+    invoiceOwnerRestored,
+    invoiceOwnersRemembered,
     invoiceNumberOwned,
+    invoiceNumberClaimed,
     documentsRestored,
     none,
     adopted,
@@ -195,6 +231,9 @@ export const selectSnapshotProvider = (state: WithSnapshot) =>
     state.snapshot.provider;
 export const selectSnapshotRestored = (state: WithSnapshot) =>
     state.snapshot.status === 'restored';
+/** Слепок сделки прочитан, его нет или он не прочитался: ждать от него больше нечего. */
+export const selectIsSnapshotSettled = ({ snapshot }: WithSnapshot): boolean =>
+    snapshot.status === 'restored' || snapshot.status === 'none' || snapshot.status === 'error';
 export const selectSnapshotSaveStatus = (state: WithSnapshot) =>
     state.snapshot.saveStatus;
 export const selectSnapshotSaveError = (state: WithSnapshot) =>

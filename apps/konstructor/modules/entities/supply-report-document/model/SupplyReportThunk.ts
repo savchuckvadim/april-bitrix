@@ -1,5 +1,5 @@
 import { Bitrix } from '@bitrix/index';
-import type { AppThunk } from '@/modules/app/model/store';
+import type { AppThunk, RootState } from '@/modules/app/model/store';
 import { SUPPLY_REPORT_DEAL_FIELDS, fetchContractForm, initDealDocumentFields } from '../../contract-document';
 import { fetchCrmContacts } from '../../crm-contact/model/CrmContactThunk';
 import { saveSnapshot } from '../../snapshot';
@@ -13,7 +13,7 @@ import {
 import { fileToBase64 } from '../lib/supply-contacts.util';
 import { readStoredSupplyReportFormat, storeSupplyReportFormat } from '../lib/supply-report-format-storage.util';
 import { withSelectDefaults } from '../lib/supply-form.util';
-import { withSupplyNumberDefaults } from '../lib/supply-number-defaults.util';
+import { supplyInvoiceNumberOf, withSupplyNumberDefaults } from '../lib/supply-number-defaults.util';
 import { buildSupplyRpaFilter, pickSupplyRpaId } from '../lib/supply-rpa.util';
 import { supplyNumberSourcesOf, supplyStoredSourceOf } from '../lib/supply-sources.util';
 import { withStoredSupplyValues } from '../lib/supply-stored-values.util';
@@ -138,6 +138,10 @@ export const chooseSupplyReportFormat =
         storeSupplyReportFormat(format);
     };
 
+/** Поставщик и номер счёта, с которыми печатается отчёт: сменились за время формирования — отчёт устарел. */
+const printedPairOf = (state: RootState): string =>
+    JSON.stringify([state.documentProvider.current?.id ?? null, supplyInvoiceNumberOf(state.supplyReport.items)]);
+
 /**
  * «Сформировать отчёт»: блокер → имя «Менеджера ОП» для строки «Менеджер»
  * (поле компании хранит ID; не прочитался — печатается ID, как раньше) →
@@ -162,8 +166,8 @@ export const generateSupplyReport = (): AppThunk<Promise<boolean>> => async (dis
         return false;
     }
     dispatch(supplyReportActions.generateStarted());
-    // поставщик, на которого печатается отчёт: из того же состояния, что и запрос (после ожидания «Менеджера ОП»)
-    const providerId = getState().documentProvider.current?.id ?? null;
+    // из того же состояния, что и запрос (после ожидания «Менеджера ОП»)
+    const printedPair = printedPairOf(getState());
     try {
         await dispatch(saveSnapshot());
         const { result } = await helper.generate(request);
@@ -183,10 +187,8 @@ export const generateSupplyReport = (): AppThunk<Promise<boolean>> => async (dis
             rpaId = response.id_rpa;
         }
         dispatch(supplyReportActions.generateDone({ link: result.link, rpaId }));
-        // поставщика сменили, пока отчёт формировался: готовый результат — прежнего поставщика
-        if ((getState().documentProvider.current?.id ?? null) !== providerId) {
-            dispatch(supplyReportActions.generateStale());
-        }
+        // пока отчёт формировался, сменили поставщика или выдан новый счёт: результат уже прежний
+        if (printedPairOf(getState()) !== printedPair) dispatch(supplyReportActions.generateStale());
         return true;
     } catch (error) {
         dispatch(supplyReportActions.generateFailed(errorText(error, 'отчёт не сформирован')));

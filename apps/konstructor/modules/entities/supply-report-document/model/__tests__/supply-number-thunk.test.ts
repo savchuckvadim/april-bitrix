@@ -64,6 +64,7 @@ const stateOf = ({ items, enteredContractNumber = '', dealValues = {}, invoiceOw
         supplyReport: { items },
         documentProvider: { current: { id: '1' } },
         snapshot: {
+            rememberedInvoiceOwners: [],
             provider: null,
             invoiceNumberOwner: invoiceOwnerId
                 ? { number: dealValues.invoice_number, providerId: invoiceOwnerId }

@@ -89,16 +89,29 @@ listeners (app/model/listeners/start-store-listeners.ts):
   useChooseProvider); откат формы счёта — setDealProvider (сделка без app-cache)
   номер счёта привязан к поставщику: номер экрана КП (offerDocument.invoiceNumberProviderId), выданный в сессии
   (lastIssuedInvoiceProviderId) и номер сделки (snapshot.invoiceNumberOwner — пара «номер — поставщик», пишется в
-  слепок; номер в сделке другой — поставщик слепка) подставляются только своему поставщику (selectOfferInvoice,
+  слепок и копией в браузере; номер в сделке другой — поставщик слепка) подставляются только своему поставщику (selectOfferInvoice,
   selectInitialInvoiceNumber); поле invoice_number не стирается. Пару ставят запись номера в сделку с экрана КП,
   номер нумератора, renumber бэка (applyRenumberedInvoice) и выдача счёта (поставщик на момент запроса)
-  adoptIssuedInvoiceNumber: номер, назначенный сервером, правит app.bitrix.deal (patchDeal), введённый менеджером
-  пишется в поле сделки; экраны КП, счёта и «Поставка» (selectDealInvoiceNumberForProvider) видят его без перезагрузки
-  snapshot.invoiceNumberOwned → saveSnapshot сразу (invoice-owner.listener; слепок не прочитан — записи нет), в слепок
-  пара уходит явной, даже если владелец был известен только по поставщику прежнего слепка (selectDealInvoiceOwnerPair)
+  adoptIssuedInvoiceNumber: номер, записанный сервером (isNumberWrittenByServer), правит app.bitrix.deal (patchDeal);
+  введённый менеджером, не записанный сервером и renumber PDF-КП пишутся в поле сделки отсюда; экраны КП, счёта и «Поставка» (selectDealInvoiceNumberForProvider) видят его без перезагрузки
+  persistDealProvider: слепок самой сделки перечитывается с сервера, и меняются в нём только пара и поставщик (номер,
+  которого в паре нет, при входе считается номером поставщика слепка) — правки менеджера, статус сохранения и варианты
+  не затронуты, период сервисного отдела пишет туда же. Зовут: snapshot.invoiceNumberOwned с новой парой и откат формы
+  счёта (invoice-owner.listener), смена поставщика менеджером (setupProviderChangeListener → leaveDealProvider). Пара
+  сразу ложится и в браузер (konstructor:invoice-owner:<domain>:<dealId>, до 10 последних номеров сделки): слепка нет,
+  он v1 или запись упала — при входе её читает restoreSnapshot (snapshot.rememberedInvoiceOwners, слабее пары слепка),
+  а на сервер унесёт следующий saveSnapshot
+  (selectDealInvoiceOwnerPair: явной, даже если владелец был известен только по поставщику прежнего слепка). Порядок с
+  saveSnapshot — snapshotWritesOf: дописывание ждёт сохранение в пути, сохранение ждёт уже ушедший запрос дописывания
+  (его предел 8 с, SnapshotHelper). Пара из слепка при входе — snapshot.invoiceOwnerRestored, записи не вызывает
   documentProvider.chosen с byManager и changed (isManagerProviderChange) → ничьи номера становятся номерами прежнего
-  (claimInvoiceNumbers, invoiceNumberOwned; портал ещё грузится — пометка ждёт его) + generateStale договора и отчёта о поставке; результат, пришедший
-  после смены поставщика во время формирования, тоже помечается устаревшим
+  (claimInvoiceNumbers, invoiceNumberClaimed; номер сделки ждёт портал и слепок сделки, до портала его прежний поставщик —
+  записанный в document_provider; слепок не прочитался — это догадка, владелец из записи сервера её перебивает) +
+  leaveDealProvider + generateStale договора и отчёта о поставке. leaveDealProvider перед записью один раз перечитывает
+  сделку: счёт могли выдать в другой вкладке, а ответ здесь — потеряться. Незнакомый номер ложится в app.bitrix.deal, его
+  владелец — пара из браузера, иначе прежний поставщик как догадка (её тоже перебивает запись сервера). Сделка не
+  прочиталась — поставщик и пара записи с другим номером остаются как были. Результат, пришедший после смены
+  поставщика во время формирования, тоже помечается устаревшим
   bxrq.setFetched | initPortal.fulfilled | app.patchCompany | snapshot.restored → setCurrentRqItems по типу
   клиента (selectClientTypeOrDefault: компания → сделка → организация) и rqId слепка;
   bxrq.setCurrentRqItems | setCurrentItem | saveBaseCreating → snapshot.setRqId
@@ -555,7 +568,8 @@ s.snapshot
   пустое (`withSupplyNumberDefaults`). `invoice_number` в сделку не пишется (`SUPPLY_DEAL_RESERVED_CODES`: поле занимает номер
   счёта КП и нумерация). Черновик `supplyReport.draft` — правленные менеджером (`touched`) поля без места в сделке, скрытые
   группой тоже (`buildSupplyDraft`); умолчания и подставленный номер в него не идут, при новом счёте номер берётся из сделки
-  заново. Черновик пишет только `saveSnapshot` (`buildCurrentSnapshotV2(state, { withDocuments: true })` → `documents.supplyReport`),
+  заново. Сменился номер счёта текущего поставщика (сменили поставщика, выдан счёт) — `supply-report.listener` меняет
+  подставленный номер в открытой форме (`supplyInvoiceNumberPatch`), введённый менеджером остаётся. Черновик пишет только `saveSnapshot` (`buildCurrentSnapshotV2(state, { withDocuments: true })` → `documents.supplyReport`),
   записи вариантов и избранного его не несут. Восстановление: `restoreSnapshotRecord(record, { withDocuments: true })` (вход
   сделки и `setServicePeriod`) шлёт `snapshotActions.documentsRestored` → слушатель `supply-report.listener` → `restoreSupplyDraft`
   заменяет черновик целиком; у периода сервисного отдела без слепка черновик пустой — чужой период не наследуется, открытая
@@ -585,7 +599,7 @@ s.snapshot
   закрытие объявления; новая отправка не трогает) и висит объявлением «Сделка не сохранена: причина» с «Пересохранить» на шаге
   «Документ»: `DealSaveFailureNotice` стоит в слоте `notice` липкой плашки шагов (`FlowLayout` → `FlowNav`), подключает его
   `FrameFlowLayout` (публичная версия сделки не знает). Ошибка и «не записано» — `DealSendStatus` в итоге «Цен».
-  «Сохранить сделку» стоит в итоге рядом с «В избранное» (без `navigateAfter`, сохраняет без ухода). С 24.12 «Далее», степпер, открытие варианта, заготовка «Избранного» и «домой» с шагов сборки идут через `saveDealIfChanged`: он сверяет слепок с `dealSend.saved` (`model/saved-build.ts`). `saved` ставит только подтверждённая запись этой сессии, поэтому первый переход сохраняет всегда. Слепок из базы содержимым сделки не считается: его пишут и без полей сделки (открытие варианта, выпуск документов).
+  «Сохранить сделку» стоит в итоге рядом с «В избранное» (без `navigateAfter`, сохраняет без ухода). С 24.12 «Далее», степпер, открытие варианта, заготовка «Избранного» и «домой» с шагов сборки («Новый вариант» — только с «Цен», `isSavedOnLeave`) идут через `saveDealIfChanged`: он сверяет слепок с `dealSend.saved` (`model/saved-build.ts`). `saved` ставит только подтверждённая запись этой сессии, поэтому первый переход сохраняет всегда. Слепок из базы содержимым сделки не считается: его пишут и без полей сделки (открытие варианта, выпуск документов).
 - Окно подтверждения договора (29.11.2026, `features/contract-confirm`): «Сформировать договор», «Сформировать все договоры» и
   «Сформировать» у договора варианта открывают окно, запрос уходит только по «ОК, делаем». Срок и суммы считает
   `entities/contract-document/lib/contract-term-plan.util.ts` (`buildContractTermPlan`), тексты окна —

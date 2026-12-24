@@ -62,9 +62,9 @@ beforeEach(() => {
 });
 
 describe('adoptIssuedInvoiceNumber', () => {
-    it('номер назначил сервер: сделка в сторе обновлена, второй записи в Битрикс нет', async () => {
+    it('номер записал сервер: сделка в сторе обновлена, второй записи в Битрикс нет', async () => {
         const store = makeStore({ dealNumber: 'Г1-15' });
-        await store.dispatch(adoptIssuedInvoiceNumber({ number: 'Г1-16', providerId: '1', isAssignedByServer: true }));
+        await store.dispatch(adoptIssuedInvoiceNumber({ number: 'Г1-16', providerId: '1', isWrittenByServer: true }));
 
         expect(dealApi.updateDeal).not.toHaveBeenCalled();
         expect(selectDealInvoiceNumber(store.getState())).toBe('Г1-16');
@@ -73,7 +73,7 @@ describe('adoptIssuedInvoiceNumber', () => {
 
     it('номер ввёл менеджер: сервер его в сделку не пишет, пишем отсюда', async () => {
         const store = makeStore({ dealNumber: 'Г1-15' });
-        await store.dispatch(adoptIssuedInvoiceNumber({ number: '77', providerId: '1', isAssignedByServer: false }));
+        await store.dispatch(adoptIssuedInvoiceNumber({ number: '77', providerId: '1', isWrittenByServer: false }));
 
         expect(dealApi.updateDeal).toHaveBeenCalledWith(DEAL_ID, NUMBER_KEY, '77');
         expect(selectDealInvoiceNumber(store.getState())).toBe('77');
@@ -82,7 +82,7 @@ describe('adoptIssuedInvoiceNumber', () => {
 
     it('счёт выдан под номером сделки: запросов нет, поставщик номера отмечен', async () => {
         const store = makeStore({ dealNumber: 'Г1-15' });
-        await store.dispatch(adoptIssuedInvoiceNumber({ number: 'Г1-15', providerId: '1', isAssignedByServer: false }));
+        await store.dispatch(adoptIssuedInvoiceNumber({ number: 'Г1-15', providerId: '1', isWrittenByServer: false }));
 
         expect(dealApi.updateDeal).not.toHaveBeenCalled();
         expect(store.getState().snapshot.invoiceNumberOwner).toEqual({ number: 'Г1-15', providerId: '1' });
@@ -92,7 +92,7 @@ describe('adoptIssuedInvoiceNumber', () => {
         dealApi.updateDeal.mockRejectedValue(new Error('сеть'));
         const store = makeStore({ dealNumber: 'Г1-15' });
         store.dispatch(snapshotActions.invoiceNumberOwned({ number: 'Г1-15', providerId: '2' }));
-        await store.dispatch(adoptIssuedInvoiceNumber({ number: '77', providerId: '1', isAssignedByServer: false }));
+        await store.dispatch(adoptIssuedInvoiceNumber({ number: '77', providerId: '1', isWrittenByServer: false }));
 
         expect(store.getState().snapshot.invoiceNumberOwner).toEqual({ number: 'Г1-15', providerId: '2' });
         expect(selectDealInvoiceNumberForProvider(store.getState())).toBe('');
@@ -100,22 +100,45 @@ describe('adoptIssuedInvoiceNumber', () => {
 
     it('поля номера на портале нет: пара всё равно запоминается', async () => {
         const store = makeStore({ withField: false });
-        await store.dispatch(adoptIssuedInvoiceNumber({ number: 'Г1-16', providerId: '1', isAssignedByServer: true }));
+        await store.dispatch(adoptIssuedInvoiceNumber({ number: 'Г1-16', providerId: '1', isWrittenByServer: true }));
 
         expect(store.getState().snapshot.invoiceNumberOwner).toEqual({ number: 'Г1-16', providerId: '1' });
     });
 });
 
 describe('applyRenumberedInvoice', () => {
-    it('поставщика сменили, пока КП собиралось: номер остаётся за поставщиком запроса', () => {
+    it('поставщика сменили, пока КП собиралось: номер остаётся за поставщиком запроса', async () => {
         const store = makeStore({ dealNumber: 'Г1-15' });
         store.dispatch(documentProvidertAC.setCurrent('2'));
         store.dispatch(applyRenumberedInvoice('Г1-16', '1'));
+        await vi.waitFor(() => expect(selectDealInvoiceNumber(store.getState())).toBe('Г1-16'));
 
         const state = store.getState();
         expect(state.offerDocument.invoiceNumberProviderId).toBe('1');
-        expect(selectDealInvoiceNumber(state)).toBe('Г1-16');
         expect(selectDealInvoiceNumberForProvider(state)).toBe('');
+    });
+
+    it('сервер мог не записать номер в сделку: пишем отсюда', async () => {
+        const store = makeStore({ dealNumber: 'Г1-15' });
+        store.dispatch(applyRenumberedInvoice('Г1-16', '1'));
+
+        await vi.waitFor(() =>
+            expect(store.getState().snapshot.invoiceNumberOwner).toEqual({ number: 'Г1-16', providerId: '1' }),
+        );
+        expect(dealApi.updateDeal).toHaveBeenCalledWith(DEAL_ID, NUMBER_KEY, 'Г1-16');
+    });
+
+    it('запись не прошла: в сделке прежний номер, и он остаётся за своим поставщиком', async () => {
+        dealApi.updateDeal.mockRejectedValue(new Error('сеть'));
+        const store = makeStore({ dealNumber: 'Г1-15' });
+        store.dispatch(snapshotActions.invoiceNumberOwned({ number: 'Г1-15', providerId: '1' }));
+        store.dispatch(applyRenumberedInvoice('Г1-16', '1'));
+        await vi.waitFor(() => expect(dealApi.updateDeal).toHaveBeenCalled());
+        await new Promise(resolve => setTimeout(resolve, 0));
+
+        expect(store.getState().snapshot.invoiceNumberOwner).toEqual({ number: 'Г1-15', providerId: '1' });
+        store.dispatch(documentProvidertAC.setCurrent('2'));
+        expect(selectDealInvoiceNumberForProvider(store.getState())).toBe('');
     });
 });
 

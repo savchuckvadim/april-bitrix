@@ -10,7 +10,8 @@ import { compositionOf, garantRowOf, syncedGeneral } from '../../../document-pay
 import type { PBXField } from '../../../portal';
 import type { SupplyReportGenerateRequest } from '../dto';
 import { generateSupplyReport } from '../SupplyReportThunk';
-import { supplyReportReducer } from '../SupplyReportSlice';
+import { supplyReportActions, supplyReportReducer } from '../SupplyReportSlice';
+import { formItem } from '../../lib/__fixtures__/supply-deal-fields';
 
 /**
  * «Сформировать отчёт»: имя «Менеджера ОП» читается до запроса generate-document
@@ -90,5 +91,17 @@ describe('отчёт о поставке: «Менеджер ОП» именем
         mocks.getByIds.mockResolvedValue([]);
         expect(await makeStore().dispatch(generateSupplyReport())).toBe(true);
         expect(printedManager()).toBe('7');
+    });
+
+    it('номер счёта в форме сменился, пока отчёт формировался — результат устарел', async () => {
+        mocks.getByIds.mockResolvedValue([]);
+        const store = makeStore();
+        store.dispatch(supplyReportActions.formLoaded([formItem('invoice_number', { value: 'Г3-1' })]));
+        mocks.generate.mockImplementation(async () => {
+            store.dispatch(supplyReportActions.setValue({ code: 'invoice_number', value: 'Г3-2' }));
+            return { result: { link: 'https://file', file: 'file' } };
+        });
+        expect(await store.dispatch(generateSupplyReport())).toBe(true);
+        expect(store.getState().supplyReport.generate.status).toBe('idle');
     });
 });

@@ -19,6 +19,7 @@ import {
     adoptIssuedInvoiceNumber,
     ensureDocumentManager,
     offerDocumentActions,
+    providerChangedError,
     resolveRecipientDefaults,
     selectDealInvoiceNumber,
     selectOfferSalesFlowFields,
@@ -34,6 +35,7 @@ import { invoiceIssueErrorText } from '../lib/invoice-issue-error.util';
 import type { InvoiceIssuePlan } from '../lib/invoice-issue-plan.util';
 import { invoiceRecipient } from '../lib/invoice-recipient.util';
 import type { SetsChoice } from '../lib/invoice-sets-choice.util';
+import { isNumberWrittenByServer } from '../lib/issued-number-write.util';
 import { keepRetry, retryStillApplies, type IssueRetry } from '../lib/issue-retry.util';
 import { liveDiffersFromRecord } from '../lib/match-open-variant.util';
 import { isRetryableFailure, pickOperationSlot, requestFingerprint } from '../lib/operation-id.util';
@@ -189,9 +191,9 @@ const prepareBuild =
  * номер новому не подставится.
  */
 const rememberIssuedNumber =
-    (number: string | null, sentNumber: string, providerId: string | null): AppThunk =>
+    (response: InvoiceGenerateResponse, sentNumber: string, providerId: string | null): AppThunk =>
     (dispatch, getState) => {
-        const value = number?.trim();
+        const value = response.invoiceNumber?.trim();
         if (!value) return;
         const state = getState();
         const { initialized, invoice } = state.offerDocument;
@@ -200,16 +202,16 @@ const rememberIssuedNumber =
             dispatch(offerDocumentActions.setInvoiceNumber({ number: value, providerId }));
         }
         dispatch(offerDocumentActions.setLastIssuedInvoiceNumber({ number: value, providerId }));
-        void dispatch(
-            adoptIssuedInvoiceNumber({ number: value, providerId, isAssignedByServer: value !== sentNumber.trim() }),
-        );
+        const isWrittenByServer = isNumberWrittenByServer(response, sentNumber);
+        void dispatch(adoptIssuedInvoiceNumber({ number: value, providerId, isWrittenByServer }));
     };
 
 /**
  * «Выставить счёт»: блокер → подписант (ответственный сделки; пока он
  * читается, счёт ждёт) → подготовка сборки → запрос с ключом нажатия → для
  * быстрого счёта товары сделки пишутся в фоне, как по «Далее» на «Ценах».
- * Результат по факту ответа сервера. Повтор после обрыва идёт той же отправкой
+ * Результат по факту ответа сервера. Поставщика сменили, пока счёт готовился, —
+ * отказ: номер в форме взят для прежнего. Повтор после обрыва идёт той же отправкой
  * (план, вариант, дата, номер, менеджер и ключ прежние), пока тело запроса не
  * изменилось; изменилось — это новая отправка с новым ключом и планом с рендера.
  */
@@ -220,6 +222,9 @@ export const issueInvoice =
         if (blocker) {
             return { ok: false, error: blocker, retry: params.retry && keepRetry(params.retry) };
         }
+
+        const providerId = getState().documentProvider.current?.id ?? null;
+        const isProviderChanged = (): boolean => (getState().documentProvider.current?.id ?? null) !== providerId;
 
         let retry = params.retry;
         if (retry) {
@@ -249,15 +254,16 @@ export const issueInvoice =
         });
 
         if (!retry) {
+            // сменили до подготовки: вариант ещё не заводим
+            if (isProviderChanged()) return fail(providerChangedError('счёт'), '');
             const prepareError = await dispatch(prepareBuild(frozen.plan, params));
             if (prepareError) return fail(prepareError, '');
             prepared = frozen.plan !== 'current';
             if (frozen.plan !== 'current') frozen.variantSmartId = getState().complectVariant.openVariantSmartId;
+            if (isProviderChanged()) return fail(providerChangedError('счёт'), '');
         }
 
         const state = getState();
-        // поставщик, на которого уходит счёт: менеджер может сменить его, пока запрос в пути
-        const issuedProviderId = state.documentProvider.current?.id ?? null;
         let request: InvoiceGenerateRequest;
         let fingerprint: string;
         let slot: ReturnType<typeof pickOperationSlot>;
@@ -279,7 +285,8 @@ export const issueInvoice =
             return fail(invoiceIssueErrorText(error), fingerprint, isRetryableFailure(error) ? slot : null);
         }
         // счёт выдан: дальнейшие сбои записи отказом не считаются, иначе менеджер выставит второй
-        dispatch(rememberIssuedNumber(response.invoiceNumber, frozen.invoiceNumber, issuedProviderId));
+        // поставщик тот, на которого ушёл запрос: пока он был в пути, менеджер мог выбрать другого
+        dispatch(rememberIssuedNumber(response, frozen.invoiceNumber, providerId));
         if (frozen.plan === 'first') dispatch(saveDealInBackground());
         return { ok: true, response };
     };

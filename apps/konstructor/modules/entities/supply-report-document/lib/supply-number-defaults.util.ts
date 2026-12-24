@@ -56,6 +56,36 @@ export const supplyNumberDefaultPatch = (
     return value ? { code: numberCode, value } : null;
 };
 
+/** Поле номера счёта: его подстановка зависит от поставщика и меняется при открытой форме. */
+const INVOICE_TRIGGER = 'is_invoice_done';
+const INVOICE_NUMBER = 'invoice_number';
+
+/** Номер счёта, который стоит в форме. */
+export const supplyInvoiceNumberOf = (items: readonly SupplyFormItem[]): string => {
+    const item = items.find(entry => entry.code === INVOICE_NUMBER);
+    return item ? textValueOf(item).trim() : '';
+};
+
+/**
+ * Номер счёта для открытой формы, когда сменился номер, положенный текущему
+ * поставщику. Прежняя подстановка (`previousNumber`, поле не правили) уступает
+ * новой, в том числе пустой: номер другого поставщика в отчёте не остаётся.
+ * Пустое поле заполняется по обычному правилу. Менять нечего или номер ввёл
+ * менеджер — null.
+ */
+export const supplyInvoiceNumberPatch = (
+    items: readonly SupplyFormItem[],
+    touched: readonly string[],
+    previousNumber: string,
+    sources: SupplyNumberSources,
+): SupplyValuePatch | null => {
+    const current = supplyInvoiceNumberOf(items);
+    if (!current) return supplyNumberDefaultPatch(items, INVOICE_TRIGGER, sources);
+    if (touched.includes(INVOICE_NUMBER) || current !== previousNumber.trim()) return null;
+    const value = defaultSupplyNumber(INVOICE_NUMBER, sources);
+    return value === current ? null : { code: INVOICE_NUMBER, value };
+};
+
 /**
  * Подстановка номера при открытии формы: группа, которая сохранена с ответом
  * «Да», получает номер в пустое поле «Дата и номер». Сохранённый номер

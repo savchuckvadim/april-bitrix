@@ -42,6 +42,7 @@ describe('номер по умолчанию и поставщик', () => {
             offerDocument,
             documentProvider: { current: { id: providerId } },
             snapshot: {
+                rememberedInvoiceOwners: [],
                 invoiceNumberOwner: owner,
                 provider: snapshotProviderId ? { id: snapshotProviderId, name: null } : null,
             },

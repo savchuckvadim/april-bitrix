@@ -110,7 +110,7 @@ export const generateOfferDocument = (): AppThunk<Promise<boolean>> => async (di
         const manager = await dispatch(ensureDocumentManager());
         await dispatch(saveSnapshot());
         // номер берём перед самым запросом: сорвавшийся слепок не должен жечь номер нумератора
-        const taken = await dispatch(takeInvoiceNumber());
+        const taken = await dispatch(takeInvoiceNumber({ providerId: request.providerId, title: 'Word-документ' }));
         if (taken.error) {
             dispatch(offerDocumentActions.generateFailed(taken.error));
             return false;

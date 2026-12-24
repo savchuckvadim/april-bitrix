@@ -29,6 +29,10 @@ export const readSnapshotProvider = (
     return id || name ? { id, name } : null;
 };
 
+/** Одна и та же пара «номер счёта — поставщик». */
+export const isSameInvoiceNumberOwner = (a: InvoiceNumberOwner | null, b: InvoiceNumberOwner | null): boolean =>
+    a?.number === b?.number && a?.providerId === b?.providerId;
+
 /** Владелец номера счёта для записи слепка: пустой номер или поставщик — не пишем. */
 export const invoiceNumberOwnerFields = (
     owner: InvoiceNumberOwner | null | undefined,
@@ -43,4 +47,19 @@ export const readInvoiceNumberOwner = (snapshot: Pick<SnapshotV2, 'invoiceNumber
     const number = filled(snapshot.invoiceNumberOwner?.number);
     const providerId = filled(snapshot.invoiceNumberOwner?.providerId);
     return number && providerId ? { number, providerId } : null;
+};
+
+/**
+ * Запись слепка с другим поставщиком и парой «номер счёта — поставщик», остальное
+ * как было. null вместо значения — в записи остаётся прежнее. Менять нечего — null.
+ */
+export const withDealProvider = (
+    recorded: SnapshotV2,
+    provider: SnapshotProvider | null,
+    owner: InvoiceNumberOwner | null,
+): SnapshotV2 | null => {
+    const isProviderSame = !provider || provider.id === readSnapshotProvider(recorded)?.id;
+    const isOwnerSame = !owner || isSameInvoiceNumberOwner(readInvoiceNumberOwner(recorded), owner);
+    if (isProviderSame && isOwnerSame) return null;
+    return { ...recorded, ...snapshotProviderFields(provider), ...invoiceNumberOwnerFields(owner) };
 };

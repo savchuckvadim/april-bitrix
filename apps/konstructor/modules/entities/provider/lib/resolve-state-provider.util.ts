@@ -18,6 +18,12 @@ export const resolveStateProvider = (state: RootState): Provider | null => {
     });
 };
 
+/** Поставщик, записанный в поле сделки; поле пусто или такого названия в списке нет — null. */
+export const readDealProvider = (state: RootState): Provider | null => {
+    const name = readDealProviderName(state);
+    return name ? (state.documentProvider.items.find(provider => provider.name === name) ?? null) : null;
+};
+
 /** Портал загружен или упал: поле сделки прочитано или прочитано не будет. */
 export const isPortalSettled = (state: Pick<RootState, 'portal'>): boolean =>
     state.portal.status === 'succeeded' || state.portal.status === 'failed';

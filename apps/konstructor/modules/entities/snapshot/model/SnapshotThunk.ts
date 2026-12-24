@@ -7,6 +7,8 @@ import { toSnapshotProvider } from '../lib/v2/snapshot-provider.util';
 import type { RestoredState, SnapshotDocumentDrafts, SnapshotV2 } from './types';
 import type { V1Record } from '../lib/v1/types';
 import { SnapshotHelper, hasSnapshotApi } from '../lib/api/snapshot-helper';
+import { readStoredInvoiceOwners } from '../lib/invoice-owner-storage.util';
+import { snapshotWritesOf } from '../lib/snapshot-writes.util';
 import { snapshotActions, type SaveDonePayload } from './SnapshotSlice';
 import { selectServiceSmartId } from '../../service-offer/model/ServiceOfferSlice';
 // утилита напрямую, мимо барреля: offer-pdf сам зовёт saveSnapshot перед генерацией
@@ -43,6 +45,7 @@ export const restoreSnapshot =
     }): AppThunk<Promise<void>> =>
     async dispatch => {
         dispatch(snapshotActions.started());
+        dispatch(snapshotActions.invoiceOwnersRemembered(readStoredInvoiceOwners(domain, dealId)));
         try {
             let record: V1Record | null;
             if (hasSnapshotApi) {
@@ -130,7 +133,7 @@ export const restoreSnapshotRecord =
             dispatch(snapshotActions.providerRestored(restored.provider));
         }
         if (isDealSnapshot && restored.invoiceNumberOwner) {
-            dispatch(snapshotActions.invoiceNumberOwned(restored.invoiceNumberOwner));
+            dispatch(snapshotActions.invoiceOwnerRestored(restored.invoiceNumberOwner));
         }
 
         // Налог, запечённый в цены слепка, ставим в контекст ДО restore. Без
@@ -236,7 +239,9 @@ export const buildCurrentSnapshotV2 = (
 /**
  * Сохранение текущего состояния как слепка v2 (POST upsert по domain+dealId).
  * Возвращает успех — UI показывает «Сохранено» ПО ФАКТУ ответа (front-refactor).
- * v1-запись перезаписывается v2-форматом; чтение поддерживает оба.
+ * v1-запись перезаписывается v2-форматом; чтение поддерживает оба. Тело
+ * собирается в момент вызова; запрос ждёт дописывание пары «номер счёта —
+ * поставщик», если оно уже в пути (snapshotWritesOf).
  */
 export const saveSnapshot =
     (options: SaveDonePayload = {}): AppThunk<Promise<boolean>> =>
@@ -256,7 +261,7 @@ export const saveSnapshot =
 
         dispatch(snapshotActions.saveStarted());
         try {
-            await snapshotHelper.saveSnapshot(snapshot);
+            await snapshotWritesOf(domain, dealId).save(() => snapshotHelper.saveSnapshot(snapshot));
             dispatch(snapshotActions.saveDone(options.variantsWrittenByCaller ? options : undefined));
             return true;
         } catch (error) {

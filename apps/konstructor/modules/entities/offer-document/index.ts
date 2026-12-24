@@ -8,6 +8,7 @@ export {
     adoptIssuedInvoiceNumber,
     applyRenumberedInvoice,
     peekInvoiceNumber,
+    providerChangedError,
     saveOfferInvoiceField,
     setOfferInvoiceNumber,
     takeInvoiceNumber,
@@ -43,7 +44,6 @@ export { CLIENT_TYPE_REQUIRED_BLOCKER, clientTypeBlocker, toOfferClientType } fr
 export {
     selectDealInvoiceNumber,
     selectDealInvoiceNumberForProvider,
-    selectDealInvoiceNumberOwner,
     selectHasComparisonSets,
     selectInvoiceRequested,
     selectOfferInvoice,

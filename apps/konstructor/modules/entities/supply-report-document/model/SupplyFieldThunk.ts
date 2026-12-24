@@ -4,7 +4,11 @@ import { updateDealField } from '../../deal/model/DealThunk';
 import { supplyDealWrite } from '../lib/supply-deal-value.util';
 import { buildSupplyDraft, normalizeSupplyDraft } from '../lib/supply-draft.util';
 import { supplyFieldStore } from '../lib/supply-field-store.util';
-import { supplyNumberDefaultPatch, withSupplyNumberDefaults } from '../lib/supply-number-defaults.util';
+import {
+    supplyInvoiceNumberPatch,
+    supplyNumberDefaultPatch,
+    withSupplyNumberDefaults,
+} from '../lib/supply-number-defaults.util';
 import { supplyDealFieldsOf, supplyNumberSourcesOf, supplyStoredSourceOf } from '../lib/supply-sources.util';
 import { withReplacedSupplyDraft } from '../lib/supply-stored-values.util';
 import type { SupplyFormItem } from './dto';
@@ -40,8 +44,29 @@ export const setSupplyValue =
         dispatch(supplyReportActions.touch(code));
         const state = getState();
         const patch = supplyNumberDefaultPatch(state.supplyReport.items, code, supplyNumberSourcesOf(state));
-        if (patch) dispatch(supplyReportActions.setValue(patch));
+        if (patch) {
+            dispatch(supplyReportActions.setValue(patch));
+            dispatch(supplyReportActions.untouch(patch.code));
+        }
         dispatch(refreshSupplyDraft());
+    };
+
+/**
+ * Номер счёта, положенный текущему поставщику, сменился (другой поставщик,
+ * выдан счёт), а форма открыта: подстановка пересчитывается, отчёт с прежним
+ * номером устарел. Введённый менеджером номер остаётся.
+ */
+export const refreshSupplyInvoiceNumber =
+    (previousNumber: string): AppThunk<void> =>
+    (dispatch, getState) => {
+        const state = getState();
+        const { formStatus, items, touched } = state.supplyReport;
+        if (formStatus !== 'ready') return;
+        const patch = supplyInvoiceNumberPatch(items, touched, previousNumber, supplyNumberSourcesOf(state));
+        if (!patch) return;
+        dispatch(supplyReportActions.setValue(patch));
+        dispatch(supplyReportActions.untouch(patch.code));
+        dispatch(supplyReportActions.generateStale());
     };
 
 /**

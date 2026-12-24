@@ -1,0 +1,116 @@
+import type { AppThunk } from '@/modules/app/model/store';
+// прямыми путями: баррель экрана КП тянет UI, здесь нужны селекторы и чистое правило
+import { dealInvoiceNumberOwner } from '../../offer-document/lib/invoice-number-owner.util';
+import {
+    selectDealInvoiceNumber,
+    selectDealInvoiceNumberOwner,
+    selectDealInvoiceOwnerPair,
+} from '../../offer-document/lib/select-invoice';
+import { SnapshotHelper } from '../lib/api/snapshot-helper';
+import { storeInvoiceOwner } from '../lib/invoice-owner-storage.util';
+import { snapshotWritesOf } from '../lib/snapshot-writes.util';
+import { parseSnapshotV2 } from '../lib/v2/serialize';
+import {
+    isSameInvoiceNumberOwner,
+    readInvoiceNumberOwner,
+    toSnapshotProvider,
+    withDealProvider,
+} from '../lib/v2/snapshot-provider.util';
+import { snapshotActions } from './SnapshotSlice';
+
+const snapshotHelper = new SnapshotHelper();
+
+/** Пара «номер счёта — поставщик» → браузер; догадка не пишется, пока её не проверили по записи сервера. */
+export const rememberDealInvoiceOwner = (): AppThunk => (_dispatch, getState) => {
+    const state = getState();
+    const { domain, dealId } = state.app;
+    const owner = selectDealInvoiceOwnerPair(state);
+    if (domain && dealId && owner && !state.snapshot.isInvoiceOwnerGuessed) storeInvoiceOwner(domain, dealId, owner);
+};
+
+export interface PersistDealProviderOptions {
+    /**
+     * Номер в сторе — тот, что в сделке сейчас. false — сделка не прочиталась:
+     * запись может знать более новый номер, поэтому её поставщик и пара с другим
+     * номером остаются на месте.
+     */
+    isNumberFresh?: boolean;
+}
+
+/**
+ * Поставщик сделки и пара «номер счёта — поставщик» → слепок самой сделки.
+ * Запись перечитывается с сервера, и меняются в ней только они: сборка,
+ * черновики и время сохранения остаются прежними, несохранённые правки менеджера
+ * в неё не попадают. Период сервисного отдела не важен: при входе читается
+ * слепок сделки. Статус сохранения не трогается, поэтому варианты на эту запись
+ * не отвечают.
+ *
+ * Поставщик нужен рядом с парой: номер, которого в паре нет, при входе считается
+ * номером поставщика записи (dealInvoiceNumberOwner). Пока чей номер сделки,
+ * неизвестно, поставщик не пишется: номер молча достался бы новому.
+ *
+ * Пара сразу ложится и в браузер: записи на сервере может не быть, она может
+ * быть v1, запрос может не дойти. На сервер она уйдёт со следующим сохранением
+ * сделки. Догадке перечить некому, если записи нет: тогда в браузер идёт и она.
+ * Сделка, поставщик и пара берутся на момент вызова.
+ */
+export const persistDealProvider =
+    ({ isNumberFresh = true }: PersistDealProviderOptions = {}): AppThunk<Promise<void>> =>
+    async (dispatch, getState) => {
+        const state = getState();
+        const { domain, dealId } = state.app;
+        if (!domain || !dealId) return;
+        const owner = selectDealInvoiceOwnerPair(state);
+        const isGuess = state.snapshot.isInvoiceOwnerGuessed;
+        const isOwnerClear =
+            isNumberFresh &&
+            state.portal.status === 'succeeded' &&
+            (!selectDealInvoiceNumber(state).trim() || selectDealInvoiceNumberOwner(state) !== null);
+        const provider = isOwnerClear ? toSnapshotProvider(state.documentProvider.current) : null;
+        dispatch(rememberDealInvoiceOwner());
+        if (!owner && !provider) return;
+
+        /** Запись помнит другого владельца номера: догадка уступает, запись допишет слушатель пары. */
+        const yieldGuess = (providerId: string): void => {
+            const { app, snapshot } = getState();
+            if (!owner || app.dealId !== dealId || !isSameInvoiceNumberOwner(snapshot.invoiceNumberOwner, owner)) return;
+            dispatch(snapshotActions.invoiceNumberOwned({ number: owner.number, providerId }));
+        };
+
+        try {
+            await snapshotWritesOf(domain, dealId).amend(
+                () => snapshotHelper.readOwnDealSnapshot(domain, dealId),
+                record => {
+                    const recorded = parseSnapshotV2(record?.rows);
+                    if (!recorded) {
+                        if (owner && isGuess) storeInvoiceOwner(domain, dealId, owner);
+                        return null;
+                    }
+                    const recordedOwner = readInvoiceNumberOwner(recorded);
+                    const knownId =
+                        owner && isGuess
+                            ? dealInvoiceNumberOwner(owner.number, [recordedOwner], recorded.providerId ?? null)
+                            : null;
+                    if (knownId && knownId !== owner?.providerId) {
+                        yieldGuess(knownId);
+                        return null;
+                    }
+                    const isNewerRecorded = !isNumberFresh && recordedOwner !== null && recordedOwner.number !== owner?.number;
+                    const amended = withDealProvider(recorded, provider, isNewerRecorded ? null : owner);
+                    return (
+                        amended &&
+                        snapshotHelper.amendOwnDealSnapshot({
+                            ...amended,
+                            // слепок, скопированный из другой сделки, хранит внутри её номер, период и автора
+                            domain,
+                            dealId,
+                            serviceSmartId: null,
+                            userId: record?.userId ?? recorded.userId,
+                        })
+                    );
+                },
+            );
+        } catch (error) {
+            console.warn('snapshot: поставщик номера счёта не записан, уйдёт со следующим сохранением сделки', error);
+        }
+    };

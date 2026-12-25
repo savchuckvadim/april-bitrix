@@ -1,4 +1,5 @@
-import { FIRST_LOAD_PAGE, type FirstLoadPage } from '@workspace/app-metrics';
+import { REPORT_DATA_NEEDS } from '@/modules/feature/report-flow/lib/report-data-needs.util';
+import { EReportType } from '@/modules/feature/report-widget-type/consts/report-type.consts';
 
 /** Источники цифр вкладок отчёта. */
 export const FIRST_LOAD_DATA = {
@@ -12,39 +13,35 @@ export const FIRST_LOAD_DATA = {
 export type FirstLoadData =
     (typeof FIRST_LOAD_DATA)[keyof typeof FIRST_LOAD_DATA];
 
-const { report, calling, digest, finance, ai } = FIRST_LOAD_DATA;
+/** Вкладки со своими запросами: отчёт их источники не блокирует. */
+const OWN_DATA: Partial<Record<EReportType, FirstLoadData>> = {
+    [EReportType.DIGEST]: FIRST_LOAD_DATA.digest,
+    [EReportType.FINANCE]: FIRST_LOAD_DATA.finance,
+    [EReportType.AI]: FIRST_LOAD_DATA.ai,
+};
 
-const SCREEN_DATA: Partial<Record<FirstLoadPage, readonly FirstLoadData[]>> = {
-    [FIRST_LOAD_PAGE.all]: [report, calling],
-    [FIRST_LOAD_PAGE.events]: [report],
-    [FIRST_LOAD_PAGE.callings]: [calling],
-    [FIRST_LOAD_PAGE.merged]: [report, calling],
-    [FIRST_LOAD_PAGE.digest]: [digest],
-    [FIRST_LOAD_PAGE.finance]: [finance],
-    [FIRST_LOAD_PAGE.ai]: [ai],
+/**
+ * Без каких источников на вкладке нет цифр. Главный источник — тот, что
+ * держит заставку всей вкладки (REPORT_DATA_NEEDS): на «Все» это события,
+ * звонки без них не видны. «Объединённый» сверх того сам ждёт оба.
+ */
+const screenSources = (page: EReportType): readonly FirstLoadData[] => {
+    if (page === EReportType.MERGED) {
+        return [FIRST_LOAD_DATA.report, FIRST_LOAD_DATA.calling];
+    }
+    const main = REPORT_DATA_NEEDS[page]?.blocking ?? OWN_DATA[page];
+    return main ? [main] : [];
 };
 
 /** Нужен ли источник вкладке. */
-export const screenNeeds = (
-    page: FirstLoadPage,
-    data: FirstLoadData,
-): boolean => SCREEN_DATA[page]?.includes(data) ?? false;
+export const screenNeeds = (page: EReportType, data: FirstLoadData): boolean =>
+    screenSources(page).includes(data);
 
-/**
- * Есть ли на вкладке цифры при пришедших источниках — по правилам самого
- * отчёта: «Объединённый» ждёт оба источника, а на «Все» звонки видны только
- * после ответа по событиям (до него стоит заставка).
- */
+/** Есть ли на вкладке цифры при пришедших источниках. */
 export const isScreenShown = (
-    page: FirstLoadPage,
+    page: EReportType,
     arrived: { has(data: FirstLoadData): boolean },
-    isReportAnswered: boolean,
 ): boolean => {
-    if (page === FIRST_LOAD_PAGE.merged) {
-        return arrived.has(report) && arrived.has(calling);
-    }
-    if (page === FIRST_LOAD_PAGE.all) {
-        return arrived.has(report) || (arrived.has(calling) && isReportAnswered);
-    }
-    return SCREEN_DATA[page]?.some(data => arrived.has(data)) ?? false;
+    const sources = screenSources(page);
+    return sources.length > 0 && sources.every(data => arrived.has(data));
 };

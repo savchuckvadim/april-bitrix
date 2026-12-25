@@ -31,19 +31,12 @@ const setup = (page: EReportType) => {
     const listener = createListenerMiddleware();
     const state = {
         reportType: { current: page },
-        report: { isAnswered: false },
         digest: { data: {} as object | null, status: 'ready' },
     };
     const store = configureStore({
         reducer: (current = state, action) => {
             if (reportTypeActions.setCurrentReportType.match(action)) {
                 return { ...current, reportType: { current: action.payload } };
-            }
-            if (
-                reportActions.setFetchedReport.match(action) ||
-                reportActions.setReportAnswered.match(action)
-            ) {
-                return { ...current, report: { isAnswered: true } };
             }
             return current;
         },
@@ -121,12 +114,15 @@ describe('слушатель замера первой загрузки (kpi-sal
         expect(tracker.shown).not.toHaveBeenCalled();
     });
 
-    it('«Все»: звонки до ответа по событиям скрыты заставкой', () => {
+    it('«Все»: звонки пришли, события в очереди — замер не закончен', () => {
         const store = setup(EReportType.All);
         store.dispatch(callingStatisticsActions.setFetched([]));
-        expect(tracker.shown).not.toHaveBeenCalled();
-
         store.dispatch(reportActions.setReportAnswered());
+        store.dispatch(callingStatisticsActions.setFailed({} as never));
+        expect(tracker.shown).not.toHaveBeenCalled();
+        expect(tracker.failed).not.toHaveBeenCalled();
+
+        store.dispatch(fetched([{}]));
         expect(tracker.shown).toHaveBeenCalledTimes(1);
     });
 

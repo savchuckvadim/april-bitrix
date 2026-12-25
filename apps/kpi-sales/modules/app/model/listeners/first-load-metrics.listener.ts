@@ -74,7 +74,7 @@ export const startFirstLoadMetricsListener = (listener: MetricsListener) => {
     const evaluate = (state: RootState): void => {
         const page = state.reportType.current;
         firstLoad.setPage(page);
-        if (last && isScreenShown(page, arrived, state.report.isAnswered)) {
+        if (last && isScreenShown(page, arrived)) {
             firstLoad.shown(last);
         }
     };
@@ -164,14 +164,9 @@ export const startFirstLoadMetricsListener = (listener: MetricsListener) => {
     on(aiAnalyticsActions.sectionReady.match, (_action, state) =>
         receive(FIRST_LOAD_DATA.ai, state),
     );
-    // Вкладку сменили или сервер ответил по событиям «в очереди» (заставка
-    // снята) — цифры могли уже прийти.
-    on(
-        isAnyOf(
-            reportTypeActions.setCurrentReportType,
-            reportActions.setReportAnswered,
-        ),
-        (_action, state) => evaluate(state),
+    // Вкладку сменили — её цифры могли уже прийти.
+    on(reportTypeActions.setCurrentReportType.match, (_action, state) =>
+        evaluate(state),
     );
 
     on(reportActions.setReportFailed.match, (_action, state) =>

@@ -194,7 +194,7 @@ describe('повтор экспресс-счёта планом first на по�
 
     it('вариант не открыт: заводится первый (ensureFirstVariant), запись открытого здесь не делается', async () => {
         const store = makeStore();
-        // вариант «завёлся»: тест проверяет порядок шагов, а не сам вариант
+        // вариант «завёлся»: тесту важен только порядок шагов
         mocks.ensureFirstVariant.mockResolvedValue(undefined);
 
         await store.dispatch(issueInvoice(params(() => undefined)));

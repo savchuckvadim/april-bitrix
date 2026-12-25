@@ -5,13 +5,16 @@ import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { selectZakupkiEnabled } from '@/modules/entities/app-settings';
 import { initOfferDocument, loadPresentationDeals } from '@/modules/entities/offer-document';
 import { selectMainRow } from '@/modules/entities/row-set';
+// прямым путём: баррель снапшота грузится на старте
+import { useJournalInvoiceOwner } from '@/modules/entities/snapshot/lib/hooks/use-journal-invoice-owner';
 import { ROUTE_KONSTRUCTOR, useKonstructorNavigation } from '@/modules/shared/lib/routing';
 
 /**
  * Экран КП: на входе — дефолты шапки из сделки, Word-шаблоны пользователя и
  * сделки презентации (один запрос на сделку; ждёт слепок портала, по которому
- * ищутся поле и воронка); без главной строки экран не имеет смысла —
- * отправляем собирать комплект.
+ * ищутся поле и воронка), а для номера счёта сделки — поставщик из
+ * журнала счетов; без главной строки экран не имеет смысла — отправляем
+ * собирать комплект.
  */
 export const useOfferDocumentScreen = () => {
     const dispatch = useAppDispatch();
@@ -30,6 +33,9 @@ export const useOfferDocumentScreen = () => {
     useEffect(() => {
         if (hasMainRow && portalReady && dealId) void dispatch(loadPresentationDeals());
     }, [hasMainRow, portalReady, dealId, dispatch]);
+
+    // чей номер счёта в сделке, скажет журнал счетов (экран его не ждёт); без главной строки экран уводит на сборку
+    useJournalInvoiceOwner({ enabled: hasMainRow });
 
     return {
         hasMainRow,

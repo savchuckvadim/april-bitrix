@@ -17,18 +17,26 @@ export interface DealInvoicesScope {
  * Счета сделки: один запрос на вход во вкладку, без стора. Повторная загрузка
  * и неудача оставляют прежний список на экране. Результат действия над
  * счётом встаёт в список на месте (`replace`, `drop`) без нового запроса.
+ * Смена сделки сбрасывает список; `scope` — сделка, чьи счета в `items`.
  * Сама загрузка живёт в `createInvoicesLoader`, поздние ответы он отбрасывает.
  */
 export const useDealInvoices = (scope: DealInvoicesScope | null) => {
     const [items, setItems] = useState<DealInvoice[]>([]);
     const [status, setStatus] = useState<DealInvoicesStatus>('loading');
     const [error, setError] = useState<string | null>(null);
+    // сделка, чьи счета сейчас в `items`: после смены сделки прежний список ей не принадлежит
+    const [loadedScope, setLoadedScope] = useState<DealInvoicesScope | null>(null);
     const loaderRef = useRef<InvoicesLoader | null>(null);
 
     const domain = scope?.domain ?? null;
     const dealId = scope?.dealId ?? null;
 
     useEffect(() => {
+        // другая сделка: счета прежней не показываются и не годятся ей
+        setItems([]);
+        setStatus('loading');
+        setError(null);
+        setLoadedScope(null);
         if (!domain || dealId === null) return undefined;
         const loader = createInvoicesLoader({
             api: helper,
@@ -37,6 +45,7 @@ export const useDealInvoices = (scope: DealInvoicesScope | null) => {
                 setItems(list);
                 setStatus('ready');
                 setError(null);
+                setLoadedScope({ domain, dealId });
             },
             onFailed: message => {
                 setError(message);
@@ -69,5 +78,5 @@ export const useDealInvoices = (scope: DealInvoicesScope | null) => {
         [],
     );
 
-    return { items, status, error, reload, replace, drop, patchPayLink };
+    return { items, status, error, scope: loadedScope, reload, replace, drop, patchPayLink };
 };

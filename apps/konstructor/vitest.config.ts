@@ -8,6 +8,10 @@ export default defineConfig({
         alias: {
             '@bitrix': path.resolve(__dirname, '../../packages/bitrix/src'),
             '@workspace/ui': path.resolve(__dirname, '../../packages/ui/src'),
+            '@workspace/app-metrics': path.resolve(
+                __dirname,
+                '../../packages/app-metrics/src/index.ts',
+            ),
             '@': path.resolve(__dirname, '.'),
         },
     },

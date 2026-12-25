@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useStore } from 'react-redux';
 import { useAppDispatch, useAppSelector, type RootState } from '@/modules/app';
 import { complectVariantActions } from '@/modules/entities/complect-variant';
+import { reportEntryTarget } from '@/modules/app/lib/metrics/entry-shown';
 import { useReload } from '@/modules/app/lib/hooks/app';
 import { ROUTE_KONSTRUCTOR } from '@/modules/shared/lib/routing';
 import { useKonstructorNavigation } from '@/modules/shared/lib/routing';
@@ -31,6 +32,10 @@ export const useEntryGate = () => {
             ROUTE_KONSTRUCTOR.DOCUMENT,
         ]);
     }, [nav]);
+
+    useEffect(() => {
+        reportEntryTarget(target);
+    }, [target]);
 
     useEffect(() => {
         if (target === 'wait' || target === 'catalog-failed') return;

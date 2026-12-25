@@ -21,6 +21,7 @@
         "@reduxjs/toolkit": "^2.6.1",
         "@types/uuid": "^10.0.0",
         "@workspace/api": "workspace:*",
+    "@workspace/app-metrics": "workspace:*",
         "@workspace/april-ui": "workspace:*",
         "@workspace/bitrix": "workspace:*",
         "@workspace/bx": "workspace:*",

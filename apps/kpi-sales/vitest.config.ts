@@ -21,6 +21,10 @@ export default defineConfig({
                 '../../packages/api/src/services/swr-cache/index.ts',
             ),
             '@workspace/ui': path.resolve(__dirname, '../../packages/ui/src'),
+            '@workspace/app-metrics': path.resolve(
+                __dirname,
+                '../../packages/app-metrics/src/index.ts',
+            ),
             '@': path.resolve(__dirname, '.'),
         },
     },

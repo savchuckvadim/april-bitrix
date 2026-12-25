@@ -56,6 +56,7 @@ const nextConfig: NextConfig = {
     // Настройки для монорепозитория
     transpilePackages: [
         '@workspace/api',
+        '@workspace/app-metrics',
         '@workspace/ui',
         '@workspace/april-ui',
         '@workspace/theme',

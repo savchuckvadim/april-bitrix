@@ -1,5 +1,6 @@
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
 import { logClient } from '@/modules/app/lib/helper/logClient';
+import { noteResponseDelivery } from '@/modules/app/lib/metrics/delivery-note';
 import { safeSocketId } from '@/modules/entities/airtime';
 import {
     DIGEST_PARTIAL_STATUS,
@@ -153,6 +154,7 @@ export const fetchDigest =
                 return;
             }
             if (envelope.status === DIGEST_PARTIAL_STATUS && envelope.data) {
+                noteResponseDelivery(options.poll);
                 dispatch(digestActions.partialArrived({ requestKey, data: envelope.data }));
                 schedulePoll(requestKey, dispatch, getState);
                 return;
@@ -166,6 +168,7 @@ export const fetchDigest =
                 );
                 return;
             }
+            noteResponseDelivery(options.poll);
             dispatch(digestActions.arrived({ requestKey, data: envelope.data }));
         } catch (error) {
             const message =

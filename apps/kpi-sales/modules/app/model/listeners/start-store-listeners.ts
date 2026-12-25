@@ -17,6 +17,7 @@ import { startAiWsListener } from '@/modules/entities/ai-analytics/model/listene
 import { startDigestWsListener } from '@/modules/entities/digest/model/listeners/digest-ws.listener';
 import { startPortalViewListener } from '@/modules/feature/portal-view/model/listeners/portal-view.listener';
 import { startReportSnapshotListeners } from '@/modules/feature/report-snapshot/model/listeners';
+import { startFirstLoadMetricsListener } from './first-load-metrics.listener';
 import type { AppDispatch, RootState, ThunkExtraArgument } from '../store';
 
 type AppListenerMiddleware = ListenerMiddlewareInstance<
@@ -31,6 +32,8 @@ type AppListenerMiddleware = ListenerMiddlewareInstance<
  * применение фильтра → отчёт + статистика звонков. Thunks о слушателях не знают.
  */
 export function startStoreListeners(listenerMiddleware: AppListenerMiddleware) {
+    // Замер первой загрузки: только читает действия, сам ничего не шлёт в стор.
+    startFirstLoadMetricsListener(listenerMiddleware);
     startReportTypeAppListener(listenerMiddleware);
     startUserReportAppListener(listenerMiddleware);
 

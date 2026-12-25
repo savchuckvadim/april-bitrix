@@ -1,6 +1,7 @@
 import { appActions } from './AppSlice';
 import type { AppDispatch, AppGetState, AppThunk } from './store';
 import { appInit } from '../lib/initialize/app-init.util';
+import { startFirstLoad } from '../lib/metrics/first-load';
 import { telegramSendMessage } from '@/modules/shared';
 import { configureBaseURL } from '@workspace/nest-kpi-report-sales-api';
 import { KPI_REPORT_BASE_URL } from '../consts/app-global';
@@ -17,6 +18,7 @@ export const initial =
         const app = getState().app;
         if (app.isLoading || app.initialized) return;
 
+        startFirstLoad();
         dispatch(appActions.loading({ status: true }));
         try {
             await appInit(dispatch);

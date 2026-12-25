@@ -5,6 +5,7 @@ import {
 import { pickCalculationInfo } from '@/modules/shared/lib/calculation-info/calculation-info';
 import type { AppDispatch, RootState } from '@/modules/app/model/store';
 import { logClient } from '@/modules/app/lib/helper/logClient';
+import { noteResponseDelivery } from '@/modules/app/lib/metrics/delivery-note';
 import {
     departmentActions,
     resolveSavedSelection,
@@ -290,6 +291,7 @@ export const getReportData =
                 // Предварительные цифры: показать и ждать итог — опрос гасит
                 // только итог. Опоздавший промежуточный (итог уже пришёл по
                 // WS) не показывается, и опрос не нужен.
+                noteResponseDelivery(options.poll);
                 const awaiting = dispatch(
                     receiveReportPartial({
                         ...envelope,
@@ -321,6 +323,7 @@ export const getReportData =
                 return;
             }
 
+            noteResponseDelivery(options.poll);
             dispatch(
                 applyReportData(
                     (envelope.data ?? []) as unknown as ReportData[],

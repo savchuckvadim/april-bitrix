@@ -5,6 +5,7 @@ import {
     setupRowSetSyncListener,
 } from '@/modules/entities/row-set';
 import { APP_DEP, appActions } from '../AppSlice';
+import { startFirstLoadMetricsListener } from './first-load-metrics.listener';
 import { initCatalog } from '@/modules/entities/catalog';
 import {
     applyDealProvider,
@@ -80,6 +81,8 @@ const typed = (listenerMiddleware: ListenerMiddlewareInstance) =>
 export function startStoreListeners(
     listenerMiddleware: ListenerMiddlewareInstance,
 ) {
+    // Замер первой загрузки: только читает действия.
+    startFirstLoadMetricsListener(listenerMiddleware);
     setupAppDataListener(listenerMiddleware);
     setupDealAssigneeListener(listenerMiddleware);
     setupSnapshotRestoreListener(listenerMiddleware);

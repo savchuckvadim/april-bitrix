@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@workspace/app-metrics": "workspace:*",
     "@workspace/april-ui": "workspace:*",
     "@workspace/bitrix": "workspace:*",
     "@workspace/bx": "workspace:*",

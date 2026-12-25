@@ -1,3 +1,4 @@
+import { FIRST_LOAD_STAGE } from '@workspace/app-metrics';
 import { Bitrix } from '@workspace/bitrix';
 import type { BXUser } from '@workspace/bx';
 
@@ -10,6 +11,7 @@ import {
 import { appActions } from '../../model/AppSlice';
 import type { AppDispatch } from '../../model/store';
 import { initWSClient } from '../../model/ws-client';
+import { firstLoad } from '../metrics/first-load';
 import { bootstrapPortalSession } from '../portal-session/portal-session';
 
 /** Код ошибки инициализации «не во фрейме Bitrix в PROD». */
@@ -43,9 +45,12 @@ export const appInit = async (dispatch: AppDispatch) => {
         // Во фрейме запасного пользователя не подставляем (см. NO_FRAME_USER_ERROR).
         { deferUser: true, strictUser: true },
     );
+    firstLoad.mark(FIRST_LOAD_STAGE.bitrixStarted);
     const { domain: authDomain, inFrame } = bitrix.api.getInitializedData();
 
     if (!inFrame && IS_PROD) {
+        // Открыли не из Битрикса — это не загрузка отчёта, не меряем.
+        firstLoad.cancel();
         dispatch(
             appActions.setInitializedError({ errorMessage: NON_AUTH_ERROR }),
         );
@@ -74,6 +79,7 @@ export const appInit = async (dispatch: AppDispatch) => {
     // проверки пользователя: экран «Обновить» не должен ждать обмена сессии
     // (на медленном портале он идёт до 15 с).
     const session = bootstrapPortalSession(bitrix.api).catch(() => false);
+    void session.then(() => firstLoad.mark(FIRST_LOAD_STAGE.sessionReady));
     const authUser = await bitrix.api.whenUser();
 
     // Во фрейме без пользователя тестовые константы не нужны: иначе сервер

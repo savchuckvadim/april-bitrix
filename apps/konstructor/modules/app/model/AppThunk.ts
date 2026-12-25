@@ -2,6 +2,7 @@ import { appActions } from './AppSlice';
 import type { AppDispatch, AppGetState, AppThunk } from './store';
 
 import { appInit } from '../lib/initialize/app-init/app-init.util';
+import { startFirstLoad } from '../lib/metrics/first-load';
 
 /**
  * Тонкий boot-thunk (паттерн kpi-sales): гард + флаги загрузки → app-init.util.
@@ -14,6 +15,7 @@ export const initial =
             const { isLoading, initialized } = getState().app;
             if (isLoading || initialized) return;
 
+            startFirstLoad();
             dispatch(appActions.loading({ status: true }));
             try {
                 await appInit(dispatch);

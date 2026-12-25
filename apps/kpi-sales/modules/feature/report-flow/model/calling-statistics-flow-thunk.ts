@@ -3,6 +3,7 @@ import {
     GetCallingStatisticDto,
 } from '@workspace/nest-kpi-report-sales-api';
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
+import { noteResponseDelivery } from '@/modules/app/lib/metrics/delivery-note';
 import {
     pickCalculationInfo,
     type WithCalculationInfo,
@@ -190,6 +191,7 @@ export const getCallingStatistics =
                 return;
             }
 
+            noteResponseDelivery(options.poll);
             dispatch(
                 callingStatisticsActions.setFetched(
                     (envelope.data ?? []) as unknown as ReportCallingData[],

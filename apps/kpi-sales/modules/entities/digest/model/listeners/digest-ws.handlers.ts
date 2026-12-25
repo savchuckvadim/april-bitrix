@@ -1,3 +1,5 @@
+import { FIRST_LOAD_DELIVERY } from '@workspace/app-metrics';
+import { noteDelivery } from '@/modules/app/lib/metrics/delivery-note';
 import type { AppDispatch } from '@/modules/app/model/store';
 import type { DigestReport } from '../index';
 import { digestActions } from '../digest-slice';
@@ -32,6 +34,7 @@ export const handleDigestDone = (
 ): void => {
     if (!payload?.requestKey) return;
     if (payload.data) {
+        noteDelivery(FIRST_LOAD_DELIVERY.ws);
         dispatch(digestActions.arrived({ requestKey: payload.requestKey, data: payload.data }));
         return;
     }
@@ -48,6 +51,7 @@ export const handleDigestPartial = (
     payload: DigestWsReportPayload | undefined,
 ): void => {
     if (!payload?.requestKey || !payload.data) return;
+    noteDelivery(FIRST_LOAD_DELIVERY.ws);
     dispatch(receiveDigestPartial(payload.requestKey, payload.data));
 };
 

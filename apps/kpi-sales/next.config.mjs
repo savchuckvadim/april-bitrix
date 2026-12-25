@@ -9,6 +9,7 @@ for (const envVar of ['LOG_FILE_PATH']) {
 
 const nextConfig = {
     transpilePackages: [
+        '@workspace/app-metrics',
         '@workspace/ui',
         '@workspace/april-ui',
         '@workspace/theme',

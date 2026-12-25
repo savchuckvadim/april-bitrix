@@ -1,5 +1,7 @@
 import { isAnyOf, ListenerMiddlewareInstance } from '@reduxjs/toolkit';
 import { WSClient } from '@workspace/ws';
+import { FIRST_LOAD_DELIVERY } from '@workspace/app-metrics';
+import { noteDelivery } from '@/modules/app/lib/metrics/delivery-note';
 import { appActions } from '@/modules/app/model/AppSlice';
 import type {
     AppDispatch,
@@ -91,6 +93,7 @@ export const startReportQueueWsListener = (
                     if (!payload?.requestKey) return;
                     if (!isCurrentKey('report', payload.requestKey)) return;
                     clearPoll('report');
+                    noteDelivery(FIRST_LOAD_DELIVERY.ws);
                     dispatch(
                         applyReportData(
                             payload.data ?? [],
@@ -109,6 +112,7 @@ export const startReportQueueWsListener = (
                     const { requestKey } = payload;
                     // На экране предварительные цифры ключа — итог ещё
                     // впереди: опрос идёт дальше (и ставится, если погас).
+                    noteDelivery(FIRST_LOAD_DELIVERY.ws);
                     if (dispatch(receiveReportPartial(payload))) {
                         schedulePoll('report', requestKey, () =>
                             void dispatch(
@@ -152,6 +156,7 @@ export const startReportQueueWsListener = (
                     if (!payload?.requestKey) return;
                     if (!isCurrentKey('calling', payload.requestKey)) return;
                     clearPoll('calling');
+                    noteDelivery(FIRST_LOAD_DELIVERY.ws);
                     dispatch(
                         callingStatisticsActions.setFetched(
                             payload.data ?? [],

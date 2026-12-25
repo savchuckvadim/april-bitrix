@@ -1,4 +1,5 @@
 import type { IBXCompany, IBXDeal } from '@bitrix/index';
+import { FIRST_LOAD_STAGE } from '@workspace/app-metrics';
 import { Bitrix } from '@workspace/bitrix';
 import { Placement } from '@workspace/bx';
 import {
@@ -12,6 +13,7 @@ import {
 import type { AppDispatch } from '../../../model/store';
 import { appActions } from '../../../model/AppSlice';
 import { bitrixInit } from '../bitrix-init/bitrix-init.util';
+import { firstLoad } from '../../metrics/first-load';
 import { bootstrapPortalSession } from '../../portal-session/portal-session';
 import { readCompany } from '../../services/bx-company-entry.service';
 import { resolveCompanyDealId } from './company-entry.util';
@@ -51,14 +53,18 @@ export const appInit = async (dispatch: AppDispatch) => {
         // Во фрейме запасного пользователя не подставляем (см. NO_FRAME_USER_ERROR).
         strictUser: true,
     });
+    firstLoad.mark(FIRST_LOAD_STAGE.bitrixStarted);
     const { domain: authDomain, inFrame } = bitrix.api.getInitializedData();
 
     if (!inFrame && IS_PROD) {
+        // открыли не там или в карточке нечего показывать — это не замер загрузки
+        firstLoad.cancel();
         dispatch(appActions.setInitializedError({ errorMessage: NON_AUTH_ERROR }));
         return;
     }
     // Вне фрейма без тестового портала/сделки в env — не угадываем, а просим настроить.
     if (!inFrame && !HAS_DEV_PLACEMENT) {
+        firstLoad.cancel();
         dispatch(appActions.setInitializedError({ errorMessage: DEV_PLACEMENT_HINT }));
         return;
     }
@@ -95,6 +101,7 @@ export const appInit = async (dispatch: AppDispatch) => {
     // Конструктор открывается из сделки или компании; лид и прочие карточки —
     // отдельный экран, без падения.
     if (!entity) {
+        firstLoad.cancel();
         dispatch(appActions.setInitializedError({ errorMessage: NO_ENTITY_ERROR }));
         return;
     }
@@ -137,6 +144,7 @@ export const appInit = async (dispatch: AppDispatch) => {
     // Проверяем только когда сделка реально прочиталась: deal === null означает
     // «REST недоступен», а не «компании нет».
     if (deal && !company) {
+        firstLoad.cancel();
         dispatch(
             appActions.setInitializedError({ errorMessage: NO_COMPANY_ERROR }),
         );

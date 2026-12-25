@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { resolveActiveSidebarHref } from '@/modules/shared/ui/sidebar/lib/sidebar-active.util';
 import {
     clientsEntities,
     connectEntities,
@@ -84,6 +85,7 @@ describe('resolveSideBar: раздел «Подключение»', () => {
     it.each([
         ['/connect', ''],
         ['/connect/new', ''],
+        ['/connect/widgets', ''],
         // Мастер: id портала в адресе есть, но это не карточка портала.
         [`/connect/portal/${PORTAL_ID}`, PORTAL_ID],
         ['/marketplace/secrets', ''],
@@ -103,11 +105,10 @@ describe('resolveSideBar: раздел «Подключение»', () => {
     });
 
     it('две группы: локальное приложение и неиспользуемый маркетплейс', () => {
-        expect(
-            titlesByGroup(connectEntities, 'Локальное приложение'),
-        ).toEqual([
+        expect(titlesByGroup(connectEntities, 'Локальное приложение')).toEqual([
             'Новое подключение',
             'Подключения',
+            'Виджеты приложения',
             'Ключи приложений',
             'Установки',
             'Журнал событий',
@@ -116,6 +117,20 @@ describe('resolveSideBar: раздел «Подключение»', () => {
         expect(
             titlesByGroup(connectEntities, 'Маркетплейс (не используется)'),
         ).toEqual(['Заявки', 'Коды подключения']);
+    });
+
+    it.each(['/connect', '/connect/new', '/connect/widgets'])(
+        '%s — горит только свой пункт',
+        pathname => {
+            expect(resolveActiveSidebarHref(linksOf(pathname), pathname)).toBe(
+                pathname,
+            );
+        },
+    );
+
+    it('номера пунктов раздела не повторяются', () => {
+        const ids = connectEntities.map(({ id }) => id);
+        expect(new Set(ids).size).toBe(ids.length);
     });
 
     it('«Клиентов» в меню раздела больше нет', () => {

@@ -1,5 +1,6 @@
 'use client';
 
+import { APP_WIDGETS_LINK } from '@/modules/entities/app-widgets/consts/app-widgets.const';
 import { CabinetAppBlock } from '@/modules/entities/portal/cabinet';
 import { GuideLink } from '@/modules/shared/ui/guide';
 import {
@@ -19,6 +20,7 @@ export const ConnectionWidgetsStep = ({ portalId }: { portalId: number }) => (
                     href: connectionLinks.settings(portalId),
                 }}
             />
+            <GuideLink link={APP_WIDGETS_LINK} />
         </div>
         <CabinetCardGate portalId={portalId}>
             {card => (

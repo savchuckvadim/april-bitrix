@@ -81,6 +81,7 @@ describe('resolveDeepRoute: раздел «Подключение»', () => {
     it.each([
         '/connect',
         '/connect/new',
+        '/connect/widgets',
         '/connect/что-угодно',
         '/marketplace/applications',
         '/marketplace/secrets',

@@ -140,6 +140,20 @@ export const connectEntities: Entity[] = [
         },
     },
     {
+        // Названия, адреса и места виджетов — одни на все порталы
+        id: 66,
+        group: LOCAL_APP_GROUP,
+        item: {
+            name: 'connect-widgets',
+            title: 'Виджеты приложения',
+            type: ENTITY_QUANTITY.ENTITY,
+            get: {
+                url: '/connect/widgets',
+                method: API_METHOD.GET
+            }
+        },
+    },
+    {
         id: 33,
         group: LOCAL_APP_GROUP,
         item: {

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { ABadge, AButton } from '@workspace/april-ui';
+import { CONNECT_WIDGETS_PATH } from '@/modules/entities/connect/consts/connect-routes.const';
 import { InstallStatusBadge } from '@/modules/entities/marketplace/shared';
 import { CabinetAuthModeBlock } from './CabinetAuthModeBlock';
 import { useRefreshCabinetWidgets } from '../../../lib/hooks/use-cabinet';
@@ -19,7 +20,7 @@ interface CabinetAppBlockProps {
  * Приложение April на портале: установлено ли, чем бэкенд ходит в портал,
  * какие виджеты должны стоять — и кнопки «Обновить» / «Переустановить».
  * Список виджетов и режим меняются во вкладке «Настройки» портала, адреса
- * фронтов — в «Настройках April» (раздел «Виджеты»).
+ * фронтов — на странице «Виджеты приложения».
  */
 export const CabinetAppBlock = ({ portalId, app, showAuthMode = true }: CabinetAppBlockProps) => {
     const refresh = useRefreshCabinetWidgets(portalId);
@@ -67,8 +68,8 @@ export const CabinetAppBlock = ({ portalId, app, showAuthMode = true }: CabinetA
                     вкладке «Настройки»
                 </Link>{' '}
                 («Приложение April на портале»); адреса фронтов —{' '}
-                <Link href="/settings" className="text-primary hover:underline">
-                    Настройки April → Виджеты
+                <Link href={CONNECT_WIDGETS_PATH} className="text-primary hover:underline">
+                    «Виджеты приложения»
                 </Link>{' '}
                 (действуют сразу на всех порталах, переустановка не нужна).
             </p>

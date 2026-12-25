@@ -5,8 +5,8 @@ import { CabinetPanel } from '@/modules/entities/portal/cabinet';
 import { ConnectionFlowNotice } from '@/modules/entities/portal/connection';
 
 /**
- * Кабинет клиента-портала: организация, участники и владелец, ссылки на
- * пароль, Telegram (бэк — @lib/cabinet, admin/cabinet/portals/:portalId).
+ * Кабинет клиента-портала: организация, приложение April, сводка по людям и
+ * Telegram (бэк — @lib/cabinet, admin/cabinet/portals/:portalId).
  */
 export default function PortalCabinetPage() {
     const params = useParams<{ portalId: string }>();

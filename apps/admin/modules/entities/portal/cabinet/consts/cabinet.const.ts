@@ -1,5 +1,3 @@
-import type { CabinetRole } from '../model';
-
 /** Тексты раздела «Кабинет» карточки портала. */
 export const CABINET_TEXT = {
     title: 'Кабинет клиента',
@@ -36,7 +34,7 @@ export const CABINET_TEXT = {
     approve: 'Подтвердить',
     makeOwnerAction: 'Сделать владельцем',
     makeOwnerConfirm:
-        'Передать права владельца? Прежний владелец станет участником.',
+        'Передать права владельца? Прежний владелец станет сотрудником.',
     passwordLink: 'Ссылка на пароль',
     revoke: 'Снять доступ',
     revokeConfirm: 'Снять доступ к кабинету портала?',
@@ -57,8 +55,14 @@ export const CABINET_TEXT = {
     revoked: 'доступ снят',
 } as const;
 
-export const CABINET_ROLE_TITLE: Record<CabinetRole, string> = {
-    owner: 'владелец',
-    member: 'участник',
-    pending: 'заявка',
-};
+/** Сводка по людям на вкладке «Кабинет»; сами люди — на «Сотрудниках». */
+export const CABINET_PEOPLE_TEXT = {
+    title: 'Сотрудники',
+    active: (count: number): string => `С доступом к кабинету: ${count}`,
+    pending: (count: number): string => `ждут решения по заявке: ${count}`,
+    owner: (name: string): string => `владелец — ${name}`,
+    noOwner:
+        'владельца нет — заведите человека и выберите ему роль «владелец»',
+    hint: 'Завести человека, сменить роль, снять доступ, выбрать рассылки — на вкладке «Сотрудники».',
+    link: 'Открыть «Сотрудники»',
+} as const;

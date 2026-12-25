@@ -229,6 +229,16 @@ describe('resolveDeepRoute: карточка портала и её раздел
         expect(route.isPortalCabinet).toBe(false);
     });
 
+    it('«Сотрудники» поднимают свой флаг и не считаются карточкой портала', () => {
+        const route = resolveDeepRoute(`/portal/${PORTAL_ID}/people`, PORTAL_ID);
+
+        expect(route.isPortalPeople).toBe(true);
+        expect(route.isPortalDetail).toBe(false);
+        expect(route.isPortalConnection).toBe(false);
+        expect(route.isPortalCabinet).toBe(false);
+        expect(resolveDeepRoute('/people', '').isPortalPeople).toBe(false);
+    });
+
     it('вложенные экраны раздела остаются в своём разделе', () => {
         const route = resolveDeepRoute(
             `/portal/${PORTAL_ID}/questionnaires/some-id`,

@@ -2,9 +2,12 @@
 
 import Link from 'next/link';
 import { ABadge, SectionCard, Spinner } from '@workspace/april-ui';
-import { getCabinetProfile, type CabinetPortalSummary } from '@workspace/bitrix';
+import {
+    cabinetRoleTitle,
+    getCabinetProfile,
+    type CabinetPortalSummary,
+} from '@workspace/bitrix';
 import { useCabinetLoad } from '../../lib/cabinet-hooks';
-import { ROLE_TITLE } from '../../lib/cabinet-texts';
 
 const approvalText = (portal: CabinetPortalSummary): string =>
     portal.approvalStatus === 'blocked'
@@ -47,7 +50,7 @@ export const AccountHome = () => {
                             </div>
                             {portal.role && (
                                 <ABadge
-                                    title={ROLE_TITLE[portal.role]}
+                                    title={cabinetRoleTitle(portal.role)}
                                     size="small"
                                     color={portal.role === 'owner' ? 'april' : 'grey'}
                                 />

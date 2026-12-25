@@ -43,6 +43,7 @@ export const buildPortalTabs = (
                 !route.isPortalEvent,
         },
         section('connection', 'Подключение', route.isPortalConnection),
+        section('people', 'Сотрудники', route.isPortalPeople),
         section('cabinet', 'Кабинет', route.isPortalCabinet),
         section('keys', 'Ключи', route.isPortalKeys),
         section('app-settings', 'Настройки', route.isPortalAppSettings),

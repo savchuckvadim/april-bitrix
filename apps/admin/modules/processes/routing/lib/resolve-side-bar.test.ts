@@ -67,6 +67,7 @@ describe('resolveSideBar: клиенты и порталы', () => {
         [`/portal/${PORTAL_ID}/edit`, PORTAL_ID],
         [`/portal/${PORTAL_ID}/cabinet`, PORTAL_ID],
         [`/portal/${PORTAL_ID}/connection`, PORTAL_ID],
+        [`/portal/${PORTAL_ID}/people`, PORTAL_ID],
         [`/portal/${PORTAL_ID}/vendor-super-users`, PORTAL_ID],
         [`/portal/${PORTAL_ID}/statistics/ai`, PORTAL_ID],
     ])('%s — меню «Клиенты и порталы»', (pathname, portalId) => {

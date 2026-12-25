@@ -14,6 +14,7 @@ import {
 } from '@/modules/entities/connect/consts/connect-routes.const';
 import { usePortals } from '@/modules/entities/portal';
 import { AUTH_MODE_TITLE, useAttachPortalToClient } from '@/modules/entities/portal/cabinet';
+import { portalPeopleHref } from '@/modules/entities/portal/people/consts/people-routes.const';
 import { portalCabinetHref } from '../lib/client-checklist';
 
 /** Портал организации: владелец, люди, приложение, куда идти. */
@@ -49,7 +50,7 @@ function PortalRow({ portal }: { portal: ClientOverviewPortal }) {
                         </span>
                     </>
                 ) : (
-                    <span className="text-warning">Владельца нет — «Кабинет» → «Дать доступ»</span>
+                    <span className="text-warning">Владельца нет — выберите его на вкладке «Сотрудники»</span>
                 )}
             </p>
             <p className="text-xs text-muted-foreground">
@@ -61,8 +62,11 @@ function PortalRow({ portal }: { portal: ClientOverviewPortal }) {
                 <Link href={connectPortalHref(portal.portalId)} className="text-primary hover:underline">
                     Продолжить подключение
                 </Link>
+                <Link href={portalPeopleHref(portal.portalId)} className="text-primary hover:underline">
+                    Сотрудники: доступы, роли, ссылки на пароль
+                </Link>
                 <Link href={portalCabinetHref(portal.portalId)} className="text-primary hover:underline">
-                    Кабинет портала: доступы, ссылки на пароль, Telegram
+                    Кабинет портала
                 </Link>
             </div>
         </li>
@@ -107,7 +111,7 @@ function AttachPortal({ clientId }: { clientId: number }) {
 
 /** Порталы организации и привязка ещё одного. */
 export const ClientPortalsCard = ({ clientId, portals }: { clientId: number; portals: ClientOverviewPortal[] }) => (
-    <SectionCard title="Порталы" description="Битрикс24 организации. Доступы и пароли — во вкладке «Кабинет» каждого портала.">
+    <SectionCard title="Порталы" description="Битрикс24 организации. Доступы и пароли — на вкладке «Сотрудники» каждого портала.">
         {portals.length === 0 ? (
             <div className="flex flex-wrap items-center gap-3">
                 <p className="text-sm text-muted-foreground">

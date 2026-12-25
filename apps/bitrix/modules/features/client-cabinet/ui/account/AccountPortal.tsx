@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 import { ABadge, SectionCard, Spinner } from '@workspace/april-ui';
-import { getCabinetPortal } from '@workspace/bitrix';
+import { cabinetRoleTitle, getCabinetPortal } from '@workspace/bitrix';
 import { useCabinetLoad } from '../../lib/cabinet-hooks';
-import { PART_TITLE, ROLE_TITLE } from '../../lib/cabinet-texts';
+import { PART_TITLE } from '../../lib/cabinet-texts';
 import { BitrixAppBlock } from '../blocks/BitrixAppBlock';
 import { MembersBlock } from '../blocks/MembersBlock';
 import { TelegramBlock } from '../blocks/TelegramBlock';
@@ -40,7 +40,7 @@ export const AccountPortal = ({ portalId }: { portalId: number }) => {
                 description={data.organization ?? undefined}
                 actions={
                     data.role ? (
-                        <ABadge title={ROLE_TITLE[data.role]} size="small" color={isOwner ? 'april' : 'grey'} />
+                        <ABadge title={cabinetRoleTitle(data.role)} size="small" color={isOwner ? 'april' : 'grey'} />
                     ) : undefined
                 }
             >

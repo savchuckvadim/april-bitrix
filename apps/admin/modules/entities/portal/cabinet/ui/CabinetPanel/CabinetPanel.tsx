@@ -8,7 +8,7 @@ import { useCabinetCard } from '../../lib/hooks/use-cabinet';
 import { CabinetClientBlock } from './components/CabinetClientBlock';
 import { CabinetAppBlock } from './components/CabinetAppBlock';
 import { CabinetBitrixAppBlock } from './components/CabinetBitrixAppBlock';
-import { CabinetMembersBlock } from './components/CabinetMembersBlock';
+import { CabinetPeopleSummary } from './components/CabinetPeopleSummary';
 import { CabinetTelegramList } from './components/CabinetTelegramList';
 
 interface CabinetPanelProps {
@@ -16,9 +16,9 @@ interface CabinetPanelProps {
 }
 
 /**
- * Раздел «Кабинет» карточки портала: организация, участники и владелец,
- * ссылки на пароль, Telegram. Всё, что может владелец кабинета, April
- * делает отсюда за него (решение владельца 07.11.2026).
+ * Раздел «Кабинет» карточки портала: организация, приложение April, сводка
+ * по людям и Telegram. Сами люди — доступы, роли, рассылки — на вкладке
+ * «Сотрудники».
  */
 export const CabinetPanel = ({ portalId }: CabinetPanelProps) => {
     const { data: card, isLoading, isError } = useCabinetCard(portalId);
@@ -44,7 +44,12 @@ export const CabinetPanel = ({ portalId }: CabinetPanelProps) => {
                     <CabinetBitrixAppBlock portalId={portalId} />
                 </div>
 
-                <CabinetMembersBlock card={card} />
+                <div className="border-t pt-4">
+                    <CabinetPeopleSummary
+                        portalId={portalId}
+                        members={card.members}
+                    />
+                </div>
 
                 <div className="border-t pt-4">
                     <CabinetTelegramList

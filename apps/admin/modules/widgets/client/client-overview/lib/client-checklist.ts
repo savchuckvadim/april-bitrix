@@ -1,15 +1,16 @@
 import type { ClientOverview, ClientOverviewPortal } from '@/modules/entities/client';
+import { portalPeopleHref } from '@/modules/entities/portal/people/consts/people-routes.const';
 import type { GuideCheck, GuideLinkItem } from '@/modules/shared/ui/guide';
 
-/** Вкладка «Кабинет» портала — там владелец, доступы и ссылки на пароль. */
+/** Вкладка «Кабинет» портала — там организация, приложение April и Telegram. */
 export const portalCabinetHref = (portalId: number): string => `/portal/${portalId}/cabinet`;
 
 const domainOf = (portal: ClientOverviewPortal): string => portal.domain ?? `портал #${portal.portalId}`;
 
-/** Первый портал, где пункт не сделан, — туда и ведёт ссылка. */
+/** Первый портал, где пункт не сделан, — на его «Сотрудников» и ведёт ссылка. */
 const firstLink = (portals: readonly ClientOverviewPortal[]): GuideLinkItem | null => {
     const portal = portals[0];
-    return portal ? { title: `${domainOf(portal)} → «Кабинет»`, href: portalCabinetHref(portal.portalId) } : null;
+    return portal ? { title: `${domainOf(portal)} → «Сотрудники»`, href: portalPeopleHref(portal.portalId) } : null;
 };
 
 const check = (
@@ -47,7 +48,7 @@ export function clientChecklist(overview: ClientOverview): GuideCheck[] {
             'У каждого портала есть владелец',
             portals.length > 0 && noOwner.length === 0,
             noOwner.length
-                ? `Без владельца: ${noOwner.map(domainOf).join(', ')}. «Кабинет» → «Дать доступ» — первый участник станет владельцем.`
+                ? `Без владельца: ${noOwner.map(domainOf).join(', ')}. «Сотрудники» → «Завести», затем выберите человеку роль «владелец».`
                 : 'Владелец раздаёт доступы сотрудникам сам.',
             firstLink(noOwner),
         ),
@@ -56,7 +57,7 @@ export function clientChecklist(overview: ClientOverview): GuideCheck[] {
             'Владелец задал пароль',
             portals.length > 0 && noOwner.length === 0 && noPassword.length === 0,
             noPassword.length
-                ? `Пароль не задан: ${noPassword.map(p => p.owner?.name ?? domainOf(p)).join(', ')}. «Кабинет» → у владельца «Ссылка на пароль» → «Скопировать» и передать лично.`
+                ? `Пароль не задан: ${noPassword.map(p => p.owner?.name ?? domainOf(p)).join(', ')}. «Сотрудники» → у владельца «Письмо со ссылкой на пароль». Письмо не ушло — «Скопировать» и передать лично.`
                 : 'Владелец входит на сайте кабинета.',
             firstLink(noPassword.length ? noPassword : noOwner),
         ),
@@ -65,7 +66,7 @@ export function clientChecklist(overview: ClientOverview): GuideCheck[] {
             'Заявки на доступ разобраны',
             pending.length === 0,
             pending.length
-                ? `Ждут подтверждения: ${pending.map(p => `${domainOf(p)} — ${p.pending}`).join(', ')}.`
+                ? `Ждут подтверждения: ${pending.map(p => `${domainOf(p)} — ${p.pending}`).join(', ')}. «Сотрудники» → «Принять» или «Отклонить».`
                 : 'Новых заявок нет.',
             firstLink(pending),
         ),
@@ -73,7 +74,7 @@ export function clientChecklist(overview: ClientOverview): GuideCheck[] {
             'telegram',
             'Telegram привязан',
             portals.length > 0 && noTelegram.length < portals.length,
-            'Сотрудник клиента в приложении April или в кабинете на сайте нажимает «Привязать Telegram» — туда придут отчёты и уведомления.',
+            '«Сотрудники» → «Ссылка для Telegram» — передайте её человеку. Или он сам нажмёт «Привязать Telegram» в приложении April либо в кабинете на сайте. Туда придут отчёты и уведомления.',
             firstLink(noTelegram),
         ),
     ];

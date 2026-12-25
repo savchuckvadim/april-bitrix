@@ -5,6 +5,7 @@ import {
     CabinetClientBlock,
     CabinetMembersBlock,
 } from '@/modules/entities/portal/cabinet';
+import { PeoplePanel } from '@/modules/entities/portal/people';
 import { CONNECTION_TEXT as TEXT } from '../../../consts/connection.const';
 import { isConnectionStepCode } from '../../../lib/view/connection-wizard.view';
 import type { ConnectionOrigin, ConnectionStepStatus } from '../../../model';
@@ -22,8 +23,10 @@ interface WizardStepBodyProps {
 }
 
 /**
- * Рабочий блок шага — уже существующие блоки «Кабинета» и «Ключей». Шаг, о
- * котором админка ещё не знает, показывается подсказкой сервера без формы.
+ * Рабочий блок шага — уже существующие блоки «Кабинета», «Ключей» и
+ * «Сотрудников». Шаг, о котором админка ещё не знает, показывается подсказкой
+ * сервера без формы. Владельца заводят до вебхука, когда сотрудников портала
+ * ещё не видно, поэтому у его шага своя простая форма.
  */
 export const WizardStepBody = ({
     portalId,
@@ -45,12 +48,13 @@ export const WizardStepBody = ({
                 </CabinetCardGate>
             );
         case 'owner':
-        case 'employees':
             return (
                 <CabinetCardGate portalId={portalId}>
                     {card => <CabinetMembersBlock card={card} />}
                 </CabinetCardGate>
             );
+        case 'employees':
+            return <PeoplePanel portalId={portalId} />;
         case 'webhook':
             return <ConnectionWebhookStep portalId={portalId} />;
         case 'app_keys':

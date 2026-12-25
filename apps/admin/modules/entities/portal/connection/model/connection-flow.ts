@@ -1,17 +1,19 @@
 /**
  * «Подключение портала к April» (бэк: @lib/cabinet
- * `GET admin/cabinet/portals/:portalId/connection-flow`).
+ * `admin/cabinet/portals/:portalId/connection-flow`).
  *
- * Формы описаны руками, ручка ещё не прогнана через orval. Если имена полей
- * на бэке разойдутся — правится только этот файл.
+ * Формы описаны руками по договору от 25.12, ручка ещё не прогнана через
+ * orval. Если имена полей на бэке разойдутся — правится только этот файл.
  */
 
 /** Шаги подключения в порядке выполнения. */
 export const CONNECTION_STEP_CODES = [
+    'client',
+    'owner',
     'webhook',
     'app_keys',
     'install',
-    'organization',
+    'employees',
     'widgets',
     'entities',
     'auth_mode',
@@ -19,11 +21,36 @@ export const CONNECTION_STEP_CODES = [
 export type ConnectionStepCode = (typeof CONNECTION_STEP_CODES)[number];
 
 /** done — сделано, todo — нужно сделать, warn — есть замечание, blocked — пока нельзя. */
-export const CONNECTION_STEP_STATUSES = ['done', 'todo', 'warn', 'blocked'] as const;
+export const CONNECTION_STEP_STATUSES = [
+    'done',
+    'todo',
+    'warn',
+    'blocked',
+] as const;
 export type ConnectionStepStatus = (typeof CONNECTION_STEP_STATUSES)[number];
 
+/** Откуда портал: завели в админке или клиент установил приложение сам. */
+export const CONNECTION_ORIGINS = ['manual', 'self_installed'] as const;
+export type ConnectionOrigin = (typeof CONNECTION_ORIGINS)[number];
+
+/** Одобрение портала; у заведённых в админке оно не требуется. */
+export const CONNECTION_APPROVALS = [
+    'not_required',
+    'pending',
+    'approved',
+    'blocked',
+] as const;
+export type ConnectionApproval = (typeof CONNECTION_APPROVALS)[number];
+
+/** Организация, к которой привязан портал. */
+export interface ConnectionClientRef {
+    id: number;
+    name: string;
+}
+
 export interface ConnectionFlowStep {
-    code: ConnectionStepCode;
+    /** Строка, а не `ConnectionStepCode`: новый сервер может знать больше шагов. */
+    code: string;
     title: string;
     status: ConnectionStepStatus;
     /** Что сейчас видно по порталу. */
@@ -33,6 +60,11 @@ export interface ConnectionFlowStep {
 }
 
 export interface ConnectionFlow {
+    portalId: number;
+    domain: string | null;
+    client: ConnectionClientRef | null;
+    origin: ConnectionOrigin;
+    approval: ConnectionApproval;
     /** Шаги приходят по порядку. */
     steps: ConnectionFlowStep[];
 }

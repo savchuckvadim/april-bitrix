@@ -3,6 +3,7 @@ export * from './lib/hooks/use-cabinet';
 export * from './lib/hooks/use-cabinet-bitrix-app';
 export * from './lib/hooks/use-cabinet-auth-mode';
 export { AUTH_MODE_TITLE, WIDGET_TITLE } from './consts/cabinet-app.const';
+export { roleTitle } from './lib/view/cabinet-role';
 export { CabinetPanel } from './ui/CabinetPanel/CabinetPanel';
 export { CabinetClientBlock } from './ui/CabinetPanel/components/CabinetClientBlock';
 export { CabinetMembersBlock } from './ui/CabinetPanel/components/CabinetMembersBlock';

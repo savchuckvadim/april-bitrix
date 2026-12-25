@@ -1,22 +1,18 @@
 import Link from 'next/link';
 import { SectionCard } from '@workspace/april-ui/surfaces';
 import type { ClientOverviewPerson } from '@/modules/entities/client';
-import { portalCabinetHref } from '../lib/client-checklist';
-
-const ROLE_TITLE: Record<string, string> = {
-    owner: 'владелец',
-    member: 'участник',
-};
+import { roleTitle } from '@/modules/entities/portal/cabinet';
+import { portalPeopleHref } from '@/modules/entities/portal/people/consts/people-routes.const';
 
 /** Люди организации с доступом к кабинетам: кто, где и с какой ролью. */
 export const ClientPeopleCard = ({ people }: { people: ClientOverviewPerson[] }) => (
     <SectionCard
         title="Люди"
-        description="Учётки кабинета организации. Выдать, снять доступ или сменить владельца — во вкладке «Кабинет» портала."
+        description="Учётки кабинета организации. Завести человека, сменить роль или снять доступ — на вкладке «Сотрудники» портала."
     >
         {people.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-                Доступов пока нет — на портале «Кабинет» → «Дать доступ».
+                Доступов пока нет — откройте портал → «Сотрудники» → «Завести».
             </p>
         ) : (
             <ul className="space-y-2">
@@ -33,10 +29,10 @@ export const ClientPeopleCard = ({ people }: { people: ClientOverviewPerson[] })
                             {person.portals.map((portal, index) => (
                                 <span key={portal.portalId}>
                                     {index > 0 ? ', ' : ''}
-                                    <Link href={portalCabinetHref(portal.portalId)} className="hover:underline">
+                                    <Link href={portalPeopleHref(portal.portalId)} className="hover:underline">
                                         {portal.domain ?? `портал #${portal.portalId}`}
                                     </Link>{' '}
-                                    — {ROLE_TITLE[portal.role] ?? portal.role}
+                                    — {roleTitle(portal.role)}
                                 </span>
                             ))}
                         </p>

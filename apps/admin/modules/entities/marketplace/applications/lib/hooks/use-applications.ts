@@ -131,12 +131,12 @@ export const usePlacementsRefresh = () => {
         mutationFn: (portalId) => helper.placementsRefresh(Number(portalId)),
         onSuccess: (result, portalId) => {
             invalidatePortal(queryClient, portalId);
-            toast.success('Синхронизация виджетов выполнена', {
+            toast.success('Виджеты обновлены', {
                 description: result.details,
             });
         },
         onError: (error) => {
-            toast.error('Не удалось синхронизировать виджеты', {
+            toast.error('Не удалось обновить виджеты', {
                 description: getErrorMessage(error),
             });
         },

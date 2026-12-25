@@ -2,14 +2,14 @@ import {
     ALL_ENTITIES,
     aiAnalyticsEntities,
     aiKnowledgeEntities,
-    clientEntities,
+    clientsEntities,
+    connectEntities,
     garantEntities,
+    homeEntities,
     hooksEntities,
     konstructorEntities,
-    marketplaceEntities,
     portalAiSettingsEntities,
     portalAppSettingsEntities,
-    portalEntities,
     portalGarantEntities,
     portalHooksEntities,
     portalDataImportEntities,
@@ -36,18 +36,17 @@ export interface SideBarView {
 /**
  * Пункты бокового меню по флагам маршрута.
  *
- * Чистая функция, а не тело хука: у раздела портала без своей ветки меню
- * молча уезжает в дефолт («Гарант» с baseUrl `/garant`) — ошибка не
- * падает, а выглядит как «сайдбар показывает чужие пункты». Проверяется
- * тестом рядом.
+ * Чистая функция, а не тело хука: раздел без своей ветки молча получает
+ * умолчание — меню главной, раздел портала без своей ветки — «Клиенты и
+ * порталы». Ошибка не падает, а выглядит как «сайдбар показывает чужие
+ * пункты». Проверяется тестом рядом.
  */
 export const resolveSideBar = (route: DeepRoute): SideBarView => {
     const {
         isGarant,
         isPortal,
         isClient,
-        isMarketplace,
-        isPortalList,
+        isConnect,
         isPortalGarant,
         isPortalPbx,
         isPortalKeys,
@@ -56,7 +55,6 @@ export const resolveSideBar = (route: DeepRoute): SideBarView => {
         isPortalQuestionnaires,
         isPortalBadges,
         isPortalProvider,
-        isPortalDetail,
         portalId,
         isKonstructor,
         isPortalKonstructor,
@@ -72,18 +70,18 @@ export const resolveSideBar = (route: DeepRoute): SideBarView => {
         isSite,
     } = route;
 
-    let currentNavItems: ALL_ENTITIES = garantEntities;
-    let baseUrl = '/garant';
+    // Главная, статистика, события, база данных: url элементов — полные пути
+    let currentNavItems: ALL_ENTITIES = homeEntities;
+    let baseUrl = '';
 
     if (isGarant) {
         currentNavItems = garantEntities;
+        baseUrl = '/garant';
     } else if (isPortal) {
-        currentNavItems = portalEntities;
-        baseUrl = '/portal';
-        if (isPortalList) {
-            currentNavItems = portalEntities;
-            baseUrl = '/portal/list';
-        } else if (isPortalGarant) {
+        // Список порталов, обзор портала и его разделы без своего меню
+        // (кабинет, подключение, статистика…): url элементов — полные пути
+        currentNavItems = clientsEntities;
+        if (isPortalGarant) {
             currentNavItems = portalGarantEntities;
             baseUrl = `/portal/${portalId}/garant`;
         } else if (isPortalPbx) {
@@ -116,16 +114,14 @@ export const resolveSideBar = (route: DeepRoute): SideBarView => {
         } else if (isPortalDataImport) {
             currentNavItems = portalDataImportEntities;
             baseUrl = `/portal/${portalId}`;
-        } else if (isPortalDetail) {
-            currentNavItems = portalEntities;
-            baseUrl = `/portal/${portalId}`;
         }
     } else if (isClient) {
-        currentNavItems = clientEntities;
-        baseUrl = '/client';
-    } else if (isMarketplace) {
-        // Маркетплейс: url элементов — полные пути (в разделе есть /client)
-        currentNavItems = marketplaceEntities;
+        // Клиенты: url элементов — полные пути
+        currentNavItems = clientsEntities;
+        baseUrl = '';
+    } else if (isConnect) {
+        // Подключение и страницы маркетплейса: url элементов — полные пути
+        currentNavItems = connectEntities;
         baseUrl = '';
     } else if (isAiKnowledge) {
         // База знаний AI: url элементов — полные пути

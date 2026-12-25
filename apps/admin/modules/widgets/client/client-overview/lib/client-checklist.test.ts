@@ -45,12 +45,12 @@ describe('страница клиента: что сделать', () => {
         expect(checks.every(item => item.link === null)).toBe(true);
     });
 
-    it('без владельца — ссылка на «Кабинет» этого портала', () => {
+    it('без владельца — ссылка на «Сотрудников» этого портала', () => {
         const checks = clientChecklist(overview([portal(), portal({ portalId: 13, domain: 'alfa-2.bitrix24.ru', owner: null })]));
         const owner = checks.find(item => item.key === 'owner');
         expect(owner?.status).toBe('todo');
         expect(owner?.hint).toContain('alfa-2.bitrix24.ru');
-        expect(owner?.link?.href).toBe('/portal/13/cabinet');
+        expect(owner?.link?.href).toBe('/portal/13/people');
     });
 
     it('владелец без пароля и заявки — подсказки с именем и числом', () => {

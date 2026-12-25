@@ -55,7 +55,7 @@ export function vendorSourceLabel(
 export const VENDOR_SETTINGS_TEXT = {
     title: 'Настройки приложения',
     intro:
-        'Общие для всех порталов настройки April: прокси за рубеж, ключи AI-сервисов, Telegram-боты и адреса виджетов. Значение отсюда важнее переменной окружения с тем же именем и применяется в течение минуты, без выкладки. Секреты хранятся зашифрованными и обратно не показываются.',
+        'Общие для всех порталов настройки April: прокси за рубеж, ключи AI-сервисов и Telegram-боты. Значение отсюда важнее переменной окружения с тем же именем и применяется в течение минуты, без выкладки. Секреты хранятся зашифрованными и обратно не показываются.',
     loading: 'Загружаю настройки…',
     loadError: 'Не удалось загрузить настройки приложения',
     howTo: 'Где взять и как заполнить',
@@ -79,6 +79,29 @@ export type VendorTelegramBotTestResult = VendorTelegramBotTestResultDto;
 
 /** Группа, над полями которой показывается «кто есть кто» среди ботов. */
 export const TELEGRAM_BOTS_GROUP = VendorSettingGroupDtoGroup['telegram-bots'];
+
+/** Виджеты настраиваются на своей странице, здесь — только ссылка на неё. */
+export const WIDGETS_GROUP = VendorSettingGroupDtoGroup.widgets;
+
+export const WIDGETS_LINK_TEXT = {
+    title: 'Виджеты приложения April — на отдельной странице',
+    description: 'Названия, адреса и места встройки виджетов.',
+    open: 'Открыть «Виджеты приложения»',
+    rest: 'Остальные настройки этой группы меняются здесь',
+} as const;
+
+/** Поля виджетов (название, места, адрес) — они на странице виджетов. */
+const WIDGET_FIELD_KEY = /^MARKETPLACE_WIDGET_(TITLE|PLACES|URL)_/;
+
+/**
+ * Настройки группы «Виджеты», которых нет на странице виджетов (например
+ * адрес сайта «Отчёта»): их по-прежнему правят в «Настройках приложения».
+ */
+export function settingsOutsideWidgetsPage<T extends { key: string }>(
+    items: readonly T[],
+): T[] {
+    return items.filter((item) => !WIDGET_FIELD_KEY.test(item.key));
+}
 
 export const TELEGRAM_BOTS_TEXT = {
     title: 'Какие боты подключены сейчас',

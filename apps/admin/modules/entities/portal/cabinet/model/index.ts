@@ -4,6 +4,7 @@ import type {
     AUTH_MODES,
     SWITCHABLE_AUTH_MODES,
 } from '../consts/cabinet-app.const';
+import type { CABINET_ROLES } from '../consts/cabinet-roles.const';
 
 /**
  * Кабинет клиента-портала в админке April (бэк — @lib/cabinet,
@@ -16,8 +17,11 @@ import type {
  * Прецедент — `entities/portal/vendor-super-users`.
  */
 
-/** Роль в кабинете портала: один владелец, участники, заявки из Битрикса. */
-export type CabinetRole = 'owner' | 'member' | 'pending';
+/**
+ * Роль в кабинете портала: один владелец, сотрудники (директор,
+ * руководители, рядовые) и заявки из Битрикса.
+ */
+export type CabinetRole = (typeof CABINET_ROLES)[number];
 
 export interface CabinetMember {
     /** ID членства (portal_users.id) — адрес действий. */

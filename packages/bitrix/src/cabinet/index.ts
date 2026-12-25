@@ -1,4 +1,4 @@
-export type * from './cabinet.types';
+export * from './cabinet.types';
 export {
     siteSession,
     siteAuthSource,

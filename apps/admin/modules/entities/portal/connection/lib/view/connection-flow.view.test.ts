@@ -3,10 +3,8 @@ import { CONNECTION_STEP_CODES, type ConnectionFlow } from '../../model';
 import {
     connectionProgress,
     fallbackSteps,
-    initialOpenCodes,
     isNotFoundError,
     resolveConnectionFlow,
-    stepAnchorId,
     stepHintText,
     stepStatusView,
     type ConnectionStepView,
@@ -22,9 +20,26 @@ const step = (patch: Partial<ConnectionStepView>): ConnectionStepView => ({
 });
 
 const flow: ConnectionFlow = {
+    portalId: 42,
+    domain: 'client.bitrix24.ru',
+    client: { id: 7, name: 'ООО Клиент' },
+    origin: 'manual',
+    approval: 'not_required',
     steps: [
-        { code: 'webhook', title: 'Вебхук', status: 'done', summary: 'работает', hint: '' },
-        { code: 'app_keys', title: 'Ключи', status: 'todo', summary: 'нет', hint: 'внесите' },
+        {
+            code: 'webhook',
+            title: 'Вебхук',
+            status: 'done',
+            summary: 'работает',
+            hint: '',
+        },
+        {
+            code: 'app_keys',
+            title: 'Ключи',
+            status: 'todo',
+            summary: 'нет',
+            hint: 'внесите',
+        },
     ],
 };
 
@@ -39,9 +54,10 @@ describe('stepStatusView', () => {
     });
 
     it('нет статуса или незнакомый — «Нет данных»', () => {
-        expect(stepStatusView(null)).toEqual({ label: 'Нет данных', tone: 'muted' });
-        expect(stepStatusView('skipped')).toEqual({ label: 'Нет данных', tone: 'muted' });
-        expect(stepStatusView('toString')).toEqual({ label: 'Нет данных', tone: 'muted' });
+        const unknown = { label: 'Нет данных', tone: 'muted' };
+        expect(stepStatusView(null)).toEqual(unknown);
+        expect(stepStatusView('skipped')).toEqual(unknown);
+        expect(stepStatusView('toString')).toEqual(unknown);
     });
 });
 
@@ -60,43 +76,63 @@ describe('isNotFoundError', () => {
 
 describe('resolveConnectionFlow', () => {
     it('есть ответ — шаги сервера', () => {
-        expect(resolveConnectionFlow({ data: flow, error: null, isLoading: false })).toEqual({
-            state: 'ready',
-            steps: flow.steps,
-        });
+        expect(
+            resolveConnectionFlow({
+                data: flow,
+                error: null,
+                isLoading: false,
+            }),
+        ).toEqual({ state: 'ready', steps: flow.steps });
     });
 
-    it('пустой ответ — шаги по умолчанию', () => {
-        const vm = resolveConnectionFlow({ data: { steps: [] }, error: null, isLoading: false });
+    it('ответ есть, повторный запрос упал — остаются прежние шаги', () => {
+        expect(
+            resolveConnectionFlow({
+                data: flow,
+                error: { response: { status: 500 } },
+                isLoading: false,
+            }).state,
+        ).toBe('ready');
+    });
+
+    it('пустой список шагов — шаги по умолчанию', () => {
+        const vm = resolveConnectionFlow({
+            data: { ...flow, steps: [] },
+            error: null,
+            isLoading: false,
+        });
         expect(vm.state).toBe('ready');
         expect(vm.steps.map(s => s.code)).toEqual([...CONNECTION_STEP_CODES]);
     });
 
     it('загрузка — шагов пока нет', () => {
-        expect(resolveConnectionFlow({ data: undefined, error: null, isLoading: true })).toEqual({
-            state: 'loading',
-            steps: [],
-        });
+        expect(
+            resolveConnectionFlow({
+                data: undefined,
+                error: null,
+                isLoading: true,
+            }),
+        ).toEqual({ state: 'loading', steps: [] });
     });
 
-    it('404 — сервер не обновлён, шаги по умолчанию', () => {
-        const vm = resolveConnectionFlow({
-            data: undefined,
-            error: { response: { status: 404 } },
-            isLoading: false,
-        });
-        expect(vm.state).toBe('outdated');
-        expect(vm.steps).toEqual(fallbackSteps());
+    it('404 — портала нет, шагов нет', () => {
+        expect(
+            resolveConnectionFlow({
+                data: undefined,
+                error: { response: { status: 404 } },
+                isLoading: false,
+            }),
+        ).toEqual({ state: 'not_found', steps: [] });
     });
 
-    it('другая ошибка — failed, шаги по умолчанию', () => {
-        const vm = resolveConnectionFlow({
-            data: undefined,
-            error: { response: { status: 500 } },
-            isLoading: false,
-        });
-        expect(vm.state).toBe('failed');
-        expect(vm.steps).toHaveLength(CONNECTION_STEP_CODES.length);
+    it('другая ошибка — шаги по умолчанию без статусов', () => {
+        expect(
+            resolveConnectionFlow({
+                data: undefined,
+                error: { response: { status: 500 } },
+                isLoading: false,
+            }),
+        ).toEqual({ state: 'failed', steps: fallbackSteps() });
     });
 });
 
@@ -104,52 +140,40 @@ describe('fallbackSteps', () => {
     it('все шаги по порядку, без статуса, с названием', () => {
         const steps = fallbackSteps();
         expect(steps.map(s => s.code)).toEqual([...CONNECTION_STEP_CODES]);
-        expect(steps.every(s => s.status === null && s.title.length > 0)).toBe(true);
+        expect(
+            steps.every(s => s.status === null && s.title.length > 0),
+        ).toBe(true);
     });
 });
 
 describe('connectionProgress', () => {
     it('считает готовые из всех', () => {
         expect(
-            connectionProgress([step({}), step({ status: 'warn' }), step({ status: 'todo' })]),
+            connectionProgress([
+                step({}),
+                step({ status: 'warn' }),
+                step({ status: 'todo' }),
+            ]),
         ).toEqual({ done: 1, total: 3 });
     });
 
     it('без статусов — null', () => {
         expect(connectionProgress(fallbackSteps())).toBeNull();
-    });
-});
-
-describe('initialOpenCodes', () => {
-    it('раскрывает первый несделанный шаг', () => {
-        expect(
-            initialOpenCodes([
-                step({ code: 'webhook' }),
-                step({ code: 'app_keys', status: 'blocked' }),
-                step({ code: 'install', status: 'todo' }),
-            ]),
-        ).toEqual(['app_keys']);
-    });
-
-    it('всё готово или статусов нет — ничего', () => {
-        expect(initialOpenCodes([step({})])).toEqual([]);
-        expect(initialOpenCodes(fallbackSteps())).toEqual([]);
+        expect(connectionProgress([])).toBeNull();
     });
 });
 
 describe('stepHintText', () => {
     it('добавляет «Что сделать:»', () => {
-        expect(stepHintText('внесите ключи')).toBe('Что сделать: внесите ключи');
+        expect(stepHintText('внесите ключи')).toBe(
+            'Что сделать: внесите ключи',
+        );
     });
 
     it('не дублирует префикс и пропускает пустое', () => {
-        expect(stepHintText('Что сделать: ничего')).toBe('Что сделать: ничего');
+        expect(stepHintText('Что сделать: ничего')).toBe(
+            'Что сделать: ничего',
+        );
         expect(stepHintText('  ')).toBeNull();
-    });
-});
-
-describe('stepAnchorId', () => {
-    it('id карточки по коду шага', () => {
-        expect(stepAnchorId('app_keys')).toBe('connection-step-app_keys');
     });
 });

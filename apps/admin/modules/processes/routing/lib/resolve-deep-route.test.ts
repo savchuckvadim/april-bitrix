@@ -4,11 +4,12 @@ import { resolveSideBar } from './resolve-side-bar';
 import {
     aiAnalyticsEntities,
     aiKnowledgeEntities,
+    clientsEntities,
+    connectEntities,
     garantEntities,
     hooksEntities,
     portalAiSettingsEntities,
     portalAppSettingsEntities,
-    portalEntities,
     portalGarantEntities,
     portalHooksEntities,
     portalDataImportEntities,
@@ -22,7 +23,6 @@ import {
     renewalOfferEntities,
     siteEntities,
     logsEntities,
-    marketplaceEntities,
     settingsEntities,
 } from '../consts/routes.consts';
 
@@ -62,18 +62,57 @@ describe('resolveDeepRoute: раздел «Поддержка клиентов»
 });
 
 describe('resolveDeepRoute: путеводитель «Кабинет клиента»', () => {
-    it('/marketplace/cabinet-guide — в разделе «Маркетплейс», пункт есть в его меню', () => {
+    it('/marketplace/cabinet-guide — в разделе «Подключение», пункт есть в его меню', () => {
         const route = resolveDeepRoute('/marketplace/cabinet-guide', '');
 
         expect(route.isMarketplace).toBe(true);
         expect(route.isPortal).toBe(false);
         expect(resolveSideBar(route)).toEqual({
-            currentNavItems: marketplaceEntities,
+            currentNavItems: connectEntities,
             baseUrl: '',
         });
-        expect(marketplaceEntities.map(entity => entity.item.get.url)).toContain(
+        expect(connectEntities.map(entity => entity.item.get.url)).toContain(
             '/marketplace/cabinet-guide',
         );
+    });
+});
+
+describe('resolveDeepRoute: раздел «Подключение»', () => {
+    it.each([
+        '/connect',
+        '/connect/new',
+        '/connect/widgets',
+        '/connect/что-угодно',
+        '/marketplace/applications',
+        '/marketplace/secrets',
+    ])('%s — раздел «Подключение»', pathname => {
+        expect(resolveDeepRoute(pathname, '').isConnect).toBe(true);
+    });
+
+    it('мастер портала — раздел «Подключение», а не карточка портала', () => {
+        const route = resolveDeepRoute(
+            `/connect/portal/${PORTAL_ID}`,
+            PORTAL_ID,
+        );
+
+        expect(route.isConnect).toBe(true);
+        expect(route.isPortal).toBe(false);
+        expect(route.isPortalDetail).toBe(false);
+    });
+
+    it('маркетплейс — только страницы под своим адресом', () => {
+        expect(resolveDeepRoute('/connect', '').isMarketplace).toBe(false);
+        expect(resolveDeepRoute('/marketplace/secrets', '').isMarketplace).toBe(
+            true,
+        );
+    });
+
+    it('клиенты и вкладка «Подключение» портала раздел не включают', () => {
+        expect(resolveDeepRoute('/client', '').isConnect).toBe(false);
+        expect(
+            resolveDeepRoute(`/portal/${PORTAL_ID}/connection`, PORTAL_ID)
+                .isConnect,
+        ).toBe(false);
     });
 });
 
@@ -188,6 +227,29 @@ describe('resolveDeepRoute: карточка портала и её раздел
         expect(route.isPortalConnection).toBe(true);
         expect(route.isPortalDetail).toBe(false);
         expect(route.isPortalCabinet).toBe(false);
+    });
+
+    it('«Сотрудники» поднимают свой флаг и не считаются карточкой портала', () => {
+        const route = resolveDeepRoute(`/portal/${PORTAL_ID}/people`, PORTAL_ID);
+
+        expect(route.isPortalPeople).toBe(true);
+        expect(route.isPortalDetail).toBe(false);
+        expect(route.isPortalConnection).toBe(false);
+        expect(route.isPortalCabinet).toBe(false);
+        expect(resolveDeepRoute('/people', '').isPortalPeople).toBe(false);
+    });
+
+    it('«Возможности» поднимают свой флаг и не считаются карточкой портала', () => {
+        const route = resolveDeepRoute(
+            `/portal/${PORTAL_ID}/features`,
+            PORTAL_ID,
+        );
+
+        expect(route.isPortalFeatures).toBe(true);
+        expect(route.isPortalDetail).toBe(false);
+        expect(route.isPortalPeople).toBe(false);
+        expect(route.isPortalAppSettings).toBe(false);
+        expect(resolveDeepRoute('/features', '').isPortalFeatures).toBe(false);
     });
 
     it('вложенные экраны раздела остаются в своём разделе', () => {
@@ -351,13 +413,14 @@ describe('resolveDeepRoute: раздел «AI-аналитика ОП»', () => 
 
 describe('resolveSideBar: боковое меню разделов портала', () => {
     it.each(PORTAL_SECTIONS)(
-        'раздел «$section» получает своё меню, а не дефолт «Гаранта»',
+        'раздел «$section» получает своё меню, а не общее «Клиенты и порталы»',
         ({ section, entities }) => {
             const view = resolveSideBar(
                 resolveDeepRoute(`/portal/${PORTAL_ID}/${section}`, PORTAL_ID),
             );
 
             expect(view.currentNavItems).toBe(entities);
+            expect(view.currentNavItems).not.toBe(clientsEntities);
             expect(view.currentNavItems).not.toBe(garantEntities);
         },
     );
@@ -392,13 +455,13 @@ describe('resolveSideBar: боковое меню разделов портал�
         ]);
     });
 
-    it('карточка портала по-прежнему показывает меню портала', () => {
+    it('карточка портала показывает меню «Клиенты и порталы» с полными путями', () => {
         const view = resolveSideBar(
             resolveDeepRoute(`/portal/${PORTAL_ID}`, PORTAL_ID),
         );
 
-        expect(view.currentNavItems).toBe(portalEntities);
-        expect(view.baseUrl).toBe(`/portal/${PORTAL_ID}`);
+        expect(view.currentNavItems).toBe(clientsEntities);
+        expect(view.baseUrl).toBe('');
     });
 });
 

@@ -3,8 +3,41 @@
  * (`/api/cabinet/*` на api.pbx.april-app.ru), DTO с теми же именами полей.
  */
 
-/** Роль в кабинете портала: один владелец, участники, заявки из Битрикса. */
-export type CabinetRole = 'owner' | 'member' | 'pending';
+/**
+ * Роль в кабинете портала: один владелец, участники (директор, руководители,
+ * сотрудники) и заявки из Битрикса.
+ */
+export type CabinetRole =
+    | 'owner'
+    | 'director'
+    | 'dept_head'
+    | 'group_head'
+    | 'member'
+    | 'pending';
+
+/** Подписи ролей для людей, по старшинству. */
+export const CABINET_ROLE_TITLE: Readonly<Record<CabinetRole, string>> = {
+    owner: 'владелец',
+    director: 'директор',
+    dept_head: 'руководитель отдела',
+    group_head: 'руководитель группы',
+    member: 'сотрудник',
+    pending: 'заявка',
+};
+
+/**
+ * Участник кабинета: доступ есть, но не владелец и не заявка. Роль, о которой
+ * фронт ещё не знает, — тоже участник: бэк может выйти с новой раньше.
+ */
+export const isCabinetMember = (role: string | null): boolean =>
+    role !== null && role !== 'owner' && role !== 'pending';
+
+const isKnownCabinetRole = (role: string): role is CabinetRole =>
+    Object.keys(CABINET_ROLE_TITLE).includes(role);
+
+/** Подпись роли; незнакомая — «сотрудник», как у обычного участника. */
+export const cabinetRoleTitle = (role: string): string =>
+    CABINET_ROLE_TITLE[isKnownCabinetRole(role) ? role : 'member'];
 
 /** Уровень доступа: frame — сотрудник из Битрикса без доступа к кабинету. */
 export type CabinetAccessLevel = 'frame' | 'member' | 'owner' | 'platform';

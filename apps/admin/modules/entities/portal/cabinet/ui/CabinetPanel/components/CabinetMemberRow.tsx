@@ -1,16 +1,14 @@
 'use client';
 
 import { ABadge, AButton } from '@workspace/april-ui';
-import {
-    CABINET_ROLE_TITLE,
-    CABINET_TEXT as TEXT,
-} from '../../../consts/cabinet.const';
+import { CABINET_TEXT as TEXT } from '../../../consts/cabinet.const';
 import {
     useApproveCabinetMember,
     useCabinetPasswordLink,
     useMakeCabinetOwner,
     useRevokeCabinetMember,
 } from '../../../lib/hooks/use-cabinet';
+import { roleColor, roleTitle } from '../../../lib/view/cabinet-role';
 import type { CabinetMember, CabinetPasswordLink } from '../../../model';
 
 interface CabinetMemberRowProps {
@@ -18,12 +16,6 @@ interface CabinetMemberRowProps {
     member: CabinetMember;
     onLink: (link: CabinetPasswordLink) => void;
 }
-
-const ROLE_COLOR = {
-    owner: 'april',
-    member: 'grey',
-    pending: 'warning',
-} as const;
 
 /** Участник: кто, роль, есть ли пароль, действия April. */
 export const CabinetMemberRow = ({
@@ -61,9 +53,9 @@ export const CabinetMemberRow = ({
                     title={
                         member.revoked
                             ? TEXT.revoked
-                            : CABINET_ROLE_TITLE[member.role]
+                            : roleTitle(member.role)
                     }
-                    color={member.revoked ? 'grey' : ROLE_COLOR[member.role]}
+                    color={member.revoked ? 'grey' : roleColor(member.role)}
                     size="small"
                 />
                 {!member.hasPassword && !member.revoked && (

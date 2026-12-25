@@ -1,7 +1,10 @@
 import type { CabinetGuideCounters } from '../model';
 
-/** Страница путеводителя — в разделе «Маркетплейс», рядом с «Клиентами». */
+/** Страница путеводителя — «Инструкция» в разделе «Подключение». */
 export const CABINET_GUIDE_PATH = '/marketplace/cabinet-guide';
+
+/** Раздел путеводителя «локальное приложение»: подключение портала по шагам. */
+export const CABINET_GUIDE_LOCAL_APP_HREF = `${CABINET_GUIDE_PATH}#local-app`;
 
 export const CABINET_GUIDE_TEXT = {
     title: 'Кабинет клиента — путеводитель',

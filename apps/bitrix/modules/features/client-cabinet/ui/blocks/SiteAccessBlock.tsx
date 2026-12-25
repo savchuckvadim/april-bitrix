@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { AButton, AInput, SectionCard } from '@workspace/april-ui';
 import {
     getFrameCabinetAccess,
+    isCabinetMember,
     requestFrameCabinetAccess,
     type PortalSessionUser,
 } from '@workspace/bitrix';
@@ -40,7 +41,7 @@ export const SiteAccessBlock = ({ user }: { user?: PortalSessionUser }) => {
     const role = status.data?.role ?? null;
     const body = () => {
         if (status.loading) return <p className="text-sm text-muted-foreground">Проверяем…</p>;
-        if (role === 'owner' || role === 'member') {
+        if (role === 'owner' || isCabinetMember(role)) {
             return (
                 <p className="text-sm">
                     Доступ есть ({status.data?.emailMasked}). Войти без Битрикса:{' '}

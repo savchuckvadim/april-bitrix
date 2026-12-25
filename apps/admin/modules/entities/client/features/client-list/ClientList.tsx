@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ClientResponseDto } from '@workspace/nest-admin-api';
 import { Button } from '@workspace/ui/components/button';
 import { usePortals } from '@/modules/entities/portal';
+import { ALL_CLIENTS_PARAMS } from '../../consts/client.const';
 import { useClients } from '../../lib/hooks';
 import { ClientTable } from '../../ui/client-table';
 
@@ -15,8 +16,7 @@ import { ClientTable } from '../../ui/client-table';
  */
 export function ClientList() {
     const router = useRouter();
-    // Пустые фильтры = все организации (бэк применяет только непустые).
-    const { data: clients, isLoading } = useClients({ status: '', is_active: '' });
+    const { data: clients, isLoading } = useClients(ALL_CLIENTS_PARAMS);
     const { data: portals } = usePortals();
 
     const portalsByClient = useMemo(() => {

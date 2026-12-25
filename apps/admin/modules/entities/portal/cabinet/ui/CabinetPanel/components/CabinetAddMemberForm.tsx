@@ -2,18 +2,23 @@
 
 import { useState } from 'react';
 import { AButton, AInput } from '@workspace/april-ui';
+import { Label } from '@workspace/ui/components/label';
+import { EmployeePicker } from '@/modules/entities/portal/employees';
 import { CABINET_TEXT as TEXT } from '../../../consts/cabinet.const';
 import { useInviteCabinetMember } from '../../../lib/hooks/use-cabinet';
 import type { CabinetAddMember, CabinetPasswordLink } from '../../../model';
 
-type Field = 'email' | 'firstName' | 'lastName' | 'bitrixUserId';
+type Field = 'email' | 'firstName' | 'lastName';
 
 const EMPTY: Record<Field, string> = {
     email: '',
     firstName: '',
     lastName: '',
-    bitrixUserId: '',
 };
+
+/** Сотрудник Битрикс24 не выбран. */
+const NO_EMPLOYEE = 0;
+const EMPLOYEE_INPUT_ID = 'cabinet-member-employee';
 
 interface CabinetAddMemberFormProps {
     portalId: number;
@@ -30,9 +35,11 @@ export const CabinetAddMemberForm = ({
     onLink,
 }: CabinetAddMemberFormProps) => {
     const [form, setForm] = useState<Record<Field, string>>(EMPTY);
+    const [employeeId, setEmployeeId] = useState(NO_EMPLOYEE);
     const [makeOwner, setMakeOwner] = useState(false);
     const invite = useInviteCabinetMember(portalId, result => {
         setForm(EMPTY);
+        setEmployeeId(NO_EMPLOYEE);
         setMakeOwner(false);
         if (result.passwordLink) onLink(result.passwordLink);
     });
@@ -49,9 +56,7 @@ export const CabinetAddMemberForm = ({
             email: form.email.trim(),
             firstName: form.firstName.trim(),
             lastName: form.lastName.trim(),
-            ...(form.bitrixUserId.trim()
-                ? { bitrixUserId: form.bitrixUserId.trim() }
-                : {}),
+            ...(employeeId > 0 ? { bitrixUserId: String(employeeId) } : {}),
             ...(makeOwner ? { makeOwner: true } : {}),
         };
         invite.mutate(payload);
@@ -74,10 +79,20 @@ export const CabinetAddMemberForm = ({
             <p className="text-sm text-muted-foreground">{TEXT.addHint}</p>
             <div className="grid gap-3 md:grid-cols-2">
                 {field('email', TEXT.email)}
-                {field('bitrixUserId', TEXT.bitrixUserId)}
+                <div className="flex flex-col gap-1.5">
+                    <Label htmlFor={EMPLOYEE_INPUT_ID}>{TEXT.employee}</Label>
+                    <EmployeePicker
+                        portalId={portalId}
+                        id={employeeId}
+                        onChange={setEmployeeId}
+                        allowNone
+                        inputId={EMPLOYEE_INPUT_ID}
+                    />
+                </div>
                 {field('lastName', TEXT.lastName)}
                 {field('firstName', TEXT.firstName)}
             </div>
+            <p className="text-xs text-muted-foreground">{TEXT.employeeHint}</p>
             <label className="flex items-center gap-2 text-sm">
                 <input
                     type="checkbox"

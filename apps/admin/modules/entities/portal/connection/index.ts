@@ -1,6 +1,6 @@
-/** Публичная поверхность вкладки «Подключение» портала. */
+/** Публичная поверхность мастера «Подключение» портала. */
 export * from './model';
 export { useConnectionFlow } from './lib/hooks/use-connection-flow';
 export { portalConnectionHref } from './consts/connection.const';
-export { ConnectionFlowPanel } from './ui/ConnectionFlowPanel/ConnectionFlowPanel';
+export { ConnectionWizardRoute } from './ui/ConnectionWizardRoute/ConnectionWizardRoute';
 export { ConnectionFlowNotice } from './ui/ConnectionFlowNotice/ConnectionFlowNotice';

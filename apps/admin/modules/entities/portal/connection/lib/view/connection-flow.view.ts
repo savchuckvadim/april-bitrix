@@ -1,10 +1,10 @@
 import type { Tone } from '@workspace/april-ui/tones';
-import { CONNECTION_STEP_TITLE, CONNECTION_TEXT } from '../../consts/connection.const';
+import { CONNECTION_TEXT } from '../../consts/connection.const';
+import { CONNECTION_STEP_TEXT } from '../../consts/connection-steps.const';
 import {
     CONNECTION_STEP_CODES,
     type ConnectionFlow,
     type ConnectionFlowStep,
-    type ConnectionStepCode,
     type ConnectionStepStatus,
 } from '../../model';
 
@@ -26,19 +26,27 @@ export const STEP_STATUS_VIEW: Record<ConnectionStepStatus, StepStatusView> = {
     blocked: { label: 'Недоступно', tone: 'muted' },
 };
 
-/** Статуса нет (сервер не обновлён) или он незнакомый. */
-export const UNKNOWN_STATUS_VIEW: StepStatusView = { label: 'Нет данных', tone: 'muted' };
+/** Статуса нет (сводка не загрузилась) или он незнакомый. */
+export const UNKNOWN_STATUS_VIEW: StepStatusView = {
+    label: 'Нет данных',
+    tone: 'muted',
+};
 
 const isKnownStatus = (status: string): status is ConnectionStepStatus =>
     Object.prototype.hasOwnProperty.call(STEP_STATUS_VIEW, status);
 
 export const stepStatusView = (status: string | null): StepStatusView =>
-    status !== null && isKnownStatus(status) ? STEP_STATUS_VIEW[status] : UNKNOWN_STATUS_VIEW;
+    status !== null && isKnownStatus(status)
+        ? STEP_STATUS_VIEW[status]
+        : UNKNOWN_STATUS_VIEW;
 
-/** HTTP 404: ручки на сервере ещё нет. AxiosError — `response.status`, клиент пакета — `status`. */
+/** HTTP 404. AxiosError — `response.status`, клиент пакета — `status`. */
 export const isNotFoundError = (error: unknown): boolean => {
     if (!error || typeof error !== 'object') return false;
-    const { response, status } = error as { response?: { status?: unknown }; status?: unknown };
+    const { response, status } = error as {
+        response?: { status?: unknown };
+        status?: unknown;
+    };
     return response?.status === 404 || status === 404;
 };
 
@@ -46,14 +54,14 @@ export const isNotFoundError = (error: unknown): boolean => {
 export const fallbackSteps = (): ConnectionStepView[] =>
     CONNECTION_STEP_CODES.map(code => ({
         code,
-        title: CONNECTION_STEP_TITLE[code],
+        title: CONNECTION_STEP_TEXT[code].title,
         status: null,
         summary: '',
         hint: '',
     }));
 
-/** loading — ждём, ready — статусы есть, outdated — сервер не обновлён, failed — ошибка. */
-export type ConnectionFlowState = 'loading' | 'ready' | 'outdated' | 'failed';
+/** loading — ждём, ready — статусы есть, not_found — нет портала, failed — ошибка. */
+export type ConnectionFlowState = 'loading' | 'ready' | 'not_found' | 'failed';
 
 export interface ConnectionFlowInput {
     data: ConnectionFlow | undefined;
@@ -66,32 +74,35 @@ export interface ConnectionFlowViewModel {
     steps: ConnectionStepView[];
 }
 
-/** Состояние страницы и шаги к показу; без статусов — шаги по умолчанию. */
+/**
+ * Состояние мастера и шаги к показу. Портала нет — шагов тоже нет; прочая
+ * ошибка — шаги без статусов: их блоки работают и без сводки.
+ */
 export const resolveConnectionFlow = ({
     data,
     error,
     isLoading,
 }: ConnectionFlowInput): ConnectionFlowViewModel => {
     if (data) {
-        return { state: 'ready', steps: data.steps.length > 0 ? data.steps : fallbackSteps() };
+        return {
+            state: 'ready',
+            steps: data.steps.length > 0 ? data.steps : fallbackSteps(),
+        };
     }
     if (isLoading) return { state: 'loading', steps: [] };
-    return { state: isNotFoundError(error) ? 'outdated' : 'failed', steps: fallbackSteps() };
+    if (isNotFoundError(error)) return { state: 'not_found', steps: [] };
+    return { state: 'failed', steps: fallbackSteps() };
 };
 
 /** «Готово N из M»; статусов нет — `null`. */
 export const connectionProgress = (
     steps: readonly ConnectionStepView[],
 ): { done: number; total: number } | null => {
-    const known = steps.filter(step => step.status !== null);
-    if (known.length === 0) return null;
-    return { done: known.filter(step => step.status === 'done').length, total: steps.length };
-};
-
-/** Какие шаги раскрыть сразу: первый, у которого есть что делать. */
-export const initialOpenCodes = (steps: readonly ConnectionStepView[]): ConnectionStepCode[] => {
-    const current = steps.find(step => step.status !== null && step.status !== 'done');
-    return current ? [current.code] : [];
+    if (steps.every(step => step.status === null)) return null;
+    return {
+        done: steps.filter(step => step.status === 'done').length,
+        total: steps.length,
+    };
 };
 
 /** «Что сделать: …»; пустая подсказка — `null`, готовый префикс не дублируется. */
@@ -102,6 +113,3 @@ export const stepHintText = (hint: string): string | null => {
     const stem = prefix.slice(0, -1).toLowerCase();
     return text.toLowerCase().startsWith(stem) ? text : `${prefix} ${text}`;
 };
-
-/** id карточки шага — для перехода к ней со страницы. */
-export const stepAnchorId = (code: ConnectionStepCode): string => `connection-step-${code}`;

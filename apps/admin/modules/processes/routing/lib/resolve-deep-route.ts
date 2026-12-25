@@ -14,7 +14,13 @@ export interface DeepRoute {
     isGarant: boolean;
     isPortal: boolean;
     isClient: boolean;
+    /** Страницы под адресом `/marketplace/*`. */
     isMarketplace: boolean;
+    /**
+     * Раздел «Подключение»: своя страница `/connect` и старые страницы
+     * маркетплейса — они живут в этом же разделе под прежними адресами.
+     */
+    isConnect: boolean;
     isPortalList: boolean;
     isPortalGarant: boolean;
     isPortalPbx: boolean;
@@ -30,6 +36,10 @@ export interface DeepRoute {
     isPortalCabinet: boolean;
     /** Раздел «Подключение» карточки портала: шаги подключения к April. */
     isPortalConnection: boolean;
+    /** Раздел «Сотрудники» карточки портала: люди, доступы и рассылки. */
+    isPortalPeople: boolean;
+    /** Раздел «Возможности» карточки портала: что умеет приложение и что нужно. */
+    isPortalFeatures: boolean;
     isPortalProvider: boolean;
     portalId: string;
     /** Карточка портала: портал открыт, но ни один его раздел не выбран. */
@@ -102,6 +112,7 @@ export const resolveDeepRoute = (
     const isPortal = root === 'portal';
     const isClient = root === 'client';
     const isMarketplace = root === 'marketplace';
+    const isConnect = root === 'connect' || isMarketplace;
     const isDashboard = root === 'dashboard';
     const isStatistics = root === 'statistics';
     const isEvent = root === 'event';
@@ -132,6 +143,8 @@ export const resolveDeepRoute = (
         isPortal && portalSection === 'vendor-super-users';
     const isPortalCabinet = isPortal && portalSection === 'cabinet';
     const isPortalConnection = isPortal && portalSection === 'connection';
+    const isPortalPeople = isPortal && portalSection === 'people';
+    const isPortalFeatures = isPortal && portalSection === 'features';
     const isPortalProvider = isPortal && portalSection === 'provider';
     const isPortalStatistics = isPortal && portalSection === 'statistics';
     const isPortalKonstructor = isPortal && portalSection === 'konstructor';
@@ -154,6 +167,8 @@ export const resolveDeepRoute = (
             !isPortalVendorSuperUsers &&
             !isPortalCabinet &&
             !isPortalConnection &&
+            !isPortalPeople &&
+            !isPortalFeatures &&
             !isPortalProvider &&
             !isPortalKonstructor &&
             !isPortalHooks &&
@@ -177,6 +192,7 @@ export const resolveDeepRoute = (
         isPortal,
         isClient,
         isMarketplace,
+        isConnect,
         isPortalList,
         isPortalGarant,
         isPortalPbx,
@@ -188,6 +204,8 @@ export const resolveDeepRoute = (
         isPortalVendorSuperUsers,
         isPortalCabinet,
         isPortalConnection,
+        isPortalPeople,
+        isPortalFeatures,
         isPortalProvider,
         portalId,
         isPortalDetail,

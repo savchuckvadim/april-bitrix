@@ -211,7 +211,7 @@ export function ApplicationCard({ portalId }: ApplicationCardProps) {
                         ) : (
                             <LayoutGrid className="w-4 h-4" />
                         )}
-                        Синхронизировать виджеты
+                        Обновить виджеты
                     </Button>
                 </CardContent>
             </Card>

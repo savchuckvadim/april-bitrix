@@ -12,13 +12,13 @@ export default function NewPortalPage() {
     const handleSubmit = (data: CreatePortalDto) => {
         createPortal.mutate(data, {
             onSuccess: () => {
-                router.push('/portal');
+                router.push('/portal/list');
             },
         });
     };
 
     const handleCancel = () => {
-        router.push('/portal');
+        router.push('/portal/list');
     };
 
     return (

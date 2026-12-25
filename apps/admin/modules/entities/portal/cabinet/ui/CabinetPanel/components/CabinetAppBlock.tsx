@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { ABadge, AButton } from '@workspace/april-ui';
+import { CONNECT_WIDGETS_PATH } from '@/modules/entities/connect/consts/connect-routes.const';
+import { InstallStatusBadge } from '@/modules/entities/marketplace/shared';
 import { CabinetAuthModeBlock } from './CabinetAuthModeBlock';
 import { useRefreshCabinetWidgets } from '../../../lib/hooks/use-cabinet';
 import type { CabinetAppStatus } from '../../../model';
@@ -17,8 +19,8 @@ interface CabinetAppBlockProps {
 /**
  * Приложение April на портале: установлено ли, чем бэкенд ходит в портал,
  * какие виджеты должны стоять — и кнопки «Обновить» / «Переустановить».
- * Список виджетов и режим меняются во вкладке «Settings» портала, адреса
- * фронтов — в «Настройках приложения» (раздел «Виджеты»).
+ * Список виджетов и режим меняются во вкладке «Настройки» портала, адреса
+ * фронтов — на странице «Виджеты приложения».
  */
 export const CabinetAppBlock = ({ portalId, app, showAuthMode = true }: CabinetAppBlockProps) => {
     const refresh = useRefreshCabinetWidgets(portalId);
@@ -43,7 +45,7 @@ export const CabinetAppBlock = ({ portalId, app, showAuthMode = true }: CabinetA
                     color={app.installed ? 'green' : 'grey'}
                 />
                 {app.installStatus && app.installStatus !== 'installed' && (
-                    <ABadge title={`шаг: ${app.installStatus}`} size="small" color="warning" />
+                    <InstallStatusBadge status={app.installStatus} />
                 )}
                 <span className="text-muted-foreground">
                     Бэкенд ходит в портал: {AUTH_MODE_TITLE[app.bitrixAuthMode] ?? app.bitrixAuthMode}
@@ -61,13 +63,13 @@ export const CabinetAppBlock = ({ portalId, app, showAuthMode = true }: CabinetA
                 )}
             </p>
             <p className="text-xs text-muted-foreground">
-                Список и режим — во{' '}
+                Список и режим — на{' '}
                 <Link href={`/portal/${portalId}/app-settings`} className="text-primary hover:underline">
-                    вкладке Settings
+                    вкладке «Настройки»
                 </Link>{' '}
                 («Приложение April на портале»); адреса фронтов —{' '}
-                <Link href="/settings" className="text-primary hover:underline">
-                    Настройки приложения → Виджеты
+                <Link href={CONNECT_WIDGETS_PATH} className="text-primary hover:underline">
+                    «Виджеты приложения»
                 </Link>{' '}
                 (действуют сразу на всех порталах, переустановка не нужна).
             </p>

@@ -1,12 +1,7 @@
-import type { CabinetRole } from '@workspace/bitrix';
-
-/** Клиентские тексты кабинета: по-русски, без кодов и жаргона. */
-export const ROLE_TITLE: Record<CabinetRole, string> = {
-    owner: 'владелец',
-    member: 'участник',
-    pending: 'заявка',
-};
-
+/**
+ * Клиентские тексты кабинета: по-русски, без кодов и жаргона. Подписи ролей —
+ * рядом с самими ролями, в `@workspace/bitrix`.
+ */
 export const PART_TITLE: Record<string, string> = {
     sales: 'Отдел продаж',
     service: 'Отдел сервиса',
@@ -34,6 +29,28 @@ export function formatDateTime(iso: string): string {
         minute: '2-digit',
     });
 }
+
+/** Страница подтверждения почты по ссылке из письма. */
+export const CONFIRM_EMAIL_TEXT = {
+    loadingTitle: 'Почта',
+    readyTitle: 'Подтверждение почты',
+    ready: (email: string | null): string =>
+        email ? `Подтвердите почту ${email}` : 'Подтвердите свою почту',
+    confirm: 'Подтвердить',
+    confirming: 'Подтверждаем…',
+    confirmFailed:
+        'Не получилось подтвердить почту. Проверьте интернет и нажмите «Подтвердить» ещё раз.',
+    confirmedTitle: 'Почта подтверждена',
+    confirmed:
+        'Спасибо! Осталось войти в кабинет. Пароля ещё нет — нажмите «Забыли пароль?» на странице входа.',
+    login: 'Войти в кабинет',
+    invalidTitle: 'Ссылка не действует',
+    invalid:
+        'Ссылка устарела или уже использована — попросите новую у того, кто вас пригласил.',
+    failedTitle: 'Не удалось проверить ссылку',
+    failed: 'Проверьте интернет и попробуйте ещё раз.',
+    retry: 'Проверить ещё раз',
+} as const;
 
 /** Блок «Ключи портала» (владелец кабинета). */
 export const PORTAL_KEYS_TEXT = {

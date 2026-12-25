@@ -47,8 +47,8 @@ export default function EditPortalPage({
         return (
             <div className="container mx-auto py-8">
                 <div className="text-center">
-                    <h1 className="text-2xl font-bold mb-4">Portal не найден</h1>
-                    <Button onClick={() => router.push('/portal')}>
+                    <h1 className="text-2xl font-bold mb-4">Портал не найден</h1>
+                    <Button onClick={() => router.push('/portal/list')}>
                         Вернуться к списку
                     </Button>
                 </div>

@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { SectionCard } from '@workspace/april-ui/surfaces';
 import {
     Tabs,
@@ -10,12 +9,14 @@ import {
 } from '@workspace/ui/components/tabs';
 import { getApiErrorMessage } from '@/modules/entities/pbx/lib/api-error';
 import { HookNotice } from '@/modules/entities/hooks/ui/components/HookNotice';
+import { useLocationHash } from '@/modules/shared/lib';
 import { MarkdownView } from '@/modules/shared/ui/markdown';
 import { GuideChecklist, GuideLink } from '@/modules/shared/ui/guide';
 import {
     CABINET_GUIDE_COUNTER_LABELS,
     CABINET_GUIDE_TEXT as TEXT,
 } from '../../consts/cabinet-guide.const';
+import { resolveGuideSectionKey } from '../../lib/guide-section';
 import { useCabinetGuide } from '../../lib/hooks/use-cabinet-guide';
 import type { CabinetGuideCounters } from '../../model';
 
@@ -39,11 +40,12 @@ function Counters({ counters }: { counters: CabinetGuideCounters | null }) {
  * Путеводитель «Кабинет клиента»: суть, живой чек-лист готовности,
  * счётчики подключений и разделы (как устроено, подключить портал,
  * доступы, пароли, Telegram, приложение, окружение, что не сделано).
- * Тексты и чек-лист — с бэка admin.
+ * Тексты и чек-лист — с бэка admin. Открытый раздел — в якоре адреса
+ * (`#local-app`): на него можно сослаться, перезагрузку он переживает.
  */
 export const CabinetGuidePage = () => {
     const guide = useCabinetGuide();
-    const [tab, setTab] = useState<string>('');
+    const [hash, setHash] = useLocationHash();
 
     if (guide.isLoading) {
         return <p className="text-sm text-muted-foreground">{TEXT.loading}</p>;
@@ -59,7 +61,7 @@ export const CabinetGuidePage = () => {
     }
 
     const data = guide.data;
-    const activeTab = tab || data.sections[0]?.key || '';
+    const activeSection = resolveGuideSectionKey(hash, data.sections);
 
     return (
         <div className="space-y-4">
@@ -79,7 +81,7 @@ export const CabinetGuidePage = () => {
                 <Counters counters={data.counters} />
             </SectionCard>
 
-            <Tabs value={activeTab} onValueChange={setTab}>
+            <Tabs value={activeSection} onValueChange={setHash}>
                 <TabsList className="h-auto flex-wrap">
                     {data.sections.map(section => (
                         <TabsTrigger key={section.key} value={section.key}>

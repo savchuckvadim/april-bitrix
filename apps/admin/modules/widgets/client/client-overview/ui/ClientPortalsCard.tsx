@@ -6,9 +6,15 @@ import { ExternalLink } from 'lucide-react';
 import { AButton, ASelect } from '@workspace/april-ui';
 import { ToneBadge } from '@workspace/april-ui/badges';
 import { SectionCard } from '@workspace/april-ui/surfaces';
+import { Button } from '@workspace/ui/components/button';
 import type { ClientOverviewPortal } from '@/modules/entities/client';
+import {
+    connectNewHref,
+    connectPortalHref,
+} from '@/modules/entities/connect/consts/connect-routes.const';
 import { usePortals } from '@/modules/entities/portal';
 import { AUTH_MODE_TITLE, useAttachPortalToClient } from '@/modules/entities/portal/cabinet';
+import { portalPeopleHref } from '@/modules/entities/portal/people/consts/people-routes.const';
 import { portalCabinetHref } from '../lib/client-checklist';
 
 /** Портал организации: владелец, люди, приложение, куда идти. */
@@ -44,7 +50,7 @@ function PortalRow({ portal }: { portal: ClientOverviewPortal }) {
                         </span>
                     </>
                 ) : (
-                    <span className="text-warning">Владельца нет — «Кабинет» → «Дать доступ»</span>
+                    <span className="text-warning">Владельца нет — выберите его на вкладке «Сотрудники»</span>
                 )}
             </p>
             <p className="text-xs text-muted-foreground">
@@ -52,9 +58,17 @@ function PortalRow({ portal }: { portal: ClientOverviewPortal }) {
                 {portal.pending ? `, заявок ${portal.pending}` : ''} · Telegram-чатов {portal.telegram} · Битрикс:{' '}
                 {AUTH_MODE_TITLE[portal.bitrixAuthMode] ?? portal.bitrixAuthMode}
             </p>
-            <Link href={portalCabinetHref(portal.portalId)} className="text-sm text-primary hover:underline">
-                Кабинет портала: доступы, ссылки на пароль, Telegram
-            </Link>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                <Link href={connectPortalHref(portal.portalId)} className="text-primary hover:underline">
+                    Продолжить подключение
+                </Link>
+                <Link href={portalPeopleHref(portal.portalId)} className="text-primary hover:underline">
+                    Сотрудники: доступы, роли, ссылки на пароль
+                </Link>
+                <Link href={portalCabinetHref(portal.portalId)} className="text-primary hover:underline">
+                    Кабинет портала
+                </Link>
+            </div>
         </li>
     );
 }
@@ -97,9 +111,16 @@ function AttachPortal({ clientId }: { clientId: number }) {
 
 /** Порталы организации и привязка ещё одного. */
 export const ClientPortalsCard = ({ clientId, portals }: { clientId: number; portals: ClientOverviewPortal[] }) => (
-    <SectionCard title="Порталы" description="Битрикс24 организации. Доступы и пароли — во вкладке «Кабинет» каждого портала.">
+    <SectionCard title="Порталы" description="Битрикс24 организации. Доступы и пароли — на вкладке «Сотрудники» каждого портала.">
         {portals.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Порталов пока нет — привяжите ниже.</p>
+            <div className="flex flex-wrap items-center gap-3">
+                <p className="text-sm text-muted-foreground">
+                    Порталов пока нет — заведите новый или привяжите ниже уже заведённый.
+                </p>
+                <Button asChild size="sm">
+                    <Link href={connectNewHref(clientId)}>Завести портал</Link>
+                </Button>
+            </div>
         ) : (
             <ul>
                 {portals.map(portal => (

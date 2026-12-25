@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { CreatePortalDto, UpdatePortalDto } from '@workspace/nest-admin-api';
 import {
@@ -14,6 +15,8 @@ import {
 import { Button } from '@workspace/ui/components/button';
 import { Input } from '@workspace/ui/components/input';
 import { Label } from '@workspace/ui/components/label';
+import { CONNECT_NEW_PATH } from '@/modules/entities/connect/consts/connect-routes.const';
+import { PORTAL_FORM_TEXT as TEXT } from './consts/portal-form.const';
 
 interface PortalFormProps {
     initialData?: UpdatePortalDto;
@@ -46,19 +49,19 @@ export function PortalForm({
         <Card>
             <CardHeader>
                 <CardTitle>
-                    {mode === 'create' ? 'Создать portal' : 'Редактировать portal'}
+                    {mode === 'create' ? 'Создать портал' : 'Редактировать портал'}
                 </CardTitle>
                 <CardDescription>
                     {mode === 'create'
-                        ? 'Заполните форму для создания нового portal'
-                        : 'Измените данные portal'}
+                        ? TEXT.createDescription
+                        : 'Измените данные портала'}
                 </CardDescription>
             </CardHeader>
             <form onSubmit={handleSubmit(onSubmitForm)}>
                 <CardContent className="space-y-4">
                     {/* TODO: Добавьте поля формы на основе CreatePortalDto */}
                     <div className="space-y-2">
-                        <Label htmlFor="domain">Domain</Label>
+                        <Label htmlFor="domain">Домен</Label>
                         <Input
                             id="domain"
                             type="text"
@@ -68,43 +71,56 @@ export function PortalForm({
                         />
                     </div>
 
-                    {/* TODO: Добавьте поля формы на основе CreatePortalDto */}
-                    <div className="space-y-2">
-                        <Label htmlFor="C_REST_CLIENT_ID">C_REST_CLIENT_ID</Label>
-                        <Input
-                            id="C_REST_CLIENT_ID"
-                            type="text"
-                            {...register('C_REST_CLIENT_ID')}
+                    {/* Новому порталу ключи и вебхук вводят в шагах подключения. */}
+                    {mode === 'edit' && (
+                        <>
+                            <div className="space-y-2">
+                                <Label htmlFor="C_REST_CLIENT_ID">client_id (устаревшее поле)</Label>
+                                <Input
+                                    id="C_REST_CLIENT_ID"
+                                    type="text"
+                                    {...register('C_REST_CLIENT_ID')}
 
-                        // disabled={mode === 'edit'}
-                        />
-                    </div>
+                                // disabled={mode === 'edit'}
+                                />
+                            </div>
 
-                    {/* TODO: Добавьте поля формы на основе CreatePortalDto */}
-                    <div className="space-y-2">
-                        <Label htmlFor="C_REST_CLIENT_SECRET">C_REST_CLIENT_SECRET</Label>
-                        <Input
-                            id="C_REST_CLIENT_SECRET"
-                            type="text"
-                            {...register('C_REST_CLIENT_SECRET')}
+                            <div className="space-y-2">
+                                <Label htmlFor="C_REST_CLIENT_SECRET">client_secret (устаревшее поле)</Label>
+                                <Input
+                                    id="C_REST_CLIENT_SECRET"
+                                    type="text"
+                                    {...register('C_REST_CLIENT_SECRET')}
 
-                        // disabled={mode === 'edit'}
-                        />
-                    </div>
+                                // disabled={mode === 'edit'}
+                                />
+                            </div>
 
-                    {/* TODO: Добавьте поля формы на основе CreatePortalDto */}
-                    <div className="space-y-2">
-                        <Label htmlFor="domain">Domain</Label>
-                        <Input
-                            id="C_REST_WEB_HOOK_URL"
-                            type="text"
-                            {...register('C_REST_WEB_HOOK_URL')}
+                            <div className="space-y-2">
+                                <Label htmlFor="C_REST_WEB_HOOK_URL">Вебхук Битрикс24 (URL)</Label>
+                                <Input
+                                    id="C_REST_WEB_HOOK_URL"
+                                    type="text"
+                                    {...register('C_REST_WEB_HOOK_URL')}
 
-                        // disabled={mode === 'edit'}
-                        />
-                    </div>
+                                // disabled={mode === 'edit'}
+                                />
+                            </div>
+                        </>
+                    )}
                 </CardContent>
-                <CardFooter className="flex gap-2 justify-end mt-4">
+                <CardFooter className="flex flex-wrap items-center gap-2 justify-end mt-4">
+                    {mode === 'create' && (
+                        <p className="mr-auto text-sm text-muted-foreground">
+                            {TEXT.connectHint}{' '}
+                            <Link
+                                href={CONNECT_NEW_PATH}
+                                className="text-primary hover:underline"
+                            >
+                                {TEXT.connectLink}
+                            </Link>
+                        </p>
+                    )}
                     {onCancel && (
                         <Button
                             type="button"

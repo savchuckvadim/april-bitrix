@@ -3,8 +3,10 @@
 import Link from 'next/link';
 import { SectionCard } from '@workspace/april-ui/surfaces';
 import { ToneBadge } from '@workspace/april-ui/badges';
+import { APP_WIDGETS_LINK } from '@/modules/entities/app-widgets/consts/app-widgets.const';
 import { useApplicationComponents } from '@/modules/entities/marketplace/applications';
 import { useCabinetCard, WIDGET_TITLE } from '@/modules/entities/portal/cabinet';
+import { GuideLink } from '@/modules/shared/ui/guide';
 import { widgetRows, type WidgetState } from '../../lib/overview-view';
 import { LiveWidgetsCheck } from './LiveWidgetsCheck';
 
@@ -53,6 +55,9 @@ export const WidgetsCard = ({ portalId }: { portalId: number }) => {
             <Link href={`/portal/${portalId}/cabinet`} className="mt-3 inline-block text-sm text-primary hover:underline">
                 Обновить или переустановить — вкладка «Кабинет»
             </Link>
+            <div>
+                <GuideLink link={APP_WIDGETS_LINK} />
+            </div>
         </SectionCard>
     );
 };

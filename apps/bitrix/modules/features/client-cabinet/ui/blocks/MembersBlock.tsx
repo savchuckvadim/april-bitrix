@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { ABadge, AButton, SectionCard } from '@workspace/april-ui';
 import {
     approveCabinetMember,
+    cabinetRoleTitle,
+    isCabinetMember,
     listCabinetMembers,
     makeCabinetOwner,
     revokeCabinetMember,
@@ -11,7 +13,7 @@ import {
     type CabinetPasswordLink,
 } from '@workspace/bitrix';
 import { useCabinetAction, useCabinetLoad } from '../../lib/cabinet-hooks';
-import { formatDateTime, ROLE_TITLE } from '../../lib/cabinet-texts';
+import { formatDateTime } from '../../lib/cabinet-texts';
 import { MemberInviteForm } from './MemberInviteForm';
 
 /**
@@ -40,7 +42,7 @@ export const MembersBlock = ({ portalId }: { portalId: number }) => {
                         clickHendler={() => void act(() => approveCabinetMember(portalId, member.id))}
                     />
                 )}
-                {member.role === 'member' && (
+                {isCabinetMember(member.role) && (
                     <AButton
                         title="Передать права владельца"
                         size="xsmall"
@@ -49,7 +51,7 @@ export const MembersBlock = ({ portalId }: { portalId: number }) => {
                         clickHendler={() =>
                             void act(
                                 () => makeCabinetOwner(portalId, member.id),
-                                'Передать права владельца? Вы станете участником.',
+                                'Передать права владельца? Ваша роль сменится на «сотрудник».',
                             )
                         }
                     />
@@ -95,7 +97,7 @@ export const MembersBlock = ({ portalId }: { portalId: number }) => {
                                 <div>
                                     {member.lastName} {member.firstName}{' '}
                                     <ABadge
-                                        title={ROLE_TITLE[member.role]}
+                                        title={cabinetRoleTitle(member.role)}
                                         size="xsmall"
                                         color={member.role === 'owner' ? 'april' : member.role === 'pending' ? 'warning' : 'grey'}
                                     />

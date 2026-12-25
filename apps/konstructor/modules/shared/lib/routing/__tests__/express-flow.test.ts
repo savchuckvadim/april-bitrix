@@ -30,6 +30,7 @@ const NEW_DEAL: ExpressStartInput = {
     snapshot: 'none',
     snapshotSaved: false,
     isSaving: false,
+    isSaveFailed: false,
     portal: 'succeeded',
     hasVariantSmart: true,
     variants: 'ready',
@@ -174,6 +175,10 @@ describe('сохранённая сборка сделки', () => {
         expect(hasNoSavedBuild({ ...NEW_DEAL, isSaving: true })).toBe(false);
     });
 
+    it('запись упала — дошла ли сборка до сделки, неизвестно: сборка может быть', () => {
+        expect(hasNoSavedBuild({ ...NEW_DEAL, isSaveFailed: true })).toBe(false);
+    });
+
     it('портал не загружен или упал — неизвестно, есть ли смарт вариантов: сборка может быть', () => {
         // до initPortal смарта «нет», хотя на портале он может быть
         expect(hasNoSavedBuild({ ...NEW_DEAL, portal: 'loading', hasVariantSmart: false, variants: 'idle' })).toBe(false);
@@ -203,6 +208,11 @@ describe('плитка «Счёт» на старте', () => {
 
     it('не видна, пока сделка сохраняется в фоне: клик перезаписал бы сборку', () => {
         expect(canStartExpressInvoice({ ...NEW_DEAL, isSaving: true })).toBe(false);
+    });
+
+    it('не видна после упавшей записи; идущий экспресс держит её флагом', () => {
+        expect(canStartExpressInvoice({ ...NEW_DEAL, isSaveFailed: true })).toBe(false);
+        expect(canStartExpressInvoice({ ...NEW_DEAL, isSaveFailed: true, isExpressActive: true })).toBe(true);
     });
 
     it('не видна до загрузки портала и при ошибке чтения слепка или вариантов', () => {
@@ -254,6 +264,12 @@ describe('вход на /express/*', () => {
         expect(expressEntry({ ...NEW_DEAL, snapshot: 'restored', hasMainRow: true })).toBe(ROUTE_KONSTRUCTOR.PRICES);
         expect(expressEntry({ ...NEW_DEAL, snapshot: 'error', hasMainRow: false })).toBe(ROUTE_KONSTRUCTOR.START);
         expect(expressEntry({ ...NEW_DEAL, invoicesEnabled: false, hasMainRow: false })).toBe(ROUTE_KONSTRUCTOR.START);
+    });
+
+    it('запись упала — вход уводит, ждать нечего; идущий экспресс остаётся', () => {
+        expect(expressEntry({ ...NEW_DEAL, isSaveFailed: true, hasMainRow: true })).toBe(ROUTE_KONSTRUCTOR.PRICES);
+        expect(expressEntry({ ...NEW_DEAL, isSaveFailed: true, hasMainRow: false })).toBe(ROUTE_KONSTRUCTOR.START);
+        expect(expressEntry({ ...NEW_DEAL, isSaveFailed: true, isExpressActive: true, hasMainRow: true })).toBe('stay');
     });
 });
 

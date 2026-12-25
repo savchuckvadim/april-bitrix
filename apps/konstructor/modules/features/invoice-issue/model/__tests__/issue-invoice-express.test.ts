@@ -16,13 +16,18 @@ import { issueInvoice, type IssueInvoiceParams } from '../issue-invoice.thunk';
 
 /**
  * Экспресс-счёт: флаг снимается только успешной выдачей. Записанный слепок
- * (commit) его не снимает — повтор после отказа остаётся планом first.
+ * (commit) его не снимает. Повтор планом first при уже открытом варианте пишет
+ * вариант и ждёт запись до запроса счёта.
  */
 const mocks = vi.hoisted(() => ({
     getByIds: vi.fn<(ids: number[], select: string[]) => Promise<IBXUser[]>>(),
     generateDealInvoice: vi.fn<(request: InvoiceGenerateRequest) => Promise<InvoiceGenerateResponse>>(),
     updateDeal: vi.fn<(dealId: number, fieldKey: string, value: string | number) => Promise<void>>(),
     saveSnapshot: vi.fn<() => Promise<boolean>>(),
+    syncOpenVariant: vi.fn<() => Promise<boolean>>(),
+    ensureFirstVariant: vi.fn<() => Promise<void>>(),
+    hasVariantSmart: vi.fn<() => boolean>(),
+    events: [] as string[],
 }));
 
 vi.mock('@bitrix/bitrix', () => ({
@@ -33,15 +38,22 @@ vi.mock('@/modules/entities/deal-invoice', async importOriginal => ({
     generateDealInvoice: mocks.generateDealInvoice,
 }));
 vi.mock('@/modules/entities/deal/lib/service/deal-update.service', () => ({ updateDeal: mocks.updateDeal }));
-// блокеры счёта проверяются своими тестами; смарта вариантов нет — первый вариант не заводится
+// блокеры счёта проверяются своими тестами; смарт вариантов задаёт тест
 vi.mock('../invoice-issue.selectors', async importOriginal => ({
     ...(await importOriginal<typeof import('../invoice-issue.selectors')>()),
     selectInvoiceIssueBlocker: () => null,
-    selectHasVariantSmart: () => false,
+    selectHasVariantSmart: () => Boolean(mocks.hasVariantSmart()),
 }));
 vi.mock('@/modules/entities/complect-variant', async importOriginal => ({
     ...(await importOriginal<typeof import('@/modules/entities/complect-variant')>()),
-    ensureFirstVariant: () => async () => undefined,
+    ensureFirstVariant: () => async () => {
+        mocks.events.push('ensure-first');
+        await mocks.ensureFirstVariant();
+    },
+    syncOpenComplectVariant: () => async () => {
+        mocks.events.push('sync-variant');
+        return mocks.syncOpenVariant();
+    },
 }));
 // товары сделки фоном после плана first: сеть не нужна
 vi.mock('@/modules/features/deal-send', async importOriginal => ({
@@ -58,8 +70,14 @@ const user = { ID: '5', NAME: 'Пётр', LAST_NAME: 'Открывший' } as I
 const DEAL = { ID: 129487, TITLE: 'Сделка', ASSIGNED_BY_ID: '5' } as unknown as IBXDeal;
 const RESPONSE = { invoiceNumber: '', savedToDeal: true, warnings: [] as string[] } as InvoiceGenerateResponse;
 
-const makeStore = () => {
-    const base = rootStateWithVariantsAndTemplate([recordOf(1, 102, 'buh')], variantItems);
+/** `openVariantSmartId` — вариант, открытый к повтору (заведён прошлой попыткой). */
+const makeStore = (openVariantSmartId?: number | null) => {
+    const base = rootStateWithVariantsAndTemplate(
+        [recordOf(1, 102, 'buh')],
+        variantItems,
+        undefined,
+        openVariantSmartId === undefined ? {} : { openVariantSmartId },
+    );
     const store = configureStore({
         reducer: (current: RootState = base, action: UnknownAction): RootState => ({
             ...current,
@@ -95,6 +113,7 @@ describe('флаг экспресс-счёта в issueInvoice', () => {
     beforeEach(() => {
         vi.resetAllMocks();
         resetEmployeeReads();
+        mocks.events.length = 0;
         mocks.saveSnapshot.mockResolvedValue(true);
     });
 
@@ -110,7 +129,7 @@ describe('флаг экспресс-счёта в issueInvoice', () => {
         expect(store.getState().app.expressInvoice).toBe(false);
     });
 
-    it('слепок записан, выдача отказала — флаг остаётся: повтор снова идёт планом first', async () => {
+    it('слепок записан, выдача отказала — флаг экспресса остаётся (план повтора — express-baseline.test)', async () => {
         mocks.generateDealInvoice.mockRejectedValue(new Error('Request failed with status code 400'));
         const store = makeStore();
         const commits: boolean[] = [];
@@ -135,3 +154,57 @@ describe('флаг экспресс-счёта в issueInvoice', () => {
         expect(store.getState().app.expressInvoice).toBe(true);
     });
 });
+
+describe('повтор экспресс-счёта планом first на портале со смартом', () => {
+    beforeEach(() => {
+        vi.resetAllMocks();
+        resetEmployeeReads();
+        mocks.events.length = 0;
+        mocks.hasVariantSmart.mockReturnValue(true);
+        mocks.saveSnapshot.mockResolvedValue(true);
+        mocks.generateDealInvoice.mockImplementation(async () => {
+            mocks.events.push('invoice');
+            return RESPONSE;
+        });
+    });
+
+    it('вариант открыт прошлой попыткой: запись варианта ждётся до запроса счёта, нового варианта нет', async () => {
+        mocks.syncOpenVariant.mockResolvedValue(true);
+        const store = makeStore(102);
+
+        const outcome = await store.dispatch(issueInvoice(params(() => undefined)));
+
+        expect(outcome.ok).toBe(true);
+        expect(mocks.events).toEqual(['sync-variant', 'invoice']);
+        expect(mocks.ensureFirstVariant).not.toHaveBeenCalled();
+        expect(sentVariant()).toBe(102);
+    });
+
+    it('вариант не записался — счёт не выставлен, флаг остаётся', async () => {
+        mocks.syncOpenVariant.mockResolvedValue(false);
+        const store = makeStore(102);
+
+        const outcome = await store.dispatch(issueInvoice(params(() => undefined)));
+
+        expect(outcome.ok).toBe(false);
+        expect(outcome.ok ? '' : outcome.error).toMatch(/^Вариант не записан, счёт не выставлен/);
+        expect(mocks.generateDealInvoice).not.toHaveBeenCalled();
+        expect(store.getState().app.expressInvoice).toBe(true);
+    });
+
+    it('вариант не открыт: заводится первый (ensureFirstVariant), запись открытого здесь не делается', async () => {
+        const store = makeStore();
+        // вариант «завёлся»: тест проверяет порядок шагов, а не сам вариант
+        mocks.ensureFirstVariant.mockResolvedValue(undefined);
+
+        await store.dispatch(issueInvoice(params(() => undefined)));
+
+        expect(mocks.events[0]).toBe('ensure-first');
+        expect(mocks.events).not.toContain('sync-variant');
+    });
+});
+
+/** Вариант, к которому привязан ушедший счёт. */
+function sentVariant(): number | null | undefined {
+    return mocks.generateDealInvoice.mock.calls[0]?.[0]?.variantSmartId;
+}

@@ -13,6 +13,7 @@ const NEW_DEAL: ExpressStartInput = {
     snapshot: 'none',
     snapshotSaved: false,
     isSaving: false,
+    isSaveFailed: false,
     portal: 'succeeded',
     hasVariantSmart: false,
     variants: 'idle',
@@ -69,6 +70,7 @@ describe('start-actions', () => {
         expect(tilesFor({ ...NEW_DEAL, snapshot: 'error' })).toEqual(WITHOUT_TILE);
         expect(tilesFor({ ...NEW_DEAL, hasVariantSmart: true, variants: 'error' })).toEqual(WITHOUT_TILE);
         expect(tilesFor({ ...NEW_DEAL, isSaving: true })).toEqual(WITHOUT_TILE);
+        expect(tilesFor({ ...NEW_DEAL, isSaveFailed: true })).toEqual(WITHOUT_TILE);
         expect(tilesFor({ ...NEW_DEAL, portal: 'loading' })).toEqual(WITHOUT_TILE);
         expect(tilesFor({ ...NEW_DEAL, hasDeal: false })).toEqual(WITHOUT_TILE);
         expect(tilesFor({ ...NEW_DEAL, invoicesEnabled: false })).toEqual(WITHOUT_TILE);

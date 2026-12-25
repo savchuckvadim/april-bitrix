@@ -1,5 +1,5 @@
 import { waitUnlessAborted } from './abortable-wait.util';
-import { isConnectionError } from './connection-error.util';
+import { isConnectionError, isTimeoutError } from './connection-error.util';
 import { ConnectionSource } from './connection-source';
 import {
     CONNECTION_HEALTH_PATH,
@@ -8,6 +8,7 @@ import {
 } from './connection.const';
 import { connectionStore } from './connection.store';
 import type {
+    ConnectionError,
     ConnectionInstance,
     ConnectionRequestConfig,
     ConnectionResponse,
@@ -45,26 +46,43 @@ const getSource = (
     return source;
 };
 
-/** Повторять можно только чтение: запись могла выполниться до обрыва. */
+interface TrackedConnection {
+    instance: ConnectionInstance;
+    source: ConnectionSource;
+    shouldWait: NonNullable<TrackConnectionOptions['shouldWait']>;
+}
+
 const isReadRequest = ({ method = 'GET' }: ConnectionRequestConfig): boolean =>
     ['GET', 'HEAD'].includes(method.toUpperCase());
 
 /**
- * Чтение ждёт бэкенд и уходит ещё раз — один. Не дождалось — вызывающий
- * получает ИСХОДНУЮ ошибку, как без этого модуля.
+ * Ждать и повторять можно только чтение, которое до бэкенда не дошло: запись
+ * могла выполниться до обрыва, а после таймаута и 504 повтор множил бы
+ * нагрузку на перегруженный сервер. Последнее слово — за приложением.
+ */
+const canRepeat = (
+    error: ConnectionError,
+    config: ConnectionRequestConfig,
+    shouldWait: TrackedConnection['shouldWait'],
+): boolean =>
+    !config.connectionRetried &&
+    isReadRequest(config) &&
+    !isTimeoutError(error) &&
+    shouldWait(config);
+
+/**
+ * Чтение ждёт бэкенд и уходит ещё раз — один. Ждать нельзя или не дождалось —
+ * вызывающий получает ИСХОДНУЮ ошибку, как без этого модуля.
  */
 const retryWhenRestored = async (
     error: unknown,
-    instance: ConnectionInstance,
-    source: ConnectionSource,
+    { instance, source, shouldWait }: TrackedConnection,
 ): Promise<ConnectionResponse> => {
     if (!isConnectionError(error) || error.config?.connectionProbe) throw error;
     source.reportFailure();
 
     const { config } = error;
-    if (!config || config.connectionRetried || !isReadRequest(config)) {
-        throw error;
-    }
+    if (!config || !canRepeat(error, config, shouldWait)) throw error;
     // Пометка на самом конфиге: ошибка может пройти перехватчики ещё раз
     // (повтор запроса после 401), и ждать второй минуты не нужно.
     config.connectionRetried = true;
@@ -85,14 +103,20 @@ const retryWhenRestored = async (
  *
  * Запрос не дошёл — проверяем ручку живости: ответила — сбой был разовым,
  * пользователь ничего не видит; молчит — фаза `restoring` до первого ответа.
- * Чтения всё это время ждут и повторяются сами, записи падают сразу.
+ * Чтения, упавшие по сети, с 502 или 503, всё это время ждут и повторяются
+ * сами. Записи, таймауты, 504 и чтения, которым приложение запретило ждать
+ * (`shouldWait`), падают сразу.
  *
  * Вызывать там, где приложение задаёт baseURL. На сервере и при повторном
  * вызове с тем же экземпляром ничего не делает.
  */
 export const trackConnection = (
     instance: ConnectionInstance,
-    { id, healthPath = CONNECTION_HEALTH_PATH }: TrackConnectionOptions,
+    {
+        id,
+        healthPath = CONNECTION_HEALTH_PATH,
+        shouldWait = () => true,
+    }: TrackConnectionOptions,
 ): void => {
     if (typeof window === 'undefined' || trackedInstances.has(instance)) return;
     trackedInstances.add(instance);
@@ -104,7 +128,7 @@ export const trackConnection = (
             if (!response.config?.connectionProbe) source.reportSuccess();
             return response;
         },
-        error => retryWhenRestored(error, instance, source),
+        error => retryWhenRestored(error, { instance, source, shouldWait }),
     );
 };
 

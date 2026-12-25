@@ -62,4 +62,10 @@ export interface TrackConnectionOptions {
     id: string;
     /** Ручка живости бэкенда относительно baseURL экземпляра. */
     healthPath?: string;
+    /**
+     * Ждать ли восстановления связи этому чтению; по умолчанию ждут все.
+     * `false` — ошибка сразу, как без модуля: для запросов, у которых
+     * вызывающий сам решает, что делать без бэкенда.
+     */
+    shouldWait?: (config: ConnectionRequestConfig) => boolean;
 }

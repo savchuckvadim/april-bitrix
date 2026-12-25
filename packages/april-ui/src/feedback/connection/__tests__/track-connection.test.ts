@@ -7,7 +7,10 @@ import {
     CONNECTION_WAIT_LIMIT_MS,
 } from '../connection.const';
 import { connectionStore } from '../connection.store';
-import type { ConnectionPhase } from '../connection.types';
+import type {
+    ConnectionPhase,
+    TrackConnectionOptions,
+} from '../connection.types';
 import { resetConnectionTracking, trackConnection } from '../track-connection';
 import {
     FakeInstance,
@@ -27,9 +30,12 @@ const phase = () => connectionStore.getSnapshot();
 /** Дать отработать промисам, не двигая часы. */
 const flush = () => vi.advanceTimersByTimeAsync(0);
 
-const createTracked = (id = 'back'): FakeInstance => {
+const createTracked = (
+    id = 'back',
+    options: Omit<TrackConnectionOptions, 'id'> = {},
+): FakeInstance => {
     const instance = new FakeInstance();
-    trackConnection(instance, { id });
+    trackConnection(instance, { id, ...options });
     return instance;
 };
 
@@ -207,6 +213,28 @@ describe('чтение ждёт восстановления', () => {
         },
     );
 
+    it.each([
+        ['обрыв сети', offline],
+        ['502', failWith(502)],
+        ['503', failWith(503)],
+    ])('%s: ждёт и повторяется один раз', async (_, fail) => {
+        const instance = createTracked();
+        instance.api = fail;
+        instance.health = offline;
+        const result = watch(instance.request(READ));
+        await flush();
+        expect(result.isSettled).toBe(false);
+        expect(phase()).toBe('restoring');
+
+        instance.api = ok;
+        instance.health = ok;
+        await vi.advanceTimersByTimeAsync(
+            CONNECTION_PROBE_INTERVAL_MS + CONNECTION_RETRY_JITTER_MS,
+        );
+        expect(result.value).toMatchObject({ status: 200 });
+        expect(instance.calls).toHaveLength(2);
+    });
+
     it('повтор снова не дошёл — ошибка сразу, третьей попытки нет', async () => {
         const instance = createTracked();
         instance.api = offline;
@@ -276,6 +304,102 @@ describe('чтение ждёт восстановления', () => {
         expect(instance.calls).toHaveLength(1);
         expect(listeners.size).toBe(0);
         expect(vi.getTimerCount()).toBe(0);
+    });
+});
+
+describe('таймаут и 504: сервер перегружен, повтор добавил бы нагрузки', () => {
+    const TIMEOUTS: [string, Parameters<typeof requestError>[1]][] = [
+        ['ECONNABORTED', { code: 'ECONNABORTED' }],
+        ['ETIMEDOUT', { code: 'ETIMEDOUT' }],
+        ['504', { status: 504, code: 'ERR_BAD_RESPONSE' }],
+    ];
+
+    it.each(TIMEOUTS)(
+        '%s: исходная ошибка сразу, но сбой виден источнику',
+        async (_, details) => {
+            const instance = createTracked();
+            const original = requestError({ ...READ }, details);
+            instance.api = () => {
+                throw original;
+            };
+            instance.health = offline;
+            const result = watch(instance.request(READ));
+            await flush();
+            expect(result.error).toBe(original);
+            expect(instance.probes).toHaveLength(1);
+            expect(phase()).toBe('restoring');
+
+            instance.api = ok;
+            instance.health = ok;
+            await vi.advanceTimersByTimeAsync(CONNECTION_WAIT_LIMIT_MS);
+            expect(phases).toEqual(['restoring', 'restored', 'online']);
+            expect(instance.calls).toHaveLength(1);
+        },
+    );
+
+    it.each(TIMEOUTS)(
+        '%s при живом бэкенде — ни повтора, ни плашки',
+        async (_, details) => {
+            const instance = createTracked();
+            instance.api = config => {
+                throw requestError(config, details);
+            };
+            const result = watch(instance.request(READ));
+            await vi.advanceTimersByTimeAsync(CONNECTION_WAIT_LIMIT_MS);
+
+            expect(result.isSettled).toBe(true);
+            expect(instance.calls).toHaveLength(1);
+            expect(phases).toEqual([]);
+        },
+    );
+});
+
+describe('приложение запретило ждать (shouldWait)', () => {
+    const createSelective = (): FakeInstance =>
+        createTracked('back', { shouldWait: ({ url }) => url !== READ.url });
+
+    it('ошибка сразу и без повтора, но сбой виден источнику', async () => {
+        const instance = createSelective();
+        const original = requestError({ ...READ }, { code: 'ERR_NETWORK' });
+        instance.api = () => {
+            throw original;
+        };
+        instance.health = offline;
+        const result = watch(instance.request(READ));
+        await flush();
+        expect(result.error).toBe(original);
+        expect(phase()).toBe('restoring');
+
+        instance.api = ok;
+        instance.health = ok;
+        await vi.advanceTimersByTimeAsync(CONNECTION_WAIT_LIMIT_MS);
+        expect(instance.calls).toHaveLength(1);
+    });
+
+    it('остальные чтения ждут как обычно', async () => {
+        const instance = createSelective();
+        instance.api = offline;
+        instance.health = offline;
+        const result = watch(instance.request({ ...READ, url: '/api/other' }));
+        await flush();
+        expect(result.isSettled).toBe(false);
+
+        instance.api = ok;
+        instance.health = ok;
+        await vi.advanceTimersByTimeAsync(
+            CONNECTION_PROBE_INTERVAL_MS + CONNECTION_RETRY_JITTER_MS,
+        );
+        expect(result.value).toMatchObject({ status: 200 });
+    });
+
+    it('разрешение ждать не отменяет запрета на повтор записи', async () => {
+        const instance = createTracked('back', { shouldWait: () => true });
+        instance.api = offline;
+        const result = watch(instance.request({ ...READ, method: 'POST' }));
+        await vi.advanceTimersByTimeAsync(CONNECTION_WAIT_LIMIT_MS);
+
+        expect(result.error).toMatchObject({ code: 'ERR_NETWORK' });
+        expect(instance.calls).toHaveLength(1);
     });
 });
 

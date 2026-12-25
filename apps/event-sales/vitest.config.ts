@@ -25,6 +25,8 @@ export default defineConfig({
             // Черты темы и скрипт инициализации: своего vitest у пакета
             // theme тоже нет, а «Звонки» — главный потребитель черт.
             '../../packages/theme/src/**/*.test.ts',
+            // Связь с бэкендом: у пакета april-ui своего vitest тоже нет.
+            '../../packages/april-ui/src/feedback/connection/**/*.test.ts',
         ],
         server: {
             deps: {

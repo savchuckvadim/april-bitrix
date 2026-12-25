@@ -32,3 +32,6 @@ export { preloadProcessingAssets } from './Processing/processing-preload';
 // Пустое состояние: «пусто», «нет доступа», «скоро будет»
 export { EmptyState } from './EmptyState';
 export type { EmptyStateLayout, EmptyStateProps } from './EmptyState';
+
+// Связь с бэкендом: ожидание, повтор чтений и плашка «связь восстанавливается»
+export * from './connection';

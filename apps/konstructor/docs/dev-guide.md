@@ -50,6 +50,10 @@ row-set/
     set/            # СЕТ (набор строк)
       set-ops.util.ts         # create/upsert/remove, findMainRow, leadGarantRow
       set-quantity.util.ts    # единое количество сета
+      set-contract.util.ts    # договор набора: changeSetContract (всё или ничего)
+      set-row-change.util.ts  # правка товара в наборе: changeRowRefsInSet / applyRowToSet (договор товара — договор набора)
+      set-access-kind.util.ts # alignSetToLead: вид доступа и договор набора по ведущему товару
+      set-contract-notice.util.ts # тексты: уведомление о договоре набора, отказ «Договор общий для набора: …»
       set-cascade.util.ts     # удаление с каскадом, normalizeCollapsed
       total-row.util.ts       # свёрнутая total-строка (+ totalPrice-override)
       sync-set.util.ts        # syncSetWithComposition — пересборка сета
@@ -172,7 +176,57 @@ save: DealSendButton → sendDeal (deal-send) → saveSnapshot thunk → seriali
    с `regionCode` в payload; смена налога идёт трансформацией цен
    (`applySetTaxChange`), а не пересборкой по каталогу. Порядок в
    `restoreSnapshot`: `setContext` ДО `restore`.
-3. **Количество едино по сету** (`applySetQuantity`), исключение — `quantityLocked`.
+3. **Количество, договор и вид доступа едины по сету** (решения владельца 25.12.2026): количество —
+   `applySetQuantity`, исключение — `quantityLocked`.
+   **Вид доступа** (Интернет / Проксима) в наборе один, его задаёт ведущий товар: главный в «Основном»,
+   первый Гарант в наборе «Для сравнения». Поставки товара — `suppliesInSet` (`lib/set/set-contract.util.ts`):
+   главному — вид его поставки, первому товару набора для сравнения — любые, остальным товарам и новому
+   товару мастера — вид ведущего; новый набор для сравнения — любые. Вид меняют: у «Основного» — шаг
+   «Параметры» (`planBuildParamsApply`, `widgets/build-params/lib/build-params-apply.util.ts`), у набора для
+   сравнения — его первый товар в карточке; правка другого товара старого набора для сравнения с товарами
+   разного вида выравнивает набор по виду первого. Все пути идут через `alignSetToLead`
+   (`lib/set/set-access-kind.util.ts`): каждый товар, чей вид не совпадает с видом набора (у «Параметров» —
+   с видом черновика, и без главного товара тоже), переводится `supplyForAccessKind`
+   (`catalog/lib/compatibility-matrix.ts`) на тот же вид с тем же числом ОД, иначе на ближайшую по числу
+   ОД (X-ОД остаётся X-ОД); подбор по числу ОД от порядка каталога не зависит. Стандартная (0 ОД или код
+   `internet_std`), Флэш и Локальная в подбор не идут, их ставит только менеджер. Без прежней поставки —
+   первая обычная поставка вида по порядку каталога (решение владельца 25.12.2026: обычная 1 ОД,
+   «Интернет 1 ОД» и «Проксима 1 ОД»).
+   Тем же подбором смена комплекта между линейками сохраняет вид и число ОД (`resolveRefsForComplectChange`).
+   Наборы для сравнения «Параметры» не трогают. Старая сборка без главного товара: «Параметры» создают его
+   с количеством набора, и он встаёт первым (`upsertRow` ставит новый главный в начало набора).
+   Количество при выравнивании общее: каждый товар получает количество ведущего после правила смены
+   договора у ведущего (`quantityAfterContractChange`): договор ведущего сменился на многомесячный — у всех
+   1, не менялся или стал помесячным — у всех количество ведущего. Уведомление называет товары, у которых
+   количество стало другим («количество как у главного товара: 3»). Договор сменился у кого-то, кроме
+   ведущего, — в уведомлении он есть (причина «этот договор подходит всем товарам набора»). Селект договора
+   набора и договор, подставленный цепочкой в карточке или ОД, идут через `changeSetContract`: при общем
+   количестве набора оно и остаётся общим (у всех одно правило от одного договора набора).
+   **Договор**: договор, который потянула правка товара (цепочка сброса от поставки или комплекта, новый
+   товар мастера), — договор всего набора. Пути: селект договора набора — `changeSetContract`
+   (`lib/set/set-contract.util.ts`); правка товара — `changeRowRefsInSet` (карточка на «Ценах», ОД главного
+   товара и X-ОД, экран «Комплект», подсказка о подходящем комплекте) и `applyRowToSet` (мастер,
+   `features/row-builder/lib/row-builder.util.ts`), оба в `lib/set/set-row-change.util.ts`; смена вида
+   доступа — `alignSetToLead`. Договор товара прежний — пишется только он. Новый — всем товарам Гаранта
+   набора, всё или ничего: товар без цены или с поставкой, к которой договор не подходит (`rebuildRowWithRefs`
+   отказывает по `isCompatible`), оставляет набор прежним целиком. При смене вида доступа договор задаёт
+   ведущий цепочкой сброса; подошёл не всем — прежний договор набора (если подходит всем), затем
+   помесячный, затем первый общий (уведомление: «этот договор подходит всем товарам набора»).
+   Отказ — `setContractFailureMessage` (`lib/set/set-contract-notice.util.ts`): всегда «Договор общий для
+   набора: …», товар однозначно (`rowLabelInSet`: при одинаковом комплекте — «главный», «дополнительный»
+   или поставка); правка сменила вид доступа товара (вид до и после разный) — подсказка `accessKindHint`:
+   у «Основного» — шаг «Параметры», у набора для сравнения — «смените его у первого товара набора».
+   Все строки правки пишутся одним действием `upsertSetRows`: слушатель пересборки не видит набор с
+   разными договорами или видами доступа. Уведомления — `setChangeNotice` (вид доступа, у кого число ОД
+   стало другим, договор).
+   **Карточка товара** договора не выбирает: на месте селекта подсказка (`row-card/lib/row-contract-hint.util.ts`);
+   у поставок набора нет общего договора — она называет мешающие товары (`contractBlockers`).
+   **Мастер добавления** (`builderContractChoice`): договор набора подошёл товару — берётся он; нет — в
+   чипах только договоры, подходящие и товару, и набору, выбор «станет договором набора»; у набора нет
+   общего договора (новый набор для сравнения, старая сделка) — товар встаёт со своим, набор не
+   выравнивается. Новый товар получает количество ведущего товара набора (`planRowAdd`).
+   `restore` договоры не выравнивает: в старых сделках они бывают разными и выравниваются первой явной
+   сменой договора или вида доступа.
    **Смена договора на многомесячный (`durationMonths > 1`) ставит количество 1, на помесячный
    сохраняет** (решение владельца 25.12.2026) — правило живёт ТОЛЬКО в
    `lib/row/contract-quantity.util.ts` (`quantityAfterContractChange`). Через него идут
@@ -195,7 +249,7 @@ save: DealSendButton → sendDeal (deal-send) → saveSnapshot thunk → seriali
 | Регионы для выбора | `entities/catalog/lib/portal-regions.util.ts` (`inPortal` из init; «Все регионы» — `widgets/build-params/hooks/use-region-field.ts`) |
 | Реакция «X случилось → Y» | listeners: row-set — `entities/row-set/model/listeners.ts`; app-уровень — `app/model/listeners/start-store-listeners.ts` |
 | Новый блок экрана товаров | под-виджет в `widgets/price-table/<name>/{ui,hooks,index.ts}` (компонент = вёрстка, логика в хуке) |
-| Смена комплекта/ОД/договора строки | `row-set/lib/row/rebuild-row-refs.util.ts` (+ `catalog/lib/compatibility-matrix.ts` — цепочки сброса, `resolveRefsForBuildParams` для шага «Параметры»); количество при смене договора — `row-set/lib/row/contract-quantity.util.ts`; договор набора — `row-set/lib/set/set-contract.util.ts` |
+| Смена комплекта/ОД/договора строки | `row-set/lib/set/set-row-change.util.ts` — правка товара в наборе (договор товара — договор набора); вид доступа набора — `row-set/lib/set/set-access-kind.util.ts` (`alignSetToLead`; «Параметры» — `widgets/build-params/lib/build-params-apply.util.ts`) + `supplyForAccessKind`; пересборка строки — `row-set/lib/row/rebuild-row-refs.util.ts` (+ `catalog/lib/compatibility-matrix.ts` — цепочки сброса, `resolveRefsForBuildParams` для шага «Параметры»); количество при смене договора — `row-set/lib/row/contract-quantity.util.ts`; договор набора — `row-set/lib/set/set-contract.util.ts` |
 | Состав комплекта по умолчанию, набор «Максимума» | `composition/lib/default-composition.util.ts`: `defaultCompositionFor(complect, catalog, regionCode)` — единственная точка нового состава (экран «Комплект», мастер строки и карточка на «Ценах», шапка таблицы, шаг «Параметры», быстрый счёт); `keptCompositionFor` — переход с сохранённым составом. У «Максимума» к умолчаниям БД добавляется весь набор `maximumSet` (`composition/lib/maximum-set.util.ts`: платные блоки без библиотек внутри bbb, без `sprom`/`buildspec` и будущей «Беларуси» — список `MAXIMUM_EXCLUDED_BLOCKS`; каждая ЭР отдельно; без бесплатных, пакетов ЭР, LT, СТАР, консалтинга). Добавленные блоки практики ставят свои онлайн-архивы (`courtArchivesFor` в `rules/infoblock-links.ts`), как ручная отметка. Переход на «Максимум» с собранным составом и повторное нажатие на выбранный «Максимум» (`reselectedComplectComposition`, экран «Комплект») — объединение. Тем же набором пользуется подсказка «набор = Максимум» (`universal-fit.ts`) и сравнение «менеджер менял» (`isCompositionCustomized`). Слепки сделок восстанавливаются как сохранены |
 | «Максимум. Вся Россия» (код `maximumRussia`) | Флаги по коду — `catalog/lib/complect-rule-flags.ts`: `isMaximumFamilyComplect` (оба «Максимума»), `isMaximumComplect` (обычный), `isMaximumRussiaComplect` (флаг `allRegions`). Все регионы каталога — `composition/lib/all-regions.util.ts`: `withAllRegions` (объединение, регион клиента первым), `hasAllRegions` (признак считается по составу, код комплекта в нём не участвует) и строка `ALL_REGIONS_LEGISLATION`. По `hasAllRegions` одну строку вместо перечня ставят `document-payload/lib/build-complect-groups.ts` (КП, счёт), `contract-document/lib/doc-regions.util.ts` (договор, отчёт о поставке), `deal-send/lib/build-deal-send.util.ts` (поле НПА) и сводка `regions-summary.util.ts`. Номер комплекта для документов и 1С — `complectNumberOf(catalog, code)`: легаси-таблица, для новых кодов `number` из админки |
 | Кнопка «Очистить» / «Вернуть» | Действие `clearFilling` — `composition/lib/rules/clear-filling.ts` (что остаётся: `noChanged`, обязательное комплекта, LT, СТАР, консалтинг, академия; у ПРОФ действие состав не меняет). Кнопка и возврат — `features/composition-editor`: `hooks/use-clear-filling.ts`, `lib/clear-filling.util.ts` (возврат доступен, пока в строке лежит тот же объект состава, который записала очистка) |

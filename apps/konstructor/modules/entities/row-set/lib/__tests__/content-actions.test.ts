@@ -7,6 +7,7 @@ type RowSetActionName = keyof typeof rowSetActions;
 /** Действия, после которых содержимое документов меняется. */
 const CONTENT: RowSetActionName[] = [
     'upsertRow',
+    'upsertSetRows',
     'replaceServiceRow',
     'removeRow',
     'addComparisonSet',

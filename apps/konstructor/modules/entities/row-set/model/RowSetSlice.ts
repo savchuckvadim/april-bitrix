@@ -56,6 +56,20 @@ const rowSetSlice = createSlice({
             if (!set) return;
             writeSet(state, upsertRow(set, action.payload));
         },
+        /**
+         * Несколько строк одного набора разом: договор набора общий, его смена
+         * пишет все товары одним действием, и слушатель пересборки не видит
+         * набор с разными договорами (applyRowToSet, changeSetContract).
+         */
+        upsertSetRows(
+            state,
+            action: PayloadAction<{ setId: string; rows: KRow[] }>,
+        ) {
+            const set = findSet(state, action.payload.setId);
+            if (!set) return;
+            const rows = action.payload.rows.filter(row => row.setId === set.id);
+            writeSet(state, rows.reduce(upsertRow, set));
+        },
         replaceServiceRow(state, action: PayloadAction<KRow>) {
             const set = findSet(state, action.payload.setId);
             if (!set) return;
@@ -317,6 +331,7 @@ const rowSetSlice = createSlice({
 // обход TS2742 (immer-тип не именуется при pnpm-раскладке)
 const {
     upsertRow: upsertRowAction,
+    upsertSetRows,
     replaceServiceRow: replaceServiceRowAction,
     removeRow: removeRowAction,
     addComparisonSet,
@@ -341,6 +356,7 @@ const {
 
 export const rowSetActions = {
     upsertRow: upsertRowAction,
+    upsertSetRows,
     replaceServiceRow: replaceServiceRowAction,
     removeRow: removeRowAction,
     addComparisonSet,

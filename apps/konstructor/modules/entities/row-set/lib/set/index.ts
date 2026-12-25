@@ -10,3 +10,7 @@ export * from './set-services.util';
 export * from './set-service-writes.util';
 export * from './set-region.util';
 export * from './set-contract.util';
+export * from './set-change.util';
+export * from './set-access-kind.util';
+export * from './set-row-change.util';
+export * from './set-contract-notice.util';

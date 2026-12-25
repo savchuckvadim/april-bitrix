@@ -7,9 +7,10 @@ import {
     selectCatalog,
 } from '@/modules/entities/catalog';
 import {
-    explainRefsRebuildFailure,
-    rebuildRowWithRefs,
+    changeRowRefsInSet,
+    contractChangeNotice,
     rowSetActions,
+    selectGeneralSet,
     selectMainRow,
     selectRowSetContext,
 } from '@/modules/entities/row-set';
@@ -17,16 +18,19 @@ import {
 /**
  * Вид поставки (ОД) главной строки. Правила те же, что у шапки цен: допустимые
  * поставки — по линейке комплекта и виду доступа, выбранному на старте (другого
- * вида в списке нет), смена идёт через rebuildRowWithRefs
+ * вида в списке нет), смена идёт через changeRowRefsInSet
  * (матрица совместимости комплект × поставка × договор, цена из каталога).
  * Договор на этом шаге не виден, поэтому его автоматическую замену под новую
- * поставку озвучиваем сообщением.
+ * поставку озвучиваем сообщением. Договор общий для набора: подставленный
+ * договор получают все товары основного набора (всё или ничего), количество
+ * по правилу смены договора; сообщение говорит и об этом.
  */
 export const useMainSupplySelect = () => {
     const dispatch = useAppDispatch();
     const catalog = useAppSelector(selectCatalog);
     const context = useAppSelector(selectRowSetContext);
     const mainRow = useAppSelector(selectMainRow);
+    const general = useAppSelector(selectGeneralSet);
 
     const complect = mainRow?.refs.complectCode
         ? (catalog.complects.byCode[mainRow.refs.complectCode] ?? null)
@@ -34,19 +38,14 @@ export const useMainSupplySelect = () => {
 
     const changeSupply = (supplyCode: string) => {
         if (!mainRow) return;
-        const next = { supplyCode };
-        const rebuilt = rebuildRowWithRefs(catalog, context, mainRow, next);
-        if (!rebuilt) {
-            toast.error(explainRefsRebuildFailure(catalog, context, mainRow, next));
+        const change = changeRowRefsInSet(catalog, context, general, mainRow, { supplyCode });
+        if (!change.ok) {
+            toast.error(change.message);
             return;
         }
-        dispatch(rowSetActions.upsertRow(rebuilt));
-
-        if (rebuilt.refs.contractCode !== mainRow.refs.contractCode) {
-            const contract = catalog.contracts.byCode[rebuilt.refs.contractCode];
-            toast.info(
-                `Тип договора изменён на «${contract?.name ?? rebuilt.refs.contractCode}»: прежний не подходит к этой поставке`,
-            );
+        dispatch(rowSetActions.upsertSetRows({ setId: change.setId, rows: change.rows }));
+        if (change.contract) {
+            toast.info(contractChangeNotice(catalog, change.contract, 'supply'));
         }
     };
 

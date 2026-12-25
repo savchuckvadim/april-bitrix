@@ -27,6 +27,7 @@ import {
 /** Действия набора строк, меняющие содержимое документов, с подписями для менеджера. */
 const ROW_SET_CONTENT: [string, { type: string }][] = [
     ['добавление или правка строки', rowSetActions.upsertRow],
+    ['несколько строк набора разом (договор и вид доступа набора)', rowSetActions.upsertSetRows],
     ['замена сервисной строки', rowSetActions.replaceServiceRow],
     ['удаление строки', rowSetActions.removeRow],
     ['добавление набора для сравнения', rowSetActions.addComparisonSet],

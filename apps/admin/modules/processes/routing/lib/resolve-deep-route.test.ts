@@ -239,6 +239,19 @@ describe('resolveDeepRoute: карточка портала и её раздел
         expect(resolveDeepRoute('/people', '').isPortalPeople).toBe(false);
     });
 
+    it('«Возможности» поднимают свой флаг и не считаются карточкой портала', () => {
+        const route = resolveDeepRoute(
+            `/portal/${PORTAL_ID}/features`,
+            PORTAL_ID,
+        );
+
+        expect(route.isPortalFeatures).toBe(true);
+        expect(route.isPortalDetail).toBe(false);
+        expect(route.isPortalPeople).toBe(false);
+        expect(route.isPortalAppSettings).toBe(false);
+        expect(resolveDeepRoute('/features', '').isPortalFeatures).toBe(false);
+    });
+
     it('вложенные экраны раздела остаются в своём разделе', () => {
         const route = resolveDeepRoute(
             `/portal/${PORTAL_ID}/questionnaires/some-id`,

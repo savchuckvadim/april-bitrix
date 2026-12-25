@@ -1,6 +1,7 @@
 'use client';
 
 import { AButton } from '@workspace/april-ui';
+import { FeaturesSummary } from '@/modules/entities/portal/features';
 import { GuideLink } from '@/modules/shared/ui/guide';
 import {
     CONNECTION_TEXT as TEXT,
@@ -18,7 +19,8 @@ interface ConnectionEntitiesStepProps {
 
 /**
  * Шаг «Поля, смарт-процессы и справочники»: ставятся на вкладке портала. У
- * портала, заведённого в админке, готовность отмечает человек.
+ * портала, заведённого в админке, готовность отмечает человек. Внизу —
+ * сколько возможностей портала уже готово.
  */
 export const ConnectionEntitiesStep = ({
     portalId,
@@ -57,6 +59,7 @@ export const ConnectionEntitiesStep = ({
                     </div>
                 </div>
             )}
+            <FeaturesSummary portalId={portalId} />
         </div>
     );
 };

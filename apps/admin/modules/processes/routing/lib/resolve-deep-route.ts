@@ -38,6 +38,8 @@ export interface DeepRoute {
     isPortalConnection: boolean;
     /** Раздел «Сотрудники» карточки портала: люди, доступы и рассылки. */
     isPortalPeople: boolean;
+    /** Раздел «Возможности» карточки портала: что умеет приложение и что нужно. */
+    isPortalFeatures: boolean;
     isPortalProvider: boolean;
     portalId: string;
     /** Карточка портала: портал открыт, но ни один его раздел не выбран. */
@@ -142,6 +144,7 @@ export const resolveDeepRoute = (
     const isPortalCabinet = isPortal && portalSection === 'cabinet';
     const isPortalConnection = isPortal && portalSection === 'connection';
     const isPortalPeople = isPortal && portalSection === 'people';
+    const isPortalFeatures = isPortal && portalSection === 'features';
     const isPortalProvider = isPortal && portalSection === 'provider';
     const isPortalStatistics = isPortal && portalSection === 'statistics';
     const isPortalKonstructor = isPortal && portalSection === 'konstructor';
@@ -165,6 +168,7 @@ export const resolveDeepRoute = (
             !isPortalCabinet &&
             !isPortalConnection &&
             !isPortalPeople &&
+            !isPortalFeatures &&
             !isPortalProvider &&
             !isPortalKonstructor &&
             !isPortalHooks &&
@@ -201,6 +205,7 @@ export const resolveDeepRoute = (
         isPortalCabinet,
         isPortalConnection,
         isPortalPeople,
+        isPortalFeatures,
         isPortalProvider,
         portalId,
         isPortalDetail,

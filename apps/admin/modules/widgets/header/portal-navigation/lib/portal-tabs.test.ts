@@ -16,6 +16,7 @@ const activeAt = (pathname: string): string[] =>
 const SECTIONS = [
     ['connection', 'Подключение'],
     ['people', 'Сотрудники'],
+    ['features', 'Возможности'],
     ['cabinet', 'Кабинет'],
     ['keys', 'Ключи'],
     ['app-settings', 'Настройки'],

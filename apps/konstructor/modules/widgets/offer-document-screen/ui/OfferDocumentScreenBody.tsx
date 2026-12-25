@@ -16,6 +16,7 @@ import {
     OfferPdfGenerateAction,
     RecipientFields,
 } from '@/modules/features/offer-form';
+import { SaveToLibraryButton } from '@/modules/features/save-to-library';
 import { ZakupkiCard } from '@/modules/features/zakupki-offer';
 import {
     OFFER_DOCUMENT_FORMAT,
@@ -39,9 +40,10 @@ export interface OfferDocumentScreenBodyProps {
 
 /**
  * Экран КП: на месте заголовка — как собрать КП (Word-шаблон или встроенный
- * PDF) и «К документам». Ниже вкладки «Настройка» (оформление: шаблон, стиль,
- * письмо с «Кому»), «Превью» — превью собирается при открытии вкладки — и
- * «3 КП для торгов», когда они включены. Справа — «Сборка» со свёрнутой
+ * PDF), «В избранное» (сборка с видом КП и шаблоном) и «К документам». Ниже
+ * вкладки «Настройка» (оформление: шаблон, стиль, письмо с «Кому»), «Превью» —
+ * превью собирается при открытии вкладки — и «3 КП для торгов», когда они
+ * включены. Справа — «Сборка» со свёрнутой
  * сводкой и счётом, и «Сформировать» (у сделки с презентациями — через окно
  * вопроса о презентации). Поставщик выбирается в шапке приложения.
  */
@@ -56,7 +58,11 @@ export const OfferDocumentScreenBody = ({
     return (
         <Screen>
             <div className="flex flex-wrap items-center justify-between gap-3">
-                <OfferDocumentFormatSwitch />
+                <div className="flex flex-wrap items-center gap-2">
+                    <OfferDocumentFormatSwitch />
+                    {/* сборка вместе с видом КП и шаблоном — в «Избранное» */}
+                    <SaveToLibraryButton />
+                </div>
                 <Button variant="ghost" onClick={toHub}>
                     <ArrowLeft aria-hidden />К документам
                 </Button>

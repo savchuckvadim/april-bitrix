@@ -9,7 +9,7 @@ import {
 import { findMainRow } from '@/modules/entities/row-set';
 // прямой путь, мимо барреля: селектор читают блокеры и слушатели оболочки
 import { selectCurrentRequisiteInn } from '@/modules/entities/client-inn/model/selectors';
-import { invoiceIssueBlocker } from '../lib/invoice-issue-blocker.util';
+import { invoiceIssueBlocker, isDealSendBlockingInvoice } from '../lib/invoice-issue-blocker.util';
 import { isNothingChosen, type SetsChoice } from '../lib/invoice-sets-choice.util';
 
 /** На портале есть смарт «Варианты комплекта». */
@@ -31,7 +31,7 @@ export const selectInvoiceIssueBlocker = (state: RootState, choice: SetsChoice):
         isVariantsBusy: state.complectVariant.isBusy,
         isVariantsFailed: selectHasVariantSmart(state) && state.complectVariant.status === 'error',
         isSnapshotFailed: state.snapshot.status === 'error',
-        isDealSending: state.dealSend.status === 'sending',
+        isDealSending: isDealSendBlockingInvoice(state.dealSend),
     });
 
 /**

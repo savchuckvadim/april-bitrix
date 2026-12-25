@@ -8,6 +8,7 @@ export { RequisitesLink } from './RequisitesLink/RequisitesLink';
 export { BlockerNote } from './BlockerNote/BlockerNote';
 export { BlockedHint } from './BlockedHint/BlockedHint';
 export { AutoHint } from './AutoHint/AutoHint';
+export { useAutoHint } from './AutoHint/hooks/use-auto-hint';
 // длинные названия в выпадающих списках: многоточие и полное название в подсказке
 export { TruncatedSelectContent } from './TruncatedSelect/TruncatedSelectContent';
 export { TruncatedSelectItem } from './TruncatedSelect/TruncatedSelectItem';

@@ -10,6 +10,7 @@ import {
     type ContractUnit,
 } from '@/modules/entities/contract-document';
 import { useContractConfirm } from '@/modules/features/contract-confirm';
+import { saveDealIfChanged } from '@/modules/features/deal-send';
 
 const IDLE_GENERATE = initialContractGenerate();
 
@@ -26,9 +27,12 @@ export const useContractUnit = (unit: ContractUnit) => {
     const isAppBusy = useAppSelector(current => current.app.busy !== null);
     const generate = state?.generate ?? IDLE_GENERATE;
     const isGenerating = generate.status === 'generating';
-    const confirm = useContractConfirm({ scope: 'unit', unitKey: unit.key }, () =>
-        void dispatch(generateContractUnit(unit.key)),
-    );
+    // окно здесь не уходит: сделка сохраняется в фоне, если сборка менялась, а договор
+    // формируется сразу — кнопка в загрузке с первого нажатия, второго договора нет
+    const confirm = useContractConfirm({ scope: 'unit', unitKey: unit.key }, () => {
+        dispatch(saveDealIfChanged());
+        void dispatch(generateContractUnit(unit.key));
+    });
 
     return {
         contractNumber: state?.contractNumber ?? '',

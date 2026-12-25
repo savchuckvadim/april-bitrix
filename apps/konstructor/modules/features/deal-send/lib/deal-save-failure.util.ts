@@ -1,3 +1,13 @@
+import { isAtRoute, ROUTE_KONSTRUCTOR, type FlowSurface } from '@/modules/shared/lib/routing';
+
+/**
+ * Экраны, где стоит объявление: хаб «Документ» и экраны документов. Форма
+ * счёта принадлежит шагу «Документ», но объявления на ней нет: «Пересохранить»
+ * записало бы в сделку и вариант черновик формы, не ставший счётом.
+ */
+export const isDealSaveNoticeScreen = (pathname: string, surface?: Pick<FlowSurface, 'basePath'>): boolean =>
+    isAtRoute(pathname, ROUTE_KONSTRUCTOR.DOCUMENT, surface);
+
 export interface DealSaveFailureInput {
     /** Причина последнего сбоя сохранения, пока объявление не закрыто и сделка не сохранилась */
     failure: string | null;

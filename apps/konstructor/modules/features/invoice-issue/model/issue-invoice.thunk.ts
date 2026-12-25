@@ -1,3 +1,4 @@
+import { appActions } from '@/modules/app/model/AppSlice';
 import type { AppThunk, RootState } from '@/modules/app/model/store';
 import { selectCatalog } from '@/modules/entities/catalog';
 import {
@@ -128,6 +129,15 @@ const saveBuild =
         const reason = selectSnapshotSaveError(getState()) ?? 'причина неизвестна';
         return `Сборка не сохранена: ${reason}. Счёт не выставлен`;
     };
+
+/**
+ * Счёт экспресс-счёта выдан: экспресс закончен, следующая форма работает со
+ * сборкой как обычно. Записанного слепка для этого мало: пока счёт не выдан,
+ * повтор после отказа остаётся планом first (слепок, вариант, товары сделки).
+ */
+const endExpressInvoice = (): AppThunk => (dispatch, getState) => {
+    if (getState().app.expressInvoice) dispatch(appActions.expressInvoiceEnded());
+};
 
 const variantFailure = (state: RootState, prefix: string): string => {
     const reason = state.complectVariant.error ?? 'причина неизвестна';
@@ -289,6 +299,7 @@ export const issueInvoice =
         }
         // счёт выдан: дальнейшие сбои записи отказом не считаются, иначе менеджер выставит второй
         // поставщик тот, на которого ушёл запрос: пока он был в пути, менеджер мог выбрать другого
+        dispatch(endExpressInvoice());
         const isNumberSaved = dispatch(rememberIssuedNumber(response, frozen.invoiceNumber, providerId));
         // товары сделки — в фоне, как по «Далее» на «Ценах»: окно не уходит, счёт сохранения не ждёт
         dispatch(saveDealIfChanged());

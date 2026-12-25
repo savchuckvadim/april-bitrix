@@ -1,8 +1,9 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useStore } from 'react-redux';
 import { toast } from 'sonner';
-import { useAppDispatch, useAppSelector } from '@/modules/app';
+import { useAppDispatch, useAppSelector, type RootState } from '@/modules/app';
 import {
     resolveRefsForBuildParams,
     resolveSupply,
@@ -17,46 +18,55 @@ import {
     selectGeneralSet,
     selectMainRow,
     selectRowSetContext,
+    type BuildParamsDraft,
 } from '@/modules/entities/row-set';
 import type { SummaryFact } from '@/modules/features/build-summary';
+import { fullBuildFromParams, useKonstructorNavigation } from '@/modules/shared/lib/routing';
 import {
     COMPLECT_TYPE_OPTIONS,
     SUPPLY_KIND_OPTIONS,
 } from '../lib/build-params-options';
 import { buildParamsChangeNotice, planBuildParamsApply } from '../lib/build-params-apply.util';
+import { initialParamsDraft } from '../lib/params-draft.util';
 import { buildRegionChangeNotice } from '../lib/region-change-notice.util';
-
-interface ParamsDraft {
-    regionCode: string | null;
-    complectType: ComplectType;
-    supplyKind: SupplyKind;
-}
 
 /**
  * Шаг «Параметры»: регион, линейка, вид доступа. Черновик стартует с текущей
- * сборки (открыли существующую сделку — видно, что выбрано). «Далее»
- * применяет его к главной строке: совместимое сохраняется, остальное — по
- * матрице совместимости (resolveRefsForBuildParams). Вид доступа и договор в
- * основном наборе общие: новый вид доступа и договор получают все его товары
- * (planBuildParamsApply), не собрался у кого-то — «Далее» не проходит.
+ * сборки (открыли существующую сделку — видно, что выбрано) или с черновика,
+ * переданного с экспресс-счёта. «Далее» применяет его к главной строке:
+ * совместимое сохраняется, остальное — по матрице совместимости
+ * (resolveRefsForBuildParams). Вид доступа и договор в основном наборе общие:
+ * новый вид доступа и договор получают все его товары (planBuildParamsApply),
+ * не собрался у кого-то — «Далее» не проходит. У экспресс-счёта «К полной
+ * сборке» применяет черновик так же; не применился — передаёт его экрану
+ * полного потока.
  */
 export const useBuildParams = () => {
     const dispatch = useAppDispatch();
+    const store = useStore<RootState>();
+    const nav = useKonstructorNavigation();
     const catalog = useAppSelector(selectCatalog);
     const context = useAppSelector(selectRowSetContext);
     const mainRow = useAppSelector(selectMainRow);
     const general = useAppSelector(selectGeneralSet);
     const alternative = useAppSelector(selectAlternativeSets);
 
-    const [draft, setDraft] = useState<ParamsDraft>(() => ({
-        regionCode: context.regionCode,
-        complectType:
-            catalog.complects.byCode[mainRow?.refs.complectCode ?? '']?.type ??
-            'prof',
-        supplyKind:
-            resolveSupply(catalog, mainRow?.refs.supplyCode ?? '')?.type ??
-            'internet',
-    }));
+    // переданный черновик забирается один раз: экран, который его отдал, сам его не подхватит
+    const [handedDraft] = useState(() => store.getState().rowSet.paramsDraft);
+    const [draft, setDraft] = useState<BuildParamsDraft>(() =>
+        initialParamsDraft(handedDraft, {
+            regionCode: context.regionCode,
+            complectType:
+                catalog.complects.byCode[mainRow?.refs.complectCode ?? '']?.type ??
+                'prof',
+            supplyKind:
+                resolveSupply(catalog, mainRow?.refs.supplyCode ?? '')?.type ??
+                'internet',
+        }),
+    );
+    useEffect(() => {
+        if (handedDraft) dispatch(rowSetActions.setParamsDraft(null));
+    }, [dispatch, handedDraft]);
 
     const refs = useMemo(
         () => resolveRefsForBuildParams(catalog, draft, mainRow?.refs ?? null),
@@ -132,5 +142,11 @@ export const useBuildParams = () => {
         canApply: Boolean(draft.regionCode && refs),
         isUnavailable: !refs,
         apply,
+        // применился — строка уже несёт параметры; нет — черновик уходит экрану параметров полного потока
+        toFullBuild: () => {
+            const handoff = fullBuildFromParams(apply(), draft);
+            if (handoff.draft) dispatch(rowSetActions.setParamsDraft(handoff.draft));
+            nav.to(handoff.route);
+        },
     };
 };

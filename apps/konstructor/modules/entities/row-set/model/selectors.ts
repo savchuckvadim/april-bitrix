@@ -36,3 +36,5 @@ export const selectMainRow = (state: WithRowSet) =>
     findMainRow(state.rowSet.general);
 export const selectEditingSetId = (state: WithRowSet) =>
     state.rowSet.editingSetId;
+export const selectParamsDraft = (state: WithRowSet) =>
+    state.rowSet.paramsDraft;

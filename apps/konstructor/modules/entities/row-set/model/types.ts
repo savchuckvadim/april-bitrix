@@ -1,4 +1,16 @@
+import type { ComplectType, SupplyKind } from '../../catalog/model/types';
 import type { Composition } from '../../composition';
+
+/**
+ * Черновик шага «Параметры»: регион, линейка, вид доступа. В сторе лежит, только
+ * когда его не удалось применить к главной строке, а менеджер ушёл с
+ * экспресс-счёта в полный поток: экран параметров полного потока начинает с него.
+ */
+export interface BuildParamsDraft {
+    regionCode: string | null;
+    complectType: ComplectType;
+    supplyKind: SupplyKind;
+}
 
 /**
  * Строка (бывший ProductRowType) и сеты строк.

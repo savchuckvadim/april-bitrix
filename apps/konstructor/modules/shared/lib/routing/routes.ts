@@ -22,6 +22,10 @@ export enum ROUTE_KONSTRUCTOR {
     INVOICES = 'invoices',
     /** Форма «Выставить счёт»: счёт без КП, в том числе быстрый счёт в пустой сделке */
     INVOICE_ISSUE = 'invoice-issue',
+    /** Экспресс-счёт, шаг 1: тот же экран параметров, «Далее» ведёт на счёт */
+    EXPRESS_PARAMS = 'express-params',
+    /** Экспресс-счёт, шаг 2: форма «Выставить счёт» новой сделки без сборки */
+    EXPRESS_INVOICE = 'express-invoice',
 }
 
 export const KONSTRUCTOR_ROUTE_PATH: Record<ROUTE_KONSTRUCTOR, string> = {
@@ -40,19 +44,28 @@ export const KONSTRUCTOR_ROUTE_PATH: Record<ROUTE_KONSTRUCTOR, string> = {
     [ROUTE_KONSTRUCTOR.CONTACTS]: '/contacts',
     [ROUTE_KONSTRUCTOR.INVOICES]: '/invoices',
     [ROUTE_KONSTRUCTOR.INVOICE_ISSUE]: '/invoices/new',
+    [ROUTE_KONSTRUCTOR.EXPRESS_PARAMS]: '/express/params',
+    [ROUTE_KONSTRUCTOR.EXPRESS_INVOICE]: '/express/invoice',
 };
 
 export type FlowRoute =
     | ROUTE_KONSTRUCTOR.PARAMS
     | ROUTE_KONSTRUCTOR.COMPLECT
     | ROUTE_KONSTRUCTOR.PRICES
-    | ROUTE_KONSTRUCTOR.DOCUMENT;
+    | ROUTE_KONSTRUCTOR.DOCUMENT
+    | ROUTE_KONSTRUCTOR.EXPRESS_PARAMS
+    | ROUTE_KONSTRUCTOR.EXPRESS_INVOICE;
 
 export interface FlowStep {
     route: FlowRoute;
     label: string;
     /** Шаг открывается, только когда собран главный товар. */
     needsMainRow: boolean;
+    /**
+     * Экраны вне папки шага, которые ему принадлежат: на них степпер показывает
+     * этот шаг текущим (форма счёта — продолжение шага «Документ»).
+     */
+    owns?: readonly ROUTE_KONSTRUCTOR[];
 }
 
 /** Шаги сборки в порядке прохождения (легаси GLOBAL → KONSTRUCTOR → PRODUCTS → DOCUMENT). */
@@ -60,5 +73,19 @@ export const FLOW_STEPS: FlowStep[] = [
     { route: ROUTE_KONSTRUCTOR.PARAMS, label: 'Параметры', needsMainRow: false },
     { route: ROUTE_KONSTRUCTOR.COMPLECT, label: 'Комплект', needsMainRow: true },
     { route: ROUTE_KONSTRUCTOR.PRICES, label: 'Цены', needsMainRow: true },
-    { route: ROUTE_KONSTRUCTOR.DOCUMENT, label: 'Документ', needsMainRow: true },
+    {
+        route: ROUTE_KONSTRUCTOR.DOCUMENT,
+        label: 'Документ',
+        needsMainRow: true,
+        owns: [ROUTE_KONSTRUCTOR.INVOICE_ISSUE],
+    },
+];
+
+/**
+ * Экспресс-счёт новой сделки: параметры и сразу счёт. Шаг «Счёт» главной
+ * строки не ждёт: форма умеет собрать строку сама (мастер строки).
+ */
+export const EXPRESS_INVOICE_STEPS: FlowStep[] = [
+    { route: ROUTE_KONSTRUCTOR.EXPRESS_PARAMS, label: 'Параметры', needsMainRow: false },
+    { route: ROUTE_KONSTRUCTOR.EXPRESS_INVOICE, label: 'Счёт', needsMainRow: false },
 ];

@@ -22,6 +22,13 @@ const mocks = vi.hoisted(() => ({
     saveComposition: vi.fn(),
     writeProductRows: vi.fn(),
     saveSnapshot: vi.fn(),
+    saveDealBeforeDocument: vi.fn<() => Promise<void>>(),
+}));
+
+// сохранение сделки перед документом проверяет deal-save-before-document.test: здесь важен порядок шагов
+vi.mock('@/modules/features/deal-send/model/deal-send-thunk', async importOriginal => ({
+    ...(await importOriginal<typeof import('@/modules/features/deal-send/model/deal-send-thunk')>()),
+    saveDealBeforeDocument: () => async () => mocks.saveDealBeforeDocument(),
 }));
 
 vi.mock('@/modules/entities/complect-variant/lib/api/complect-variant-helper', () => ({
@@ -226,6 +233,23 @@ describe('автосоздание варианта: слушатели и со�
         expect(ok).toBe(true);
         expect(seen).toEqual([41]);
         expect(mocks.createItem).toHaveBeenCalledTimes(1);
+    });
+
+    it('runDocumentToDeal: вариант → сохранение сделки → документ', async () => {
+        const store = makeStore();
+        const steps: string[] = [];
+        mocks.saveDealBeforeDocument.mockImplementationOnce(async () => {
+            steps.push(`сделка при варианте ${store.getState().complectVariant.openVariantSmartId}`);
+        });
+
+        await store.dispatch(
+            m.runDocumentToDeal('Формирую КП…', async () => {
+                steps.push('документ');
+                return true;
+            }),
+        );
+
+        expect(steps).toEqual(['сделка при варианте 41', 'документ']);
     });
 
     it('сбой создания документ не останавливает: задача выполняется, тост поставлен', async () => {

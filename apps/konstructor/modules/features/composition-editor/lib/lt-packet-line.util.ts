@@ -48,3 +48,36 @@ export const describeLtPacketLines = (
         };
     });
 };
+
+/** Строка пакета одной фразой: «Платный. Пакет LT не собран — сервисы не выбраны». */
+export const ltPacketLineText = (line: LtPacketLine): string => `${line.label}. ${line.title} — ${line.note}`;
+
+/** Плашка пакетов над галочками LT: одна строка на месте, полный текст — в подсказке. */
+export interface LtPacketsStripView {
+    /** Весь список одной строкой: на плашке обрезается многоточием */
+    text: string;
+    /** Тот же список построчно (id пакета и фраза) — для подсказки по наведению */
+    items: { id: string; text: string }[];
+    /** Что не так с пакетами целиком: подсказка с ним открывается сама; null — открывается только наведением */
+    hint: string | null;
+    /** Хоть один пакет требует внимания */
+    isWarning: boolean;
+}
+
+const LT_STRIP_SEPARATOR = ' · ';
+
+/**
+ * Плашка держит место в одну строку и тогда, когда пакетов нет (пустой текст):
+ * появление и исчезновение пакетов не сдвигает галочки. Несколько пакетов —
+ * через точку в одну строку, в подсказке весь список.
+ */
+export const describeLtPacketsStrip = (lines: LtPacketLine[]): LtPacketsStripView => {
+    const items = lines.map(line => ({ id: line.id, text: ltPacketLineText(line) }));
+    const hints = lines.flatMap(line => (line.hint ? [line.hint] : []));
+    return {
+        text: items.map(item => item.text).join(LT_STRIP_SEPARATOR),
+        items,
+        hint: hints.length ? hints.join('\n') : null,
+        isWarning: lines.some(line => line.isWarning),
+    };
+};

@@ -51,6 +51,7 @@ import { compositionViewActions } from '@/modules/features/composition-editor/mo
 import { fetchCompositionView } from '@/modules/features/composition-editor/model/CompositionViewThunk';
 import { fetchComplectVariants } from '@/modules/entities/complect-variant';
 import {
+    isClientTypeChange,
     isComplectModeChanged,
     isContractSpecStaleAction,
     isManagerProviderChange,
@@ -94,6 +95,7 @@ export function startStoreListeners(
     setupProviderChangeListener(listenerMiddleware);
     setupInvoiceOwnerListener(listenerMiddleware);
     setupRqListener(listenerMiddleware);
+    setupClientTypeChangeListener(listenerMiddleware);
     setupClientTypeDetectListener(listenerMiddleware);
     setupInnSyncListener(listenerMiddleware);
     setupRecipientInnListener(listenerMiddleware);
@@ -391,6 +393,21 @@ function setupRqListener(listenerMiddleware: ListenerMiddlewareInstance) {
             if (next !== state.snapshot.rqId) {
                 listenerApi.dispatch(snapshotActions.setRqId(next));
             }
+        },
+    });
+}
+
+/**
+ * Тип клиента сменился (isClientTypeChange) → готовые договор и отчёт о
+ * поставке устарели: они напечатаны для прежнего типа. Тот же сброс, что при
+ * смене поставщика менеджером (setupProviderChangeListener).
+ */
+export function setupClientTypeChangeListener(listenerMiddleware: ListenerMiddlewareInstance) {
+    typed(listenerMiddleware)({
+        predicate: isClientTypeChange,
+        effect: (_action, listenerApi) => {
+            listenerApi.dispatch(contractDocumentActions.generateStale());
+            listenerApi.dispatch(supplyReportActions.generateStale());
         },
     });
 }

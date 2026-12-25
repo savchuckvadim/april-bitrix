@@ -15,6 +15,7 @@
  *    data-accent-edge="line"  — одиночная кромка у строки, без карточки;
  *    data-accent-edge="state" — кромка-сигнал (ошибка): не гасится;
  *  · data-host-frame="outer|inner" — каркас фрейма (HostFrame);
+ *    data-host-frame-keep — приложение просит рамку (HostFrame keepFrame);
  *  · data-card-stack        — контейнер соседних карточек (колонка, ряд):
  *                             при flatCards зазор между ними шире.
  *
@@ -74,12 +75,19 @@
     gap: 1rem;
 }
 
-/* ── hostSeamless: фрейм без рамки, фон приложения = фон карточки ──────── */
-:root[data-host-seamless] [data-host-frame='outer'] {
+/*
+ * ── hostSeamless: фрейм без рамки, фон приложения = фон карточки ────────
+ * hostFrameOnRequest: слияние мягкое — каркас с data-host-frame-keep
+ * (приложение просит рамку) остаётся скруглённой карточкой на фоне хоста.
+ * Два селектора вместо :not() со списком — Chrome 99–109.
+ */
+:root[data-host-seamless]:not([data-host-frame-on-request]) [data-host-frame='outer'],
+:root[data-host-seamless] [data-host-frame='outer']:not([data-host-frame-keep]) {
     background-color: var(--background);
 }
 
-:root[data-host-seamless] [data-host-frame='inner'] {
+:root[data-host-seamless]:not([data-host-frame-on-request]) [data-host-frame='inner'],
+:root[data-host-seamless] [data-host-frame='inner']:not([data-host-frame-keep]) {
     border-width: 0;
     border-radius: 0;
 }

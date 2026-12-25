@@ -52,6 +52,12 @@ export interface ThemeTraits {
     fontBoost: boolean;
     /** Фон приложения сливается с фоном карточки Битрикса, у фрейма нет рамки. */
     hostSeamless: boolean;
+    /**
+     * Слияние с карточкой мягкое: приложение, которое просит рамку
+     * (HostFrame keepFrame), получает её, как у схем с hostSeamless выключенным.
+     * Остальные приложения сливаются с карточкой, как раньше.
+     */
+    hostFrameOnRequest: boolean;
 }
 
 /** Поведение классических схем: всё как было до черт. */
@@ -65,6 +71,7 @@ export const DEFAULT_THEME_TRAITS: ThemeTraits = Object.freeze({
     singleSubmit: false,
     fontBoost: false,
     hostSeamless: false,
+    hostFrameOnRequest: false,
 });
 
 /** Подгруппа «как часть Битрикса»: включено всё. */
@@ -79,6 +86,7 @@ const HOST_TRAITS: Omit<ThemeTraits, 'planTypeView'> = {
     singleSubmit: true,
     fontBoost: true,
     hostSeamless: true,
+    hostFrameOnRequest: false,
 };
 
 /**
@@ -114,7 +122,10 @@ export const THEME_TRAITS: Record<ColorScheme, ThemeTraits> = {
     claude: DEFAULT_THEME_TRAITS,
     aurora: DEFAULT_THEME_TRAITS,
     bitrix: { ...HOST_TRAITS, planTypeView: 'buttons' },
-    white: { ...HOST_TRAITS, planTypeView: 'select' },
+    // «Белая» во вкладке карточки конструктора — скруглённой рамкой на фоне
+    // Битрикса, как «Чёрная» (решение владельца 25.12.2026); «Звонки» и
+    // «Сервис» по-прежнему сливаются с карточкой
+    white: { ...HOST_TRAITS, planTypeView: 'select', hostFrameOnRequest: true },
     black: { ...EASTER_TRAITS, planTypeView: 'select' },
     sociopath: { ...EASTER_TRAITS, planTypeView: 'buttons' },
     coqueta: { ...EASTER_TRAITS, planTypeView: 'buttons' },
@@ -144,6 +155,7 @@ export const THEME_TRAIT_DATASET_KEY: Record<BooleanTraitKey, string> = {
     singleSubmit: 'singleSubmit',
     fontBoost: 'fontBoost',
     hostSeamless: 'hostSeamless',
+    hostFrameOnRequest: 'hostFrameOnRequest',
 };
 
 /** data-plan-type-view="buttons|select"; у radio атрибута нет. */

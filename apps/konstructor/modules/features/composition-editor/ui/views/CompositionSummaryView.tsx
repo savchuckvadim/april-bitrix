@@ -12,7 +12,12 @@ export const CompositionSummaryView = ({ editor }: CompositionViewProps) => (
             <CompositionSummaryRow
                 key={section.code}
                 section={section}
-                extra={section.kind === 'lt' ? <LtPacketsStrip lines={editor.ltLines} /> : null}
+                // полоса здесь под текстом, а не над галочками: держать место без пакетов незачем
+                extra={
+                    section.kind === 'lt' && editor.ltLines.length > 0 ? (
+                        <LtPacketsStrip lines={editor.ltLines} />
+                    ) : null
+                }
                 itemProps={item => compositionItemProps(editor, section.kind, item)}
             />
         ))}

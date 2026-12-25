@@ -16,6 +16,12 @@ export interface SaveDonePayload {
 export type SnapshotStatus = 'idle' | 'loading' | 'restored' | 'none' | 'error';
 export type SnapshotSaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
+/** Номер счёта, чьего поставщика назвал журнал, и сделка, в которой его спросили. */
+export interface JournalOwnedNumber {
+    dealId: number;
+    number: string;
+}
+
 export interface SnapshotState {
     status: SnapshotStatus;
     /** Ворнинги маппинга v1→v2 + битые поля parse-v1 (не блокируют) */
@@ -44,6 +50,13 @@ export interface SnapshotState {
     isInvoiceOwnerGuessed: boolean;
     /** Пары из копии в браузере: годятся, когда слепок этого номера не помнит */
     rememberedInvoiceOwners: InvoiceNumberOwner[];
+    /**
+     * Номер счёта сделки, чьего поставщика назвал журнал счетов: журнал главнее
+     * записи слепка, и её сверка (confirmByRecord, уступка догадки) владельца
+     * этого номера больше не меняет. Сделка рядом: срез при смене сделки не
+     * сбрасывается.
+     */
+    journalOwnedNumber: JournalOwnedNumber | null;
     error: string | null;
     /** Сохранение слепка v2 (POST upsert) */
     saveStatus: SnapshotSaveStatus;
@@ -59,6 +72,7 @@ const initialState: SnapshotState = {
     invoiceNumberOwner: null,
     isInvoiceOwnerGuessed: false,
     rememberedInvoiceOwners: [],
+    journalOwnedNumber: null,
     error: null,
     saveStatus: 'idle',
     saveError: null,
@@ -111,6 +125,14 @@ const snapshotSlice = createSlice({
         invoiceNumberOwned(state, action: PayloadAction<InvoiceNumberOwner>) {
             state.invoiceNumberOwner = action.payload;
             state.isInvoiceOwnerGuessed = false;
+        },
+        /**
+         * Журнал счетов назвал поставщика номера сделки. Идёт перед
+         * invoiceNumberOwned (или вместо него, если владелец тот же): запись
+         * слепка этого владельца уже не перебьёт.
+         */
+        invoiceOwnerJournalConfirmed(state, action: PayloadAction<JournalOwnedNumber>) {
+            state.journalOwnedNumber = action.payload;
         },
         /** Менеджер сменил поставщика: ничей номер сделки остаётся за прежним. Пару пишет слушатель смены. */
         invoiceNumberClaimed(state, action: PayloadAction<InvoiceNumberOwner & { isGuess?: boolean }>) {
@@ -182,6 +204,7 @@ const {
     invoiceOwnersRemembered,
     invoiceNumberOwned,
     invoiceNumberClaimed,
+    invoiceOwnerJournalConfirmed,
     documentsRestored,
     none,
     adopted,
@@ -202,6 +225,7 @@ export const snapshotActions = {
     invoiceOwnersRemembered,
     invoiceNumberOwned,
     invoiceNumberClaimed,
+    invoiceOwnerJournalConfirmed,
     documentsRestored,
     none,
     adopted,
@@ -238,3 +262,9 @@ export const selectSnapshotSaveStatus = (state: WithSnapshot) =>
     state.snapshot.saveStatus;
 export const selectSnapshotSaveError = (state: WithSnapshot) =>
     state.snapshot.saveError;
+/** Владельца номера назвал журнал счетов этой сделки: сверка с записью слепка его не меняет. */
+export const isJournalOwnedNumber = (
+    snapshot: Pick<SnapshotState, 'journalOwnedNumber'>,
+    dealId: number | null,
+    number: string,
+): boolean => snapshot.journalOwnedNumber?.dealId === dealId && snapshot.journalOwnedNumber.number === number;

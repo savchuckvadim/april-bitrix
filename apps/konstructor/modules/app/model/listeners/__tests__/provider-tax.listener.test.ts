@@ -123,6 +123,8 @@ const makeStore = (dealProvider: Provider | null = null) => {
                 bitrix: { user: { ID: '1' }, deal: dealProvider ? { UF_CRM_DOC_PROV: dealProvider.name } : {} },
             }) => state,
             offerPdf: (state = { origin: 'default' }) => state,
+            // заготовка «Избранного» берёт Word-шаблон КП, подставленный на экране
+            offerTemplateWord: (state = { selectedTemplate: null }) => state,
         }),
         middleware: getDefault =>
             getDefault({ serializableCheck: false, immutableCheck: false }).concat(

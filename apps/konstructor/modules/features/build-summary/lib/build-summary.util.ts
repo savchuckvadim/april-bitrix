@@ -79,7 +79,8 @@ export const buildSummaryFacts = (
         });
         facts.push({
             label: 'Вес',
-            value: `${weight.weight} из ${weight.expected}`,
+            // у универсальной линейки эталона веса нет (у «Максимума» он 0): виден только набранный
+            value: complect.type === 'universal' ? String(weight.weight) : `${weight.weight} из ${weight.expected}`,
         });
     }
     facts.push(

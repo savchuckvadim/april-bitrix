@@ -1,6 +1,6 @@
 import { configureStore, type UnknownAction } from '@reduxjs/toolkit';
 import type { DealSendResponseDto, DealSendStatusResponseDto } from '@workspace/nest-konstructor-api';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IBXDeal } from '@bitrix/index';
 import { appActions, appReducer } from '@/modules/app/model/AppSlice';
 import type { AppThunk, RootState } from '@/modules/app/model/store';
@@ -8,6 +8,7 @@ import { rootStateWithVariants } from '@/modules/entities/offer-document/lib/__f
 import type { DealSendRequest } from '../lib/build-deal-send.util';
 import { dealSendReducer } from './DealSendSlice';
 import { sendDeal } from './deal-send-thunk';
+import { dealSendProgress } from './deal-send-progress';
 
 /**
  * «Создать сделку» из компании без сделки: ключ попытки, ожидание записи по
@@ -111,6 +112,11 @@ const writeStatus = (patch: Partial<DealSendStatusResponseDto>): DealSendStatusR
     error: null,
     result: null,
     ...patch,
+});
+
+// ход отправок живёт в модуле: тест не наследует номера и ожидания соседа
+afterEach(() => {
+    dealSendProgress.reset();
 });
 
 describe('«Создать сделку» из компании без сделки', () => {

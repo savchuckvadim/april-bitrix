@@ -15,6 +15,8 @@ import {
 } from '@/modules/entities/deal-invoice';
 import { isRequisitesBlocker } from '@/modules/entities/offer-document';
 import { findMainRow, rowSetActions, selectAlternativeSets, selectGeneralSet } from '@/modules/entities/row-set';
+// прямым путём: баррель снапшота грузится на старте
+import { useJournalInvoiceOwner } from '@/modules/entities/snapshot/lib/hooks/use-journal-invoice-owner';
 import { ROUTE_KONSTRUCTOR, useKonstructorNavigation } from '@/modules/shared/lib/routing';
 import { shouldMarkDefaultComposition } from '../lib/default-composition.util';
 import { freeLtNote } from '../lib/free-lt-note.util';
@@ -152,8 +154,9 @@ export const useInvoiceIssue = ({ onAgain }: UseInvoiceIssueParams) => {
         if (shouldMark) dispatch(rowSetActions.setContext({ compositionReviewed: false }));
     }, [dispatch, shouldMark]);
 
-    // журнал счетов: один запрос на открытие формы, нужен только для «аннулировать прежний»
+    // журнал счетов: один запрос на открытие формы — для «аннулировать прежний» и поставщика номера сделки
     const invoices = useDealInvoices(domain && dealId !== null ? { domain, dealId } : null);
+    useJournalInvoiceOwner({ loaded: invoices });
     const cancelCandidates = useMemo(
         () =>
             plan === 'current'

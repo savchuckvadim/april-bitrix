@@ -46,6 +46,7 @@ row-set/
       commercial-input.util.ts# разбор ввода, подписи («Аванс»), display-значения
     row/            # СТРОКА (сборка по требованию)
       build-garant-row.util.ts / build-service-row.util.ts / build-academy-row.util.ts
+      contract-quantity.util.ts # количество после смены договора ← ЕДИНСТВЕННОЕ место правила
     set/            # СЕТ (набор строк)
       set-ops.util.ts         # create/upsert/remove, findMainRow, leadGarantRow
       set-quantity.util.ts    # единое количество сета
@@ -172,6 +173,14 @@ save: DealSendButton → sendDeal (deal-send) → saveSnapshot thunk → seriali
    (`applySetTaxChange`), а не пересборкой по каталогу. Порядок в
    `restoreSnapshot`: `setContext` ДО `restore`.
 3. **Количество едино по сету** (`applySetQuantity`), исключение — `quantityLocked`.
+   **Смена договора на многомесячный (`durationMonths > 1`) ставит количество 1, на помесячный
+   сохраняет** (решение владельца 25.12.2026) — правило живёт ТОЛЬКО в
+   `lib/row/contract-quantity.util.ts` (`quantityAfterContractChange`). Через него идут
+   `rebuildRowWithRefs` (выбор договора и цепочки сброса от поставки, комплекта, шага «Параметры»),
+   `changeSetContract` (товар, уже стоявший на договоре набора, получает то же количество) и своё
+   количество академии «до конца комплекта» (`academyRowFor`). Сервисные строки берут количество
+   ведущего товара при пересборке (`syncSetWithComposition`). `restore` правило не вызывает:
+   слепок, вариант, избранное и акция поднимаются с сохранённым количеством.
 4. **Главный товар (`role: 'main'`) не удаляется**; удаление последнего Гаранта убивает сет.
 5. **Сервисные строки — производные от наполнения** (merged composition garant-строк, от ведущей строки) — не редактируй их состав напрямую, меняй composition. Селекты сервисов в карточке (`use-service-row.ts`) именно это и делают: патчат composition ведущей строки. Пакеты LT-other (`composition.ltOther`) — тоже наполнение: строка `lt_other` на каждый собранный пакет (`refs.packetId`), переименование и удаление строки пишутся в composition строки-владельца. Искра: число вхождений (`ltServiceCount`) считается по наполнению и пакетам, в документ идёт подписью.
 6. `RowSet.totalPrice` (ручная правка свёрнутого итога) сбрасывается при пересборке, развороте и смене количества.
@@ -186,7 +195,7 @@ save: DealSendButton → sendDeal (deal-send) → saveSnapshot thunk → seriali
 | Регионы для выбора | `entities/catalog/lib/portal-regions.util.ts` (`inPortal` из init; «Все регионы» — `widgets/build-params/hooks/use-region-field.ts`) |
 | Реакция «X случилось → Y» | listeners: row-set — `entities/row-set/model/listeners.ts`; app-уровень — `app/model/listeners/start-store-listeners.ts` |
 | Новый блок экрана товаров | под-виджет в `widgets/price-table/<name>/{ui,hooks,index.ts}` (компонент = вёрстка, логика в хуке) |
-| Смена комплекта/ОД/договора строки | `row-set/lib/row/rebuild-row-refs.util.ts` (+ `catalog/lib/compatibility-matrix.ts` — цепочки сброса, `resolveRefsForBuildParams` для шага «Параметры») |
+| Смена комплекта/ОД/договора строки | `row-set/lib/row/rebuild-row-refs.util.ts` (+ `catalog/lib/compatibility-matrix.ts` — цепочки сброса, `resolveRefsForBuildParams` для шага «Параметры»); количество при смене договора — `row-set/lib/row/contract-quantity.util.ts`; договор набора — `row-set/lib/set/set-contract.util.ts` |
 | Состав комплекта по умолчанию, набор «Максимума» | `composition/lib/default-composition.util.ts`: `defaultCompositionFor(complect, catalog, regionCode)` — единственная точка нового состава (экран «Комплект», мастер строки и карточка на «Ценах», шапка таблицы, шаг «Параметры», быстрый счёт); `keptCompositionFor` — переход с сохранённым составом. У «Максимума» к умолчаниям БД добавляется весь набор `maximumSet` (`composition/lib/maximum-set.util.ts`: платные блоки без библиотек внутри bbb, без `sprom`/`buildspec` и будущей «Беларуси» — список `MAXIMUM_EXCLUDED_BLOCKS`; каждая ЭР отдельно; без бесплатных, пакетов ЭР, LT, СТАР, консалтинга). Добавленные блоки практики ставят свои онлайн-архивы (`courtArchivesFor` в `rules/infoblock-links.ts`), как ручная отметка. Переход на «Максимум» с собранным составом и повторное нажатие на выбранный «Максимум» (`reselectedComplectComposition`, экран «Комплект») — объединение. Тем же набором пользуется подсказка «набор = Максимум» (`universal-fit.ts`) и сравнение «менеджер менял» (`isCompositionCustomized`). Слепки сделок восстанавливаются как сохранены |
 | «Максимум. Вся Россия» (код `maximumRussia`) | Флаги по коду — `catalog/lib/complect-rule-flags.ts`: `isMaximumFamilyComplect` (оба «Максимума»), `isMaximumComplect` (обычный), `isMaximumRussiaComplect` (флаг `allRegions`). Все регионы каталога — `composition/lib/all-regions.util.ts`: `withAllRegions` (объединение, регион клиента первым), `hasAllRegions` (признак считается по составу, код комплекта в нём не участвует) и строка `ALL_REGIONS_LEGISLATION`. По `hasAllRegions` одну строку вместо перечня ставят `document-payload/lib/build-complect-groups.ts` (КП, счёт), `contract-document/lib/doc-regions.util.ts` (договор, отчёт о поставке), `deal-send/lib/build-deal-send.util.ts` (поле НПА) и сводка `regions-summary.util.ts`. Номер комплекта для документов и 1С — `complectNumberOf(catalog, code)`: легаси-таблица, для новых кодов `number` из админки |
 | Кнопка «Очистить» / «Вернуть» | Действие `clearFilling` — `composition/lib/rules/clear-filling.ts` (что остаётся: `noChanged`, обязательное комплекта, LT, СТАР, консалтинг, академия; у ПРОФ действие состав не меняет). Кнопка и возврат — `features/composition-editor`: `hooks/use-clear-filling.ts`, `lib/clear-filling.util.ts` (возврат доступен, пока в строке лежит тот же объект состава, который записала очистка) |
@@ -359,7 +368,8 @@ s.snapshot
 - Смена количества (`editRowCommercial`/`editTotalCommercial` с `kind: 'quantity'`) → `setupAcademyTermListener` →
   `syncAcademyRow`: пересобирается только строка академии, остальные строки и ручные правки цен не трогаются.
 - Сервисные строки при пересборке получают количество набора (`quantity: lead.price.quantity`), пакет академии
-  «до конца комплекта» живёт со своим (`quantityLocked`).
+  «до конца комплекта» живёт со своим (`quantityLocked`); смена договора ведущей строки проводит его через
+  `quantityAfterContractChange` (многомесячный договор ставит 1).
 - В документы академия идёт только со строкой: `docComposition` обнуляет `academy` без строки `academy` в наборе.
 
 ## Виды наполнения
@@ -602,7 +612,7 @@ s.snapshot
   закрытие объявления; новая отправка не трогает) и висит объявлением «Сделка не сохранена: причина» с «Пересохранить» на шаге
   «Документ»: `DealSaveFailureNotice` стоит в слоте `notice` липкой плашки шагов (`FlowLayout` → `FlowNav`), подключает его
   `FrameFlowLayout` (публичная версия сделки не знает). Ошибка и «не записано» — `DealSendStatus` в итоге «Цен».
-  «Сохранить сделку» стоит в итоге рядом с «В избранное» (без `navigateAfter`, сохраняет без ухода). С 24.12 «Далее», степпер, открытие варианта, заготовка «Избранного» и «домой» с шагов сборки («Новый вариант» — только с «Цен», `isSavedOnLeave`) идут через `saveDealIfChanged`: он сверяет слепок с `dealSend.saved` (`model/saved-build.ts`). `saved` ставит только подтверждённая запись этой сессии, поэтому первый переход сохраняет всегда. Слепок из базы содержимым сделки не считается: его пишут и без полей сделки (открытие варианта, выпуск документов).
+  «Сохранить сделку» стоит в итоге рядом с «В избранное» (без `navigateAfter`, сохраняет без ухода). С 24.12 «Далее», степпер, открытие варианта, заготовка «Избранного» и «домой» с шагов сборки («Новый вариант» — только с «Цен», `isSavedOnLeave`) идут через `saveDealIfChanged`: он сверяет слепок с `dealSend.saved` (`model/saved-build.ts`). `saved` ставит только подтверждённая запись этой сессии, поэтому первый переход сохраняет всегда. Галочка на кнопке (`useDealSend().isDone`) берётся там же, `selectIsDealUpToDate`: отправка в статусе `done` и `isDealSaveNeeded` даёт false; сравнение слепков запоминается (`lruMemoize`) и идёт заново, только когда по ссылке сменился срез из списка `SAVE_RULE_SLICES` (правило начало читать новый срез: добавить его в список). Слепок из базы содержимым сделки не считается: его пишут и без полей сделки (открытие варианта, выпуск документов).
 - Окно подтверждения договора (29.11.2026, `features/contract-confirm`): «Сформировать договор», «Сформировать все договоры» и
   «Сформировать» у договора варианта открывают окно, запрос уходит только по «ОК, делаем». Срок и суммы считает
   `entities/contract-document/lib/contract-term-plan.util.ts` (`buildContractTermPlan`), тексты окна —

@@ -5,7 +5,7 @@ import { SnapshotHelper } from '../lib/api/snapshot-helper';
 import { pendingProviderSync } from '../lib/provider-syncs.util';
 import { parseSnapshotV2 } from '../lib/v2/serialize';
 import { recordedInvoiceNumberOwner } from '../lib/recorded-invoice-owner.util';
-import { snapshotActions } from './SnapshotSlice';
+import { isJournalOwnedNumber, snapshotActions } from './SnapshotSlice';
 
 const snapshotHelper = new SnapshotHelper();
 
@@ -18,7 +18,9 @@ const confirmByRecord = (): AppThunk<Promise<void>> => async (dispatch, getState
         const recorded = parseSnapshotV2((await snapshotHelper.readOwnDealSnapshot(domain, dealId))?.rows);
         const providerId = recorded && recordedInvoiceNumberOwner(number, recorded);
         const isKept = getState().app.dealId === dealId && selectDealInvoiceNumber(getState()).trim() === number;
-        if (providerId && isKept) dispatch(snapshotActions.invoiceNumberOwned({ number, providerId }));
+        // журнал счетов главнее записи: пока она читалась, он мог назвать владельца
+        const isJournalOwned = isJournalOwnedNumber(getState().snapshot, dealId, number);
+        if (providerId && isKept && !isJournalOwned) dispatch(snapshotActions.invoiceNumberOwned({ number, providerId }));
     } catch (error) {
         console.warn('snapshot: владелец номера счёта по записи не проверен', error);
     }

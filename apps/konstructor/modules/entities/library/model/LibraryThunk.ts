@@ -5,6 +5,7 @@ import type { SnapshotRecordDto } from '../../snapshot/model/dto';
 import { offerPdfForLibrary } from '../../offer-pdf/lib/offer-pdf-snapshot.util';
 import { LibraryHelper } from '../lib/api/library-helper';
 import { toLibraryItem } from '../lib/library-item.util';
+import { libraryTemplateIdOf } from '../lib/library-template.util';
 import type { LibraryKind, LibraryVisibility, LibrarySnapshotPayload } from './dto';
 import { libraryActions } from './LibrarySlice';
 
@@ -24,6 +25,8 @@ export const buildLibrarySnapshot = (state: RootState): LibrarySnapshotPayload |
     const { general, alternative, context } = state.rowSet;
     if (!state.app.domain || !general.rows.length) return null;
     const main = findMainRow(general);
+    // шаблон, подставленный по умолчанию, слепок не помнит: в заготовку идёт тот, что уходит в КП
+    const templateId = libraryTemplateIdOf(state);
     const snapshot = serializeV2({
         state: {
             regionCode: context.regionCode,
@@ -31,7 +34,7 @@ export const buildLibrarySnapshot = (state: RootState): LibrarySnapshotPayload |
             supplyCode: main?.refs.supplyCode ?? null,
             general,
             alternative,
-            templateId: state.snapshot.templateId,
+            templateId,
             // заготовка живёт без сделки, реквизит клиента ей не принадлежит
             rqId: null,
             // стиль КП — да, письмо и номер — нет
@@ -48,7 +51,7 @@ export const buildLibrarySnapshot = (state: RootState): LibrarySnapshotPayload |
     });
     return {
         rows: JSON.stringify(snapshot),
-        templateId: state.snapshot.templateId,
+        templateId,
         dealName: state.app.bitrix.deal?.TITLE ?? null,
     };
 };

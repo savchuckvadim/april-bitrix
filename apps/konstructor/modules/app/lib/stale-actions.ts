@@ -6,6 +6,7 @@ import {
     selectComplectMode,
     selectComposition,
 } from '@/modules/entities/complect-variant/model/ComplectVariantSlice';
+import { selectClientTypeOrDefault } from '@/modules/entities/deal/lib/utils/select-client-type.util';
 import { offerDocumentActions } from '@/modules/entities/offer-document/model/OfferDocumentSlice';
 import { offerPdfActions } from '@/modules/entities/offer-pdf/model/OfferPdfSlice';
 import { documentProvidertAC } from '@/modules/entities/provider/model/DocumentProviderSlice';
@@ -92,6 +93,23 @@ export const isComplectModeChanged = (current: VariantsState, previous: Variants
  */
 export const isManagerProviderChange = (action: UnknownAction): boolean =>
     documentProvidertAC.chosen.match(action) && action.payload.byManager && action.payload.changed;
+
+/** Правка полей компании или сделки: через них меняется тип клиента. */
+const isClientFieldsPatch = isAnyOf(appActions.patchCompany, appActions.patchDeal);
+
+/**
+ * Тип клиента стал другим: шапка, окно «Укажите тип клиента», реквизит по ИНН,
+ * откат незаписанного выбора. Договор и отчёт о поставке печатаются по типу
+ * клиента, готовые результаты прежнего типа устарели. Тип сравнивается так, как
+ * его берут документы: не задан — организация. Правка других полей сменой не
+ * считается.
+ */
+export const isClientTypeChange = (
+    action: UnknownAction,
+    current: RootState,
+    previous: RootState,
+): boolean =>
+    isClientFieldsPatch(action) && selectClientTypeOrDefault(current) !== selectClientTypeOrDefault(previous);
 
 /**
  * Действия, после которых загруженная спецификация договора устарела: состав

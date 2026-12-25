@@ -16,7 +16,8 @@ import {
     toSnapshotProvider,
     withDealProvider,
 } from '../lib/v2/snapshot-provider.util';
-import { snapshotActions } from './SnapshotSlice';
+import { isJournalOwnedNumber, snapshotActions } from './SnapshotSlice';
+import type { InvoiceNumberOwner } from './types';
 
 const snapshotHelper = new SnapshotHelper();
 
@@ -70,11 +71,22 @@ export const persistDealProvider =
         dispatch(rememberDealInvoiceOwner());
         if (!owner && !provider) return;
 
+        /**
+         * Догадка вызова, если она всё ещё догадка: пока читалась запись, пару в
+         * сторе не сменили и не подтвердили, а журнал счетов номер не отметил
+         * (он главнее записи). Иначе null: решать за неё уже поздно.
+         */
+        const pendingGuess = (): InvoiceNumberOwner | null => {
+            const { app, snapshot } = getState();
+            if (!owner || !isGuess || app.dealId !== dealId || !snapshot.isInvoiceOwnerGuessed) return null;
+            if (!isSameInvoiceNumberOwner(snapshot.invoiceNumberOwner, owner)) return null;
+            return isJournalOwnedNumber(snapshot, dealId, owner.number) ? null : owner;
+        };
+
         /** Запись помнит другого владельца номера: догадка уступает, запись допишет слушатель пары. */
         const yieldGuess = (providerId: string): void => {
-            const { app, snapshot } = getState();
-            if (!owner || app.dealId !== dealId || !isSameInvoiceNumberOwner(snapshot.invoiceNumberOwner, owner)) return;
-            dispatch(snapshotActions.invoiceNumberOwned({ number: owner.number, providerId }));
+            const guess = pendingGuess();
+            if (guess) dispatch(snapshotActions.invoiceNumberOwned({ number: guess.number, providerId }));
         };
 
         try {
@@ -83,7 +95,9 @@ export const persistDealProvider =
                 record => {
                     const recorded = parseSnapshotV2(record?.rows);
                     if (!recorded) {
-                        if (owner && isGuess) storeInvoiceOwner(domain, dealId, owner);
+                        // записи нет, перечить догадке некому: в браузер, если её не сменили, пока шло чтение
+                        const guess = pendingGuess();
+                        if (guess) storeInvoiceOwner(domain, dealId, guess);
                         return null;
                     }
                     const recordedOwner = readInvoiceNumberOwner(recorded);

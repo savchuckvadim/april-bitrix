@@ -1,39 +1,53 @@
 'use client';
 
+import { Tooltip, TooltipContent, TooltipTrigger } from '@workspace/ui/components/tooltip';
 import { cn } from '@workspace/ui/lib/utils';
-import { AutoHint } from '@/modules/shared/ui';
+import { useLtPacketsStrip } from '../hooks/use-lt-packets-strip';
 import type { LtPacketLine } from '../lib/lt-packet-line.util';
 
 export interface LtPacketsStripProps {
     lines: LtPacketLine[];
 }
 
+/** Место плашки: одна строка мелкого текста, держится и пустым. */
+const STRIP_CLASS = 'flex h-7 min-w-0 items-center rounded-md px-3 text-xs';
+
 /**
- * Полоса пакетов над списком LT: галочки одни, а раскладку по пакетам видно
- * сразу. У пакета с проблемой целиком (бесплатная часть без пакета своего
- * веса) подсказка открывается сама.
+ * Плашка пакетов над списком LT: галочки одни, а раскладку по пакетам видно
+ * сразу. Место у неё постоянное, в одну строку, и держится, даже когда
+ * пакетов нет, — появление плашки не сдвигает галочки. Длинный текст
+ * обрезается многоточием, весь список — в подсказке по наведению. У пакета с
+ * проблемой целиком (бесплатная часть без пакета своего веса) подсказка
+ * открывается сама.
  */
 export const LtPacketsStrip = ({ lines }: LtPacketsStripProps) => {
-    if (!lines.length) return null;
+    const strip = useLtPacketsStrip(lines);
+
+    if (!strip.hasText) return <div aria-hidden className={STRIP_CLASS} />;
 
     return (
-        <ul className="flex flex-col gap-1 rounded-md bg-muted/50 px-3 py-2 text-xs">
-            {lines.map(line => (
-                <li key={line.id} className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="shrink-0 text-muted-foreground">{line.label}</span>
-                    <span className="min-w-0 font-medium">{line.title}</span>
-                    <AutoHint message={line.hint} side="top" className="ml-auto">
-                        <span
-                            className={cn(
-                                'ml-auto tabular-nums',
-                                line.isWarning ? 'text-warning' : 'text-muted-foreground',
-                            )}
-                        >
-                            {line.note}
-                        </span>
-                    </AutoHint>
-                </li>
-            ))}
-        </ul>
+        <Tooltip open={strip.open} onOpenChange={strip.onOpenChange}>
+            <TooltipTrigger asChild>
+                <div tabIndex={0} className={cn(STRIP_CLASS, 'cursor-help bg-muted/50')}>
+                    {/* пунктир, как у AutoHint: у текста есть подсказка */}
+                    <span
+                        className={cn(
+                            'min-w-0 truncate underline decoration-dotted underline-offset-2',
+                            strip.view.isWarning ? 'text-warning' : 'text-muted-foreground',
+                        )}
+                    >
+                        {strip.view.text}
+                    </span>
+                </div>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="max-w-96 text-left">
+                <ul className="flex flex-col gap-0.5">
+                    {strip.view.items.map(item => (
+                        <li key={item.id}>{item.text}</li>
+                    ))}
+                </ul>
+                {strip.view.hint ? <p className="mt-1.5 whitespace-pre-line">{strip.view.hint}</p> : null}
+            </TooltipContent>
+        </Tooltip>
     );
 };

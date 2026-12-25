@@ -11,9 +11,7 @@ import {
     type SupplyKind,
 } from '@/modules/entities/catalog';
 import {
-    buildMainRowWithRefs,
     countRowsWithRegion,
-    replaceClientRegionInRow,
     rowSetActions,
     selectAlternativeSets,
     selectGeneralSet,
@@ -25,6 +23,7 @@ import {
     COMPLECT_TYPE_OPTIONS,
     SUPPLY_KIND_OPTIONS,
 } from '../lib/build-params-options';
+import { buildParamsChangeNotice, planBuildParamsApply } from '../lib/build-params-apply.util';
 import { buildRegionChangeNotice } from '../lib/region-change-notice.util';
 
 interface ParamsDraft {
@@ -37,7 +36,9 @@ interface ParamsDraft {
  * Шаг «Параметры»: регион, линейка, вид доступа. Черновик стартует с текущей
  * сборки (открыли существующую сделку — видно, что выбрано). «Далее»
  * применяет его к главной строке: совместимое сохраняется, остальное — по
- * матрице совместимости (resolveRefsForBuildParams).
+ * матрице совместимости (resolveRefsForBuildParams). Вид доступа и договор в
+ * основном наборе общие: новый вид доступа и договор получают все его товары
+ * (planBuildParamsApply), не собрался у кого-то — «Далее» не проходит.
  */
 export const useBuildParams = () => {
     const dispatch = useAppDispatch();
@@ -87,24 +88,32 @@ export const useBuildParams = () => {
 
     const apply = (): boolean => {
         if (!draft.regionCode || !refs) return false;
-        const nextContext = { ...context, regionCode: draft.regionCode };
         const previousRegion = context.regionCode;
         const isRegionChanged = Boolean(previousRegion && previousRegion !== draft.regionCode);
-        // главная строка собирается до setContext: состав уже на новом регионе клиента,
-        // иначе upsertRow ниже вернул бы в состав прежний регион
-        const base =
-            mainRow && previousRegion
-                ? replaceClientRegionInRow(mainRow, previousRegion, draft.regionCode, catalog)
-                : mainRow;
-        const row = buildMainRowWithRefs(catalog, nextContext, base, refs);
-        if (!row) return false;
+        // строки собираются до setContext: составы уже на новом регионе клиента,
+        // иначе запись ниже вернула бы в них прежний регион
+        const plan = planBuildParamsApply({
+            catalog,
+            context,
+            general,
+            mainRow,
+            regionCode: draft.regionCode,
+            supplyKind: draft.supplyKind,
+            refs,
+        });
+        if (!plan.ok) {
+            if (plan.message) toast.error(plan.message);
+            return false;
+        }
         const affectedRows =
             previousRegion && isRegionChanged
                 ? countRowsWithRegion([general, ...alternative], previousRegion)
                 : 0;
         dispatch(rowSetActions.setContext({ regionCode: draft.regionCode }));
-        dispatch(rowSetActions.upsertRow(row));
-        dispatch(rowSetActions.selectRow(row.key));
+        dispatch(rowSetActions.upsertSetRows({ setId: plan.change.setId, rows: plan.change.rows }));
+        dispatch(rowSetActions.selectRow(plan.mainKey));
+        const notice = buildParamsChangeNotice(catalog, general, plan.change);
+        if (notice) toast.info(notice);
         if (previousRegion && affectedRows > 0) {
             toast.info(buildRegionChangeNotice(catalog, previousRegion, draft.regionCode));
         }

@@ -2,30 +2,32 @@
 
 import { toast } from 'sonner';
 import { useAppDispatch, useAppSelector } from '@/modules/app';
+import { selectCatalog } from '@/modules/entities/catalog';
 import {
-    filterContractsForSupply,
-    filterSuppliesForComplect,
-    filterSuppliesForCurrentKind,
-    selectCatalog,
-} from '@/modules/entities/catalog';
-import {
-    contractsForSet,
-    explainRefsRebuildFailure,
-    rebuildRowWithRefs,
+    changeRowRefsInSet,
+    contractBlockers,
+    contractChangeCauseOf,
+    rowLabelInSet,
     rowSetActions,
     selectEditingSetId,
     selectRowSetContext,
     selectSetById,
+    setChangeNotice,
+    suppliesInSet,
     type CommercialEdit,
     type KRow,
     type RowRefsPatch,
 } from '@/modules/entities/row-set';
 import type { CommercialDisabled } from '../../commercial-inputs';
+import { rowContractHint } from '../lib/row-contract-hint.util';
 
 /**
- * Логика карточки строки: правки коммерции, рефов (комплект/ОД/договор
- * per-row), rename, удаление, disabled-матрица (свёрнутый вид, редактирование
- * другого сета). Наполнение товара — окном из его карточки (RowCompositionButton).
+ * Логика карточки строки: правки коммерции, рефов (комплект/ОД; договор общий
+ * для набора и выбирается в его строке, у товара на его месте подсказка;
+ * договор, подставленный цепочкой сброса, — смена договора всего набора;
+ * вид доступа задаёт ведущий товар набора, suppliesInSet), rename, удаление,
+ * disabled-матрица (свёрнутый вид, редактирование другого сета). Наполнение
+ * товара — окном из его карточки (RowCompositionButton).
  */
 export const useRowCard = (row: KRow, collapsed: boolean) => {
     const dispatch = useAppDispatch();
@@ -83,28 +85,29 @@ export const useRowCard = (row: KRow, collapsed: boolean) => {
             rowSetActions.removeRow({ setId: row.setId, key: row.key }),
         );
 
-    /** Смена рефов garant-строки: пересборка через каталог + sync listener */
-    const changeRefs = (next: RowRefsPatch) => {
-        const rebuilt = rebuildRowWithRefs(catalog, context, row, next);
-        if (!rebuilt) {
-            toast.error(explainRefsRebuildFailure(catalog, context, row, next));
+    /**
+     * Смена рефов garant-строки: пересборка через каталог + sync listener.
+     * Договор, подставленный цепочкой сброса, — договор всего набора; новый вид
+     * доступа первого товара набора для сравнения — вид всего набора. Всё или
+     * ничего, о смене у других товаров говорит сообщение.
+     */
+    const changeRefs = (next: Pick<RowRefsPatch, 'complectCode' | 'supplyCode'>) => {
+        if (!set) return;
+        const change = changeRowRefsInSet(catalog, context, set, row, next);
+        if (!change.ok) {
+            toast.error(change.message);
             return;
         }
-        dispatch(rowSetActions.upsertRow(rebuilt));
+        dispatch(rowSetActions.upsertSetRows({ setId: change.setId, rows: change.rows }));
+        const notice = setChangeNotice(catalog, set, change, contractChangeCauseOf(next));
+        if (notice) toast.info(notice);
     };
 
     // комплект основного набора выбран на шаге «Комплект»: главный товар
     const isMainProduct = row.role === 'main' && row.setId === generalSetId;
-    // у главного товара — только вид доступа, выбранный на старте; у остальных
-    // строк (дополнительные, наборы для сравнения) вид свободный
-    const availableSupplies = !complect
-        ? []
-        : isMainProduct
-          ? filterSuppliesForCurrentKind(catalog, complect.type, row.refs.supplyCode)
-          : filterSuppliesForComplect(catalog.supplies.items, complect.type);
-    const availableContracts = complect
-        ? filterContractsForSupply(catalog, complect.type, row.refs.supplyCode)
-        : [];
+    // вид доступа в наборе один: у главного — вид его поставки (меняют «Параметры»),
+    // у первого товара набора для сравнения — любой, у остальных — вид ведущего
+    const availableSupplies = complect ? suppliesInSet(catalog, set, complect.type, row.key) : [];
 
     return {
         catalog,
@@ -116,11 +119,12 @@ export const useRowCard = (row: KRow, collapsed: boolean) => {
             row.productType === 'garant' && !rowsLocked && !isBlurred,
         // комплект основного набора выбран на шаге «Комплект» — здесь не меняется
         complectLocked: isMainProduct,
-        // договор один на набор и выбирается в его строке; у товара — только если общего договора нет
-        contractLocked: set !== null && contractsForSet(catalog, set).length > 0,
+        // договор один на набор и выбирается в его строке; у товара — подсказка, где его менять
+        contractHint: rowContractHint(
+            set ? contractBlockers(catalog, set).map(blocker => rowLabelInSet(catalog, set, blocker)) : [],
+        ),
         commercialDisabled,
         availableSupplies,
-        availableContracts,
         allComplects: [
             ...catalog.complects.prof,
             ...catalog.complects.universal,

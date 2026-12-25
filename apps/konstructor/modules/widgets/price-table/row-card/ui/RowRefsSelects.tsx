@@ -1,12 +1,7 @@
 'use client';
 
 import { MicroSelect } from '@workspace/april-ui/fields';
-import type {
-    Catalog,
-    KComplect,
-    KContract,
-    KSupply,
-} from '@/modules/entities/catalog';
+import type { Catalog, KComplect, KSupply } from '@/modules/entities/catalog';
 import type { KRow } from '@/modules/entities/row-set';
 import { OdSelect } from '@/modules/features/custom-od';
 
@@ -15,30 +10,27 @@ interface RowRefsSelectsProps {
     catalog: Catalog;
     allComplects: KComplect[];
     availableSupplies: KSupply[];
-    availableContracts: KContract[];
     /** Комплект основного набора: выбран на шаге «Комплект», селекта нет */
     complectLocked: boolean;
-    /** Договор выбирается в строке набора, селекта нет */
-    contractLocked: boolean;
+    /** Договор общий для набора, селекта нет: подсказка, где его менять */
+    contractHint: string;
     disabled: boolean;
     onChange: (
         next: Partial<{
             complectCode: string;
             supplyCode: string;
-            contractCode: string;
         }>,
     ) => void;
 }
 
-/** Селекты товара Гаранта: комплект × ОД (с X-ОД); договор — когда общего для набора нет */
+/** Селекты товара Гаранта: комплект × ОД (с X-ОД); на месте договора — подсказка */
 export const RowRefsSelects = ({
     row,
     catalog,
     allComplects,
     availableSupplies,
-    availableContracts,
     complectLocked,
-    contractLocked,
+    contractHint,
     disabled,
     onChange,
 }: RowRefsSelectsProps) => (
@@ -63,17 +55,6 @@ export const RowRefsSelects = ({
             disabled={disabled}
             onChange={supplyCode => onChange({ supplyCode })}
         />
-        {contractLocked ? null : (
-            <MicroSelect
-                ariaLabel="Тип договора"
-                value={row.refs.contractCode}
-                disabled={disabled}
-                options={availableContracts.map(contract => ({
-                    value: contract.code,
-                    label: contract.name,
-                }))}
-                onChange={contractCode => onChange({ contractCode })}
-            />
-        )}
+        <span className="self-center text-xs text-muted-foreground">{contractHint}</span>
     </div>
 );

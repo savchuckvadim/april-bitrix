@@ -14,9 +14,11 @@ import {
     shouldKeepCompositionOnComplectChange,
 } from '@/modules/entities/composition';
 import {
+    changeRowRefsInSet,
+    contractChangeNotice,
     explainRefsRebuildFailure,
-    rebuildRowWithRefs,
     rowSetActions,
+    selectGeneralSet,
     selectMainRow,
     selectRowSetContext,
 } from '@/modules/entities/row-set';
@@ -28,7 +30,8 @@ import {
 /**
  * Шаг «Комплект»: комплекты линейки главной строки чипами (узко, внимание —
  * на наполнении) и наполнение главной строки. Смена комплекта — пересборка
- * строки (rebuildRowWithRefs): наполнение нового комплекта по умолчанию, а в
+ * строки (changeRowRefsInSet: подставленный цепочкой сброса договор получает
+ * весь основной набор): наполнение нового комплекта по умолчанию, а в
  * универсальной линейке собранный менеджером состав остаётся, меняется только
  * комплект (решение только этого экрана, остальные места пересобирают состав).
  * Нажатие на «Максимум» всегда отмечает весь его набор: с собранным составом —
@@ -42,6 +45,7 @@ export const useComplectBuilder = () => {
     const catalog = useAppSelector(selectCatalog);
     const context = useAppSelector(selectRowSetContext);
     const mainRow = useAppSelector(selectMainRow);
+    const general = useAppSelector(selectGeneralSet);
 
     // экран наполнения открыт: пометка «наполнение по умолчанию» (быстрый счёт) снимается
     const isReviewPending = context.compositionReviewed === false;
@@ -85,12 +89,15 @@ export const useComplectBuilder = () => {
         }
         // на этом экране собранный в универсальной линейке состав не сбрасывается
         const keepComposition = shouldKeepCompositionOnComplectChange(mainRow.composition, current, target, catalog);
-        const row = rebuildRowWithRefs(catalog, context, mainRow, { complectCode }, { keepComposition });
-        if (!row) {
-            toast.error(explainRefsRebuildFailure(catalog, context, mainRow, { complectCode }));
+        const change = changeRowRefsInSet(catalog, context, general, mainRow, { complectCode }, { keepComposition });
+        if (!change.ok) {
+            toast.error(change.message);
             return;
         }
-        dispatch(rowSetActions.upsertRow(row));
+        dispatch(rowSetActions.upsertSetRows({ setId: change.setId, rows: change.rows }));
+        if (change.contract?.setWide) {
+            toast.info(contractChangeNotice(catalog, change.contract, 'complect'));
+        }
     };
 
     return {

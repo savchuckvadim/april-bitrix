@@ -5,7 +5,8 @@ import type {
     KSupply,
     SupplyKind,
 } from '../model/types';
-import { isCustomSupplyCode, resolveSupply } from './custom-od.util';
+import { isCustomSupplyCode, makeCustomSupplyCode, resolveSupply } from './custom-od.util';
+import { SUPPLY_CODE_FLASH, SUPPLY_CODE_LOCAL, SUPPLY_CODE_STD } from './legacy-codes';
 
 /**
  * Единая матрица совместимости комплект × поставка × договор.
@@ -95,10 +96,65 @@ export const isCompatible = (
     return allowedContractCodes(complectType, supply).includes(contractCode);
 };
 
+/** Особые поставки (Стандартная, Флэш, Локальная): по числу ОД их не подбирают */
+const isSpecialSupply = (supply: KSupply): boolean =>
+    supply.usersQuantity === 0 ||
+    supply.code === SUPPLY_CODE_STD ||
+    supply.code === SUPPLY_CODE_FLASH ||
+    supply.code === SUPPLY_CODE_LOCAL;
+
+/** Ближайшая по числу ОД обычная поставка; при равном расстоянии — с меньшим числом */
+const nearestByUsers = (supplies: KSupply[], usersQuantity: number): KSupply | undefined =>
+    [...supplies].sort(
+        (a, b) =>
+            Math.abs(a.usersQuantity - usersQuantity) - Math.abs(b.usersQuantity - usersQuantity) ||
+            a.usersQuantity - b.usersQuantity,
+    )[0];
+
+/**
+ * Поставка товара под вид доступа (решение владельца 25.12.2026: вид доступа в
+ * наборе один, его задаёт ведущий товар). Тот же вид: поставка прежняя, если
+ * линейке она доступна (X-ОД всегда). Другой вид или поставка линейке
+ * недоступна: столько же ОД (Интернет 2 ОД → Проксима 2 ОД; X-ОД остаётся X-ОД
+ * с тем же числом), иначе ближайшая по числу ОД; подбор по числу ОД от
+ * порядка каталога не зависит. Особые поставки (Стандартная по числу ОД 0 или
+ * по коду, Флэш, Локальная) в подбор не идут: только по выбору менеджера.
+ * Прежней поставки нет: первая обычная поставка вида по порядку каталога
+ * (решение владельца 25.12.2026: обычная 1 ОД, «Интернет 1 ОД» и «Проксима
+ * 1 ОД»; в фикстуре первой Проксимой стоит Флэш, на проде порядок задаёт бэк,
+ * поэтому особые отсеиваются до выбора). null — у линейки нет поставок этого
+ * вида.
+ */
+export const supplyForAccessKind = (
+    catalog: Catalog,
+    complectType: ComplectType,
+    currentSupplyCode: string | null,
+    kind: SupplyKind,
+): string | null => {
+    const supplies = filterSuppliesForComplect(catalog.supplies.items, complectType).filter(
+        supply => supply.type === kind,
+    );
+    const regular = supplies.filter(supply => !isSpecialSupply(supply));
+    const current = currentSupplyCode ? resolveSupply(catalog, currentSupplyCode) : null;
+    if (!current) return (regular[0] ?? supplies[0])?.code ?? null;
+    if (current.type === kind && (isCustomSupplyCode(current.code) || supplies.some(item => item.code === current.code))) {
+        return current.code;
+    }
+    if (isCustomSupplyCode(current.code)) {
+        const custom = makeCustomSupplyCode(kind, current.usersQuantity);
+        if (resolveSupply(catalog, custom)) return custom;
+    }
+    return (nearestByUsers(regular, current.usersQuantity) ?? supplies[0])?.code ?? null;
+};
+
+/** Подпись вида доступа для сообщений */
+export const supplyKindTitle = (kind: SupplyKind): string => (kind === 'internet' ? 'Интернет' : 'Проксима');
+
 /**
  * Цепочка сброса при смене комплекта (легаси selectCreatingRowsProp):
- * несовместимая поставка → первая допустимая, затем договор → первый
- * допустимый. Совместимые прежние значения сохраняются.
+ * поставка остаётся, если новой линейке она доступна; иначе — поставка того же
+ * вида доступа с тем же или ближайшим числом ОД (supplyForAccessKind), затем
+ * договор → первый допустимый. Совместимые прежние значения сохраняются.
  */
 export const resolveRefsForComplectChange = (
     catalog: Catalog,
@@ -107,17 +163,11 @@ export const resolveRefsForComplectChange = (
 ): { supplyCode: string; contractCode: string } | null => {
     const complect = catalog.complects.byCode[complectCode];
     if (!complect) return null;
-    const supplies = filterSuppliesForComplect(
-        catalog.supplies.items,
-        complect.type,
-    );
-    // X-ОД (quantity > 0) допустим для обеих линеек — сохраняем при смене комплекта
-    const keepPrev =
-        supplies.some(supply => supply.code === prev.supplyCode) ||
-        isCustomSupplyCode(prev.supplyCode);
-    const supplyCode = keepPrev
-        ? prev.supplyCode
-        : (supplies[0]?.code ?? null);
+    const kind =
+        resolveSupply(catalog, prev.supplyCode)?.type ??
+        filterSuppliesForComplect(catalog.supplies.items, complect.type)[0]?.type;
+    if (!kind) return null;
+    const supplyCode = supplyForAccessKind(catalog, complect.type, prev.supplyCode, kind);
     if (!supplyCode) return null;
     const contractCode = resolveContractForSupplyChange(
         catalog,
@@ -161,8 +211,9 @@ export interface MainRefs {
 /**
  * Рефы главной строки под параметры сборки (шаг «Параметры»: линейка × вид
  * доступа). Совместимое прежнее сохраняется: комплект — если той же линейки,
- * поставка — если того же вида доступа (включая X-ОД). Иначе — первые
- * допустимые. null — для комбинации нет ни одной поставки.
+ * поставка — если того же вида доступа (включая X-ОД). Другой вид доступа:
+ * поставка с тем же числом ОД (supplyForAccessKind). Договор — по цепочке
+ * сброса. null — для комбинации нет ни одной поставки.
  */
 export const resolveRefsForBuildParams = (
     catalog: Catalog,
@@ -178,18 +229,12 @@ export const resolveRefsForBuildParams = (
             : catalog.complects[params.complectType][0];
     if (!complect) return null;
 
-    const supplies = filterSuppliesForComplect(
-        catalog.supplies.items,
+    const supplyCode = supplyForAccessKind(
+        catalog,
         params.complectType,
-    ).filter(supply => supply.type === params.supplyKind);
-    const prevSupply = prev?.supplyCode
-        ? resolveSupply(catalog, prev.supplyCode)
-        : null;
-    const keepSupply =
-        prevSupply?.type === params.supplyKind &&
-        (isCustomSupplyCode(prevSupply.code) ||
-            supplies.some(supply => supply.code === prevSupply.code));
-    const supplyCode = keepSupply ? prevSupply.code : supplies[0]?.code;
+        prev?.supplyCode ?? null,
+        params.supplyKind,
+    );
     if (!supplyCode) return null;
 
     const contractCode = resolveContractForSupplyChange(

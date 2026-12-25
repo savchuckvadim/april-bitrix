@@ -11,6 +11,7 @@ import {
     type KSupply,
     type SupplyKind,
 } from '@/modules/entities/catalog';
+import { initialCustomType } from '../lib/custom-od-type.util';
 
 const CUSTOM_OPTION = '__custom__';
 
@@ -23,8 +24,9 @@ interface UseOdSelectArgs {
 
 /**
  * Селект вида поставки с X-ОД: пункт «X-ОД — своё количество…» открывает
- * числовой ввод и выбор вида — интернет или Проксима (из тех, что есть у
- * комплекта; по умолчанию — вид текущей поставки); коммит собирает
+ * числовой ввод и выбор вида — интернет или Проксима (из тех, что есть в
+ * списке поставок товара; по умолчанию — вид текущей поставки, если он там
+ * есть, initialCustomType); коммит собирает
  * синтетический код x_<type>_<n>.
  * Текущий кастомный код добавляется в опции синтетической поставкой.
  */
@@ -49,7 +51,7 @@ export const useOdSelect = ({
     const handleSelect = (selected: string) => {
         if (selected === CUSTOM_OPTION) {
             setCustomValue(String(current?.usersQuantity || ''));
-            setCustomType(current?.type ?? availableTypes[0] ?? 'internet');
+            setCustomType(initialCustomType(current, availableTypes));
             setCustomMode(true);
             return;
         }

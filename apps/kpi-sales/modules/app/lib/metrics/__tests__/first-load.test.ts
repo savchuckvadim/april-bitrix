@@ -27,7 +27,15 @@ describe('startFirstLoad (kpi-sales)', () => {
         vi.unstubAllGlobals();
     });
 
-    it.each(['/', '/report', '/report/'])('%s — меряем', pathname => {
+    it.each([
+        '/',
+        '/report',
+        '/report/',
+        // Боевой адрес внутри портала: приставку срезает только nginx.
+        '/kpi-sales/report',
+        '/kpi-sales/report/',
+        '/kpi-sales/',
+    ])('%s — меряем', pathname => {
         open(pathname);
         expect(start).toHaveBeenCalledTimes(1);
         expect(setPage).toHaveBeenCalledWith('all');
@@ -40,6 +48,10 @@ describe('startFirstLoad (kpi-sales)', () => {
         '/settings',
         '/report/user',
         '/install',
+        '/kpi-sales/calls',
+        '/kpi-sales/report/user',
+        '/kpi-sales/share/token',
+        '/kpi-sales-old/report',
     ])('%s — не меряем', pathname => {
         open(pathname);
         expect(start).not.toHaveBeenCalled();

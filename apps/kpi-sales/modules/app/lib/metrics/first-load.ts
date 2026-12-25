@@ -21,13 +21,21 @@ export const firstLoad = createFirstLoadTracker({
 });
 
 /**
+ * Приставка боевого адреса `next.april-app.ru/kpi-sales/report`: её срезает
+ * nginx, приложение о ней не знает (basePath нет), а в адресе страницы она есть.
+ */
+const PROXY_PREFIX = /^\/kpi-sales(?=\/|$)/;
+
+/**
  * Меряем только открытие отчёта в боевой сборке: в разработке, на публичной
  * ссылке и на прочих страницах первых цифр отчёта не бывает.
  */
 const isMeasured = (): boolean => {
     if (process.env.NODE_ENV !== 'production') return false;
-    const pathname = globalThis.location?.pathname.replace(/(.)\/+$/, '$1');
-    return pathname === '/' || pathname === REPORT_PAGE_PATH;
+    const pathname = globalThis.location?.pathname
+        .replace(PROXY_PREFIX, '')
+        .replace(/\/+$/, '');
+    return pathname === '' || pathname === REPORT_PAGE_PATH;
 };
 
 export const startFirstLoad = (): void => {

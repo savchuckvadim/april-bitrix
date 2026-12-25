@@ -5,6 +5,7 @@ import {
     configureBaseURL,
     configureRequestTimeout,
 } from '@workspace/nest-event-sales-api';
+import { shouldWaitForConnection } from '@/modules/shared/lib/connection-wait';
 import { resolveRequestTimeout } from '@/modules/shared/lib/request-timeout';
 
 // Модуль импортируется из клиентского providers.tsx, поэтому setConfig
@@ -25,7 +26,11 @@ setConfig({
 if (process.env.NEXT_PUBLIC_EVENT_SALES_API_URL) {
     configureBaseURL(process.env.NEXT_PUBLIC_EVENT_SALES_API_URL);
 }
-trackConnection($api, { id: 'event-sales' });
+// Какие чтения не ждут восстановления связи и почему — в connection-wait.
+trackConnection($api, {
+    id: 'event-sales',
+    shouldWait: shouldWaitForConnection,
+});
 
 // Потолок ожидания для интерактивных чтений (связи, пересечения, отдел…):
 // без него перегруженный сервер держал запрос минутами, а фрейм показывал

@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { isConnectionError } from '@workspace/april-ui/feedback';
 import { logClient } from '../lib/helper/logClient';
 import { ErrorPage } from '@/modules/pages';
 import { errorHandler } from '../lib/error-handler';
@@ -68,9 +67,6 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
     handleUnhandledRejection = (event: PromiseRejectionEvent) => {
         console.error('Unhandled promise rejection:', event.reason);
-        // Обрыв связи — не поломка: о нём говорит плашка ConnectionNotice.
-        if (isConnectionError(event.reason)) return;
-
         this.setState({
             hasError: true,
             error:

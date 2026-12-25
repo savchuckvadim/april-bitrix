@@ -13,10 +13,10 @@ import { rememberReportWait, resetReportWaitMemory } from '../report-wait.memory
 const SINCE = 1_000_000;
 const KEY = '2026-11-01|2026-11-20|1_2';
 const waiting: ReportMainLoaderSource = {
-    hasData: false,
+    isFetched: true,
     wait: { requestKey: KEY, since: SINCE },
 };
-const done: ReportMainLoaderSource = { hasData: true, wait: null };
+const done: ReportMainLoaderSource = { isFetched: true, wait: null };
 
 const at = (
     elapsed: number,
@@ -48,16 +48,25 @@ describe('resolveReportMainLoader', () => {
         });
     });
 
-    it('цифры на экране (в том числе предварительные и снимок прошлого) лоадер не закрывает', () => {
-        const recalculating = { ...waiting, hasData: true };
-        expect(at(120_000, recalculating).isShown).toBe(false);
-        // Предварительные цифры: источник уже не ждёт.
+    it('источник не ждёт (цифры, снимок, предварительные) — лоадера нет', () => {
         expect(at(120_000, done).isShown).toBe(false);
+    });
+
+    it('первое открытие — лоадер сразу, счётчик не больше 60', () => {
+        const first = { ...waiting, isFetched: false };
+        expect(at(0, first)).toMatchObject({
+            isShown: true,
+            isLongWait: false,
+            countdownSec: 60,
+            changesAt: SINCE + REPORT_LONG_WAIT_MS,
+        });
+        expect(at(2_000, first).countdownSec).toBe(60);
+        expect(at(10_000, first).countdownSec).toBe(53);
     });
 
     it('ошибка — лоадер уходит', () => {
         const wait = trackReportWait(waiting.wait, 'failed', KEY, SINCE + 9_000);
-        expect(at(9_000, { hasData: false, wait }).isShown).toBe(false);
+        expect(at(9_000, { isFetched: false, wait }).isShown).toBe(false);
     });
 
     it('вид «Звонки» смотрит на звонки, а не на события', () => {

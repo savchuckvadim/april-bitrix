@@ -1,5 +1,6 @@
 import type { ReportSourceStatus } from '@/modules/feature/report-flow';
 import type { ReportFlowKind } from '@/modules/feature/report-flow/model/report-queue.util';
+import { PROCESSING_DURATION_SEC } from '@/modules/shared/processing/lib/processing-fx';
 import {
     REPORT_LONG_WAIT_MS,
     REPORT_MAIN_LOADER_DELAY_MS,
@@ -12,8 +13,8 @@ export interface ReportWait {
 }
 
 export interface ReportMainLoaderSource {
-    /** Цифры источника уже на экране (в том числе предварительные). */
-    hasData: boolean;
+    /** Источник хоть раз приносил ответ (смену периода отметка переживает). */
+    isFetched: boolean;
     /** null — источник не ждёт (пришёл или упал). */
     wait: ReportWait | null;
 }
@@ -56,9 +57,12 @@ export const trackReportWait = (
 };
 
 /**
- * Показывать ли главный лоадер вместо тела отчёта: главный источник вкладки
- * (blocking из карты нужд) ждёт дольше REPORT_MAIN_LOADER_DELAY_MS, а его
- * цифр на экране нет. Вкладки без главного источника лоадера не знают.
+ * Показывать ли главный лоадер вместо тела отчёта. Лоадер заменяет каркас:
+ * главный источник вкладки (blocking из карты нужд) ждёт — статус pending,
+ * даже если прежние строки в сторе остались («Пересчитать»). Задержка
+ * REPORT_MAIN_LOADER_DELAY_MS — только после первого ответа источника: до
+ * него лоадер сразу, чтобы стартовая заставка не мигала каркасом. Вкладки
+ * без главного источника лоадера не знают.
  */
 export const resolveReportMainLoader = (
     blocking: ReportFlowKind | null,
@@ -66,10 +70,11 @@ export const resolveReportMainLoader = (
     now: number,
 ): ReportMainLoaderState => {
     if (blocking === null) return HIDDEN;
-    const { hasData, wait } = sources[blocking];
-    if (hasData || !wait) return HIDDEN;
+    const { isFetched, wait } = sources[blocking];
+    if (!wait) return HIDDEN;
 
-    const showAt = wait.since + REPORT_MAIN_LOADER_DELAY_MS;
+    const delay = isFetched ? REPORT_MAIN_LOADER_DELAY_MS : 0;
+    const showAt = wait.since + delay;
     const longWaitAt = wait.since + REPORT_LONG_WAIT_MS;
     const isShown = now >= showAt;
     const isLongWait = now >= longWaitAt;
@@ -79,7 +84,12 @@ export const resolveReportMainLoader = (
         isShown,
         isLongWait,
         waitId: `${blocking}:${wait.requestKey}:${wait.since}`,
-        countdownSec: Math.max(0, Math.ceil((longWaitAt - now) / 1000)),
+        // Не больше полной длительности: после стартовой заставки счётчик
+        // не должен прыгать вверх.
+        countdownSec: Math.min(
+            PROCESSING_DURATION_SEC,
+            Math.max(0, Math.ceil((longWaitAt - now) / 1000)),
+        ),
         changesAt: isLongWait ? null : nextChange,
     };
 };

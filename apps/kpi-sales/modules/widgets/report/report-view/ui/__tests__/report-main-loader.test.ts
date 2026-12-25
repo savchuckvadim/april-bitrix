@@ -29,8 +29,9 @@ import { resetReportWaitMemory } from '../../lib/report-wait.memory';
 import { Report } from '../Report';
 
 /*
- * Тело отчёта на настоящем сторе при долгом расчёте: каркас → главный лоадер
- * → цифры; шапка каркаса страницы остаётся.
+ * Тело отчёта на настоящем сторе при долгом расчёте: первое открытие — сразу
+ * главный лоадер, дальше каркас → лоадер → цифры; шапка каркаса страницы
+ * остаётся.
  */
 
 // Блоки с собственными запросами и ряд вкладок — метками: проверяется гейт.
@@ -108,6 +109,14 @@ const ROW = {
     kpi: [{ id: 1, action: { innerCode: 'call_done', name: 'Звонок' }, count: 5 }],
 } as unknown as ReportData;
 
+/** Стор после первого ответа: запущен расчёт следующего периода. */
+const makeLoadingStore = (): TestStore => {
+    const store = makeStore();
+    store.dispatch(applyReportData([]));
+    store.dispatch(reportActions.setLoadingReportStatus(true));
+    return store;
+};
+
 const START = new Date('2026-12-25T09:00:00Z').getTime();
 const after = (ms: number) => vi.setSystemTime(START + ms);
 const isLoader = (markup: string) => markup.includes(PROCESSING_TEXTS.title);
@@ -122,9 +131,67 @@ afterEach(() => {
 });
 
 describe('тело отчёта при долгом расчёте', () => {
-    it('каркас → лоадер → цифры, шапка и вкладки на месте', () => {
+    it('первое открытие — сразу лоадер, второй период — снова через каркас', () => {
         const store = makeStore();
         store.dispatch(reportActions.setLoadingReportStatus(true));
+
+        const first = render(store);
+        expect(isLoader(first)).toBe(true);
+        expect(first).not.toContain(REPORT_BLOCKS_TEXT.eventsPending);
+
+        store.dispatch(applyReportData([ROW]));
+        store.dispatch(
+            reportActions.setShownPeriod({
+                ...store.getState().report.date,
+                from: '2026-11-10',
+            }),
+        );
+        store.dispatch(reportActions.setLoadingReportStatus(true));
+        store.dispatch(reportActions.clearReportData());
+        // Отметка «ответ был» переживает смену периода.
+        expect(store.getState().report.isFetched).toBe(true);
+        expect(isLoader(render(store))).toBe(false);
+
+        after(3_000);
+        expect(isLoader(render(store))).toBe(true);
+    });
+
+    it('«Пересчитать»: строки в сторе остались — через 3 с лоадер', () => {
+        const store = makeStore();
+        store.dispatch(applyReportData([ROW]));
+        store.dispatch(reportActions.setLoadingReportStatus(true));
+        expect(store.getState().report.report).toHaveLength(1);
+        expect(isLoader(render(store))).toBe(false);
+
+        after(3_000);
+        expect(isLoader(render(store))).toBe(true);
+    });
+
+    it('предварительные цифры — лоадера нет', () => {
+        const store = makeStore();
+        store.dispatch(reportActions.setLoadingReportStatus(true));
+        render(store);
+        after(10_000);
+
+        store.dispatch(
+            reportActions.setFetchedReport({
+                report: [ROW],
+                dateFieldId: '',
+                actionFieldId: '',
+                provisional: {
+                    dataAsOf: null,
+                    pending: ['tasks_overdue'],
+                    generatedAt: '2026-12-25T09:00:00.000Z',
+                },
+            }),
+        );
+        const markup = render(store);
+        expect(isLoader(markup)).toBe(false);
+        expect(markup).toContain('Имя1');
+    });
+
+    it('каркас → лоадер → цифры, шапка и вкладки на месте', () => {
+        const store = makeLoadingStore();
 
         const skeleton = render(store);
         expect(skeleton).toContain(REPORT_BLOCKS_TEXT.eventsPending);
@@ -154,8 +221,7 @@ describe('тело отчёта при долгом расчёте', () => {
     });
 
     it('«Дайджест» лоадер не закрывает, возврат на вкладку — сразу лоадер', () => {
-        const store = makeStore();
-        store.dispatch(reportActions.setLoadingReportStatus(true));
+        const store = makeLoadingStore();
         render(store);
 
         after(10_000);
@@ -169,8 +235,7 @@ describe('тело отчёта при долгом расчёте', () => {
     });
 
     it('новый период — снова каркас', () => {
-        const store = makeStore();
-        store.dispatch(reportActions.setLoadingReportStatus(true));
+        const store = makeLoadingStore();
         render(store);
         after(10_000);
         expect(isLoader(render(store))).toBe(true);
@@ -185,8 +250,7 @@ describe('тело отчёта при долгом расчёте', () => {
     });
 
     it('запрос упал — «не загрузилось» вместо лоадера', () => {
-        const store = makeStore();
-        store.dispatch(reportActions.setLoadingReportStatus(true));
+        const store = makeLoadingStore();
         render(store);
         after(10_000);
 
@@ -207,9 +271,7 @@ describe('тело отчёта при долгом расчёте', () => {
         store.dispatch(applyReportData([ROW]));
         store.dispatch(reportTypeActions.setCurrentReportType(EReportType.CALLINGS));
         store.dispatch(callingStatisticsActions.setLoading(true));
-        render(store);
-
-        after(3_000);
+        // Статистика ещё не приходила ни разу — без каркаса.
         expect(isLoader(render(store))).toBe(true);
 
         store.dispatch(callingStatisticsActions.setFetched([]));

@@ -4,8 +4,8 @@ import { useReportMainLoader } from '../hooks/use-report-main-loader';
 import { ReportMainLoader } from './blocks/ReportMainLoader';
 
 /**
- * Тело отчёта или главный лоадер вместо него, когда расчёт затянулся, а
- * цифр главного источника нет (useReportMainLoader).
+ * Тело отчёта или главный лоадер вместо него, когда главный источник
+ * вкладки ждёт расчёта (useReportMainLoader).
  */
 export const ReportMainLoaderGate = ({
     children,

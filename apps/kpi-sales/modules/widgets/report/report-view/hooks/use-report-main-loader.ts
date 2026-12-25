@@ -23,9 +23,9 @@ export const useReportMainLoader = (): ReportMainLoaderState => {
     const reportType = useAppSelector(state => state.reportType.current);
     const eventsStatus = useAppSelector(selectEventsSourceStatus);
     const callingsStatus = useAppSelector(selectCallingsSourceStatus);
-    const hasEvents = useAppSelector(state => state.report.report.length > 0);
-    const hasCallings = useAppSelector(
-        state => (state.callingStatistics.items?.length ?? 0) > 0,
+    const isEventsFetched = useAppSelector(state => state.report.isFetched);
+    const isCallingsFetched = useAppSelector(
+        state => state.callingStatistics.isFetched,
     );
     const requestKey = useAppSelector(
         state =>
@@ -42,7 +42,7 @@ export const useReportMainLoader = (): ReportMainLoaderState => {
         getReportDataNeeds(reportType).blocking,
         {
             report: {
-                hasData: hasEvents,
+                isFetched: isEventsFetched,
                 wait: rememberReportWait(
                     'report',
                     eventsStatus,
@@ -51,7 +51,7 @@ export const useReportMainLoader = (): ReportMainLoaderState => {
                 ),
             },
             calling: {
-                hasData: hasCallings,
+                isFetched: isCallingsFetched,
                 wait: rememberReportWait(
                     'calling',
                     callingsStatus,

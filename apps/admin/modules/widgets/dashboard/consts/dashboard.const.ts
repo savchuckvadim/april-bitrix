@@ -9,6 +9,9 @@ import type { ClientStats, DashboardConnectStep, DashboardGuide } from '../model
 /** Сколько клиентов показывать в «Последних клиентах». */
 export const RECENT_CLIENTS_LIMIT = 5;
 
+/** Сколько порталов показывать в «Что не доделано». */
+export const UNFINISHED_LIMIT = 5;
+
 export const DASHBOARD_TEXT = {
     title: 'Главная',
     subtitle: 'С чего начать и что под рукой',
@@ -16,7 +19,16 @@ export const DASHBOARD_TEXT = {
         title: 'Подключить клиента',
         description:
             'Путь от нового клиента до работающего приложения в его Битрикс24.',
-        open: 'Открыть раздел «Подключение»',
+        open: 'Новое подключение',
+    },
+    unfinished: {
+        title: 'Что не доделано',
+        description: 'Порталы, у которых остались шаги подключения',
+        all: 'Все подключения',
+        proceed: 'Продолжить',
+        noClient: 'организация не привязана',
+        nextStep: (title: string): string => `Следующий шаг: ${title}`,
+        failed: 'Состояние подключений не загрузилось — откройте «Все подключения».',
     },
     guides: {
         title: 'Путеводители',
@@ -42,9 +54,6 @@ export const DASHBOARD_TEXT = {
         inactive: 'отключён',
     },
 } as const;
-
-/** Раздел «Подключение» — туда ведёт основная кнопка главной. */
-export const CONNECT_PATH = '/connect';
 
 export const CONNECT_GUIDE_LINK: GuideLinkItem = {
     title: 'Инструкция по шагам',
@@ -72,7 +81,7 @@ export const DASHBOARD_CONNECT_STEPS: readonly DashboardConnectStep[] = [
     {
         title: 'Виджеты и сущности',
         text: 'Что увидит клиент в Битрикс24',
-        link: { title: 'Как это устроено', href: CONNECT_PATH },
+        link: { title: 'Как это устроено', href: CABINET_GUIDE_LOCAL_APP_HREF },
     },
 ];
 

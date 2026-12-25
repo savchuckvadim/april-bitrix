@@ -80,11 +80,23 @@ describe('resolveDeepRoute: путеводитель «Кабинет клиен
 describe('resolveDeepRoute: раздел «Подключение»', () => {
     it.each([
         '/connect',
+        '/connect/new',
         '/connect/что-угодно',
         '/marketplace/applications',
         '/marketplace/secrets',
     ])('%s — раздел «Подключение»', pathname => {
         expect(resolveDeepRoute(pathname, '').isConnect).toBe(true);
+    });
+
+    it('мастер портала — раздел «Подключение», а не карточка портала', () => {
+        const route = resolveDeepRoute(
+            `/connect/portal/${PORTAL_ID}`,
+            PORTAL_ID,
+        );
+
+        expect(route.isConnect).toBe(true);
+        expect(route.isPortal).toBe(false);
+        expect(route.isPortalDetail).toBe(false);
     });
 
     it('маркетплейс — только страницы под своим адресом', () => {

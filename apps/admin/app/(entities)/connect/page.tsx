@@ -1,6 +1,6 @@
-import { ConnectOverviewPage } from '@/modules/entities/connect';
+import { ConnectBoardPage } from '@/modules/entities/connect';
 
-/** Раздел «Подключение»: с чего начать подключение клиента. */
+/** Раздел «Подключение»: доска порталов и клиентов без портала. */
 export default function ConnectRoutePage() {
-    return <ConnectOverviewPage />;
+    return <ConnectBoardPage />;
 }

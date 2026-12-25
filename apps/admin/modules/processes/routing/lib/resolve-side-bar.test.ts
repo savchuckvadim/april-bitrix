@@ -81,21 +81,33 @@ describe('resolveSideBar: клиенты и порталы', () => {
 });
 
 describe('resolveSideBar: раздел «Подключение»', () => {
-    it.each(['/connect', '/marketplace/secrets', '/marketplace/invites'])(
-        '%s — меню раздела',
-        pathname => {
-            expect(viewOf(pathname)).toEqual({
-                currentNavItems: connectEntities,
-                baseUrl: '',
-            });
-        },
-    );
+    it.each([
+        ['/connect', ''],
+        ['/connect/new', ''],
+        // Мастер: id портала в адресе есть, но это не карточка портала.
+        [`/connect/portal/${PORTAL_ID}`, PORTAL_ID],
+        ['/marketplace/secrets', ''],
+        ['/marketplace/invites', ''],
+    ])('%s — меню раздела', (pathname, portalId) => {
+        expect(viewOf(pathname, portalId)).toEqual({
+            currentNavItems: connectEntities,
+            baseUrl: '',
+        });
+    });
+
+    it('первыми — новое подключение и доска', () => {
+        expect(linksOf('/connect').slice(0, 2)).toEqual([
+            '/connect/new',
+            '/connect',
+        ]);
+    });
 
     it('две группы: локальное приложение и неиспользуемый маркетплейс', () => {
         expect(
             titlesByGroup(connectEntities, 'Локальное приложение'),
         ).toEqual([
-            'С чего начать',
+            'Новое подключение',
+            'Подключения',
             'Ключи приложений',
             'Установки',
             'Журнал событий',

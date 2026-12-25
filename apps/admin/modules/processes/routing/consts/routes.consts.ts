@@ -114,11 +114,24 @@ const MARKETPLACE_GROUP = 'Маркетплейс (не используется
 // url — ПОЛНЫЙ путь (baseUrl пустой).
 export const connectEntities: Entity[] = [
     {
+        id: 65,
+        group: LOCAL_APP_GROUP,
+        item: {
+            name: 'connect-new',
+            title: 'Новое подключение',
+            type: ENTITY_QUANTITY.ENTITY,
+            get: {
+                url: '/connect/new',
+                method: API_METHOD.GET
+            }
+        },
+    },
+    {
         id: 64,
         group: LOCAL_APP_GROUP,
         item: {
             name: 'connect',
-            title: 'С чего начать',
+            title: 'Подключения',
             type: ENTITY_QUANTITY.ENTITY,
             get: {
                 url: '/connect',

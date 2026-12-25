@@ -2,10 +2,10 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { SectionCard } from '@workspace/april-ui/surfaces';
 import { Button } from '@workspace/ui/components/button';
+import { CONNECT_NEW_PATH } from '@/modules/entities/connect/consts/connect-routes.const';
 import { GuideLink } from '@/modules/shared/ui/guide';
 import {
     CONNECT_GUIDE_LINK,
-    CONNECT_PATH,
     DASHBOARD_CONNECT_STEPS,
     DASHBOARD_TEXT,
 } from '../../consts/dashboard.const';
@@ -13,7 +13,7 @@ import { ConnectClientStep } from './ConnectClientStep';
 
 const TEXT = DASHBOARD_TEXT.connect;
 
-/** Главный блок: четыре шага подключения клиента и вход в раздел «Подключение». */
+/** Главный блок: четыре шага подключения клиента и «Новое подключение». */
 export const ConnectClientCard = () => (
     <SectionCard title={TEXT.title} description={TEXT.description}>
         <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -27,7 +27,7 @@ export const ConnectClientCard = () => (
         </ol>
         <div className="flex flex-wrap items-center gap-4 pt-1">
             <Button asChild>
-                <Link href={CONNECT_PATH}>
+                <Link href={CONNECT_NEW_PATH}>
                     {TEXT.open}
                     <ArrowRight className="size-4" />
                 </Link>

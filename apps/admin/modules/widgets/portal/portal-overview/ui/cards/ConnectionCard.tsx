@@ -12,6 +12,7 @@ import {
     useCabinetCard,
     useCheckCabinetBitrixApp,
 } from '@/modules/entities/portal/cabinet';
+import { WebhookStepBadge } from './WebhookStepBadge';
 
 const PART_TITLE: Record<string, string> = { sales: 'Отдел продаж', service: 'Отдел сервиса' };
 
@@ -49,9 +50,7 @@ export const ConnectionCard = ({ portal }: { portal: AdminPortalResponseDto }) =
                 {app ? (AUTH_MODE_TITLE[app.bitrixAuthMode] ?? app.bitrixAuthMode) : '…'}
             </Row>
             <Row label="Вебхук портала">
-                <ToneBadge tone={portal.C_REST_WEB_HOOK_URL ? 'success' : 'muted'} size="sm">
-                    {portal.C_REST_WEB_HOOK_URL ? 'задан' : 'нет'}
-                </ToneBadge>
+                <WebhookStepBadge portalId={portal.id} />
             </Row>
             <Row label="Части приложения">
                 {app?.enabledParts.length ? app.enabledParts.map(part => PART_TITLE[part] ?? part).join(', ') : 'не выбраны'}

@@ -9,7 +9,8 @@ import {
     Settings,
     Home,
     ChevronRight,
-    Activity
+    Activity,
+    Plus,
 } from 'lucide-react';
 
 import { useCurrentSideBar } from '@/modules/processes';
@@ -22,6 +23,8 @@ const getIconByEntityName = (entityName: string) => {
             return Users;
         case 'bitrix-app':
             return Settings;
+        case 'connect-new':
+            return Plus;
         default:
             return Activity;
     }

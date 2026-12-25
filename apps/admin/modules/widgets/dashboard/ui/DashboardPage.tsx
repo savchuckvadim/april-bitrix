@@ -12,10 +12,11 @@ import { ClientsCard } from './components/ClientsCard';
 import { ConnectClientCard } from './components/ConnectClientCard';
 import { GuidesCard } from './components/GuidesCard';
 import { RecentClientsCard } from './components/RecentClientsCard';
+import { UnfinishedCard } from './components/UnfinishedCard';
 
 /**
- * Главная админки: как подключить клиента, путеводители, сколько клиентов и
- * кто добавлен последним.
+ * Главная админки: как подключить клиента, что не доделано, путеводители,
+ * сколько клиентов и кто добавлен последним.
  */
 export const DashboardPage = () => {
     const { data, isLoading, isError } = useClients(ALL_CLIENTS_PARAMS);
@@ -29,6 +30,8 @@ export const DashboardPage = () => {
             </div>
 
             <ConnectClientCard />
+
+            <UnfinishedCard />
 
             <div className="grid gap-4 md:grid-cols-2">
                 <GuidesCard />

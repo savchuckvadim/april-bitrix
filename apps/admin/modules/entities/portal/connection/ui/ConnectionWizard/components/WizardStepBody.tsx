@@ -1,0 +1,72 @@
+'use client';
+
+import {
+    CabinetAuthModeBlock,
+    CabinetClientBlock,
+    CabinetMembersBlock,
+} from '@/modules/entities/portal/cabinet';
+import { CONNECTION_TEXT as TEXT } from '../../../consts/connection.const';
+import { isConnectionStepCode } from '../../../lib/view/connection-wizard.view';
+import type { ConnectionOrigin, ConnectionStepStatus } from '../../../model';
+import { CabinetCardGate } from './CabinetCardGate';
+import { ConnectionAppKeysStep } from './ConnectionAppKeysStep';
+import { ConnectionEntitiesStep } from './ConnectionEntitiesStep';
+import { ConnectionWebhookStep } from './ConnectionWebhookStep';
+import { ConnectionWidgetsStep } from './ConnectionWidgetsStep';
+
+interface WizardStepBodyProps {
+    portalId: number;
+    code: string;
+    status: ConnectionStepStatus | null;
+    origin: ConnectionOrigin | null;
+}
+
+/**
+ * Рабочий блок шага — уже существующие блоки «Кабинета» и «Ключей». Шаг, о
+ * котором админка ещё не знает, показывается подсказкой сервера без формы.
+ */
+export const WizardStepBody = ({
+    portalId,
+    code,
+    status,
+    origin,
+}: WizardStepBodyProps) => {
+    if (!isConnectionStepCode(code)) {
+        return (
+            <p className="text-sm text-muted-foreground">{TEXT.unknownStep}</p>
+        );
+    }
+
+    switch (code) {
+        case 'client':
+            return (
+                <CabinetCardGate portalId={portalId}>
+                    {card => <CabinetClientBlock card={card} />}
+                </CabinetCardGate>
+            );
+        case 'owner':
+        case 'employees':
+            return (
+                <CabinetCardGate portalId={portalId}>
+                    {card => <CabinetMembersBlock card={card} />}
+                </CabinetCardGate>
+            );
+        case 'webhook':
+            return <ConnectionWebhookStep portalId={portalId} />;
+        case 'app_keys':
+        case 'install':
+            return <ConnectionAppKeysStep portalId={portalId} />;
+        case 'widgets':
+            return <ConnectionWidgetsStep portalId={portalId} />;
+        case 'entities':
+            return (
+                <ConnectionEntitiesStep
+                    portalId={portalId}
+                    status={status}
+                    origin={origin}
+                />
+            );
+        case 'auth_mode':
+            return <CabinetAuthModeBlock portalId={portalId} />;
+    }
+};

@@ -38,8 +38,9 @@ export function WebhookCheckCard({ portalId }: { portalId: number }) {
             <CardHeader>
                 <CardTitle>Вебхук Битрикс24</CardTitle>
                 <CardDescription>
-                    Бэкенд ходит в Битрикс24 вебхуком из nestKey, если он задан; иначе —
-                    ключом из Laravel. Проверка делает пробный запрос и ничего не меняет.
+                    April ходит в Битрикс24 вебхуком, сохранённым у портала; если его
+                    нет — старым ключом портала. Проверка делает пробный запрос и ничего
+                    не меняет.
                 </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">

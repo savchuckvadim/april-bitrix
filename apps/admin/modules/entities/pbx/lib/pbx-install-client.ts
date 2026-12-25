@@ -1,4 +1,9 @@
-import { configureBaseURL, installAuthInterceptor } from '@workspace/nest-pbx-install-api';
+import { trackConnection } from '@workspace/april-ui/feedback';
+import {
+    $api,
+    configureBaseURL,
+    installAuthInterceptor,
+} from '@workspace/nest-pbx-install-api';
 
 /**
  * One-time configuration of the `@workspace/pbx-install-api` axios instance.
@@ -19,6 +24,7 @@ export function ensurePbxInstallClient() {
     configured = true;
 
     configureBaseURL(PBX_INSTALL_API_URL);
+    trackConnection($api, { id: 'pbx-install' });
     installAuthInterceptor({
         onAuthFailed: () => {
             if (typeof window !== 'undefined') {

@@ -1,9 +1,12 @@
+import { trackConnection } from '@workspace/april-ui/feedback';
 import {
+    $api as adminApi,
     configureBaseURL as configureAdminBaseURL,
     configureAuthTokenGetter as configureAdminAuthToken,
     installAuthInterceptor as installAdminAuthInterceptor,
 } from '@workspace/nest-admin-api';
 import {
+    $api as konstructorApi,
     configureBaseURL as configureKonstructorBaseURL,
     configureAuthTokenGetter as configureKonstructorAuthToken,
 } from '@workspace/nest-konstructor-api';
@@ -27,6 +30,8 @@ if (
 }
 configureAdminBaseURL(ADMIN_API_BASE_URL);
 configureKonstructorBaseURL(KONSTRUCTOR_API_BASE_URL);
+trackConnection(adminApi, { id: 'admin' });
+trackConnection(konstructorApi, { id: 'konstructor' });
 
 // «Bearer везде»: один источник токена (cookie фронт-домена) для всех
 // api-пакетов — admin, konstructor и pbx-install (общий JWT → SSO).

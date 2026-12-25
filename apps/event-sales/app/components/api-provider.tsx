@@ -1,5 +1,7 @@
 import { setConfig } from '@workspace/api';
+import { trackConnection } from '@workspace/april-ui/feedback';
 import {
+    $api,
     configureBaseURL,
     configureRequestTimeout,
 } from '@workspace/nest-event-sales-api';
@@ -23,6 +25,7 @@ setConfig({
 if (process.env.NEXT_PUBLIC_EVENT_SALES_API_URL) {
     configureBaseURL(process.env.NEXT_PUBLIC_EVENT_SALES_API_URL);
 }
+trackConnection($api, { id: 'event-sales' });
 
 // Потолок ожидания для интерактивных чтений (связи, пересечения, отдел…):
 // без него перегруженный сервер держал запрос минутами, а фрейм показывал

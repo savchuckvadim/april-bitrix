@@ -173,7 +173,7 @@ export const DIGEST_METRICS: readonly DigestMetricDef[] = [
         code: 'callsCount',
         label: 'Звонки факт',
         short: 'Звонки',
-        hint: 'Наборов номера по телефонии (длительность > 0).',
+        hint: 'Успешные звонки по телефонии (длительность больше 0).',
         kind: 'count',
     },
     {

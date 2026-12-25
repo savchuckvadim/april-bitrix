@@ -10,3 +10,9 @@ export const REPORT_SKELETON_CELL = '—';
 
 /** Колонка каркаса, пока показатели ещё не известны (первое открытие). */
 export const REPORT_SKELETON_PLACEHOLDER_COLUMN = 'Показатели';
+
+/**
+ * Сколько ждать с каркасом таблицы, прежде чем заменить всё тело отчёта
+ * главным лоадером. Быстрый отчёт (0,2–3 с) заставкой не мигает.
+ */
+export const REPORT_MAIN_LOADER_DELAY_MS = 3_000;

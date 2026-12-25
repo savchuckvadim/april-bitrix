@@ -12,7 +12,12 @@ export const CompositionCardsView = ({ editor }: CompositionViewProps) => (
             <CompositionSectionBlock
                 key={section.code}
                 section={section}
-                extra={section.kind === 'lt' ? <LtPacketsStrip lines={editor.ltLines} /> : null}
+                // без пакетов полоса с разделителем не рисуется: пустая рамка-обёртка заняла бы место зря
+                extra={
+                    section.kind === 'lt' && editor.ltLines.length > 0 ? (
+                        <LtPacketsStrip lines={editor.ltLines} />
+                    ) : null
+                }
                 itemProps={item => compositionItemProps(editor, section.kind, item)}
                 onToggleOpen={() => editor.sections.toggleSection(section.code)}
             />

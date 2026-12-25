@@ -82,6 +82,21 @@ describe('theme-traits.css — селекторы совпадают с dataset 
             );
         },
     );
+
+    it('hostFrameOnRequest: каркас, который просит рамку, слияние не снимает', () => {
+        const seamless = `:root[${toAttr(THEME_TRAIT_DATASET_KEY.hostSeamless)}]`;
+        const onRequest = toAttr(THEME_TRAIT_DATASET_KEY.hostFrameOnRequest);
+        (['outer', 'inner'] as const).forEach(part => {
+            expect(css).toContain(
+                `${seamless}:not([${onRequest}]) [data-host-frame='${part}']`,
+            );
+            expect(css).toContain(
+                `${seamless} [data-host-frame='${part}']:not([data-host-frame-keep])`,
+            );
+        });
+        // правила слияния без оговорок не осталось: иначе «Белая» снимет рамку и у конструктора
+        expect(css).not.toMatch(/\[data-host-seamless\] \[data-host-frame='(outer|inner)'\]\s*[{,]/);
+    });
 });
 
 describe('подгруппа «с пасхалками» — решения владельца', () => {

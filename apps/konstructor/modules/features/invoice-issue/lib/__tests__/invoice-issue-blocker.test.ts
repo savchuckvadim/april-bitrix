@@ -8,6 +8,7 @@ import {
 import {
     DEAL_SENDING_BLOCKER,
     invoiceIssueBlocker,
+    isDealSendBlockingInvoice,
     NO_COMPANY_BLOCKER,
     NO_DEAL_BLOCKER,
     SNAPSHOT_FAILED_BLOCKER,
@@ -68,5 +69,20 @@ describe('блокеры формы «Выставить счёт»', () => {
         expect(invoiceIssueBlocker(ready({ clientType: null, requisiteInn: null }))).toBe(
             CLIENT_TYPE_REQUIRED_BLOCKER,
         );
+    });
+});
+
+describe('сохранение сделки и счёт', () => {
+    it('бэк ещё не ответил на сохранение сделки (фаза request) — счёт ждёт', () => {
+        expect(isDealSendBlockingInvoice({ status: 'sending', phase: 'request' })).toBe(true);
+    });
+
+    it.each([
+        ['опрос записи (фаза write)', { status: 'sending', phase: 'write' }],
+        ['сохранение закончилось', { status: 'done', phase: null }],
+        ['сохранение упало', { status: 'error', phase: null }],
+        ['сохранений не было', { status: 'idle', phase: null }],
+    ] as const)('%s — счёт не держит', (_title, dealSend) => {
+        expect(isDealSendBlockingInvoice(dealSend)).toBe(false);
     });
 });

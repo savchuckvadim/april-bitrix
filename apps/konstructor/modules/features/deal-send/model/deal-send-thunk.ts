@@ -1,18 +1,12 @@
-import type { AppThunk } from '@/modules/app/model/store';
+import type { AppThunk, RootState } from '@/modules/app/model/store';
 import { appActions } from '@/modules/app/model/AppSlice';
 import { selectCatalog } from '@/modules/entities/catalog';
 import { readDeal } from '@/modules/entities/deal';
-import { isPortalFieldMultiple } from '@/modules/entities/portal';
-import { dealProductRowsBlocker, selectDealProductRows } from '@/modules/entities/offer-document';
+import { dealProductRowsBlocker } from '@/modules/entities/offer-document';
 import { findMainRow } from '@/modules/entities/row-set';
-import {
-    buildServiceOfferTitle,
-    selectServiceTarget,
-    serviceOfferActions,
-} from '@/modules/entities/service-offer';
+import { serviceOfferActions } from '@/modules/entities/service-offer';
 import { saveSnapshot, selectSnapshotSaveError } from '@/modules/entities/snapshot';
 import { DealSendHelper } from '../lib/api/deal-send-helper';
-import { buildDealSendRequest } from '../lib/build-deal-send.util';
 import {
     contractTypeWarning,
     dealWriteError,
@@ -23,18 +17,26 @@ import {
 import { waitForDealWrite, type DealWriteOutcome } from '../lib/deal-write-status.util';
 import { resolveRequestKey } from '../lib/request-key.util';
 import { dealSendActions } from './DealSendSlice';
-import { isDealSaveNeeded, takeSavedBuild } from './saved-build';
+import { dealSendProgress as progress } from './deal-send-progress';
+import { dealSendRequestOf, dealWritePrintOf } from './deal-send-request';
+import { isDealSaveNeeded, isDealWriteNeeded, isSameDealWrite, takeSavedBuild } from './saved-build';
 
 const helper = new DealSendHelper();
+
+type DealSendResponse = Awaited<ReturnType<DealSendHelper['send']>>;
+
+/**
+ * Сколько документ ждёт, пока бэк примет сохранение сделки. Дольше — документ
+ * выдаётся, сохранение продолжается само: у запросов нет таймаута, зависший
+ * ответ не должен держать документ.
+ */
+export const DOCUMENT_DEAL_SAVE_WAIT_MS = 8000;
 
 /**
  * Дожидается записи полей и строк: бэк ставит её в очередь и отдаёт operationId.
  * Нет operationId и нет отметки «не поставлено» — писать было нечего.
  */
-const awaitWrite = async (
-    response: Awaited<ReturnType<DealSendHelper['send']>>,
-    onWriting: () => void,
-): Promise<DealWriteOutcome> => {
+const awaitWrite = async (response: DealSendResponse, onWriting: () => void): Promise<DealWriteOutcome> => {
     if (response.operationId) {
         onWriting();
         return waitForDealWrite(response.operationId, id => helper.status(id));
@@ -44,6 +46,111 @@ const awaitWrite = async (
     }
     return { kind: 'written' };
 };
+
+const sendErrorText = (error: unknown): string =>
+    error instanceof Error ? error.message : 'сделка не отправлена';
+
+/** Что известно, когда бэк принял отправку: из этого подтверждение собирает итог. */
+interface AcceptedSend {
+    /** Состояние на начало отправки: именно оно ушло в сделку */
+    state: RootState;
+    mainRow: NonNullable<ReturnType<typeof findMainRow>>;
+    response: DealSendResponse;
+}
+
+/**
+ * Фаза «принята»: проверки и POST deal-send (бэк ставит запись в очередь и
+ * создаёт сделку, если её нет), созданная сделка — в приложение. null —
+ * отправка не удалась, причина уже в слайсе.
+ */
+const acceptDealSend = (): AppThunk<Promise<AcceptedSend | null>> => async (dispatch, getState) => {
+    const state = getState();
+    const { domain, dealId } = state.app;
+    const mainRow = findMainRow(state.rowSet.general);
+    if (!domain || !mainRow) {
+        dispatch(dealSendActions.failed('Нечего отправлять: нет главной строки'));
+        return null;
+    }
+    // варианты продаются вместе: участник, которого собрать нельзя, остановил бы
+    // сделку с неполной суммой, поэтому запись ждёт, пока менеджер его поправит
+    const variantsBlocker = dealProductRowsBlocker(state);
+    if (variantsBlocker) {
+        dispatch(dealSendActions.failed(variantsBlocker));
+        return null;
+    }
+
+    const requestKey = resolveRequestKey(dealId, state.dealSend.requestKey);
+    dispatch(dealSendActions.started({ requestKey }));
+    try {
+        const response = await helper.send(dealSendRequestOf(state, mainRow, { dealId, requestKey }));
+        if (response.created) {
+            // слепок дальше пишется уже с новым dealId; ключ попытки отработал
+            dispatch(appActions.setDealId(response.dealId));
+            dispatch(dealSendActions.dealCreated());
+        }
+        if (response.smartId) dispatch(serviceOfferActions.setSmartId(response.smartId));
+        return { state, mainRow, response };
+    } catch (error) {
+        dispatch(dealSendActions.failed(sendErrorText(error)));
+        return null;
+    }
+};
+
+/**
+ * Фаза «подтверждена»: слепок сделки, опрос записи до итога, созданная сделка
+ * из Битрикса, «сохранено» или причина сбоя. Документ её не ждёт: слепок он
+ * пишет сам, порядок записей слепка держит snapshotWritesOf.
+ */
+const confirmDealSend =
+    ({ state, mainRow, response }: AcceptedSend): AppThunk<Promise<boolean>> =>
+    async (dispatch, getState) => {
+        try {
+            // слепок сделки — после отправки: сделка уже есть, dealId известен
+            const isSnapshotSaved = await dispatch(saveSnapshot());
+            const write = await awaitWrite(response, () => dispatch(dealSendActions.writing()));
+            // созданную сделку читаем после записи полей: в ней уже лежит всё, что ушло.
+            // Не прочиталась — приложение работает по одному dealId, как раньше.
+            if (response.created) {
+                const deal = await readDeal(response.dealId);
+                if (deal) dispatch(appActions.setDeal(deal));
+            }
+
+            if (!isSnapshotSaved) {
+                const reason = selectSnapshotSaveError(getState()) ?? 'ошибка сохранения';
+                dispatch(dealSendActions.failed(`Сделка записана, предложение не сохранилось: ${reason}`));
+                return false;
+            }
+            if (write.kind === 'failed') {
+                dispatch(
+                    dealSendActions.failed(dealWriteError(write.reason, response.dealId, response.created)),
+                );
+                return false;
+            }
+            // снимок на начало отправки: правки, сделанные за время записи, ещё не в сделке.
+            // Запись не подтвердилась (опрос истёк, статуса нет) — следующий переход её повторит
+            dispatch(
+                dealSendActions.saved(write.kind === 'written' ? takeSavedBuild(state, response.dealId) : null),
+            );
+            const contractWarning = contractTypeWarning(selectCatalog(state), mainRow);
+            const writeWarning: DealSendWarning[] =
+                write.kind === 'pending' || write.kind === 'unknown' ? [dealWriteWarning(write.kind)] : [];
+            dispatch(
+                dealSendActions.done({
+                    dealId: response.dealId,
+                    created: response.created,
+                    warnings: [
+                        ...(contractWarning ? [contractWarning] : []),
+                        ...toDealSendWarnings(response.skipped),
+                        ...writeWarning,
+                    ],
+                }),
+            );
+            return true;
+        } catch (error) {
+            dispatch(dealSendActions.failed(sendErrorText(error)));
+            return false;
+        }
+    };
 
 /**
  * «Сохранить сделку» (легаси sendDeal) — единственное сохранение: поля и
@@ -57,107 +164,24 @@ const awaitWrite = async (
  * сбоя повтор берёт тот же ключ), созданная сделка читается из Битрикса и
  * кладётся в приложение — дальше оно работает как внутри этой сделки. Итог
  * записи полей ждём по operationId: «готово» означает, что поля легли в сделку.
+ *
+ * Две фазы: «принята» (ответ POST deal-send) и «подтверждена» (слепок, опрос,
+ * итог). Вызывающий ждёт обе; «принята» отмечается в `progress` для шага
+ * перед документом. Исключение наружу не летит: «Сохранить сделку» зовёт без catch.
  */
 const performDealSend = (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
-    const state = getState();
-    const { domain, dealId, bitrix } = state.app;
-    const general = state.rowSet.general;
-    const mainRow = findMainRow(general);
-    if (!domain || !mainRow) {
-        dispatch(dealSendActions.failed('Нечего отправлять: нет главной строки'));
-        return false;
-    }
-    // варианты продаются вместе: участник, которого собрать нельзя, остановил бы
-    // сделку с неполной суммой, поэтому запись ждёт, пока менеджер его поправит
-    const variantsBlocker = dealProductRowsBlocker(state);
-    if (variantsBlocker) {
-        dispatch(dealSendActions.failed(variantsBlocker));
-        return false;
-    }
-
-    const serviceTarget = selectServiceTarget(state);
-    const requestKey = resolveRequestKey(dealId, state.dealSend.requestKey);
-    dispatch(dealSendActions.started({ requestKey }));
+    let seq: number | null = null;
+    let accepted: AcceptedSend | null = null;
     try {
-        const request = buildDealSendRequest({
-            domain,
-            dealId,
-            userId: Number(bitrix.user?.ID) || null,
-            companyId: Number(bitrix.company?.ID) || null,
-            dealName: bitrix.deal?.TITLE || bitrix.company?.TITLE || 'Сделка из конструктора',
-            requestKey,
-            catalog: selectCatalog(state),
-            general,
-            mainRow,
-            // поля сделки идут от живого состояния; строки собраны по всем участникам,
-            // когда варианты продаются вместе
-            productRows: selectDealProductRows(state).rows,
-            providerName: state.documentProvider.current?.name ?? null,
-            serviceDepartment: Boolean(state.rowSet.context.serviceDepartment),
-            // НПА: законодательство региона клиента; в множественное поле — всех регионов состава
-            clientRegionCode: state.rowSet.context.regionCode,
-            npaMultiple: isPortalFieldMultiple(state.portal.current, 'npa', serviceTarget ? 'service_offer' : 'deal'),
-            // сервисный отдел, «следующий период» → элемент смарта service_offer
-            target: serviceTarget
-                ? { ...serviceTarget, title: buildServiceOfferTitle(selectCatalog(state), mainRow) }
-                : undefined,
-        });
-        const response = await helper.send(request);
-        if (response.created) {
-            // слепок ниже пишется уже с новым dealId; ключ попытки отработал
-            dispatch(appActions.setDealId(response.dealId));
-            dispatch(dealSendActions.dealCreated());
-        }
-        if (response.smartId) dispatch(serviceOfferActions.setSmartId(response.smartId));
-        // слепок сделки — после отправки: сделка уже есть, dealId известен
-        const saved = await dispatch(saveSnapshot());
-        const write = await awaitWrite(response, () => dispatch(dealSendActions.writing()));
-        // созданную сделку читаем после записи полей: в ней уже лежит всё, что ушло.
-        // Не прочиталась — приложение работает по одному dealId, как раньше.
-        if (response.created) {
-            const deal = await readDeal(response.dealId);
-            if (deal) dispatch(appActions.setDeal(deal));
-        }
-
-        if (!saved) {
-            const reason = selectSnapshotSaveError(getState()) ?? 'ошибка сохранения';
-            dispatch(dealSendActions.failed(`Сделка записана, предложение не сохранилось: ${reason}`));
-            return false;
-        }
-        if (write.kind === 'failed') {
-            dispatch(
-                dealSendActions.failed(dealWriteError(write.reason, response.dealId, response.created)),
-            );
-            return false;
-        }
-        // снимок на начало отправки: правки, сделанные за время записи, ещё не в сделке.
-        // Запись не подтвердилась (опрос истёк, статуса нет) — следующий переход её повторит
-        dispatch(
-            dealSendActions.saved(write.kind === 'written' ? takeSavedBuild(state, response.dealId) : null),
-        );
-        const contractWarning = contractTypeWarning(selectCatalog(state), mainRow);
-        const writeWarning: DealSendWarning[] =
-            write.kind === 'pending' || write.kind === 'unknown' ? [dealWriteWarning(write.kind)] : [];
-        dispatch(
-            dealSendActions.done({
-                dealId: response.dealId,
-                created: response.created,
-                warnings: [
-                    ...(contractWarning ? [contractWarning] : []),
-                    ...toDealSendWarnings(response.skipped),
-                    ...writeWarning,
-                ],
-            }),
-        );
-        return true;
+        seq = progress.begin(dealWritePrintOf(getState()));
+        accepted = await dispatch(acceptDealSend());
     } catch (error) {
-        dispatch(
-            dealSendActions.failed(
-                error instanceof Error ? error.message : 'сделка не отправлена',
-            ),
-        );
-        return false;
+        dispatch(dealSendActions.failed(sendErrorText(error)));
+    } finally {
+        // ответ POST (или сбой до него): документу ждать больше нечего
+        if (seq !== null) progress.settle(seq);
     }
+    return accepted ? dispatch(confirmDealSend(accepted)) : false;
 };
 
 /**
@@ -165,16 +189,25 @@ const performDealSend = (): AppThunk<Promise<boolean>> => async (dispatch, getSt
  * идёт отправка, второй запрос не запускает. Если за время отправки менеджер
  * ещё раз попросил сохранить (`resaveQueued`, см. saveDealInBackground), сразу
  * после неё уходит следующая, уже по актуальному состоянию; если с начала
- * отправки ничего не поменялось, второго запроса нет.
+ * отправки ничего не поменялось, второго запроса нет. Следующая уходит после
+ * подтверждения текущей, а не после её «принята»: бэк пишет сделку
+ * параллельными воркерами и проверяет «последнее сохранение» только на старте
+ * задания, поэтому два задания одной сделки, идущие одновременно, могут лечь
+ * не по порядку.
  */
 export const sendDeal = (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
     if (getState().dealSend.status === 'sending') return false;
-    let saved = await dispatch(performDealSend());
-    while (getState().dealSend.resaveQueued) {
-        dispatch(dealSendActions.resaveTaken());
-        if (isDealSaveNeeded(getState())) saved = await dispatch(performDealSend());
+    progress.loopStarted();
+    try {
+        let saved = await dispatch(performDealSend());
+        while (getState().dealSend.resaveQueued) {
+            dispatch(dealSendActions.resaveTaken());
+            if (isDealSaveNeeded(getState())) saved = await dispatch(performDealSend());
+        }
+        return saved;
+    } finally {
+        progress.loopEnded();
     }
-    return saved;
 };
 
 /**
@@ -188,7 +221,7 @@ export const saveDealInBackground = (): AppThunk<void> => (dispatch, getState) =
         return;
     }
     dispatch(sendDeal()).catch((error: unknown) => {
-        dispatch(dealSendActions.failed(error instanceof Error ? error.message : 'сделка не отправлена'));
+        dispatch(dealSendActions.failed(sendErrorText(error)));
     });
 };
 
@@ -203,4 +236,44 @@ export const saveDealIfChanged = (): AppThunk<void> => (dispatch, getState) => {
     const state = getState();
     if (!state.app.dealId || !findMainRow(state.rowSet.general) || !isDealSaveNeeded(state)) return;
     dispatch(saveDealInBackground());
+};
+
+/**
+ * Шаг перед документом, после которого окно уходит в сделку (runDocumentToDeal:
+ * КП в Word и PDF, договор, отчёт о поставке, «3 КП»). Правило узкое
+ * (isDealWriteNeeded): сделка сохраняется, только если изменилось то, что
+ * deal-send в неё пишет — строки и поля сделки; шаблон, стиль PDF, реквизит и
+ * черновики документ пишет в слепок сам. Шаг ждёт только ответа POST
+ * deal-send (запись в очереди бэка), не дольше DOCUMENT_DEAL_SAVE_WAIT_MS;
+ * слепок и опрос записи идут в фоне: уход страницы очередь бэка не обрывает,
+ * вне Битрикса сбой покажет DealSaveFailureNotice.
+ *
+ * Отправка уже идёт: пишет то же — ждём её ответа, повтора нет; пишет другое —
+ * повтор встаёт в очередь (уходит после подтверждения идущей), ждём его.
+ * Сбой документ не останавливает. Без сделки ничего не делает: создаёт её
+ * только кнопка «Создать сделку».
+ */
+export const saveDealBeforeDocument = (): AppThunk<Promise<void>> => async (dispatch, getState) => {
+    try {
+        const state = getState();
+        if (!state.app.dealId || !findMainRow(state.rowSet.general)) return;
+        let target: number;
+        if (progress.isRunning) {
+            if (isSameDealWrite(state, progress.sendingBuild)) {
+                target = progress.current;
+            } else {
+                dispatch(dealSendActions.resaveQueued());
+                target = progress.next;
+            }
+        } else {
+            if (!isDealWriteNeeded(state)) return;
+            target = progress.next;
+            dispatch(saveDealInBackground());
+        }
+        await progress.wait(target, DOCUMENT_DEAL_SAVE_WAIT_MS);
+    } catch (error) {
+        // отправка в полёте сама покажет свой итог: чужим сбоем её объявление не перебиваем
+        if (progress.isRunning) console.warn('deal-send: шаг перед документом не отработал', error);
+        else dispatch(dealSendActions.failed(error instanceof Error ? error.message : 'сделка не сохранена'));
+    }
 };

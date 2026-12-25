@@ -10,6 +10,7 @@ import { selectDealProductRows } from '@/modules/entities/offer-document';
 import { findMainRow, type BitrixProductRow } from '@/modules/entities/row-set';
 import type { ServicePeriodMode } from '@/modules/entities/service-offer';
 import { buildCurrentSnapshotV2, type SnapshotV2 } from '@/modules/entities/snapshot';
+import { dealWritePrintOf } from './deal-send-request';
 
 /**
  * Что подтверждённая отправка этой сессии записала в сделку: слепок целиком
@@ -23,21 +24,22 @@ export interface SavedBuild {
     period: ServicePeriodMode;
     /** Строки всех участников, когда варианты продаются вместе; иначе null */
     jointRows: BitrixProductRow[] | null;
+    /** Что эта отправка записала в сделку (dealWritePrintOf): узкое правило шага перед документом */
+    write: string | null;
 }
 
 /** Состояние, которое уходит в сделку этой отправкой; у созданной сделки номер приходит с ответом. */
 export const takeSavedBuild = (state: RootState, dealId: number | null = state.app.dealId): SavedBuild | null => {
     if (!findMainRow(state.rowSet.general)) return null;
-    const snapshot = buildCurrentSnapshotV2(
-        { ...state, app: { ...state.app, dealId } },
-        { withDocuments: true },
-    );
+    const withDeal = { ...state, app: { ...state.app, dealId } };
+    const snapshot = buildCurrentSnapshotV2(withDeal, { withDocuments: true });
     return (
         snapshot && {
             snapshot,
             period: state.serviceOffer.mode,
             jointRows:
                 selectComplectMode(state) === COMPLECT_MODE.compare ? null : selectDealProductRows(state).rows,
+            write: dealWritePrintOf(withDeal, dealId),
         }
     );
 };
@@ -76,4 +78,22 @@ export const isDealSaveNeeded = (state: RootState): boolean => {
     if (!saved || selectIsVariantAwaited(state) || isOpenVariantBehind(state)) return true;
     const live = takeSavedBuild(state);
     return !live || fingerprint(saved) !== fingerprint(live);
+};
+
+/** Живая сборка пишет в сделку то же, что `sent` (отпечаток идущей или прошлой отправки). */
+export const isSameDealWrite = (state: RootState, sent: string | null): boolean => {
+    const live = dealWritePrintOf(state);
+    return sent !== null && live !== null && sent === live;
+};
+
+/**
+ * Узкое правило для шага перед документом: в сделку уйдёт не то, что в ней
+ * подтверждённо лежит (dealWritePrintOf — поля и строки, которые пишет
+ * deal-send). Шаблон КП, стиль PDF, реквизит и черновики документов сюда не
+ * входят: их пишет слепок, который документ сохраняет сам. «Далее» и галочка
+ * «сохранено» живут по широкому isDealSaveNeeded.
+ */
+export const isDealWriteNeeded = (state: RootState): boolean => {
+    const written = state.dealSend.saved?.write ?? null;
+    return written === null || !isSameDealWrite(state, written);
 };

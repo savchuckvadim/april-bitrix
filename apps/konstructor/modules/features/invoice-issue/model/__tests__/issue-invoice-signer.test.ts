@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
     generateDealInvoice: vi.fn<(request: InvoiceGenerateRequest) => Promise<InvoiceGenerateResponse>>(),
     updateDeal: vi.fn<(dealId: number, fieldKey: string, value: string | number) => Promise<void>>(),
     saveSnapshot: vi.fn<() => Promise<boolean>>(),
+    saveDealIfChanged: vi.fn(),
 }));
 
 vi.mock('@bitrix/bitrix', () => ({
@@ -45,6 +46,14 @@ vi.mock('@/modules/entities/deal/lib/service/deal-update.service', () => ({ upda
 vi.mock('../invoice-issue.selectors', async importOriginal => ({
     ...(await importOriginal<typeof import('../invoice-issue.selectors')>()),
     selectInvoiceIssueBlocker: () => null,
+}));
+// фоновое сохранение сделки проверяют тесты deal-send: здесь важно, когда его просят
+vi.mock('@/modules/features/deal-send', async importOriginal => ({
+    ...(await importOriginal<typeof import('@/modules/features/deal-send')>()),
+    saveDealIfChanged: () => {
+        mocks.saveDealIfChanged();
+        return () => undefined;
+    },
 }));
 // сеть слепка не нужна: ответ записи сборки задаёт тест
 vi.mock('@/modules/entities/snapshot', async importOriginal => ({
@@ -305,5 +314,38 @@ describe('номер выданного счёта на экране КП', () =
     it('менеджер ввёл на экране КП свой номер: он остаётся', async () => {
         const state = await issueWithOfferNumber('СВОЙ-7');
         expect(state.offerDocument.invoice.invoiceNumber).toBe('СВОЙ-7');
+    });
+});
+
+describe('счёт и сделка: товары пишутся в фоне после выдачи', () => {
+    beforeEach(() => {
+        vi.resetAllMocks();
+        resetEmployeeReads();
+        mocks.getByIds.mockResolvedValue([assignee]);
+    });
+
+    it('счёт выдан — сохранение сделки попрошено один раз и уже после запроса счёта', async () => {
+        mocks.generateDealInvoice.mockResolvedValue(RESPONSE);
+        const store = makeStore();
+
+        const outcome = await store.dispatch(issueInvoice(params()));
+
+        expect(outcome.ok).toBe(true);
+        expect(mocks.saveDealIfChanged).toHaveBeenCalledTimes(1);
+        // до счёта ничего не ждём: окно смены поставщика прежнее
+        expect(mocks.saveDealIfChanged.mock.invocationCallOrder[0]).toBeGreaterThan(
+            mocks.generateDealInvoice.mock.invocationCallOrder[0] ?? Infinity,
+        );
+    });
+
+    it('счёт не выдан — сделку не трогаем', async () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        mocks.generateDealInvoice.mockRejectedValue(new Error('Сервер недоступен'));
+        const store = makeStore();
+
+        const outcome = await store.dispatch(issueInvoice(params()));
+
+        expect(outcome.ok).toBe(false);
+        expect(mocks.saveDealIfChanged).not.toHaveBeenCalled();
     });
 });

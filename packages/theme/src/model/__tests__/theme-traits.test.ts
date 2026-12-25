@@ -50,6 +50,7 @@ describe('черты темы: классические схемы не меня
             singleSubmit: false,
             fontBoost: false,
             hostSeamless: false,
+            hostFrameOnRequest: false,
         });
     });
 
@@ -70,6 +71,7 @@ describe('черты темы: подгруппа «как часть Битри
             singleSubmit: true,
             fontBoost: true,
             hostSeamless: true,
+            hostFrameOnRequest: false,
         });
     });
 
@@ -77,6 +79,18 @@ describe('черты темы: подгруппа «как часть Битри
         expect(THEME_TRAITS.white.planTypeView).toBe('select');
         expect(THEME_TRAITS.white.flatCards).toBe(true);
         expect(THEME_TRAITS.white.singleSubmit).toBe(true);
+    });
+
+    it('«Белая» сливается с карточкой мягко: рамку получает приложение, которое её просит', () => {
+        expect(THEME_TRAITS.white).toMatchObject({ hostSeamless: true, hostFrameOnRequest: true });
+        expect(themeTraitDataset(THEME_TRAITS.white)).toMatchObject({
+            hostSeamless: '',
+            hostFrameOnRequest: '',
+        });
+    });
+
+    it('«Битрикс» сливается строго: атрибута мягкого слияния на <html> нет', () => {
+        expect(themeTraitDataset(THEME_TRAITS.bitrix).hostFrameOnRequest).toBeUndefined();
     });
 
     it('data-атрибуты «Битрикса» — kebab-ключи dataset и вид выбора типа', () => {
@@ -114,6 +128,7 @@ describe('черты темы: подгруппа «с пасхалками»', 
                 singleSubmit: true,
                 fontBoost: true,
                 hostSeamless: false,
+                hostFrameOnRequest: false,
             });
         },
     );

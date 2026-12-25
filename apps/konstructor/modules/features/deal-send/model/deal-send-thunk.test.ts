@@ -1,6 +1,6 @@
 import { configureStore, type UnknownAction } from '@reduxjs/toolkit';
 import type { DealSendResponseDto } from '@workspace/nest-konstructor-api';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppThunk, RootState } from '@/modules/app/model/store';
 import {
     complectVariantActions,
@@ -17,6 +17,7 @@ import { rootStateWithVariants } from '@/modules/entities/offer-document/lib/__f
 import type { DealSendRequest } from '../lib/build-deal-send.util';
 import { dealSendActions, dealSendReducer } from './DealSendSlice';
 import { saveDealInBackground, sendDeal } from './deal-send-thunk';
+import { dealSendProgress } from './deal-send-progress';
 
 /**
  * «Сохранить сделку» при вариантах комплекта: строки всех участников, когда
@@ -61,6 +62,11 @@ const makeStore = (state: RootState) =>
             dealSend: dealSendReducer(current.dealSend, action),
         }),
     });
+
+// ход отправок живёт в модуле: тест не наследует номера и ожидания соседа
+afterEach(() => {
+    dealSendProgress.reset();
+});
 
 describe('сохранение сделки при вариантах комплекта', () => {
     beforeEach(() => {

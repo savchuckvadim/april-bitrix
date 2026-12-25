@@ -32,9 +32,17 @@ export interface InvoiceIssueBlockerInput {
     isVariantsFailed: boolean;
     /** Слепок сделки не загрузился: сборка неизвестна */
     isSnapshotFailed: boolean;
-    /** Идёт фоновое сохранение сделки («Далее») */
+    /** Фоновое сохранение сделки («Далее») ждёт ответа бэка: isDealSendBlockingInvoice */
     isDealSending: boolean;
 }
+
+/**
+ * Сохранение сделки держит счёт, пока бэк не принял запрос и не записан слепок
+ * (фаза request): тогда же создаётся сделка и пишется сборка. Опрос записи
+ * (фаза write) счёт не держит — до 25 с ожидания ни на что не влияют.
+ */
+export const isDealSendBlockingInvoice = (dealSend: { status: string; phase: string | null }): boolean =>
+    dealSend.status === 'sending' && dealSend.phase === 'request';
 
 /**
  * Почему счёт сейчас не выставить: подпись к заблокированной кнопке; null —

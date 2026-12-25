@@ -28,7 +28,7 @@ import {
 import { saveSnapshot, selectSnapshotSaveError, type SaveDonePayload } from '@/modules/entities/snapshot';
 // прямой путь, мимо барреля: селектор читают блокеры и слушатели оболочки
 import { selectCurrentRequisiteInn } from '@/modules/entities/client-inn/model/selectors';
-import { saveDealInBackground } from '@/modules/features/deal-send';
+import { saveDealIfChanged } from '@/modules/features/deal-send';
 import { buildInvoiceGenerateRequest } from '../lib/build-invoice-request.util';
 import { toInvoiceDate } from '../lib/invoice-date.util';
 import { invoiceIssueErrorText } from '../lib/invoice-issue-error.util';
@@ -209,12 +209,14 @@ const rememberIssuedNumber =
 
 /**
  * «Выставить счёт»: блокер → подписант (ответственный сделки; пока он
- * читается, счёт ждёт) → подготовка сборки → запрос с ключом нажатия → для
- * быстрого счёта товары сделки пишутся в фоне, как по «Далее» на «Ценах».
- * Результат по факту ответа сервера. Поставщика сменили, пока счёт готовился, —
- * отказ: номер в форме взят для прежнего. Повтор после обрыва идёт той же отправкой
- * (план, вариант, дата, номер, менеджер и ключ прежние), пока тело запроса не
- * изменилось; изменилось — это новая отправка с новым ключом и планом с рендера.
+ * читается, счёт ждёт) → подготовка сборки → запрос с ключом нажатия → после
+ * выдачи товары сделки пишутся в фоне, если сборка менялась (saveDealIfChanged:
+ * сделку не создаёт, счёт не ждёт). Результат по факту ответа сервера.
+ * Поставщика сменили, пока счёт готовился, — отказ: номер в форме взят для
+ * прежнего. Повтор после обрыва идёт той же отправкой (план,
+ * вариант, дата, номер, менеджер и ключ прежние), пока тело запроса не
+ * изменилось; изменилось — это новая отправка с новым ключом и планом с
+ * рендера.
  */
 export const issueInvoice =
     (params: IssueInvoiceParams): AppThunk<Promise<IssueInvoiceOutcome>> =>
@@ -288,6 +290,7 @@ export const issueInvoice =
         // счёт выдан: дальнейшие сбои записи отказом не считаются, иначе менеджер выставит второй
         // поставщик тот, на которого ушёл запрос: пока он был в пути, менеджер мог выбрать другого
         const isNumberSaved = dispatch(rememberIssuedNumber(response, frozen.invoiceNumber, providerId));
-        if (frozen.plan === 'first') dispatch(saveDealInBackground());
+        // товары сделки — в фоне, как по «Далее» на «Ценах»: окно не уходит, счёт сохранения не ждёт
+        dispatch(saveDealIfChanged());
         return { ok: true, response, isNumberSaved };
     };

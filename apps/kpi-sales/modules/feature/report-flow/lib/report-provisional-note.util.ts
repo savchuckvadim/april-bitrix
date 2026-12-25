@@ -1,4 +1,4 @@
-import { format } from 'date-fns';
+import { format, isSameDay } from 'date-fns';
 import { staleDataAsOf } from '@/modules/shared/lib/data-as-of/data-as-of.util';
 import type { ReportProvisional } from '@/modules/entities/report/model/types/report/report-provisional.type';
 
@@ -13,6 +13,12 @@ export const REPORT_PROVISIONAL_NOTE_TEXT = {
     refreshing: (at: string) => `Данные на ${at} — обновляем…`,
     failed: (at: string) => `Не удалось обновить, показаны данные на ${at}`,
 } as const;
+
+/** Время подписи; данные не сегодняшние (после простоя) — с датой. */
+const asOfLabel = (asOf: Date, generatedAt: string | null): string =>
+    generatedAt && !isSameDay(asOf, new Date(generatedAt))
+        ? format(asOf, 'dd.MM HH:mm')
+        : format(asOf, 'HH:mm');
 
 /** Что нужно подписи: предварительные цифры событий и обстоятельства показа. */
 export interface ReportProvisionalNoteInput {
@@ -46,7 +52,7 @@ export const resolveReportProvisionalNote = ({
     if (!provisional || !needsEvents || isPeriodRequestScheduled) return null;
     const asOf = staleDataAsOf(provisional.dataAsOf, provisional.generatedAt);
     if (!asOf) return null;
-    const at = format(asOf, 'HH:mm');
+    const at = asOfLabel(asOf, provisional.generatedAt);
     return isFailed
         ? { tone: 'warning', text: REPORT_PROVISIONAL_NOTE_TEXT.failed(at) }
         : { tone: 'muted', text: REPORT_PROVISIONAL_NOTE_TEXT.refreshing(at) };

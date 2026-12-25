@@ -46,19 +46,19 @@ export function PortalForm({
         <Card>
             <CardHeader>
                 <CardTitle>
-                    {mode === 'create' ? 'Создать portal' : 'Редактировать portal'}
+                    {mode === 'create' ? 'Создать портал' : 'Редактировать портал'}
                 </CardTitle>
                 <CardDescription>
                     {mode === 'create'
-                        ? 'Заполните форму для создания нового portal'
-                        : 'Измените данные portal'}
+                        ? 'Заполните форму для создания нового портала'
+                        : 'Измените данные портала'}
                 </CardDescription>
             </CardHeader>
             <form onSubmit={handleSubmit(onSubmitForm)}>
                 <CardContent className="space-y-4">
                     {/* TODO: Добавьте поля формы на основе CreatePortalDto */}
                     <div className="space-y-2">
-                        <Label htmlFor="domain">Domain</Label>
+                        <Label htmlFor="domain">Домен</Label>
                         <Input
                             id="domain"
                             type="text"
@@ -70,7 +70,7 @@ export function PortalForm({
 
                     {/* TODO: Добавьте поля формы на основе CreatePortalDto */}
                     <div className="space-y-2">
-                        <Label htmlFor="C_REST_CLIENT_ID">C_REST_CLIENT_ID</Label>
+                        <Label htmlFor="C_REST_CLIENT_ID">client_id (устаревшее поле)</Label>
                         <Input
                             id="C_REST_CLIENT_ID"
                             type="text"
@@ -82,7 +82,7 @@ export function PortalForm({
 
                     {/* TODO: Добавьте поля формы на основе CreatePortalDto */}
                     <div className="space-y-2">
-                        <Label htmlFor="C_REST_CLIENT_SECRET">C_REST_CLIENT_SECRET</Label>
+                        <Label htmlFor="C_REST_CLIENT_SECRET">client_secret (устаревшее поле)</Label>
                         <Input
                             id="C_REST_CLIENT_SECRET"
                             type="text"
@@ -94,7 +94,7 @@ export function PortalForm({
 
                     {/* TODO: Добавьте поля формы на основе CreatePortalDto */}
                     <div className="space-y-2">
-                        <Label htmlFor="domain">Domain</Label>
+                        <Label htmlFor="C_REST_WEB_HOOK_URL">Вебхук Битрикс24 (URL)</Label>
                         <Input
                             id="C_REST_WEB_HOOK_URL"
                             type="text"

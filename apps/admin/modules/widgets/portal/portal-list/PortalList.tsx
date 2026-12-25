@@ -26,9 +26,9 @@ export function PortalList() {
     return (
         <div className="space-y-4">
             <div className="flex items-center justify-between">
-                <h1 className="text-3xl font-bold">Portals</h1>
-                <Button onClick={() => router.push('/portal/new')}>
-                    Создать portal
+                <h1 className="text-3xl font-bold">Порталы</h1>
+                <Button onClick={() => router.push('/portal/list/new')}>
+                    Создать портал
                 </Button>
             </div>
 

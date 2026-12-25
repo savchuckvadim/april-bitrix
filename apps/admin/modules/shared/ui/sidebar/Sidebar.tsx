@@ -14,6 +14,7 @@ import {
 
 import { useCurrentSideBar } from '@/modules/processes';
 import { resolveActiveSidebarHref } from './lib/sidebar-active.util';
+import { groupSidebarItems } from './lib/sidebar-groups.util';
 
 const getIconByEntityName = (entityName: string) => {
     switch (entityName) {
@@ -43,30 +44,39 @@ export function Sidebar() {
                     <span className="text-lg font-bold">Admin Panel</span>
                 </Link>
             </div>
-            <nav className="flex-1 space-y-1 p-4">
-                {currentNavItems.map((item) => {
-                    const Icon = getIconByEntityName(item.item.name);
-                    const href = `${baseUrl}${item.item.get.url}`;
-                    const isActive = href === activeHref;
-                    return (
-                        <Link
-                            key={href}
-                            href={href}
-                            className={cn(
-                                'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-                                isActive
-                                    ? 'bg-primary/20 text-primary'
-                                    : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
-                            )}
-                        >
-                            <Icon className="h-5 w-5" />
-                            <span>{item.item.title}</span>
-                            {isActive && (
-                                <ChevronRight className="ml-auto h-4 w-4" />
-                            )}
-                        </Link>
-                    );
-                })}
+            <nav className="flex-1 space-y-4 p-4">
+                {groupSidebarItems(currentNavItems).map((group, index) => (
+                    <div key={`${index}-${group.title ?? ''}`} className="space-y-1">
+                        {group.title && (
+                            <p className="px-3 text-xs font-medium text-muted-foreground">
+                                {group.title}
+                            </p>
+                        )}
+                        {group.items.map((item) => {
+                            const Icon = getIconByEntityName(item.item.name);
+                            const href = `${baseUrl}${item.item.get.url}`;
+                            const isActive = href === activeHref;
+                            return (
+                                <Link
+                                    key={href}
+                                    href={href}
+                                    className={cn(
+                                        'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                                        isActive
+                                            ? 'bg-primary/20 text-primary'
+                                            : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                                    )}
+                                >
+                                    <Icon className="h-5 w-5" />
+                                    <span>{item.item.title}</span>
+                                    {isActive && (
+                                        <ChevronRight className="ml-auto h-4 w-4" />
+                                    )}
+                                </Link>
+                            );
+                        })}
+                    </div>
+                ))}
             </nav>
         </div>
     );

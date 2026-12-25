@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { Button } from "@workspace/ui/components/button";
 import { LogOut } from "lucide-react";
+import { GuidesMenu } from "./navigation/GuidesMenu";
 import { Navigation } from "./navigation/Navigation";
 import { ThemeTogglePanel } from "@workspace/theme";
 import { useAuth } from "@/modules/features/auth";
@@ -18,7 +19,8 @@ export const Header = () => {
 
             <Navigation />
 
-            <div className="flex flex-row justify-end items-center gap-2">
+            <div className="flex shrink-0 flex-row justify-end items-center gap-2">
+                <GuidesMenu />
                 {user && (
                     <p className="text-sm text-muted-foreground">
                         {user.login}

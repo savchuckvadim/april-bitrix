@@ -14,7 +14,13 @@ export interface DeepRoute {
     isGarant: boolean;
     isPortal: boolean;
     isClient: boolean;
+    /** Страницы под адресом `/marketplace/*`. */
     isMarketplace: boolean;
+    /**
+     * Раздел «Подключение»: своя страница `/connect` и старые страницы
+     * маркетплейса — они живут в этом же разделе под прежними адресами.
+     */
+    isConnect: boolean;
     isPortalList: boolean;
     isPortalGarant: boolean;
     isPortalPbx: boolean;
@@ -102,6 +108,7 @@ export const resolveDeepRoute = (
     const isPortal = root === 'portal';
     const isClient = root === 'client';
     const isMarketplace = root === 'marketplace';
+    const isConnect = root === 'connect' || isMarketplace;
     const isDashboard = root === 'dashboard';
     const isStatistics = root === 'statistics';
     const isEvent = root === 'event';
@@ -177,6 +184,7 @@ export const resolveDeepRoute = (
         isPortal,
         isClient,
         isMarketplace,
+        isConnect,
         isPortalList,
         isPortalGarant,
         isPortalPbx,

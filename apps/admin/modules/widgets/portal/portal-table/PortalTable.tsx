@@ -30,19 +30,19 @@ export function PortalTable({
         },
         {
             id: 'domain',
-            header: 'Domain',
+            header: 'Домен',
             accessorKey: 'domain',
             className: 'w-20',
         },
         {
             id: 'client_id',
-            header: 'Client ID',
+            header: 'ID клиента',
             accessorKey: 'client_id',
             className: 'w-20',
         },
         {
             id: 'updated_at',
-            header: 'Updated at',
+            header: 'Обновлён',
             accessorKey: 'updated_at',
             className: 'w-20',
         },
@@ -92,7 +92,7 @@ export function PortalTable({
             data={data}
             columns={columns}
             isLoading={isLoading}
-            emptyMessage="portals не найдены"
+            emptyMessage="Порталы не найдены"
             onRowClick={handleRowClick}
         />
     );

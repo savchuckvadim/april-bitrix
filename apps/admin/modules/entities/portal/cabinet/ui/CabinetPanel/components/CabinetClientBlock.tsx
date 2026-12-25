@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { AButton, ASelect } from '@workspace/april-ui';
-import { useClients } from '@/modules/entities/client';
+import { ALL_CLIENTS_PARAMS, useClients } from '@/modules/entities/client';
 import { CABINET_TEXT as TEXT } from '../../../consts/cabinet.const';
 import { useAttachCabinetClient } from '../../../lib/hooks/use-cabinet';
 import type { CabinetPortalCard } from '../../../model';
@@ -15,9 +15,8 @@ interface CabinetClientBlockProps {
 
 /** Выбор уже заведённой организации — второй портал того же клиента. */
 function PickExistingClient({ portalId }: { portalId: number }) {
-    // Пустые фильтры = все организации (бэк применяет только непустые):
-    // и заведённые вручную, и пришедшие заявкой онбординга.
-    const { data: clients } = useClients({ status: '', is_active: '' });
+    // Все организации: и заведённые вручную, и пришедшие заявкой онбординга.
+    const { data: clients } = useClients(ALL_CLIENTS_PARAMS);
     const attach = useAttachCabinetClient(portalId);
     const [picked, setPicked] = useState<number | null>(null);
 

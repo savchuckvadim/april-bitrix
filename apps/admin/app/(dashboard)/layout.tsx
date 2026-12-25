@@ -6,7 +6,7 @@ export default function DashboardLayout({
 }) {
     return (
         <>
-            <main className="flex-1 overflow-y-auto">
+            <main className="h-full overflow-y-auto">
                 <div className="container mx-auto p-6">{children}</div>
             </main>
         </>

@@ -7,6 +7,8 @@ enum ENTITY_QUANTITY {
 }
 export type Entity = {
     id: number;
+    /** Заголовок группы в боковом меню; без него пункт идёт сам по себе. */
+    group?: string;
     item: {
         name: string;
         title: string;
@@ -19,46 +21,166 @@ export type Entity = {
 
 }
 
-export const clientEntities: Entity[] = [
-
-
+// Меню по умолчанию — главная и разделы без своего меню: url — полный путь
+// (baseUrl пустой).
+export const homeEntities: Entity[] = [
     {
-        id: 2,
+        id: 60,
         item: {
-            name: 'portal',
-            title: 'Portal',
+            name: 'dashboard',
+            title: 'Главная',
             type: ENTITY_QUANTITY.ENTITY,
             get: {
-                url: '/portal',
+                url: '/dashboard',
                 method: API_METHOD.GET
             }
-        }
+        },
     },
-
-
-
     {
-        id: 5,
+        id: 61,
+        item: {
+            name: 'connect',
+            title: 'Подключение',
+            type: ENTITY_QUANTITY.ENTITY,
+            get: {
+                url: '/connect',
+                method: API_METHOD.GET
+            }
+        },
+    },
+    {
+        id: 62,
         item: {
             name: 'client',
-            title: 'Client',
+            title: 'Клиенты',
             type: ENTITY_QUANTITY.ENTITY,
             get: {
                 url: '/client',
                 method: API_METHOD.GET
             }
         },
-
+    },
+    {
+        id: 63,
+        item: {
+            name: 'portal',
+            title: 'Порталы',
+            type: ENTITY_QUANTITY.ENTITY,
+            get: {
+                url: '/portal/list',
+                method: API_METHOD.GET
+            }
+        },
     },
 ];
 
 
-// Раздел «Маркетплейс» (приложение «Менеджер Гарант»): url — ПОЛНЫЕ пути
-// (baseUrl в use-current-side-bar для маркетплейса пустой, т.к. «Клиенты»
-// живут на /client вне префикса /marketplace).
-export const marketplaceEntities: Entity[] = [
+// Клиенты и порталы: раздел клиентов, список порталов, обзор портала и его
+// разделы без своего меню. url — ПОЛНЫЙ путь (baseUrl пустой): относительные
+// `/portal` и `/client` приклеивались к baseUrl и вели на пустые адреса.
+export const clientsEntities: Entity[] = [
+    {
+        id: 2,
+        item: {
+            name: 'client',
+            title: 'Клиенты',
+            type: ENTITY_QUANTITY.ENTITY,
+            get: {
+                url: '/client',
+                method: API_METHOD.GET
+            }
+        },
+    },
+    {
+        id: 5,
+        item: {
+            name: 'portal',
+            title: 'Порталы',
+            type: ENTITY_QUANTITY.ENTITY,
+            get: {
+                url: '/portal/list',
+                method: API_METHOD.GET
+            }
+        },
+    },
+];
+
+
+const LOCAL_APP_GROUP = 'Локальное приложение';
+const MARKETPLACE_GROUP = 'Маркетплейс (не используется)';
+
+// Раздел «Подключение»: клиента подключаем через локальное приложение April,
+// страницы маркетплейса живут здесь же под своими адресами `/marketplace/*`.
+// url — ПОЛНЫЙ путь (baseUrl пустой).
+export const connectEntities: Entity[] = [
+    {
+        id: 64,
+        group: LOCAL_APP_GROUP,
+        item: {
+            name: 'connect',
+            title: 'С чего начать',
+            type: ENTITY_QUANTITY.ENTITY,
+            get: {
+                url: '/connect',
+                method: API_METHOD.GET
+            }
+        },
+    },
+    {
+        id: 33,
+        group: LOCAL_APP_GROUP,
+        item: {
+            name: 'marketplace-secrets',
+            title: 'Ключи приложений',
+            type: ENTITY_QUANTITY.ENTITY,
+            get: {
+                url: '/marketplace/secrets',
+                method: API_METHOD.GET
+            }
+        },
+    },
+    {
+        id: 31,
+        group: LOCAL_APP_GROUP,
+        item: {
+            name: 'marketplace-installs',
+            title: 'Установки',
+            type: ENTITY_QUANTITY.ENTITY,
+            get: {
+                url: '/marketplace/installs',
+                method: API_METHOD.GET
+            }
+        },
+    },
+    {
+        id: 34,
+        group: LOCAL_APP_GROUP,
+        item: {
+            name: 'marketplace-events',
+            title: 'Журнал событий',
+            type: ENTITY_QUANTITY.ENTITY,
+            get: {
+                url: '/marketplace/events',
+                method: API_METHOD.GET
+            }
+        },
+    },
+    {
+        id: 49,
+        group: LOCAL_APP_GROUP,
+        item: {
+            name: 'cabinet-guide',
+            title: 'Инструкция',
+            type: ENTITY_QUANTITY.ENTITY,
+            get: {
+                url: '/marketplace/cabinet-guide',
+                method: API_METHOD.GET
+            }
+        },
+    },
     {
         id: 30,
+        group: MARKETPLACE_GROUP,
         item: {
             name: 'marketplace-applications',
             title: 'Заявки',
@@ -71,72 +193,13 @@ export const marketplaceEntities: Entity[] = [
     },
     {
         id: 35,
+        group: MARKETPLACE_GROUP,
         item: {
             name: 'marketplace-invites',
             title: 'Коды подключения',
             type: ENTITY_QUANTITY.ENTITY,
             get: {
                 url: '/marketplace/invites',
-                method: API_METHOD.GET
-            }
-        },
-    },
-    {
-        id: 31,
-        item: {
-            name: 'marketplace-installs',
-            title: 'Установки',
-            type: ENTITY_QUANTITY.ENTITY,
-            get: {
-                url: '/marketplace/installs',
-                method: API_METHOD.GET
-            }
-        },
-    },
-    {
-        id: 32,
-        item: {
-            name: 'client',
-            title: 'Клиенты',
-            type: ENTITY_QUANTITY.ENTITY,
-            get: {
-                url: '/client',
-                method: API_METHOD.GET
-            }
-        },
-    },
-    {
-        id: 49,
-        item: {
-            name: 'cabinet-guide',
-            title: 'Кабинет клиента: путеводитель',
-            type: ENTITY_QUANTITY.ENTITY,
-            get: {
-                url: '/marketplace/cabinet-guide',
-                method: API_METHOD.GET
-            }
-        },
-    },
-    {
-        id: 33,
-        item: {
-            name: 'marketplace-secrets',
-            title: 'Секреты приложений',
-            type: ENTITY_QUANTITY.ENTITY,
-            get: {
-                url: '/marketplace/secrets',
-                method: API_METHOD.GET
-            }
-        },
-    },
-    {
-        id: 34,
-        item: {
-            name: 'marketplace-events',
-            title: 'Журнал событий',
-            type: ENTITY_QUANTITY.ENTITY,
-            get: {
-                url: '/marketplace/events',
                 method: API_METHOD.GET
             }
         },
@@ -341,7 +404,7 @@ export const settingsEntities: Entity[] = [
         id: 46,
         item: {
             name: 'settings',
-            title: 'Прокси и ключи AI',
+            title: 'Настройки April',
             type: ENTITY_QUANTITY.ENTITY,
             get: {
                 url: '/settings',
@@ -363,41 +426,6 @@ export const settingsEntities: Entity[] = [
         },
     },
 ];
-
-
-export const portalEntities: Entity[] = [
-
-    {
-        id: 2,
-        item: {
-            name: 'portal',
-            title: 'Portal',
-            type: ENTITY_QUANTITY.ENTITY,
-            get: {
-                url: '/portal',
-                method: API_METHOD.GET
-            }
-        },
-
-    },
-
-
-
-    {
-        id: 5,
-        item: {
-            name: 'client',
-            title: 'Client',
-            type: ENTITY_QUANTITY.ENTITY,
-            get: {
-                url: '/client',
-                method: API_METHOD.GET
-            }
-        },
-
-    },
-];
-
 
 
 export const portalPbxEntities: Entity[] = [
@@ -1052,6 +1080,19 @@ export const konstructorEntities: Entity[] = [
             type: ENTITY_QUANTITY.ENTITY,
             get: {
                 url: '/public-link',
+                method: API_METHOD.GET
+            }
+        },
+    },
+    {
+        // Сопроводительные письма к КП.
+        id: 10,
+        item: {
+            name: 'offer-letter',
+            title: 'Письма КП',
+            type: ENTITY_QUANTITY.ENTITY,
+            get: {
+                url: '/offer-letter',
                 method: API_METHOD.GET
             }
         },

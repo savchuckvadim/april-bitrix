@@ -91,7 +91,7 @@ export function SecretsTable({ data, isLoading, onEdit, onDelete }: SecretsTable
             data={data}
             columns={columns}
             isLoading={isLoading}
-            emptyMessage="Креды приложений не найдены"
+            emptyMessage="Ключи приложений не найдены"
         />
     );
 }

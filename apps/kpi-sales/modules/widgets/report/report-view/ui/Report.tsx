@@ -10,6 +10,7 @@ import { CallingsReportBlock } from './blocks/CallingsReportBlock';
 import { MergedReportBlock } from './blocks/MergedReportBlock';
 import { AirtimeBlock } from './blocks/AirtimeBlock';
 import { PlansBlock } from './blocks/PlansBlock';
+import { ReportMainLoaderGate } from './ReportMainLoaderGate';
 import {
     AiAnalyticsReport,
     ConversionsBlock,
@@ -42,51 +43,54 @@ export const Report = () => {
                 <ReportType />
             </div>
 
-            {reportType === EReportType.All && (
-                <>
-                    <KpiReportBlock wrapped />
-                    <CallingsReportBlock wrapped />
-                    <MergedReportBlock wrapped />
-                    {/* <ConversionsBlock scope="merged" /> */}
-                    <PlansBlock />
-                </>
-            )}
+            {/* Долгий расчёт без цифр — вместо всего под вкладками главный лоадер */}
+            <ReportMainLoaderGate>
+                {reportType === EReportType.All && (
+                    <>
+                        <KpiReportBlock wrapped />
+                        <CallingsReportBlock wrapped />
+                        <MergedReportBlock wrapped />
+                        {/* <ConversionsBlock scope="merged" /> */}
+                        <PlansBlock />
+                    </>
+                )}
 
-            {reportType === EReportType.EVENTS && (
-                <div>
-                    <KpiReportBlock />
-                    <ConversionsBlock scope="kpi" />
-                    <PlansBlock />
-                </div>
-            )}
+                {reportType === EReportType.EVENTS && (
+                    <div>
+                        <KpiReportBlock />
+                        <ConversionsBlock scope="kpi" />
+                        <PlansBlock />
+                    </div>
+                )}
 
-            {reportType === EReportType.CALLINGS && (
-                <div>
-                    <CallingsReportBlock />
-                    <div className='mt-4'></div>
-                    <ConversionsBlock scope="callings" />
-                    <PlansBlock />
-                </div>
-            )}
+                {reportType === EReportType.CALLINGS && (
+                    <div>
+                        <CallingsReportBlock />
+                        <div className='mt-4'></div>
+                        <ConversionsBlock scope="callings" />
+                        <PlansBlock />
+                    </div>
+                )}
 
-            {reportType === EReportType.MERGED && (
-                <div>
-                    <MergedReportBlock />
-                    <ConversionsBlock scope="merged" />
-                    <PlansBlock />
-                </div>
-            )}
+                {reportType === EReportType.MERGED && (
+                    <div>
+                        <MergedReportBlock />
+                        <ConversionsBlock scope="merged" />
+                        <PlansBlock />
+                    </div>
+                )}
 
-            {reportType === EReportType.DIGEST && <DigestReport />}
+                {reportType === EReportType.DIGEST && <DigestReport />}
 
-            {reportType === EReportType.FINANCE && canFinance && (
-                <FinanceReport />
-            )}
+                {reportType === EReportType.FINANCE && canFinance && (
+                    <FinanceReport />
+                )}
 
-            {reportType === EReportType.AI && canAi && <AiAnalyticsReport />}
+                {reportType === EReportType.AI && canAi && <AiAnalyticsReport />}
 
-            {/* Эфирное время — во всех типах отчёта, кроме «Финансов» и «AI». */}
-            {!isStandalone && <AirtimeBlock />}
+                {/* Эфирное время — во всех типах отчёта, кроме «Финансов» и «AI». */}
+                {!isStandalone && <AirtimeBlock />}
+            </ReportMainLoaderGate>
         </div>
     );
 };

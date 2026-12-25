@@ -49,6 +49,15 @@ describe('resolveReportProvisionalNote', () => {
         );
     });
 
+    it('данные вчерашние (первое открытие после простоя) — с датой', () => {
+        const yesterday = minutesBefore(24 * 60);
+        expect(
+            resolveReportProvisionalNote(
+                input({ provisional: provisional({ dataAsOf: yesterday }) }),
+            )?.text,
+        ).toBe(`Данные на ${format(new Date(yesterday), 'dd.MM HH:mm')} — обновляем…`);
+    });
+
     it('итог пришёл (пометки нет) — подписи нет', () => {
         expect(resolveReportProvisionalNote(input({ provisional: null }))).toBeNull();
     });

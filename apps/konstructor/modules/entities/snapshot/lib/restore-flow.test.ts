@@ -12,15 +12,21 @@ import {
     catalogFromOldInit,
     catalogReducer,
 } from '@/modules/entities/catalog';
+import { defaultComposition } from '@/modules/entities/composition';
 import {
+    buildGarantRow,
+    createSet,
     rowSetReducer,
     setupAcademyTermListener,
     setupRowSetSyncListener,
+    syncSetWithComposition,
+    upsertRow,
 } from '@/modules/entities/row-set';
 import { snapshotReducer } from '../model/SnapshotSlice';
 import { restoreSnapshot } from '../model/SnapshotThunk';
 import { SnapshotHelper } from './api/snapshot-helper';
 import type { V1Record } from './v1/types';
+import { serializeV2 } from './v2/serialize';
 
 /**
  * Интеграционный тест вспоминания: мини-стор с РЕАЛЬНЫМИ row-set
@@ -82,6 +88,56 @@ describe('restore-флоу слепка', () => {
         expect(garantRow.price.current).toBe(v1Garant.price.current);
         expect(garantRow.role).toBe('main');
         expect(state.rowSet.selectedRowKey).toBe(garantRow.key);
+    });
+
+    it('слепок с годовой лицензией и количеством 4 поднимается как записан: правило смены договора его не касается', async () => {
+        const catalog = catalogFromOldInit(oldInit);
+        const main = buildGarantRow({
+            catalog,
+            regionCode: 'stv',
+            withTax: false,
+            key: 'general_main',
+            setId: 'general',
+            role: 'main',
+            complectCode: 'buh',
+            supplyCode: 'internet_1',
+            contractCode: 'licYear',
+            composition: { ...defaultComposition(catalog.complects.byCode['buh']!), consalting: 'sovex' },
+            quantity: 4,
+        })!;
+        const general = syncSetWithComposition(upsertRow(createSet('general', 'general'), main), catalog, {
+            regionCode: 'stv',
+            withTax: false,
+        });
+        const snapshot = serializeV2({
+            state: {
+                regionCode: 'stv',
+                contractCode: 'licYear',
+                supplyCode: 'internet_1',
+                general,
+                alternative: [],
+                templateId: null,
+                rqId: null,
+                pdf: null,
+                withTax: false,
+            },
+            dealId: 1,
+            domain: 'd',
+            userId: 1,
+            savedAt: '2026-12-25T00:00:00.000Z',
+        });
+        vi.spyOn(SnapshotHelper.prototype, 'getSnapshot').mockResolvedValue({ rows: JSON.stringify(snapshot) });
+
+        const store = makeStore();
+        await store.dispatch(restoreSnapshot({ domain: 'd', dealId: 1 }) as never);
+
+        expect(store.getState().snapshot.status).toBe('restored');
+        const brief = (rows: typeof general.rows) =>
+            rows.map(row => [row.productType, row.refs.contractCode, row.price.quantity, row.price.sum]);
+        const restored = store.getState().rowSet.general.rows;
+        expect(restored.map(row => row.productType)).toEqual(['garant', 'consalting']);
+        expect(restored.every(row => row.price.quantity === 4)).toBe(true);
+        expect(brief(restored)).toEqual(brief(general.rows));
     });
 
     it('запись без данных сделки → status none, стейт не тронут', async () => {

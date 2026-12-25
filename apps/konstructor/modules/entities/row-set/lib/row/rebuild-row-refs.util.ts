@@ -9,6 +9,7 @@ import { defaultCompositionFor, keptCompositionFor } from '../../../composition'
 import type { KRow } from '../../model/types';
 import type { RowSetContext } from '../set';
 import { buildGarantRow } from './build-garant-row.util';
+import { quantityAfterContractChange } from './contract-quantity.util';
 
 export interface RowRefsPatch {
     complectCode?: string;
@@ -21,7 +22,10 @@ export interface RowRefsPatch {
  * совместимости + пересборка строки по каталогу (легаси
  * changeCurrentProductAndPrice). Смена комплекта даёт новое дефолтное
  * наполнение (defaultCompositionFor: у «Максимума» весь его набор) и
- * сбрасывает пользовательское имя; количество сохраняется.
+ * сбрасывает пользовательское имя. Количество сохраняется, пока договор
+ * прежний или новый договор помесячный; переход на многомесячный договор
+ * (выбранный или подставленный цепочкой сброса) ставит количество 1
+ * (quantityAfterContractChange).
  * null = комбинация без цены (правку не применять).
  * keepComposition: при смене комплекта наполнение остаётся прежним (меняется
  * только его комплект; на «Максимуме» к нему добавляется весь набор,
@@ -81,7 +85,11 @@ export const rebuildRowWithRefs = (
                 ? keptCompositionFor(row.composition, targetComplect, catalog, context.regionCode)
                 : defaultCompositionFor(targetComplect, catalog, context.regionCode)
             : row.composition,
-        quantity: row.price.quantity,
+        quantity: quantityAfterContractChange(
+            row.price.quantity,
+            row.refs.contractCode,
+            catalog.contracts.byCode[contractCode],
+        ),
     });
     if (!rebuilt) return null;
 

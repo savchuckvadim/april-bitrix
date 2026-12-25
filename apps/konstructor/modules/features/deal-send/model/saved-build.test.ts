@@ -13,7 +13,7 @@ import {
 import type { DealSendRequest } from '../lib/build-deal-send.util';
 import { dealSendActions, dealSendReducer } from './DealSendSlice';
 import { saveDealIfChanged, sendDeal } from './deal-send-thunk';
-import { isDealSaveNeeded, takeSavedBuild } from './saved-build';
+import { isDealSaveNeeded, SAVE_RULE_SLICES, selectIsDealUpToDate, takeSavedBuild } from './saved-build';
 
 /** Переход к документам сохраняет сделку, только если сборка менялась. */
 const mocks = vi.hoisted(() => ({
@@ -136,11 +136,188 @@ describe('нужно ли сохранять сделку при переход�
     });
 });
 
+describe('галочка на «Сохранить сделку»', () => {
+    /** Отправка прошла, запись дошла до сделки: сохранённая сборка равна текущей. */
+    const sentState = (): RootState => {
+        const state = withSaved(baseState());
+        return { ...state, dealSend: dealSendReducer(state.dealSend, dealSendActions.done({ dealId: 1, created: false, warnings: [] })) };
+    };
+
+    it('сделка сохранена, сборка та же: горит', () => {
+        expect(selectIsDealUpToDate(sentState())).toBe(true);
+    });
+
+    it('отправки ещё не было: не горит', () => {
+        expect(selectIsDealUpToDate(baseState())).toBe(false);
+        expect(selectIsDealUpToDate(withSaved(baseState()))).toBe(false);
+    });
+
+    it.each<[string, (state: RootState) => RootState]>([
+        ['строки набора', state => ({ ...state, rowSet: { ...state.rowSet, general: twoGarantGeneral() } })],
+        [
+            'цену строки',
+            state => {
+                const [main, ...rest] = state.rowSet.general.rows;
+                const price = { ...main!.price, current: main!.price.current - 100, sum: main!.price.sum - 100 };
+                const general = { ...state.rowSet.general, rows: [{ ...main!, price }, ...rest] };
+                return { ...state, rowSet: { ...state.rowSet, general } };
+            },
+        ],
+        [
+            'наполнение',
+            state => {
+                const [main, ...rest] = state.rowSet.general.rows;
+                const composition = { ...main!.composition!, star: !main!.composition!.star };
+                const general = { ...state.rowSet.general, rows: [{ ...main!, composition }, ...rest] };
+                return { ...state, rowSet: { ...state.rowSet, general } };
+            },
+        ],
+        ['регион', state => ({ ...state, rowSet: { ...state.rowSet, context: { ...state.rowSet.context, regionCode: 'другой' } } })],
+        [
+            'поставщика',
+            state => {
+                const current = { ...state.documentProvider.current!, id: '999', name: 'Другой' };
+                return { ...state, documentProvider: { ...state.documentProvider, current } };
+            },
+        ],
+        ['шаблон КП', state => ({ ...state, snapshot: { ...state.snapshot, templateId: 77 } })],
+        [
+            'черновик отчёта о поставке',
+            state => {
+                const draft = { ...state.supplyReport.draft, any: 'x' } as RootState['supplyReport']['draft'];
+                return { ...state, supplyReport: { ...state.supplyReport, draft } };
+            },
+        ],
+        [
+            'запись открытого варианта',
+            state => ({ ...state, complectVariant: { ...state.complectVariant, records: [recordOf(1, OPEN_ID, 'ur')] } }),
+        ],
+    ])('после сохранения поменяли %s: гаснет', (_title, change) => {
+        const state = sentState();
+        expect(selectIsDealUpToDate(state)).toBe(true);
+        expect(selectIsDealUpToDate(change(state))).toBe(false);
+    });
+
+    it('сборку вернули к сохранённой: горит снова', () => {
+        const state = sentState();
+        const changed = { ...state, rowSet: { ...state.rowSet, general: twoGarantGeneral() } };
+        expect(selectIsDealUpToDate(changed)).toBe(false);
+        // те же строки новым объектом: сравнение идёт по содержимому
+        const general = { ...state.rowSet.general, rows: state.rowSet.general.rows.map(row => ({ ...row })) };
+        expect(selectIsDealUpToDate({ ...state, rowSet: { ...state.rowSet, general } })).toBe(true);
+    });
+
+    it('идёт новая отправка или она упала: не горит', () => {
+        const state = sentState();
+        const sending = dealSendReducer(state.dealSend, dealSendActions.started({ requestKey: null }));
+        expect(selectIsDealUpToDate({ ...state, dealSend: sending })).toBe(false);
+        const failed = dealSendReducer(sending, dealSendActions.failed('Network Error'));
+        expect(selectIsDealUpToDate({ ...state, dealSend: failed })).toBe(false);
+    });
+
+    it('запись в сделку не подтвердилась: не горит', () => {
+        const state = sentState();
+        const dealSend = dealSendReducer(state.dealSend, dealSendActions.saved(null));
+        expect(selectIsDealUpToDate({ ...state, dealSend })).toBe(false);
+    });
+
+    it('приложение обновили: что в сделке, неизвестно, не горит', () => {
+        const state = sentState();
+        const dealSend = dealSendReducer(state.dealSend, appActions.reload());
+        expect(selectIsDealUpToDate({ ...state, dealSend })).toBe(false);
+    });
+
+    it('слепок сравнивается заново, только когда сменился срез сборки', () => {
+        const state = sentState();
+        expect(selectIsDealUpToDate(state)).toBe(true);
+        const warnings = [{ code: 'x', title: 'x', text: 'x' }] as unknown as RootState['dealSend']['warnings'];
+        const unrelated = { ...state, dealSend: { ...state.dealSend, warnings }, library: { ...state.library } };
+        const sameBuild = { ...state, rowSet: { ...state.rowSet } };
+        const stringify = vi.spyOn(JSON, 'stringify');
+        try {
+            // то же состояние и посторонние срезы: ответ берётся из памяти
+            expect(selectIsDealUpToDate(state)).toBe(true);
+            expect(selectIsDealUpToDate(unrelated)).toBe(true);
+            expect(stringify).not.toHaveBeenCalled();
+            // срез сборки пришёл новым объектом: сравнение идёт заново
+            expect(selectIsDealUpToDate(sameBuild)).toBe(true);
+            expect(stringify).toHaveBeenCalled();
+        } finally {
+            stringify.mockRestore();
+        }
+    });
+
+    it('правило читает только срезы из списка: память ответа не пропустит правку', () => {
+        /** Состояние, которое записывает, внутрь каких срезов стора заглянули. */
+        const trackReads = (state: RootState) => {
+            const read = new Set<string>();
+            const tracked = Object.fromEntries(
+                Object.entries(state).map(([slice, value]) => [
+                    slice,
+                    new Proxy(value, {
+                        get: (target, key, receiver) => {
+                            read.add(slice);
+                            return Reflect.get(target, key, receiver);
+                        },
+                    }),
+                ]),
+            ) as RootState;
+            return { tracked, read };
+        };
+        const known: readonly string[] = [...SAVE_RULE_SLICES, 'dealSend'];
+        const saved = sentState();
+        // варианты продаются вместе: в сравнение идут строки всех участников
+        const joint = withSaved({
+            ...saved,
+            complectVariant: {
+                ...saved.complectVariant,
+                composition: { ...saved.complectVariant.composition!, mode: COMPLECT_MODE.single_contract },
+            },
+        });
+        // «следующий период» сервисного отдела
+        const service = withSaved({
+            ...saved,
+            app: { ...saved.app, department: APP_DEP.SERVICE },
+            serviceOffer: { ...saved.serviceOffer, mode: 'smart' as const },
+        });
+
+        for (const state of [saved, joint, service]) {
+            const { tracked, read } = trackReads(state);
+            expect(isDealSaveNeeded(tracked)).toBe(false);
+            expect([...read].filter(slice => !known.includes(slice))).toEqual([]);
+            // сравнение дошло до слепка, список проверен на полном проходе правила
+            expect([...read]).toEqual(expect.arrayContaining(['rowSet', 'snapshot', 'complectVariant', 'app']));
+        }
+    });
+
+    it('пока сделка не сохранена, слепок не собирается вовсе', () => {
+        const state = baseState();
+        const changed = { ...state, rowSet: { ...state.rowSet, general: twoGarantGeneral() } };
+        const stringify = vi.spyOn(JSON, 'stringify');
+        try {
+            expect(selectIsDealUpToDate(state)).toBe(false);
+            expect(selectIsDealUpToDate(changed)).toBe(false);
+            expect(stringify).not.toHaveBeenCalled();
+        } finally {
+            stringify.mockRestore();
+        }
+    });
+});
+
 describe('переход к документам', () => {
     beforeEach(() => {
         for (const mock of Object.values(mocks)) mock.mockReset();
         mocks.send.mockResolvedValue({ dealId: 129487, created: false, skipped: [] });
         mocks.saveSnapshot.mockImplementation(() => async () => true);
+    });
+
+    it('«Сохранить сделку» зажигает галочку, новая отправка с тем же итогом её возвращает', async () => {
+        const store = makeStore(baseState());
+        expect(selectIsDealUpToDate(store.getState())).toBe(false);
+        await store.dispatch(sendDeal());
+        expect(selectIsDealUpToDate(store.getState())).toBe(true);
+        await store.dispatch(sendDeal());
+        expect(selectIsDealUpToDate(store.getState())).toBe(true);
     });
 
     it('после удачного сохранения повторный переход запросов не шлёт', async () => {

@@ -1,13 +1,17 @@
 import type { Catalog } from '../../../catalog';
 import type { KRow, RowSet } from '../../model/types';
 import { buildAcademyRow } from '../row';
+import { quantityAfterContractChange } from '../row/contract-quantity.util';
 import { garantRows, leadGarantRow, removeByProductType, replaceServiceRow } from './set-ops.util';
 import type { RowSetContext } from './sync-set.util';
 
 /**
  * Строка академии набора: выбранный пакет из наполнений Гарантов (первый
  * непустой), срок — количество ведущей строки × договор. Пакет не подходит
- * под срок — строки нет, выбор в наполнении остаётся.
+ * под срок — строки нет, выбор в наполнении остаётся. Пакет «до конца
+ * комплекта» держит своё количество, пока договор прежний; смена договора
+ * ведущей строки проводит его через то же правило, что и товар
+ * (quantityAfterContractChange: многомесячный договор ставит 1).
  */
 export const academyRowFor = (
     set: RowSet,
@@ -32,7 +36,13 @@ export const academyRowFor = (
         supplyCode: lead.refs.supplyCode,
         contractCode: lead.refs.contractCode,
         quantity: lead.price.quantity,
-        ownQuantity: previous?.quantityLocked ? previous.price.quantity : undefined,
+        ownQuantity: previous?.quantityLocked
+            ? quantityAfterContractChange(
+                  previous.price.quantity,
+                  previous.refs.contractCode,
+                  catalog.contracts.byCode[lead.refs.contractCode],
+              )
+            : undefined,
     });
 };
 

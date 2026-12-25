@@ -144,7 +144,14 @@ export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
     );
 
     const planInput: InvoiceIssuePlanInput = {
-        hadBuild: issuePlanHadBuild({ baselineHadBuild: baseline.hadBuild, isExpressActive }),
+        hadBuild: issuePlanHadBuild({
+            baselineHadBuild: baseline.hadBuild,
+            hasMainRow: Boolean(mainRow),
+            isExpressActive,
+            hasVariantSmart,
+            variantRecordsCount: variants.records.length,
+            openVariantSmartId: variants.openVariantSmartId,
+        }),
         hasVariantSmart,
         openVariantSmartId: variants.openVariantSmartId,
         matchedVariantSmartId,

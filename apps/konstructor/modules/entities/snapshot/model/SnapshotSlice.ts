@@ -63,7 +63,8 @@ export interface SnapshotState {
     saveError: string | null;
     /**
      * Слепок записан в этой сессии хотя бы раз: у сделки теперь есть сохранённая
-     * сборка, даже если на входе слепка не было (status остаётся 'none').
+     * сборка, даже если на входе слепка не было (status остаётся 'none'). Не
+     * сбрасывается и при ⟳: стор живёт одну сделку, ⟳ слепок заново не читает.
      */
     savedInSession: boolean;
 }
@@ -184,10 +185,6 @@ const snapshotSlice = createSlice({
             state.saveStatus = 'error';
             state.saveError = action.payload;
         },
-        /** Сделка открыта заново (setAppData): записи прежней сессии не в счёт, слепок прочитается снова */
-        savedInSessionReset(state) {
-            state.savedInSession = false;
-        },
         saveReset(state) {
             state.saveStatus = 'idle';
             state.saveError = null;
@@ -224,7 +221,6 @@ const {
     saveDone,
     saveFailed,
     saveReset,
-    savedInSessionReset,
     setTemplateId,
     setRqId,
     reset,
@@ -246,7 +242,6 @@ export const snapshotActions = {
     saveDone,
     saveFailed,
     saveReset,
-    savedInSessionReset,
     setTemplateId,
     setRqId,
     reset,

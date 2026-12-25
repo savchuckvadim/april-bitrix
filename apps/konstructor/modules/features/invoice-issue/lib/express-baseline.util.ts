@@ -18,14 +18,36 @@ export const hasIssueBaseline = ({ isExpressActive, hasMainRow }: IssueBaselineI
 export interface IssuePlanBuildInput {
     /** У формы есть базовая сборка: снята при открытии или записана (commit) */
     baselineHadBuild: boolean;
+    /** Главная строка в памяти */
+    hasMainRow: boolean;
     isExpressActive: boolean;
+    /** На портале есть смарт «Варианты комплекта» */
+    hasVariantSmart: boolean;
+    variantRecordsCount: number;
+    openVariantSmartId: number | null;
 }
 
 /**
- * Сборка для решения по плану. Пока экспресс-счёт ни разу не выдан, план —
- * first, даже когда слепок уже записан (commit) и выдача упала: повтор с
- * изменённым телом снова пишет слепок, вариант и товары сделки, а уход с формы
- * правки не откатывает.
+ * План first выполним: без смарта вариантов, у сделки ещё нет вариантов (первый
+ * заведётся) или вариант открыт (в него и запишется). Вариант есть, но закрыт —
+ * first заканчивался бы «Вариант не создан» на каждой попытке.
  */
-export const issuePlanHadBuild = ({ baselineHadBuild, isExpressActive }: IssuePlanBuildInput): boolean =>
-    baselineHadBuild && !isExpressActive;
+export const canIssueFirst = ({
+    hasVariantSmart,
+    variantRecordsCount,
+    openVariantSmartId,
+}: Pick<IssuePlanBuildInput, 'hasVariantSmart' | 'variantRecordsCount' | 'openVariantSmartId'>): boolean =>
+    !hasVariantSmart || variantRecordsCount === 0 || openVariantSmartId !== null;
+
+/**
+ * Сборка для решения по плану. Пока экспресс-счёт ни разу не выдан и first
+ * выполним, план — first, даже когда слепок уже записан (commit) и выдача
+ * упала: повтор с изменённым телом снова пишет слепок, вариант и товары
+ * сделки, а уход с формы правки не откатывает. Невыполним (вариант заведён и
+ * закрыт) — строка в памяти уже сборка сделки, план как у обычной формы
+ * (current или new-variant).
+ */
+export const issuePlanHadBuild = (input: IssuePlanBuildInput): boolean => {
+    if (!input.isExpressActive) return input.baselineHadBuild;
+    return canIssueFirst(input) ? false : input.baselineHadBuild || input.hasMainRow;
+};

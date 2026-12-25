@@ -16,6 +16,7 @@ export const selectExpressStartInput = (state: RootState): ExpressStartInput => 
     snapshot: state.snapshot.status,
     snapshotSaved: state.snapshot.savedInSession,
     isSaving: state.snapshot.saveStatus === 'saving' || state.dealSend.status === 'sending',
+    isSaveFailed: state.snapshot.saveStatus === 'error' || state.dealSend.status === 'error',
     portal: state.portal.status,
     hasVariantSmart: Boolean(getComplectVariantPbxSmartEntityId(state.portal.current)),
     variants: state.complectVariant.status,

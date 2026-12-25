@@ -146,7 +146,9 @@ const variantFailure = (state: RootState, prefix: string): string => {
 
 /**
  * Подготовка сборки к счёту по плану. first: слепок сделки и первый вариант
- * (счёт без варианта на портале со смартом не выставляется). new-variant: правки
+ * (счёт без варианта на портале со смартом не выставляется); вариант уже открыт
+ * (повтор экспресс-счёта после отказа) — слепок и вариант пишутся и ждутся до
+ * запроса, как при current: вариант не записан — счёт не выставлен. new-variant: правки
  * формы становятся новым вариантом тем же действием, что «Создать копию
  * варианта»; прежний вариант не трогается. current: если сборка в памяти разошлась
  * с записью открытого варианта, слепок и вариант пишутся и ждутся до запроса.
@@ -156,9 +158,17 @@ const prepareBuild =
     (plan: InvoiceIssuePlan, params: IssueInvoiceParams): AppThunk<Promise<string | null>> =>
     async (dispatch, getState) => {
         if (plan === 'first') {
-            const saveError = await dispatch(saveBuild());
+            const before = getState();
+            const hasOpenVariant = selectHasVariantSmart(before) && before.complectVariant.openVariantSmartId !== null;
+            // открытый вариант пишется здесь и ждётся: слушатель слепка его пропускает
+            const saveError = await dispatch(saveBuild(hasOpenVariant ? { variantsWrittenByCaller: true } : {}));
             if (saveError) return saveError;
             params.onBuildCommitted();
+            if (hasOpenVariant) {
+                return (await dispatch(syncOpenComplectVariant()))
+                    ? null
+                    : variantFailure(getState(), 'Вариант не записан, счёт не выставлен');
+            }
             await dispatch(ensureFirstVariant());
             const state = getState();
             if (selectHasVariantSmart(state) && state.complectVariant.openVariantSmartId === null) {

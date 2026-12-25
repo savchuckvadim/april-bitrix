@@ -23,19 +23,27 @@ const appData = {
     dealId: 7,
 };
 
-describe('сделка открыта заново (setAppData)', () => {
-    it('записи слепка прошлой сессии, черновик «Параметров» и флаг экспресса забыты', () => {
+describe('приложение инициализировано заново (setAppData, в том числе ⟳)', () => {
+    it('черновик «Параметров» и флаг экспресса забыты', () => {
         const store = makeStore();
-        store.dispatch(snapshotActions.saveDone(undefined));
         store.dispatch(rowSetActions.setParamsDraft({ regionCode: null, complectType: 'prof', supplyKind: 'internet' }));
         store.dispatch(appActions.expressInvoiceStarted());
-        expect(store.getState().snapshot.savedInSession).toBe(true);
-        expect(store.getState().rowSet.paramsDraft).not.toBeNull();
 
         store.dispatch(appActions.setAppData(appData));
 
-        expect(store.getState().snapshot.savedInSession).toBe(false);
         expect(store.getState().rowSet.paramsDraft).toBeNull();
         expect(store.getState().app.expressInvoice).toBe(false);
+    });
+
+    it('признак «слепок записан в этой сессии» остаётся: ⟳ слепок заново не читает', () => {
+        const store = makeStore();
+        store.dispatch(appActions.setAppData(appData));
+        store.dispatch(snapshotActions.none());
+        store.dispatch(snapshotActions.saveDone(undefined));
+
+        store.dispatch(appActions.setAppData(appData));
+
+        expect(store.getState().snapshot.savedInSession).toBe(true);
+        expect(store.getState().snapshot.status).toBe('none');
     });
 });

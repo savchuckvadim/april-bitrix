@@ -38,7 +38,7 @@ export const InvoiceIssueResult = () => {
                     </ul>
                 ) : null}
                 <div className="flex flex-wrap gap-2">
-                    <Button onClick={header.back}>К счетам</Button>
+                    <Button onClick={header.toInvoices}>К счетам</Button>
                     <Button variant="outline" onClick={result.again}>
                         Выставить ещё
                     </Button>

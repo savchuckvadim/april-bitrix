@@ -6,3 +6,4 @@ export { InvoiceIssueHeader } from './ui/InvoiceIssueHeader';
 export { InvoiceIssueFreeLt } from './ui/InvoiceIssueFreeLt';
 export { InvoiceIssuePanel } from './ui/InvoiceIssuePanel';
 export { InvoiceIssueResult } from './ui/InvoiceIssueResult';
+export type { InvoiceIssueMode } from './model/invoice-issue-mode';

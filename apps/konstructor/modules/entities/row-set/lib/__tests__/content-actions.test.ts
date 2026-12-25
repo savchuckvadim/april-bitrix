@@ -30,6 +30,8 @@ const OUTSIDE: RowSetActionName[] = [
     'startSetEditing',
     'stopSetEditing',
     'setContext',
+    // черновик «Параметров» для экрана полного потока: сборка от него не меняется
+    'setParamsDraft',
     'reset',
 ];
 

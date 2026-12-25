@@ -48,6 +48,11 @@ export interface SnapshotState {
     /** Сохранение слепка v2 (POST upsert) */
     saveStatus: SnapshotSaveStatus;
     saveError: string | null;
+    /**
+     * Слепок записан в этой сессии хотя бы раз: у сделки теперь есть сохранённая
+     * сборка, даже если на входе слепка не было (status остаётся 'none').
+     */
+    savedInSession: boolean;
 }
 
 const initialState: SnapshotState = {
@@ -62,6 +67,7 @@ const initialState: SnapshotState = {
     error: null,
     saveStatus: 'idle',
     saveError: null,
+    savedInSession: false,
 };
 
 const snapshotSlice = createSlice({
@@ -150,10 +156,15 @@ const snapshotSlice = createSlice({
         // eslint-disable-next-line @typescript-eslint/no-unused-vars -- тип нужен слушателю saveDone
         saveDone(state, _action: PayloadAction<SaveDonePayload | undefined>) {
             state.saveStatus = 'saved';
+            state.savedInSession = true;
         },
         saveFailed(state, action: PayloadAction<string>) {
             state.saveStatus = 'error';
             state.saveError = action.payload;
+        },
+        /** Сделка открыта заново (setAppData): записи прежней сессии не в счёт, слепок прочитается снова */
+        savedInSessionReset(state) {
+            state.savedInSession = false;
         },
         saveReset(state) {
             state.saveStatus = 'idle';
@@ -190,6 +201,7 @@ const {
     saveDone,
     saveFailed,
     saveReset,
+    savedInSessionReset,
     setTemplateId,
     setRqId,
     reset,
@@ -210,6 +222,7 @@ export const snapshotActions = {
     saveDone,
     saveFailed,
     saveReset,
+    savedInSessionReset,
     setTemplateId,
     setRqId,
     reset,

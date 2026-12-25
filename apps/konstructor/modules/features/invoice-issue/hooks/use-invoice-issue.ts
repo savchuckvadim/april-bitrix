@@ -15,14 +15,22 @@ import {
 } from '@/modules/entities/deal-invoice';
 import { isRequisitesBlocker } from '@/modules/entities/offer-document';
 import { findMainRow, rowSetActions, selectAlternativeSets, selectGeneralSet } from '@/modules/entities/row-set';
-import { ROUTE_KONSTRUCTOR, useKonstructorNavigation } from '@/modules/shared/lib/routing';
+import {
+    issuedReturnPoint,
+    ROUTE_KONSTRUCTOR,
+    useFlowBusy,
+    useInvoiceReturn,
+    useKonstructorNavigation,
+} from '@/modules/shared/lib/routing';
 import { shouldMarkDefaultComposition } from '../lib/default-composition.util';
+import { issuePlanHadBuild } from '../lib/express-baseline.util';
 import { freeLtNote } from '../lib/free-lt-note.util';
 import {
     canRevertChanges,
     currentTargetVariant,
     decideIssuePlan,
     issueSubmitLabel,
+    revertsOnLeave,
     type InvoiceIssuePlanInput,
 } from '../lib/invoice-issue-plan.util';
 import {
@@ -44,6 +52,7 @@ import { issuedFileLinks, manualCheckText, needsManualCheck } from '../lib/issue
 import { findMatchingVariant, type VariantCandidate } from '../lib/match-open-variant.util';
 import { notifyIssued, notifyNumberNotSaved } from '../lib/notify-issued';
 import { invoiceIssueErrorText } from '../lib/invoice-issue-error.util';
+import type { InvoiceIssueMode } from '../model/invoice-issue-mode';
 import { selectHasVariantSmart, selectInvoiceIssueBlocker } from '../model/invoice-issue.selectors';
 import { issueInvoice } from '../model/issue-invoice.thunk';
 import { useIssueBaseline } from './use-issue-baseline';
@@ -59,11 +68,16 @@ import { useIssueOptions } from './use-issue-options';
 export interface UseInvoiceIssueParams {
     /** «Выставить ещё»: форма открывается заново на свежей сборке */
     onAgain: () => void;
+    /** Счёт сделки или второй шаг экспресс-счёта: от него зависят только переходы */
+    mode: InvoiceIssueMode;
 }
 
-export const useInvoiceIssue = ({ onAgain }: UseInvoiceIssueParams) => {
+export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
     const dispatch = useAppDispatch();
     const nav = useKonstructorNavigation();
+    // откуда пришли: туда ведёт «Назад», исходный шаг потока уходит и во вкладку «Счета»
+    const ret = useInvoiceReturn();
+    // базовая сборка сама смотрит на флаг экспресса: форма из вкладки ведёт себя так же
     const baseline = useIssueBaseline();
 
     const domain = useAppSelector(state => state.app.domain);
@@ -76,6 +90,8 @@ export const useInvoiceIssue = ({ onAgain }: UseInvoiceIssueParams) => {
     const variants = useAppSelector(state => state.complectVariant);
     const stageOf = useAppSelector(selectVariantStageOf);
     const hasVariantSmart = useAppSelector(selectHasVariantSmart);
+    // экспресс-счёт ещё не выдан: план first и после записанного слепка (повтор после отказа)
+    const isExpressActive = useAppSelector(state => state.app.expressInvoice);
 
     const [chosenSets, setChoice] = useState(initialSetsChoice);
     // без наборов для сравнения выбирать не из чего: счёт идёт по основному блоку
@@ -86,6 +102,8 @@ export const useInvoiceIssue = ({ onAgain }: UseInvoiceIssueParams) => {
     const [cancelForKey, setCancelForKey] = useState<string | null>(null);
     const cancelOld = cancelForKey === choiceKey;
     const [isSubmitting, setIsSubmitting] = useState(false);
+    // пока счёт выставляется, степпер никуда не уводит: уход откатил бы правки, сделанные уже не здесь
+    useFlowBusy(isSubmitting);
     const [error, setError] = useState<string | null>(null);
     const [result, setResult] = useState<InvoiceGenerateResponse | null>(null);
     const retryRef = useRef<IssueRetry | null>(null);
@@ -124,7 +142,7 @@ export const useInvoiceIssue = ({ onAgain }: UseInvoiceIssueParams) => {
     );
 
     const planInput: InvoiceIssuePlanInput = {
-        hadBuild: baseline.hadBuild,
+        hadBuild: issuePlanHadBuild({ baselineHadBuild: baseline.hadBuild, isExpressActive }),
         hasVariantSmart,
         openVariantSmartId: variants.openVariantSmartId,
         matchedVariantSmartId,
@@ -138,7 +156,7 @@ export const useInvoiceIssue = ({ onAgain }: UseInvoiceIssueParams) => {
     // быстрый счёт в пустой сделке: строки формы и есть сборка сделки, при уходе они остаются
     const { revertOnLeaveRef } = baseline;
     useEffect(() => {
-        revertOnLeaveRef.current = plan !== 'first';
+        revertOnLeaveRef.current = revertsOnLeave(plan);
     }, [plan, revertOnLeaveRef]);
 
     // наполнение по умолчанию ставит только быстрый счёт: форма открыта без сборки, строку собрали в ней
@@ -175,7 +193,7 @@ export const useInvoiceIssue = ({ onAgain }: UseInvoiceIssueParams) => {
             setResult(response);
             return false;
         }
-        if (mountedRef.current) nav.to(ROUTE_KONSTRUCTOR.INVOICES);
+        if (mountedRef.current) nav.to(ROUTE_KONSTRUCTOR.INVOICES, issuedReturnPoint(ret));
         return true;
     };
 
@@ -225,6 +243,9 @@ export const useInvoiceIssue = ({ onAgain }: UseInvoiceIssueParams) => {
     return {
         isReady: baseline.isReady,
         hadBuild: baseline.hadBuild,
+        isExpressBuild: baseline.isExpressBuild,
+        isExpressStep: mode === 'express',
+        ret,
         plan,
         submitLabel: issueSubmitLabel(plan),
         canRevert: canRevertChanges(plan, baseline.hadBuild, baseline.isDirty) && !isSubmitting,

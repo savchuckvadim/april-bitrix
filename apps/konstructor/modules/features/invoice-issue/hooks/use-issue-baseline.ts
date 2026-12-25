@@ -9,6 +9,7 @@ import { isSameBuild, type BuildLike } from '@/modules/entities/complect-variant
 import { setDealProvider } from '@/modules/entities/provider';
 import { findMainRow, rowSetActions } from '@/modules/entities/row-set';
 import { selectSnapshotStatus } from '@/modules/entities/snapshot';
+import { hasIssueBaseline } from '../lib/express-baseline.util';
 import { leaveRevertText } from '../lib/leave-revert-text.util';
 import { selectHasVariantSmart } from '../model/invoice-issue.selectors';
 
@@ -22,10 +23,16 @@ export interface IssueBaseline extends BuildLike {
     withTax: boolean;
 }
 
-/** Сборки у сделки нет — null. */
-const captureBuild = (state: RootState): IssueBaseline | null => {
+/**
+ * Сборки у сделки нет — null. На открытии строка экспресс-счёта сборкой не
+ * считается (`atOpen`); записанная (commit) — считается: правки стали частью
+ * сделки, и откат при уходе начинается с неё.
+ */
+const captureBuild = (state: RootState, atOpen: boolean): IssueBaseline | null => {
     const { general, alternative, context } = state.rowSet;
-    if (!findMainRow(general)) return null;
+    const hasMainRow = Boolean(findMainRow(general));
+    const isBaseline = atOpen ? hasIssueBaseline({ isExpressActive: state.app.expressInvoice, hasMainRow }) : hasMainRow;
+    if (!isBaseline) return null;
     return {
         regionCode: context.regionCode,
         general,
@@ -44,6 +51,9 @@ type Guard = 'flight' | 'done' | null;
  * сборке (кроме плана first: в пустой сделке строки формы и есть сборка сделки)
  * и говорит об этом тостом; вернулся и поставщик — тост его называет. Пока запрос счёта в полёте или счёт выдан, откат не
  * делается; если экран ушёл раньше ответа, откат выполняет `finishFlight`.
+ * Пока экспресс-счёт не закончен (флаг в сторе), базовой сборки нет: строку
+ * собрал его первый шаг, и форма ведёт себя как быстрый счёт в пустой сделке
+ * (hasIssueBaseline). Это верно и для формы, открытой из вкладки «Счета».
  */
 export const useIssueBaseline = () => {
     const dispatch = useAppDispatch();
@@ -68,6 +78,8 @@ export const useIssueBaseline = () => {
 
     // undefined: сборка ещё поднимается, null: сборки у сделки нет
     const [baseline, setBaseline] = useState<IssueBaseline | null | undefined>(undefined);
+    // строку в памяти собрал экспресс-счёт: регион выбран на его шаге «Параметры»
+    const [isExpressBuild, setIsExpressBuild] = useState(false);
     const baselineRef = useRef<IssueBaseline | null | undefined>(undefined);
     const hasDeal = dealId !== null;
     const isLoading = (status: string) => status === 'idle' || status === 'loading';
@@ -80,8 +92,10 @@ export const useIssueBaseline = () => {
 
     useEffect(() => {
         if (isPreparing || baseline !== undefined) return;
-        const captured = captureBuild(store.getState());
+        const state = store.getState();
+        const captured = captureBuild(state, true);
         baselineRef.current = captured;
+        setIsExpressBuild(state.app.expressInvoice && Boolean(findMainRow(state.rowSet.general)));
         setBaseline(captured);
     }, [isPreparing, baseline, store]);
 
@@ -131,12 +145,13 @@ export const useIssueBaseline = () => {
     return {
         isReady: baseline !== undefined,
         hadBuild: Boolean(baseline),
+        isExpressBuild,
         isDirty,
         revert,
         revertOnLeaveRef,
         /** Правки стали частью сделки (слепок или вариант записаны): базовая сборка — нынешняя */
         commit: () => {
-            const captured = captureBuild(store.getState());
+            const captured = captureBuild(store.getState(), false);
             baselineRef.current = captured;
             setBaseline(captured);
         },

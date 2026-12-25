@@ -2,12 +2,8 @@
 
 import { usePathname } from 'next/navigation';
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
-import {
-    ROUTE_KONSTRUCTOR,
-    findCurrentFlowRoute,
-    useFlowSurface,
-} from '@/modules/shared/lib/routing';
-import { dealSaveFailureView } from '../lib/deal-save-failure.util';
+import { useFlowSurface } from '@/modules/shared/lib/routing';
+import { dealSaveFailureView, isDealSaveNoticeScreen } from '../lib/deal-save-failure.util';
 import { dealSendActions } from '../model/DealSendSlice';
 import { saveDealInBackground } from '../model/deal-send-thunk';
 
@@ -23,7 +19,8 @@ export const useDealSaveFailure = () => {
     const surface = useFlowSurface();
     const failure = useAppSelector(state => state.dealSend.failure);
     const isSending = useAppSelector(state => state.dealSend.status === 'sending');
-    const isDocumentStep = findCurrentFlowRoute(pathname, surface) === ROUTE_KONSTRUCTOR.DOCUMENT;
+    // хаб и экраны документов; формы счёта среди них нет
+    const isDocumentStep = isDealSaveNoticeScreen(pathname, surface);
 
     return {
         ...dealSaveFailureView({ failure, isSending, isDocumentStep }),

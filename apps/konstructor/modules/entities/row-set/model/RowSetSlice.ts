@@ -1,5 +1,5 @@
 import { createSlice, nanoid, PayloadAction } from '@reduxjs/toolkit';
-import type { KRow, RowSet } from './types';
+import type { BuildParamsDraft, KRow, RowSet } from './types';
 import {
     applySetQuantity,
     buildTotalRow,
@@ -22,6 +22,8 @@ export interface RowSetState {
     editingSetId: string | null;
     /** Контекст ценообразования: регион и налог поставщика */
     context: RowSetContext;
+    /** Неприменённый черновик «Параметров» для экрана полного потока; в слепок не идёт */
+    paramsDraft: BuildParamsDraft | null;
 }
 
 const initialState: RowSetState = {
@@ -30,6 +32,7 @@ const initialState: RowSetState = {
     selectedRowKey: null,
     editingSetId: null,
     context: { regionCode: null, withTax: false },
+    paramsDraft: null,
 };
 
 const findSet = (state: RowSetState, setId: string): RowSet | null => {
@@ -273,6 +276,10 @@ const rowSetSlice = createSlice({
         setContext(state, action: PayloadAction<Partial<RowSetContext>>) {
             state.context = { ...state.context, ...action.payload };
         },
+        /** Черновик «Параметров» передан экрану полного потока (null — экран его забрал) */
+        setParamsDraft(state, action: PayloadAction<BuildParamsDraft | null>) {
+            state.paramsDraft = action.payload;
+        },
         /** Прямая запись пересобранного сета (listener sync-set) */
         writeSyncedSet(state, action: PayloadAction<RowSet>) {
             if (state.general.id === action.payload.id) {
@@ -333,6 +340,7 @@ const {
     stopSetEditing,
     setRowComposition,
     setContext,
+    setParamsDraft,
     writeSyncedSet,
     restore,
     reset,
@@ -357,6 +365,7 @@ export const rowSetActions = {
     stopSetEditing,
     setRowComposition,
     setContext,
+    setParamsDraft,
     writeSyncedSet,
     restore,
     reset,

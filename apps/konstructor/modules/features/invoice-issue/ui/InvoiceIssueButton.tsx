@@ -2,11 +2,11 @@
 
 import { FilePlus2 } from 'lucide-react';
 import { Button } from '@workspace/ui/components/button';
-import { useInvoiceIssueButton } from '../hooks/use-invoice-issue-button';
+import { useJournalIssueButton } from '../hooks/use-journal-issue-button';
 
-/** Вход в форму «Выставить счёт»: вкладка «Счета». */
+/** Вход в форму «Выставить счёт»: вкладка «Счета», форма вернёт в неё с её шагом. */
 export const InvoiceIssueButton = () => {
-    const button = useInvoiceIssueButton();
+    const button = useJournalIssueButton();
     if (!button.isVisible) return null;
 
     return (

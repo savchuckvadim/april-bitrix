@@ -3,6 +3,7 @@ import {
     DEAL_RESAVE_LABEL,
     DEAL_RESAVING_LABEL,
     dealSaveFailureView,
+    isDealSaveNoticeScreen,
 } from '../deal-save-failure.util';
 
 describe('объявление «Сделка не сохранена» на экранах документов', () => {
@@ -46,5 +47,20 @@ describe('объявление «Сделка не сохранена» на э�
             visible: true,
             text: 'Сделка не сохранена',
         });
+    });
+});
+
+describe('где стоит объявление «Сделка не сохранена»', () => {
+    it('хаб «Документ» и экраны документов', () => {
+        expect(isDealSaveNoticeScreen('/document')).toBe(true);
+        expect(isDealSaveNoticeScreen('/document/offer')).toBe(true);
+        expect(isDealSaveNoticeScreen('/document/supply-report')).toBe(true);
+    });
+
+    it('на форме счёта объявления нет, хотя она — шаг «Документ»: «Пересохранить» записал бы её черновик', () => {
+        expect(isDealSaveNoticeScreen('/invoices/new')).toBe(false);
+        expect(isDealSaveNoticeScreen('/express/invoice')).toBe(false);
+        expect(isDealSaveNoticeScreen('/invoices')).toBe(false);
+        expect(isDealSaveNoticeScreen('/prices')).toBe(false);
     });
 });

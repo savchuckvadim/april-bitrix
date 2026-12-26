@@ -23,6 +23,8 @@ describe('подписант сделки, только что созданно�
         const app = appReducer(fromCompany(), appActions.setDealId(700));
 
         expect(app.createdDealAssigneeId).toBe(5);
+        // у компании теперь есть сделка: признак «сделки нет» отработал
+        expect(app.companyDealAbsent).toBe(false);
         expect(app.bitrix.assigneeStatus).toBe('none');
         expect(signerPlanOf(signerSourceOf(app))).toEqual({ kind: 'self' });
     });

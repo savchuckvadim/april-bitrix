@@ -2,7 +2,7 @@
 
 import { ToneBadge } from '@workspace/april-ui/badges';
 import { STALE_INVOICE_LABEL } from '@/modules/entities/deal-invoice';
-import type { InvoiceFreshness } from '../../lib/is-invoice-current.util';
+import type { InvoiceFreshness } from '@/modules/entities/deal-invoice/lib/is-invoice-current.util';
 
 export interface InvoiceFreshnessBadgeProps {
     freshness: InvoiceFreshness;

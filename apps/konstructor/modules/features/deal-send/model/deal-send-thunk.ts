@@ -1,13 +1,17 @@
 import type { AppThunk, RootState } from '@/modules/app/model/store';
 import { appActions } from '@/modules/app/model/AppSlice';
+// поиск открытой сделки компании — тот же, что на входе из карточки компании
+import { findOpenCompanyDeal } from '@/modules/app/lib/initialize/app-init/company-entry.util';
 import { selectCatalog } from '@/modules/entities/catalog';
 import { readDeal } from '@/modules/entities/deal';
 import { dealProductRowsBlocker } from '@/modules/entities/offer-document';
+import { getSalesFunnelScope } from '@/modules/entities/portal';
 import { findMainRow } from '@/modules/entities/row-set';
 import { serviceOfferActions } from '@/modules/entities/service-offer';
 import { requestErrorText } from '@/modules/shared/lib/request-error.util';
 import { saveSnapshot, selectSnapshotSaveError } from '@/modules/entities/snapshot';
 import { DealSendHelper } from '../lib/api/deal-send-helper';
+import { companyDealRefusal } from '../lib/company-deal-check.util';
 import {
     contractTypeWarning,
     dealWriteError,
@@ -71,9 +75,25 @@ interface AcceptedSend {
 }
 
 /**
+ * Перед созданием сделки компании ещё раз ищем её открытую сделку: признак
+ * «сделки нет» со входа мог устареть (вкладка открыта давно, сделку завели
+ * рядом) или поиск на входе не прошёл. Один запрос crm.deal.list, только в
+ * момент создания; воронка — из портала в сторе. Отказ — текст, null — создаём.
+ * Без компании искать нечего: проверка не делается.
+ */
+const companyDealCheck = async (state: RootState): Promise<string | null> => {
+    const companyId = Number(state.app.bitrix.company?.ID) || 0;
+    if (!companyId) return null;
+    // портал ещё не загрузился — воронки нет, поиск скажет «неизвестно»
+    return companyDealRefusal(await findOpenCompanyDeal(companyId, getSalesFunnelScope(state.portal?.current ?? null)));
+};
+
+/**
  * Фаза «принята»: проверки и POST deal-send (бэк ставит запись в очередь и
- * создаёт сделку, если её нет), созданная сделка — в приложение. null —
- * отправка не удалась, причина уже в слайсе.
+ * создаёт сделку, если её нет), созданная сделка — в приложение. Сделки нет —
+ * сначала проверка, что у компании нет открытой (companyDealCheck): это
+ * защищает и «Создать сделку», и экспресс-счёт. null — отправка не удалась,
+ * причина уже в слайсе.
  */
 const acceptDealSend = (): AppThunk<Promise<AcceptedSend | null>> => async (dispatch, getState) => {
     const state = getState();
@@ -94,6 +114,12 @@ const acceptDealSend = (): AppThunk<Promise<AcceptedSend | null>> => async (disp
     const requestKey = resolveRequestKey(dealId, state.dealSend.requestKey);
     dispatch(dealSendActions.started({ requestKey }));
     try {
+        // статус уже «отправляется»: второе нажатие во время проверки ничего не начнёт
+        const refusal = dealId === null ? await companyDealCheck(state) : null;
+        if (refusal) {
+            dispatch(dealSendActions.failed(refusal));
+            return null;
+        }
         const response = await helper.send(dealSendRequestOf(state, mainRow, { dealId, requestKey }));
         if (response.created) {
             // слепок дальше пишется уже с новым dealId; ключ попытки отработал
@@ -129,7 +155,7 @@ const confirmDealSend =
 
             if (!isSnapshotSaved) {
                 const reason = selectSnapshotSaveError(getState()) ?? 'ошибка сохранения';
-                dispatch(dealSendActions.failed(`Сделка записана, предложение не сохранилось: ${reason}`));
+                dispatch(dealSendActions.buildNotSaved(`Сделка записана, предложение не сохранилось: ${reason}`));
                 return false;
             }
             if (write.kind === 'failed') {

@@ -75,9 +75,9 @@ const user = { ID: '5', NAME: 'Пётр', LAST_NAME: 'Открывший' } as I
 const DEAL = { ID: 129487, TITLE: 'Сделка', ASSIGNED_BY_ID: '5' } as unknown as IBXDeal;
 const RESPONSE = { invoiceNumber: '', savedToDeal: true, warnings: [] as string[] } as InvoiceGenerateResponse;
 
-/** Сделка со смартом вариантов, вариант 102 открыт. */
-const makeStore = () => {
-    const base = rootStateWithVariantsAndTemplate([recordOf(1, OPEN_VARIANT, 'buh')], variantItems, undefined, {
+/** Сделка со смартом вариантов, вариант 102 открыт; `recordComplect` — комплект в записи варианта. */
+const makeStore = (recordComplect = 'buh') => {
+    const base = rootStateWithVariantsAndTemplate([recordOf(1, OPEN_VARIANT, recordComplect)], variantItems, undefined, {
         openVariantSmartId: OPEN_VARIANT,
     });
     const store = configureStore({
@@ -124,13 +124,14 @@ beforeEach(() => {
 });
 
 describe('«Изменить текущий вариант и выставить»', () => {
-    it('слепок → запись варианта → commit → счёт к тому же варианту; нового варианта нет', async () => {
+    it('слепок → commit → запись варианта → счёт к тому же варианту; нового варианта нет', async () => {
         const store = makeStore();
 
         const outcome = await store.dispatch(issueInvoice(params()));
 
         expect(outcome.ok).toBe(true);
-        expect(mocks.events).toEqual(['snapshot(variant by caller)', 'variant-write', 'commit', 'invoice']);
+        // commit сразу после слепка, как у first: слепок сделки на сервере уже правленый
+        expect(mocks.events).toEqual(['snapshot(variant by caller)', 'commit', 'variant-write', 'invoice']);
         expect(sent(0)?.variantSmartId).toBe(OPEN_VARIANT);
         expect(mocks.createVariant).not.toHaveBeenCalled();
     });
@@ -143,16 +144,59 @@ describe('«Изменить текущий вариант и выставить
         expect(sent(0)?.cancelInvoiceIds).toEqual(['inv-old']);
     });
 
-    it('вариант не записался — счёт не выставлен, базовая сборка формы прежняя', async () => {
+    it('отказ записи варианта: слепок записан и сборка формы уже нынешняя, счёт не выставлен', async () => {
         mocks.syncOpenVariant.mockResolvedValue(false);
         const store = makeStore();
 
         const outcome = await store.dispatch(issueInvoice(params()));
 
         expect(outcome.ok).toBe(false);
-        expect(errorOf(outcome)).toMatch(/^Вариант не записан, счёт не выставлен/);
-        expect(mocks.events).not.toContain('invoice');
-        expect(mocks.events).not.toContain('commit');
+        expect(errorOf(outcome)).toMatch(/^Вариант не записан: .+\. Правки сохранены в сделке, счёт не выставлен/);
+        // уход с формы ничего не откатывает: память совпадает со слепком сделки на сервере
+        expect(mocks.events).toEqual(['snapshot(variant by caller)', 'commit', 'variant-write']);
+        // запроса счёта не было: повтора с ключом нет, следующее нажатие — новое
+        expect(outcome.ok ? null : outcome.retry).toBeNull();
+    });
+
+    it('после отказа записи варианта «Выставить счёт» (план как есть) допишет вариант и выставит счёт', async () => {
+        mocks.syncOpenVariant.mockResolvedValueOnce(false);
+        // запись варианта отстала от сборки: в ней прежний комплект
+        const store = makeStore('ur');
+        await store.dispatch(issueInvoice(params()));
+
+        mocks.events.length = 0;
+        const second = await store.dispatch(issueInvoice(params({ plan: 'current' })));
+
+        expect(second.ok).toBe(true);
+        expect(mocks.events).toEqual(['snapshot(variant by caller)', 'variant-write', 'invoice']);
+        expect(sent(0)?.variantSmartId).toBe(OPEN_VARIANT);
+    });
+
+    it('счёт отказал после записи варианта: повтор с теми же счетами к аннулированию идёт тем же ключом операции', async () => {
+        mocks.generateDealInvoice.mockRejectedValueOnce(new Error('Network Error'));
+        const store = makeStore();
+
+        const failed = await store.dispatch(issueInvoice(params({ cancelInvoiceIds: ['inv-old'] })));
+        const retry = failed.ok ? null : failed.retry;
+        expect(retry?.slot).not.toBeNull();
+
+        // форма показывает «как есть», отметка закреплена при нажатии: тело то же
+        const second = await store.dispatch(issueInvoice(params({ plan: 'current', retry, cancelInvoiceIds: ['inv-old'] })));
+
+        expect(second.ok).toBe(true);
+        expect(sent(1)?.cancelInvoiceIds).toEqual(['inv-old']);
+        expect(sent(1)?.operationId).toBe(sent(0)?.operationId);
+    });
+
+    it('без закреплённой отметки повтор ушёл бы с другим телом и новым ключом — второй счёт на бэке', async () => {
+        mocks.generateDealInvoice.mockRejectedValueOnce(new Error('Network Error'));
+        const store = makeStore();
+
+        const failed = await store.dispatch(issueInvoice(params({ cancelInvoiceIds: ['inv-old'] })));
+        const retry = failed.ok ? null : failed.retry;
+        await store.dispatch(issueInvoice(params({ plan: 'current', retry, cancelInvoiceIds: [] })));
+
+        expect(sent(1)?.operationId).not.toBe(sent(0)?.operationId);
     });
 
     it('слепок не записался — ни варианта, ни счёта', async () => {

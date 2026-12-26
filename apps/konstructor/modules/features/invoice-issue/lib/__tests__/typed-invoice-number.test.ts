@@ -21,10 +21,59 @@ describe('номер в форме счёта и поставщик', () => {
         expect(shownInvoiceNumber({ typed: null, providerId: '1', plan: 'current', initialNumber: 'С-1' })).toBe('С-1');
     });
 
-    it('фиксация: ввод при этом поставщике остаётся, иначе фиксируется показанный номер', () => {
+    it('фиксация: ввод при этом поставщике остаётся, иначе фиксируется ушедший номер', () => {
         expect(pinTypedNumber(typed, 'С-1', '1')).toBe(typed);
-        expect(pinTypedNumber(typed, 'С-1', '2')).toEqual({ value: 'С-1', providerId: '2' });
-        expect(pinTypedNumber(null, '', '2')).toEqual({ value: '', providerId: '2' });
+        expect(pinTypedNumber(typed, 'С-1', '2')).toEqual({ value: 'С-1', providerId: '2', pinnedBy: null });
+        expect(pinTypedNumber(null, '', '2', 'new-variant')).toEqual({ value: '', providerId: '2', pinnedBy: 'new-variant' });
+    });
+});
+
+describe('«Изменить текущий вариант»: номер по составу отмеченных наборов', () => {
+    const base = { typed: null, providerId: '1', initialNumber: 'С-12' };
+
+    it('состав разошёлся с прежним счётом варианта — номер пустой, его даст нумератор', () => {
+        expect(shownInvoiceNumber({ ...base, plan: 'update-current', isCompositionChanged: true })).toBe('');
+    });
+
+    it('правка состав счёта не затронула — номер прежний', () => {
+        expect(shownInvoiceNumber({ ...base, plan: 'update-current', isCompositionChanged: false })).toBe('С-12');
+    });
+
+    it('счёт «как есть» номер не меняет и при другом составе', () => {
+        expect(shownInvoiceNumber({ ...base, plan: 'current', isCompositionChanged: true })).toBe('С-12');
+    });
+
+    it('номер, введённый менеджером, уходит как есть', () => {
+        const own = { value: 'Р-5', providerId: '1' };
+        expect(shownInvoiceNumber({ ...base, typed: own, plan: 'update-current', isCompositionChanged: true })).toBe('Р-5');
+        expect(shownInvoiceNumber({ ...base, typed: own, plan: 'new-variant', pressed: 'new-variant' })).toBe('Р-5');
+    });
+});
+
+describe('номер, закреплённый нажатием, и вторая кнопка', () => {
+    const base = { providerId: '1', initialNumber: 'С-12' };
+    const pinnedByMain = pinTypedNumber(null, 'С-12', '1', 'update-current');
+
+    it('главная отказала до записи сборки — вторая кнопка начинает с пустого номера', () => {
+        expect(shownInvoiceNumber({ ...base, typed: pinnedByMain, plan: 'new-variant', pressed: 'new-variant' })).toBe('');
+        // главная — с тем же номером
+        expect(shownInvoiceNumber({ ...base, typed: pinnedByMain, plan: 'update-current', pressed: 'update-current' })).toBe(
+            'С-12',
+        );
+    });
+
+    it('сборка записана, кнопка одна: это повтор того же нажатия, номер тот же', () => {
+        const pinnedByNew = pinTypedNumber(null, '', '1', 'new-variant');
+        expect(shownInvoiceNumber({ ...base, typed: pinnedByNew, plan: 'current', pressed: null })).toBe('');
+        expect(shownInvoiceNumber({ ...base, typed: pinnedByMain, plan: 'current', pressed: null })).toBe('С-12');
+    });
+
+    it('новое нажатие другой кнопки заменяет закрепление', () => {
+        expect(pinTypedNumber(pinnedByMain, '', '1', 'new-variant')).toEqual({
+            value: '',
+            providerId: '1',
+            pinnedBy: 'new-variant',
+        });
     });
 });
 

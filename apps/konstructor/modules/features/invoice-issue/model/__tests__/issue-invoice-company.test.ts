@@ -51,6 +51,11 @@ const mocks = vi.hoisted(() => ({
     waitVariantsLoading: vi.fn<() => Promise<void>>(),
 }));
 
+// перед созданием сделки отправка ищет открытую сделку компании: её нет
+vi.mock('@/modules/app/lib/initialize/app-init/company-entry.util', async importOriginal => ({
+    ...(await importOriginal<typeof import('@/modules/app/lib/initialize/app-init/company-entry.util')>()),
+    findOpenCompanyDeal: async () => ({ kind: 'none' as const }),
+}));
 vi.mock('@bitrix/bitrix', () => ({
     Bitrix: { getService: () => ({ user: { getByIds: mocks.getByIds } }) },
 }));
@@ -269,9 +274,13 @@ describe('«Создать сделку и выставить счёт»: пор
         expect(mocks.generateDealInvoice.mock.calls[0]?.[0]?.variantSmartId).toBeUndefined();
     });
 
-    it.each([true, false])(
+    it.each([
+        // слепок с той же сборкой, дождавшийся запроса подтверждения, не уходит: запрос один
+        [true, 1],
+        [false, 1],
+    ])(
         'слепок новой сделки пишут двое (подтверждение создания и счёт): в полёте не больше одного запроса (смарт: %s)',
-        async hasSmart => {
+        async (hasSmart, requests) => {
             mocks.hasVariantSmart.mockReturnValue(hasSmart);
             const store = makeStore();
 
@@ -279,7 +288,7 @@ describe('«Создать сделку и выставить счёт»: пор
             await settle();
 
             expect(mocks.snapshotMaxInFlight).toBe(1);
-            expect(mocks.snapshotRequests.length).toBeGreaterThanOrEqual(1);
+            expect(mocks.snapshotRequests.length).toBe(requests);
             expect(mocks.snapshotRequests.every(snapshot => snapshot.dealId === newDealId)).toBe(true);
             expect(store.getState().snapshot.savedInSession).toBe(true);
         },

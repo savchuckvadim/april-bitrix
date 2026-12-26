@@ -15,12 +15,15 @@ export const hasSnapshotApi = true;
 type InnerDealFindResponse = Awaited<ReturnType<ReturnType<typeof getKonstructorDeal>['innerDealFind']>>;
 
 /**
- * Дописывание записи идёт через `customAxios`: у сгенерированных методов предела
- * ожидания нет, а этого запроса ждёт сохранение сделки (snapshotWritesOf). По
- * пределу запрос обрывается, и прежняя сборка не ляжет поверх новой с опозданием.
+ * Запись слепка и дописывание идут через `customAxios`: у сгенерированных
+ * методов предела ожидания нет, а очередь записи (snapshotWritesOf) держит
+ * следующие сохранения той же записи, пока запрос в полёте. По пределу запрос
+ * обрывается ошибкой, и очередь идёт дальше; прежняя сборка не ляжет поверх
+ * новой с опозданием. Сохранение несёт всю сборку, поэтому его предел длиннее.
  */
 const DEAL_PATH = '/api/konstructor/deal';
 const AMEND_TIMEOUT_MS = 8_000;
+export const SAVE_TIMEOUT_MS = 20_000;
 
 const toUpsertDto = (snapshot: SnapshotV2): SnapshotUpsertDto => {
     if (!snapshot.dealId) throw new Error('saveSnapshot: нет dealId');
@@ -88,6 +91,13 @@ export class SnapshotHelper {
      * templateId дублируется в свою колонку (чиним легаси-асимметрию).
      */
     async saveSnapshot(snapshot: SnapshotV2): Promise<void> {
-        await this.api.innerDealUpsert(toUpsertDto(snapshot));
+        // та же ручка, что innerDealUpsert, но с пределом ожидания
+        await customAxios<SnapshotRecordDto>({
+            url: DEAL_PATH,
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            data: toUpsertDto(snapshot),
+            timeout: SAVE_TIMEOUT_MS,
+        });
     }
 }

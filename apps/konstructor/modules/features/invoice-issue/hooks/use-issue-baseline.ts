@@ -80,6 +80,8 @@ export const useIssueBaseline = () => {
     const [baseline, setBaseline] = useState<IssueBaseline | null | undefined>(undefined);
     // строку в памяти собрал экспресс-счёт: регион выбран на его шаге «Параметры»
     const [isExpressBuild, setIsExpressBuild] = useState(false);
+    // порядок наборов для сравнения при открытии: commit его не меняет, журнал знает наборы по этим номерам
+    const [openedAlternativeIds, setOpenedAlternativeIds] = useState<readonly string[] | null>(null);
     const baselineRef = useRef<IssueBaseline | null | undefined>(undefined);
     const hasDeal = dealId !== null;
     const isLoading = (status: string) => status === 'idle' || status === 'loading';
@@ -96,6 +98,7 @@ export const useIssueBaseline = () => {
         const captured = captureBuild(state, true);
         baselineRef.current = captured;
         setIsExpressBuild(state.app.expressInvoice && Boolean(findMainRow(state.rowSet.general)));
+        setOpenedAlternativeIds(captured ? captured.alternative.map(set => set.id) : null);
         setBaseline(captured);
     }, [isPreparing, baseline, store]);
 
@@ -145,6 +148,10 @@ export const useIssueBaseline = () => {
     return {
         isReady: baseline !== undefined,
         hadBuild: Boolean(baseline),
+        /** Базовая сборка: при открытии, после записи (commit) — записанная; null — сборки нет */
+        build: baseline ?? null,
+        /** Наборы для сравнения при открытии формы, по порядку; null — сборки не было */
+        openedAlternativeIds,
         isExpressBuild,
         isDirty,
         revert,

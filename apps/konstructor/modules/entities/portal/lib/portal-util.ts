@@ -47,7 +47,7 @@ export const getPresentationCategoryId = (portal: Portal | null): number | null 
 export const getSalesFunnelScope = (
     portal: Portal | null,
 ): SalesFunnelScope | null => {
-    const category = portal?.bitrixDeal?.categories.find(
+    const category = portal?.bitrixDeal?.categories?.find(
         item => item.code === PBX_DEAL_CATEGORY.SALES,
     );
     if (!category?.bitrixId?.trim()) return null;

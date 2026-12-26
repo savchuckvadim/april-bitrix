@@ -14,7 +14,7 @@ vi.mock('../../../services/bx-company-entry.service', () => ({
     listOpenCompanyDeals: mocks.listOpenCompanyDeals,
 }));
 
-import { lookupCompanyDeal } from '../company-entry.util';
+import { findOpenCompanyDeal, lookupCompanyDeal } from '../company-entry.util';
 
 const FUNNEL = { categoryId: 34, finalStageIds: new Set(['C34:WON']) };
 const PORTAL = { bitrixDeal: {} };
@@ -104,5 +104,29 @@ describe('сделка компании при входе из её карточ
         expect(await lookupCompanyDeal(77, 'p.bitrix24.ru', SESSION)).toEqual({ kind: 'unknown' });
         expect(mocks.listOpenCompanyDeals).not.toHaveBeenCalled();
         warn.mockRestore();
+    });
+});
+
+describe('поиск открытой сделки компании перед созданием (воронка из стора)', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    it('один запрос сделок, слепок портала не читается', async () => {
+        mocks.listOpenCompanyDeals.mockResolvedValue([openDeal('501', '2026-05-01T10:00:00+03:00')]);
+
+        expect(await findOpenCompanyDeal(77, FUNNEL)).toEqual({ kind: 'found', dealId: 501 });
+        expect(mocks.listOpenCompanyDeals).toHaveBeenCalledTimes(1);
+        expect(mocks.loadPortalSnapshot).not.toHaveBeenCalled();
+    });
+
+    it('воронки нет — неизвестно, без запроса; список не прочитался — неизвестно; пуст — сделки нет', async () => {
+        expect(await findOpenCompanyDeal(77, null)).toEqual({ kind: 'unknown' });
+        expect(mocks.listOpenCompanyDeals).not.toHaveBeenCalled();
+
+        mocks.listOpenCompanyDeals.mockResolvedValueOnce(null);
+        expect(await findOpenCompanyDeal(77, FUNNEL)).toEqual({ kind: 'unknown' });
+        mocks.listOpenCompanyDeals.mockResolvedValueOnce([]);
+        expect(await findOpenCompanyDeal(77, FUNNEL)).toEqual({ kind: 'none' });
     });
 });

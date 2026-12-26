@@ -66,6 +66,15 @@ describe('decideIssuePlan', () => {
         expect(hasDirtyVariantChoice(input({ hadBuild: false, isDirty: true }))).toBe(false);
     });
 
+    it('вариант в финальной стадии, открытый вручную: правки уходят только новым вариантом, кнопка одна', () => {
+        const final = input({ isDirty: true, isOpenVariantFinal: true });
+        expect(hasDirtyVariantChoice(final)).toBe(false);
+        expect(decideIssuePlan(final)).toBe('new-variant');
+        // выбор менеджера его не меняет, без правок — как есть
+        expect(decideIssuePlan({ ...final, dirtyChoice: 'update-current' })).toBe('new-variant');
+        expect(decideIssuePlan(input({ isOpenVariantFinal: true }))).toBe('current');
+    });
+
     it('«изменить текущий» — счёт к тому же варианту, откат при уходе до выдачи и «Отменить изменения» остаются', () => {
         expect(isCurrentVariantPlan('update-current')).toBe(true);
         expect(isCurrentVariantPlan('current')).toBe(true);

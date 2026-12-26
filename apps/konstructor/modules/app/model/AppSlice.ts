@@ -158,6 +158,8 @@ const appSlice = createSlice({
          */
         setDealId: (state: AppState, action: PayloadAction<number>) => {
             state.dealId = action.payload;
+            // у компании теперь есть сделка: признак «сделки нет» отработал
+            state.companyDealAbsent = false;
             state.createdDealAssigneeId = Number(state.bitrix.user?.ID) || null;
             state.bitrix.assignedUser = null;
             state.bitrix.assigneeStatus = initialAssigneeStatus(signerSourceOf(state));

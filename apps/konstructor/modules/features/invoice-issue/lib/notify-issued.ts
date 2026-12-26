@@ -33,6 +33,8 @@ export const notifyNumberNotSaved = (response: InvoiceGenerateResponse): void =>
 export interface CreatedDealSendResult {
     status: string;
     error: string | null;
+    /** Сбой — несохранённая сборка (слепок): о ней говорит сама форма счёта */
+    isBuildNotSaved: boolean;
     warnings: readonly { field: string; problem: string; fix: string }[];
 }
 
@@ -40,8 +42,11 @@ export interface CreatedDealSendResult {
  * Сделку создала форма счёта («Создать сделку и выставить счёт»), а запись в неё
  * закончилась в фоне: сбой или незаписанные поля показываются тостом — у формы
  * нет блока, где их показывает обычное сохранение, и сама форма уже может быть закрыта.
+ * Несохранённую сборку тост не называет: форма пишет слепок сама и ждёт его, её
+ * сбой менеджер уже видит ошибкой формы, а удачная запись формы закрывает и этот.
  */
-export const notifyCreatedDeal = ({ status, error, warnings }: CreatedDealSendResult): void => {
+export const notifyCreatedDeal = ({ status, error, isBuildNotSaved, warnings }: CreatedDealSendResult): void => {
+    if (status === 'error' && error && isBuildNotSaved) return;
     if (status === 'error' && error) {
         toast.error('Сделка создана, запись в неё не закончилась', { duration: 15000, description: error });
         return;
@@ -54,7 +59,20 @@ export const notifyCreatedDeal = ({ status, error, warnings }: CreatedDealSendRe
     });
 };
 
-/** Форму закрыли, пока шла «Создать сделку и выставить счёт», а итог — отказ: менеджер узнаёт о нём тостом. */
-export const notifyIssueFailedAfterLeave = (error: string): void => {
-    toast.error(error, { duration: 15000 });
+export interface IssueFailedAfterLeave {
+    error: string;
+    /** Правки уже стали сборкой сделки (слепок записан): уход их не откатил */
+    isBuildCommitted: boolean;
+}
+
+/**
+ * Форму закрыли, пока шла отправка, а итог — отказ: менеджер узнаёт о нём
+ * тостом. Правки уже в сделке («Изменить текущий вариант», новый вариант,
+ * созданная сделка) — заголовок говорит, что они сохранились.
+ */
+export const notifyIssueFailedAfterLeave = ({ error, isBuildCommitted }: IssueFailedAfterLeave): void => {
+    toast.error(isBuildCommitted ? 'Правки сохранены, счёт не выставлен' : 'Счёт не выставлен', {
+        duration: 15000,
+        description: error,
+    });
 };

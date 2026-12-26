@@ -36,6 +36,11 @@ export interface InvoiceIssuePlanInput {
     /** Строки в форме отличаются от сборки на момент открытия */
     isDirty: boolean;
     /**
+     * Открытый вариант в финальной стадии (Успех, Отклонён, Не состоялся),
+     * открыт вручную: менять его нельзя, правки уходят только новым вариантом.
+     */
+    isOpenVariantFinal?: boolean;
+    /**
      * Какой кнопкой открытый вариант с правками выставляется: явный выбор
      * менеджера, сам не меняется. По умолчанию — главная кнопка, «изменить текущий».
      */
@@ -45,24 +50,32 @@ export interface InvoiceIssuePlanInput {
 /**
  * Решение по сборке. Без смарта вариантов правки счёту не мешают: он выставляется
  * как есть, без вариантов. Открытый вариант правили в форме — решает выбор
- * менеджера (изменить текущий или новый вариант). Варианты есть, но ни один не
+ * менеджера (изменить текущий или новый вариант); вариант в финальной стадии
+ * не меняется, правки уходят новым вариантом. Варианты есть, но ни один не
  * открыт: счёт идёт к совпавшему варианту, без совпадения сборка становится
  * новым вариантом.
  */
 export const decideIssuePlan = (input: InvoiceIssuePlanInput): InvoiceIssuePlan => {
     if (!input.hadBuild) return 'first';
     if (!input.hasVariantSmart) return 'current';
-    if (input.openVariantSmartId !== null) return input.isDirty ? (input.dirtyChoice ?? 'update-current') : 'current';
+    if (input.openVariantSmartId !== null) {
+        if (!input.isDirty) return 'current';
+        return input.isOpenVariantFinal ? 'new-variant' : (input.dirtyChoice ?? 'update-current');
+    }
     if (input.variantRecordsCount === 0 || input.isNewVariantPending) return 'first';
     return input.matchedVariantSmartId !== null ? 'current' : 'new-variant';
 };
 
 /**
  * Есть ли выбор «изменить текущий / новый вариант»: открытый вариант правили в
- * форме. Только тогда у формы две кнопки.
+ * форме, и он не в финальной стадии. Только тогда у формы две кнопки.
  */
 export const hasDirtyVariantChoice = (input: InvoiceIssuePlanInput): boolean =>
-    input.hadBuild && input.hasVariantSmart && input.openVariantSmartId !== null && input.isDirty;
+    input.hadBuild &&
+    input.hasVariantSmart &&
+    input.openVariantSmartId !== null &&
+    input.isDirty &&
+    !input.isOpenVariantFinal;
 
 /** Счёт идёт к уже существующему варианту (открытому или совпавшему), без нового. */
 export const isCurrentVariantPlan = (plan: InvoiceIssuePlan): boolean =>

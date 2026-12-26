@@ -49,6 +49,7 @@ export const InvoiceIssueOptions = () => {
                     placeholder="Номер присвоит нумератор"
                     onChange={event => options.setInvoiceNumber(event.target.value)}
                 />
+                {options.numberHint ? <span>{options.numberHint}</span> : null}
             </label>
         </div>
     );

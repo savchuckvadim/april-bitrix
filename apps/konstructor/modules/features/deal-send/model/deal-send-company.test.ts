@@ -22,6 +22,11 @@ const mocks = vi.hoisted(() => ({
     readDeal: vi.fn<(dealId: number) => Promise<IBXDeal | null>>(),
 }));
 
+// перед созданием сделки отправка ищет открытую сделку компании: её нет
+vi.mock('@/modules/app/lib/initialize/app-init/company-entry.util', async importOriginal => ({
+    ...(await importOriginal<typeof import('@/modules/app/lib/initialize/app-init/company-entry.util')>()),
+    findOpenCompanyDeal: async () => ({ kind: 'none' as const }),
+}));
 vi.mock('../lib/api/deal-send-helper', () => ({
     DealSendHelper: class {
         send = mocks.send;

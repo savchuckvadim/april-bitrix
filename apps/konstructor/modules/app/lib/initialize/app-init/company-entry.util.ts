@@ -35,8 +35,24 @@ export const loadSalesFunnel = async (
 export type CompanyDealLookup = { kind: 'found'; dealId: number } | { kind: 'none' } | { kind: 'unknown' };
 
 /**
- * Вход из карточки компании: открытая сделка «ОП Основная» (самая свежая из
- * нескольких), ответственный не важен.
+ * Открытая сделка компании в воронке «ОП Основная» (самая свежая из
+ * нескольких), ответственный не важен. Один запрос crm.deal.list. Воронки нет
+ * или список не прочитался — unknown.
+ */
+export const findOpenCompanyDeal = async (
+    companyId: number,
+    funnel: SalesFunnelScope | null,
+): Promise<CompanyDealLookup> => {
+    if (!funnel) return { kind: 'unknown' };
+    const deals = await listOpenCompanyDeals(companyId, funnel.categoryId);
+    if (!deals) return { kind: 'unknown' };
+    const deal = pickCompanyDeal(deals, funnel);
+    return deal ? { kind: 'found', dealId: Number(deal.ID) } : { kind: 'none' };
+};
+
+/**
+ * Вход из карточки компании: её открытая сделка (findOpenCompanyDeal) по
+ * воронке из слепка портала.
  *
  * Слепок портала запрашивается у нашего бэка, ему нужен токен сессии портала:
  * поэтому сначала ждём `sessionReady`.
@@ -47,10 +63,5 @@ export const lookupCompanyDeal = async (
     sessionReady: Promise<unknown>,
 ): Promise<CompanyDealLookup> => {
     await sessionReady;
-    const funnel = await loadSalesFunnel(domain);
-    if (!funnel) return { kind: 'unknown' };
-    const deals = await listOpenCompanyDeals(companyId, funnel.categoryId);
-    if (!deals) return { kind: 'unknown' };
-    const deal = pickCompanyDeal(deals, funnel);
-    return deal ? { kind: 'found', dealId: Number(deal.ID) } : { kind: 'none' };
+    return findOpenCompanyDeal(companyId, await loadSalesFunnel(domain));
 };

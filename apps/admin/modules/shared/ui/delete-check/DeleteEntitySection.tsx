@@ -9,7 +9,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@workspace/ui/components/dialog';
-import { DELETE_CHECK_TEXT as TEXT } from './delete-check.const';
 import type { DeleteTarget } from './delete-check.types';
 import { DeleteCheckBody } from './DeleteCheckBody';
 import { useEntityDeletion } from './use-entity-deletion';
@@ -40,10 +39,11 @@ export const DeleteEntitySection = ({ target }: { target: DeleteTarget }) => {
                         </DialogTitle>
                         <DialogDescription>{texts.description}</DialogDescription>
                     </DialogHeader>
-                    <DeleteCheckBody texts={texts} deletion={deletion} />
-                    <Button variant="ghost" size="sm" onClick={() => change(false)}>
-                        {TEXT.close}
-                    </Button>
+                    <DeleteCheckBody
+                        texts={texts}
+                        deletion={deletion}
+                        onClose={() => change(false)}
+                    />
                 </DialogContent>
             </Dialog>
         </div>

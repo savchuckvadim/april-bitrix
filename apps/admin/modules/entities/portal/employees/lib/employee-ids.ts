@@ -33,10 +33,14 @@ export function employeeHint(employee: PortalEmployee): string | undefined {
     return parts.length ? parts.join(' · ') : undefined;
 }
 
-/** Имя по id; id нет среди активных — «id 123 (не найден)». */
+/**
+ * Имя по id; id нет среди активных — «id 123 (не найден)». Список ещё не
+ * загружен — просто «id 123»: искать пока негде.
+ */
 export function employeeName(
     id: number,
     byId: ReadonlyMap<number, PortalEmployee>,
+    isLoaded = true,
 ): string {
-    return byId.get(id)?.name ?? `id ${id} (не найден)`;
+    return byId.get(id)?.name ?? `id ${id}${isLoaded ? ' (не найден)' : ''}`;
 }

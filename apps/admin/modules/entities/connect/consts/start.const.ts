@@ -44,7 +44,7 @@ export const START_OWNER_TEXT = {
     lastName: 'Фамилия',
     firstName: 'Имя',
     employee: 'Сотрудник в Битрикс24 (если есть)',
-    employeeHint: 'Можно выбрать и позже — на шаге «Владелец».',
+    employeeHint: 'Можно выбрать и позже.',
 } as const;
 
 /** Что не так в форме — рядом с полем. */

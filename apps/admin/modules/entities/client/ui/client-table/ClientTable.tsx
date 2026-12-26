@@ -17,6 +17,12 @@ interface ClientTableProps {
 const formatDate = (value: string | null | undefined): string =>
     value ? new Date(value).toLocaleDateString('ru-RU') : '—';
 
+/** Статус словами: `active` — «действует», незнакомый — как есть. */
+const statusText = ({ is_active, status }: ClientResponseDto): string => {
+    if (is_active === false) return 'отключён';
+    return !status || status === 'active' ? 'действует' : status;
+};
+
 /**
  * Клиенты (организации): название, email, порталы, статус. Удаления нет:
  * у порталов клиента в БД каскадное удаление.
@@ -60,7 +66,7 @@ export function ClientTable({ data, portalsByClient, isLoading, onRowClick, onEd
         {
             id: 'status',
             header: 'Статус',
-            cell: row => (row.is_active === false ? 'отключён' : (row.status ?? 'действует')),
+            cell: statusText,
             className: 'w-32',
         },
         {

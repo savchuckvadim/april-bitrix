@@ -7,6 +7,7 @@ import { Label } from '@workspace/ui/components/label';
 import { DELETE_CHECK_TEXT as TEXT } from './delete-check.const';
 import type { DeleteTexts, DeletionCheck } from './delete-check.types';
 import { canConfirmDeletion } from './delete-check.view';
+import { DeleteCheckClose } from './DeleteCheckClose';
 import { DeletionItemList } from './DeletionItemList';
 import type { EntityDeletion } from './use-entity-deletion';
 
@@ -14,10 +15,11 @@ interface DeleteCheckFormProps {
     check: DeletionCheck;
     texts: DeleteTexts;
     deletion: EntityDeletion;
+    onClose: () => void;
 }
 
 /** Что исчезнет, подтверждение названием и красная кнопка. */
-export const DeleteCheckForm = ({ check, texts, deletion }: DeleteCheckFormProps) => {
+export const DeleteCheckForm = ({ check, texts, deletion, onClose }: DeleteCheckFormProps) => {
     const [confirmation, setConfirmation] = useState('');
     const allowed = canConfirmDeletion(check, confirmation);
 
@@ -47,7 +49,8 @@ export const DeleteCheckForm = ({ check, texts, deletion }: DeleteCheckFormProps
                     onChange={(event) => setConfirmation(event.target.value)}
                 />
             </div>
-            <div className="flex justify-end">
+            <div className="flex justify-end gap-2">
+                <DeleteCheckClose onClose={onClose} />
                 <Button
                     type="submit"
                     variant="destructive"

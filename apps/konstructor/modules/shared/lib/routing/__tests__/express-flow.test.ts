@@ -26,6 +26,7 @@ const NEW_DEAL: ExpressStartInput = {
     settings: 'ready',
     invoicesEnabled: true,
     hasDeal: true,
+    hasCompany: true,
     isExpressActive: false,
     snapshot: 'none',
     snapshotSaved: false,
@@ -35,6 +36,17 @@ const NEW_DEAL: ExpressStartInput = {
     hasVariantSmart: true,
     variants: 'ready',
     variantRecordsCount: 0,
+};
+
+/**
+ * Компания без сделки: слепок и варианты без сделки не читаются никогда
+ * (`idle`), портал загружен, смарт вариантов на портале есть.
+ */
+const COMPANY: ExpressStartInput = {
+    ...NEW_DEAL,
+    hasDeal: false,
+    snapshot: 'idle',
+    variants: 'idle',
 };
 
 describe('поверхность экспресс-счёта', () => {
@@ -90,16 +102,21 @@ describe('клик по «Счёт» со страницы параметров 
 
 describe('закрытые шаги (lockedSteps)', () => {
     it('со сделкой и счетами портала ничего не закрыто', () => {
-        const locked = expressLockedSteps({ invoicesEnabled: true, hasDeal: true });
+        const locked = expressLockedSteps({ invoicesEnabled: true, hasDeal: true, hasCompany: true });
         expect(locked).toEqual([]);
         const steps = resolveFlowSteps('/express/params', true, EXPRESS_INVOICE_SURFACE, locked);
         expect(steps.map(step => Boolean(step.disabled))).toEqual([false, false]);
     });
 
-    it('без сделки или без счетов «Счёт» закрыт даже со сборкой', () => {
+    it('компания без сделки шаг «Счёт» открывает: сделку создаст форма', () => {
+        expect(expressLockedSteps({ invoicesEnabled: true, hasDeal: false, hasCompany: true })).toEqual([]);
+    });
+
+    it('без сделки и компании или без счетов «Счёт» закрыт даже со сборкой', () => {
         for (const input of [
-            { invoicesEnabled: true, hasDeal: false },
-            { invoicesEnabled: false, hasDeal: true },
+            { invoicesEnabled: true, hasDeal: false, hasCompany: false },
+            { invoicesEnabled: false, hasDeal: true, hasCompany: true },
+            { invoicesEnabled: false, hasDeal: false, hasCompany: true },
         ]) {
             const locked = expressLockedSteps(input);
             expect(locked).toEqual([ROUTE_KONSTRUCTOR.EXPRESS_INVOICE]);
@@ -131,7 +148,7 @@ describe('«Далее» и закрытые шаги', () => {
     });
 
     it('экспресс без сделки или счетов: «Далее: Счёт» закрыто', () => {
-        const nextLockedSteps = expressLockedSteps({ invoicesEnabled: false, hasDeal: true });
+        const nextLockedSteps = expressLockedSteps({ invoicesEnabled: false, hasDeal: true, hasCompany: true });
         expect(isFlowNextLocked({ next: expressParams.next, nextLockedSteps, busy: false })).toBe(true);
     });
 
@@ -230,17 +247,49 @@ describe('плитка «Счёт» на старте', () => {
         expect(canStartExpressInvoice({ ...NEW_DEAL, isExpressActive: true, snapshotSaved: true })).toBe(true);
     });
 
-    it('без сделки или без счетов портала не видна', () => {
-        expect(canStartExpressInvoice({ ...NEW_DEAL, hasDeal: false })).toBe(false);
+    it('без сделки и компании или без счетов портала не видна', () => {
+        expect(canStartExpressInvoice({ ...COMPANY, hasCompany: false })).toBe(false);
         expect(canStartExpressInvoice({ ...NEW_DEAL, invoicesEnabled: false, isExpressActive: true })).toBe(false);
     });
 });
 
-describe('вход на /express/*', () => {
-    it('сделки нет — сразу на старт, без вечного ожидания', () => {
-        expect(expressEntry({ ...NEW_DEAL, hasDeal: false, snapshot: 'idle', hasMainRow: false })).toBe(
-            ROUTE_KONSTRUCTOR.START,
+describe('экспресс-счёт из компании без сделки', () => {
+    it('плитка есть: сохранённой сборки без сделки быть не может, слепок и варианты не ждём', () => {
+        expect(hasNoSavedBuild(COMPANY)).toBe(true);
+        expect(isExpressDecidable(COMPANY)).toBe(true);
+        expect(canStartExpressInvoice(COMPANY)).toBe(true);
+        // строка в памяти (менеджер уже собирал) плитку не прячет
+        expect(expressEntry({ ...COMPANY, hasMainRow: true })).toBe('start');
+    });
+
+    it('сделка создаётся («Создать сделку») или создание упало — плитки нет', () => {
+        expect(canStartExpressInvoice({ ...COMPANY, isSaving: true })).toBe(false);
+        expect(canStartExpressInvoice({ ...COMPANY, isSaveFailed: true })).toBe(false);
+        // идущий экспресс держит плитку флагом: «Создать сделку и выставить счёт» упала
+        expect(canStartExpressInvoice({ ...COMPANY, isSaveFailed: true, isExpressActive: true })).toBe(true);
+    });
+
+    it('счета портала выключены — плитки нет, вход уводит', () => {
+        expect(canStartExpressInvoice({ ...COMPANY, invoicesEnabled: false })).toBe(false);
+        expect(expressEntry({ ...COMPANY, invoicesEnabled: false, hasMainRow: false })).toBe(ROUTE_KONSTRUCTOR.START);
+    });
+
+    it('настройки ещё не пришли — ждём, не уводим', () => {
+        expect(expressEntry({ ...COMPANY, settings: 'loading', invoicesEnabled: false, hasMainRow: false })).toBe('wait');
+    });
+
+    it('сделку создала форма посреди экспресса: экран остаётся (флаг стоит, решение снято)', () => {
+        const afterCreate = { ...NEW_DEAL, isExpressActive: true, snapshot: 'restored' as const, isSaving: true };
+        expect(expressEntry({ ...afterCreate, hasMainRow: true })).toBe('stay');
+        expect(expressEntryStep(true, expressEntry({ ...afterCreate, isExpressActive: false, hasMainRow: true }))).toBe(
+            'none',
         );
+    });
+});
+
+describe('вход на /express/*', () => {
+    it('нет ни сделки, ни компании — сразу на старт, без вечного ожидания', () => {
+        expect(expressEntry({ ...COMPANY, hasCompany: false, hasMainRow: false })).toBe(ROUTE_KONSTRUCTOR.START);
     });
 
     it('экспресс начат — остаёмся', () => {

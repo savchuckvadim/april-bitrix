@@ -19,7 +19,7 @@ export const InvoiceIssueSubmit = () => {
             ) : null}
             <Button className="w-full" disabled={Boolean(issue.blocker) || issue.isSubmitting} onClick={issue.submit}>
                 {issue.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : null}
-                {issue.isSubmitting ? 'Выставляю счёт…' : issue.submitLabel}
+                {issue.isSubmitting ? issue.submittingLabel : issue.submitLabel}
             </Button>
             {issue.canRevert ? (
                 <Button variant="ghost" className="w-full" disabled={issue.isSubmitting} onClick={issue.revert}>

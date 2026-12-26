@@ -32,6 +32,7 @@ import {
     currentTargetVariant,
     decideIssuePlan,
     issueSubmitLabel,
+    issueSubmittingLabel,
     revertsOnLeave,
     type InvoiceIssuePlanInput,
 } from '../lib/invoice-issue-plan.util';
@@ -55,7 +56,11 @@ import { findMatchingVariant, type VariantCandidate } from '../lib/match-open-va
 import { notifyIssued, notifyNumberNotSaved } from '../lib/notify-issued';
 import { invoiceIssueErrorText } from '../lib/invoice-issue-error.util';
 import type { InvoiceIssueMode } from '../model/invoice-issue-mode';
-import { selectHasVariantSmart, selectInvoiceIssueBlocker } from '../model/invoice-issue.selectors';
+import {
+    selectHasVariantSmart,
+    selectInvoiceIssueBlocker,
+    selectWillCreateDealForInvoice,
+} from '../model/invoice-issue.selectors';
 import { issueInvoice } from '../model/issue-invoice.thunk';
 import { useIssueBaseline } from './use-issue-baseline';
 import { useIssueOptions } from './use-issue-options';
@@ -94,6 +99,8 @@ export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
     const hasVariantSmart = useAppSelector(selectHasVariantSmart);
     // экспресс-счёт ещё не выдан: план first и после записанного слепка (повтор после отказа)
     const isExpressActive = useAppSelector(state => state.app.expressInvoice);
+    // экспресс-счёт из компании без сделки: сделку создаёт главная кнопка формы
+    const willCreateDeal = useAppSelector(selectWillCreateDealForInvoice);
 
     const [chosenSets, setChoice] = useState(initialSetsChoice);
     // без наборов для сравнения выбирать не из чего: счёт идёт по основному блоку
@@ -257,7 +264,8 @@ export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
         isExpressStep: mode === 'express',
         ret,
         plan,
-        submitLabel: issueSubmitLabel(plan),
+        submitLabel: issueSubmitLabel(plan, willCreateDeal),
+        submittingLabel: issueSubmittingLabel(willCreateDeal),
         canRevert: canRevertChanges(plan, baseline.hadBuild, baseline.isDirty) && !isSubmitting,
         revert: baseline.revert,
         blocker,

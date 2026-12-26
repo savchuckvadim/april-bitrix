@@ -1,10 +1,7 @@
 'use client';
 
-import { shallowEqual } from 'react-redux';
-import { useAppDispatch, useAppSelector } from '@/modules/app';
-import { appActions } from '@/modules/app/model/AppSlice';
-import { selectExpressStartInput } from '@/modules/app/model/express.selectors';
-import { canStartExpressInvoice, useKonstructorNavigation } from '@/modules/shared/lib/routing';
+import { useExpressInvoiceStart } from '@/modules/app/lib/hooks/use-express-invoice-start';
+import { ROUTE_KONSTRUCTOR, useKonstructorNavigation } from '@/modules/shared/lib/routing';
 import {
     START_ACTIONS,
     startActionRoute,
@@ -15,14 +12,13 @@ import {
 
 /**
  * Старт: плитки входа (без запросов, только состояние стора) и переход по ним.
- * «Счёт» видна, пока у сделки нет сохранённой сборки или экспресс-счёт уже идёт;
- * нажатие начинает экспресс-счёт (флаг в сторе).
+ * «Счёт» видна, когда экспресс-счёт можно начать: в сделке без сохранённой
+ * сборки или в компании без сделки; нажатие начинает его (флаг в сторе).
  */
 export const useStartScreen = () => {
-    const dispatch = useAppDispatch();
     const nav = useKonstructorNavigation();
-    const express = useAppSelector(selectExpressStartInput, shallowEqual);
-    const actions = visibleStartActions(START_ACTIONS, canStartExpressInvoice(express));
+    const express = useExpressInvoiceStart();
+    const actions = visibleStartActions(START_ACTIONS, express.canStart);
 
     return {
         actions,
@@ -30,8 +26,8 @@ export const useStartScreen = () => {
         open: (action: StartAction) => {
             const route = startActionRoute(action);
             if (!route) return;
-            if (action.express) dispatch(appActions.expressInvoiceStarted());
-            nav.to(route);
+            if (action.express) express.start(ROUTE_KONSTRUCTOR.EXPRESS_PARAMS);
+            else nav.to(route);
         },
     };
 };

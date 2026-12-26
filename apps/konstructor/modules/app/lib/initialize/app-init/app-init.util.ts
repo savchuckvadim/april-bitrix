@@ -43,7 +43,8 @@ export const COMPANY_UNAVAILABLE_ERROR = 'companyunavailable';
  *
  * Из карточки компании dealId — её открытая сделка «ОП Основная»; нет такой —
  * конструктор работает на компании без сделки (dealId и deal пустые), сделку
- * создаёт кнопка «Создать сделку».
+ * создают кнопки «Создать сделку» и «Создать сделку и выставить счёт»
+ * (экспресс-счёт).
  */
 export const appInit = async (dispatch: AppDispatch) => {
     // deferUser: фрейм поднят — домен, placement и auth уже известны;

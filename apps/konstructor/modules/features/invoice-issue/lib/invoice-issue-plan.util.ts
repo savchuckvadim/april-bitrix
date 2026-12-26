@@ -45,9 +45,18 @@ export const decideIssuePlan = (input: InvoiceIssuePlanInput): InvoiceIssuePlan 
 export const currentTargetVariant = (input: InvoiceIssuePlanInput): number | null =>
     input.openVariantSmartId ?? input.matchedVariantSmartId;
 
-/** Подпись главной кнопки по решению. */
-export const issueSubmitLabel = (plan: InvoiceIssuePlan): string =>
-    plan === 'new-variant' ? 'Сохранить как новый вариант и выставить' : 'Выставить счёт';
+/**
+ * Подпись главной кнопки по решению. Экспресс-счёт из компании без сделки
+ * называет, что кнопка сделает сначала: создаст сделку.
+ */
+export const issueSubmitLabel = (plan: InvoiceIssuePlan, willCreateDeal = false): string => {
+    if (willCreateDeal) return 'Создать сделку и выставить счёт';
+    return plan === 'new-variant' ? 'Сохранить как новый вариант и выставить' : 'Выставить счёт';
+};
+
+/** Подпись кнопки, пока идёт отправка. */
+export const issueSubmittingLabel = (willCreateDeal: boolean): string =>
+    willCreateDeal ? 'Создаю сделку и счёт…' : 'Выставляю счёт…';
 
 /**
  * Уход с формы без счёта откатывает правки к базовой сборке: всем планам,

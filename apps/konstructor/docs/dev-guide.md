@@ -127,6 +127,12 @@ listeners (app/model/listeners/start-store-listeners.ts):
   «Создать сделку» в компании без сделки (features/deal-send): deal-send с requestKey → setDealId → saveSnapshot →
   опрос status/{operationId} → deal.get → setDeal → initPortal со сделкой (отдел, поставщик, варианты);
   saveDone без восстановления → snapshot.adopted (вход `/` не ждёт слепка)
+  Сделку создают только явные кнопки: «Создать сделку» и «Создать сделку и выставить счёт» (экспресс-счёт из
+  компании, issueInvoice → createDealForInvoice). Вторая — та же отправка sendDeal, но счёт ждёт только фазу
+  «принята» (dealId), не дольше INVOICE_DEAL_CREATE_WAIT_MS; подтверждение идёт в фоне. Дальше план first:
+  слепок → fetchComplectVariants новой сделки (смарт есть, список idle) → ensureFirstVariant → счёт. Отказ после
+  создания — «Сделка создана, счёт не выставлен: …», повтор идёт в созданную сделку. Фоновые сохранения
+  (saveDealIfChanged, saveDealBeforeDocument) без сделки ничего не делают
   initPortal.fulfilled × dealId × смарт вариантов → fetchComplectVariants
   initPortal.fulfilled → initServiceOffer (сервисный отдел: слепки периодов; иначе выходит сам)
   offerDocument.* | documentProvider.setCurrent | любое действие набора строк (isRowSetContentAction: правки строк,

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { canRevertChanges, currentTargetVariant, decideIssuePlan, issueSubmitLabel, type InvoiceIssuePlanInput } from '../invoice-issue-plan.util';
+import {
+    canRevertChanges,
+    currentTargetVariant,
+    decideIssuePlan,
+    issueSubmitLabel,
+    issueSubmittingLabel,
+    type InvoiceIssuePlanInput,
+} from '../invoice-issue-plan.util';
 
 const input = (patch: Partial<InvoiceIssuePlanInput> = {}): InvoiceIssuePlanInput => ({
     hadBuild: true,
@@ -63,6 +70,12 @@ describe('подписи и отмена', () => {
         expect(issueSubmitLabel('new-variant')).toBe('Сохранить как новый вариант и выставить');
         expect(issueSubmitLabel('current')).toBe('Выставить счёт');
         expect(issueSubmitLabel('first')).toBe('Выставить счёт');
+        // экспресс-счёт из компании без сделки: кнопка называет, что создаст сделку
+        expect(issueSubmitLabel('first', true)).toBe('Создать сделку и выставить счёт');
+        // сделка создана, счёт отказал: повтор идёт в неё, кнопка обычная
+        expect(issueSubmitLabel('first', false)).toBe('Выставить счёт');
+        expect(issueSubmittingLabel(true)).toBe('Создаю сделку и счёт…');
+        expect(issueSubmittingLabel(false)).toBe('Выставляю счёт…');
     });
 
     it('«Отменить изменения» есть, пока есть сборка и правки; у быстрого счёта её нет', () => {

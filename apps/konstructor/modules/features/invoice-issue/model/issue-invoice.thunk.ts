@@ -6,6 +6,7 @@ import {
     buildOfRecord,
     createComplectVariant,
     ensureFirstVariant,
+    fetchComplectVariants,
     syncOpenComplectVariant,
 } from '@/modules/entities/complect-variant';
 import { selectClientType } from '@/modules/entities/deal';
@@ -29,8 +30,9 @@ import {
 import { saveSnapshot, selectSnapshotSaveError, type SaveDonePayload } from '@/modules/entities/snapshot';
 // прямой путь, мимо барреля: селектор читают блокеры и слушатели оболочки
 import { selectCurrentRequisiteInn } from '@/modules/entities/client-inn/model/selectors';
-import { saveDealIfChanged } from '@/modules/features/deal-send';
+import { createDealForInvoice, saveDealIfChanged } from '@/modules/features/deal-send';
 import { buildInvoiceGenerateRequest } from '../lib/build-invoice-request.util';
+import { createdDealInvoiceError, dealNotCreatedError } from '../lib/created-deal-error.util';
 import { toInvoiceDate } from '../lib/invoice-date.util';
 import { invoiceIssueErrorText } from '../lib/invoice-issue-error.util';
 import type { InvoiceIssuePlan } from '../lib/invoice-issue-plan.util';
@@ -139,6 +141,17 @@ const endExpressInvoice = (): AppThunk => (dispatch, getState) => {
     if (getState().app.expressInvoice) dispatch(appActions.expressInvoiceEnded());
 };
 
+/**
+ * Список вариантов только что созданной сделки (экспресс-счёт из компании): без
+ * сделки он не читается, а первый вариант заводится только по загруженному
+ * списку. Список уже есть или грузится — ничего.
+ */
+const loadVariantsOfNewDeal = (): AppThunk<Promise<void>> => async (dispatch, getState) => {
+    const state = getState();
+    if (!selectHasVariantSmart(state) || state.complectVariant.status !== 'idle') return;
+    await dispatch(fetchComplectVariants());
+};
+
 const variantFailure = (state: RootState, prefix: string): string => {
     const reason = state.complectVariant.error ?? 'причина неизвестна';
     return `${prefix}: ${reason}`;
@@ -169,6 +182,7 @@ const prepareBuild =
                     ? null
                     : variantFailure(getState(), 'Вариант не записан, счёт не выставлен');
             }
+            await dispatch(loadVariantsOfNewDeal());
             await dispatch(ensureFirstVariant());
             const state = getState();
             if (selectHasVariantSmart(state) && state.complectVariant.openVariantSmartId === null) {
@@ -229,7 +243,9 @@ const rememberIssuedNumber =
 
 /**
  * «Выставить счёт»: блокер → подписант (ответственный сделки; пока он
- * читается, счёт ждёт) → подготовка сборки → запрос с ключом нажатия → после
+ * читается, счёт ждёт) → [экспресс-счёт из компании без сделки: создание
+ * сделки — createDealForInvoice, ждём dealId; не создалась — счёт не уходит]
+ * → подготовка сборки (план first: слепок, список и первый вариант) → запрос с ключом нажатия → после
  * выдачи товары сделки пишутся в фоне, если сборка менялась (saveDealIfChanged:
  * сделку не создаёт, счёт не ждёт). Результат по факту ответа сервера.
  * Поставщика сменили, пока счёт готовился, — отказ: номер в форме взят для
@@ -265,9 +281,11 @@ export const issueInvoice =
             manager: await dispatch(ensureDocumentManager()),
         };
         let prepared = retry?.variantCreated ?? false;
+        // сделку создала эта же отправка: отказ дальше говорит, что сделка есть, а счёта нет
+        let isDealCreatedNow = false;
         const fail = (error: string, fingerprint: string, slot: IssueRetry['slot'] = null): IssueInvoiceOutcome => ({
             ok: false,
-            error,
+            error: isDealCreatedNow ? createdDealInvoiceError(error) : error,
             retry: keepRetry({
                 ...frozen,
                 variantCreated: prepared,
@@ -275,6 +293,14 @@ export const issueInvoice =
                 slot,
             }),
         });
+
+        if (getState().app.dealId === null) {
+            // блокер пропускает без сделки только экспресс-счёт из компании: сделку создаёт эта кнопка.
+            // Подписант снят выше, пока сделки нет: это сам менеджер, он же ответственный новой сделки
+            const created = await dispatch(createDealForInvoice());
+            if (!created.ok) return { ok: false, error: dealNotCreatedError(created.error), retry: null };
+            isDealCreatedNow = true;
+        }
 
         if (!retry) {
             // сменили до подготовки: вариант ещё не заводим

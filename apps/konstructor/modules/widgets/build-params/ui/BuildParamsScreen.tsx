@@ -12,15 +12,18 @@ import {
 } from '../lib/build-params-options';
 import { ParamTiles } from './ParamTiles';
 import { RegionField } from './RegionField';
+import { ToInvoiceButton } from './ToInvoiceButton';
 
 export interface BuildParamsScreenProps {
     /** Шаг экспресс-счёта: в заголовке «К полной сборке» */
     fullBuildLink?: boolean;
+    /** Полный поток, экспресс-счёт можно начать: под «Далее» — «Сразу к счёту» */
+    onToInvoice?: () => void;
 }
 
 /** Шаг 1: регион, линейка, вид доступа (легаси GLOBAL). Тот же экран — первый шаг экспресс-счёта. */
-export const BuildParamsScreen = ({ fullBuildLink = false }: BuildParamsScreenProps) => {
-    const params = useBuildParams();
+export const BuildParamsScreen = ({ fullBuildLink = false, onToInvoice }: BuildParamsScreenProps) => {
+    const params = useBuildParams({ onToInvoice });
 
     return (
         <Screen>
@@ -35,6 +38,11 @@ export const BuildParamsScreen = ({ fullBuildLink = false }: BuildParamsScreenPr
                         title="Параметры"
                         onNext={params.apply}
                         nextDisabled={!params.canApply}
+                        afterNext={
+                            params.toInvoice ? (
+                                <ToInvoiceButton onClick={params.toInvoice} disabled={!params.canApply} />
+                            ) : null
+                        }
                         hint={
                             params.isUnavailable
                                 ? 'Для этой линейки нет поставок выбранного вида доступа.'

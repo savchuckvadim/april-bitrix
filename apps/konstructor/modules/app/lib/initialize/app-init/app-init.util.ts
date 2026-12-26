@@ -16,6 +16,7 @@ import { bitrixInit } from '../bitrix-init/bitrix-init.util';
 import { firstLoad } from '../../metrics/first-load';
 import { bootstrapPortalSession } from '../../portal-session/portal-session';
 import { readCompany } from '../../services/bx-company-entry.service';
+import { beginSmallFrame } from '../../small-frame/small-frame';
 import { resolveCompanyDealId } from './company-entry.util';
 import { resolvePlacementEntity } from './placement-entity.util';
 
@@ -44,6 +45,9 @@ export const COMPANY_UNAVAILABLE_ERROR = 'companyunavailable';
  * Из карточки компании dealId — её открытая сделка «ОП Основная»; нет такой —
  * конструктор работает на компании без сделки (dealId и deal пустые), сделку
  * создаёт кнопка «Создать сделку».
+ *
+ * Во вкладке карточки рядом с загрузкой сделки стартует сессия фрейма
+ * (`beginSmallFrame`): высота под окно и прокрутка карточки к шапке приложения.
  */
 export const appInit = async (dispatch: AppDispatch) => {
     // deferUser: фрейм поднят — домен, placement и auth уже известны;
@@ -62,7 +66,7 @@ export const appInit = async (dispatch: AppDispatch) => {
         dispatch(appActions.setInitializedError({ errorMessage: NON_AUTH_ERROR }));
         return;
     }
-    // Вне фрейма без тестового портала/сделки в env — не угадываем, а просим настроить.
+    // Вне фрейма без тестового портала/сделки в env просим настроить: угадывать их нельзя.
     if (!inFrame && !HAS_DEV_PLACEMENT) {
         firstLoad.cancel();
         dispatch(appActions.setInitializedError({ errorMessage: DEV_PLACEMENT_HINT }));
@@ -106,6 +110,10 @@ export const appInit = async (dispatch: AppDispatch) => {
         return;
     }
 
+    // Вкладка карточки: фрейм встаёт на весь экран, пока идёт остальная
+    // загрузка и виден экран загрузки. Вне фрейма двигать нечего.
+    if (inFrame) beginSmallFrame(bitrix.api, domain, placement.placement);
+
     let dealId =
         entity.kind === 'deal'
             ? entity.id
@@ -142,7 +150,7 @@ export const appInit = async (dispatch: AppDispatch) => {
 
     // Без компании не собрать ни реквизиты, ни документы — дальше идти незачем.
     // Проверяем только когда сделка реально прочиталась: deal === null означает
-    // «REST недоступен», а не «компании нет».
+    // «REST недоступен», о компании он ничего не говорит.
     if (deal && !company) {
         firstLoad.cancel();
         dispatch(

@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
     bootstrapPortalSession: vi.fn(),
     resolveCompanyDealId: vi.fn(),
     readCompany: vi.fn(),
+    beginSmallFrame: vi.fn(),
 }));
 
 vi.mock('@workspace/bitrix', () => ({
@@ -31,6 +32,9 @@ vi.mock('../company-entry.util', () => ({
 }));
 vi.mock('../../../services/bx-company-entry.service', () => ({
     readCompany: mocks.readCompany,
+}));
+vi.mock('../../../small-frame/small-frame', () => ({
+    beginSmallFrame: mocks.beginSmallFrame,
 }));
 vi.mock('../../../../consts/app-global', () => ({
     IS_PROD: false,
@@ -216,6 +220,56 @@ describe('старт приложения: пользователь, сесси�
             type: appActions.setAppData.type,
             payload: { user: { ID: 1 } },
         });
+    });
+});
+
+describe('вкладка карточки: фрейм встаёт на весь экран', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mocks.bootstrapPortalSession.mockResolvedValue(true);
+        mocks.bitrixInit.mockResolvedValue(DEAL);
+    });
+
+    it('во фрейме сессия вкладки стартует до загрузки сделки: портал и вид встройки известны сразу', async () => {
+        const deal = deferred<typeof DEAL>();
+        startInFrame(Promise.resolve({ ID: 5 }));
+        mocks.bitrixInit.mockReturnValue(deal.promise);
+
+        const running = appInit(vi.fn());
+        await flush();
+
+        expect(mocks.beginSmallFrame).toHaveBeenCalledTimes(1);
+        expect(mocks.beginSmallFrame).toHaveBeenCalledWith(
+            expect.objectContaining({ getPlacement: expect.any(Function) }),
+            'portal.bitrix24.ru',
+            'CRM_DEAL_DETAIL_TAB',
+        );
+
+        deal.resolve(DEAL);
+        await running;
+    });
+
+    it('вне фрейма (dev) карточку двигать нечем: сессия не стартует', async () => {
+        mocks.start.mockResolvedValue({
+            api: {
+                getInitializedData: () => ({ domain: '', inFrame: false }),
+                getPlacement: () => null,
+                whenUser: () => Promise.resolve(null),
+            },
+        });
+        vi.spyOn(console, 'info').mockImplementation(() => undefined);
+
+        await appInit(vi.fn());
+
+        expect(mocks.beginSmallFrame).not.toHaveBeenCalled();
+    });
+
+    it('лид: экран «работает из сделки или компании» остаётся прежней высоты', async () => {
+        startInFrame(Promise.resolve({ ID: 5 }), LEAD_PLACEMENT);
+
+        await appInit(vi.fn());
+
+        expect(mocks.beginSmallFrame).not.toHaveBeenCalled();
     });
 });
 

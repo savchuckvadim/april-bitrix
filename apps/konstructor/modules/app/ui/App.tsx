@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { BootPreloaderGate } from '@workspace/april-ui/feedback';
 
 import { useApp } from '../lib/hooks/app';
-import { useSmallFrameFit } from '../lib/hooks/use-small-frame-fit';
+import { useLoaderGate } from '../lib/hooks/use-loader-gate';
 import { IS_PROD } from '../consts/app-global';
 import { store } from '../model/store';
 import { AppPreloader } from './AppPreloader';
@@ -25,11 +25,14 @@ declare global {
  * приложение готово (гидратации для этого мало). AppPreloader (тот же знак) —
  * на повторную инициализацию (⟳) и долгое действие «документ → сделка», когда
  * boot-прелоадера в DOM уже нет.
+ *
+ * Во вкладке карточки фрейм при входе сам встаёт на весь экран (сессию
+ * запускает app-init). Выравнивание идёт рядом с загрузкой и обычно успевает
+ * раньше; не успело — экран загрузки ждёт его недолго (useLoaderGate), дальше
+ * оно заканчивается уже на открытом приложении.
  */
 export const App = ({ children }: { children: ReactNode }) => {
     const { app, initialized, isLoading, isClient } = useApp();
-    // вкладка карточки: фрейм с окно браузера, шапка приложения к верху окна
-    useSmallFrameFit();
 
     // Dev-консоль: store.getState() в браузере (рецепты — docs/dev-guide.md §7)
     useEffect(() => {
@@ -42,12 +45,13 @@ export const App = ({ children }: { children: ReactNode }) => {
     const errorMessage = isClient && app.error.status ? app.error.message : null;
     const GateScreen = errorMessage ? GATE_SCREENS.get(errorMessage) : undefined;
     const isGate = Boolean(GateScreen);
+    // Гейт-экран — тоже «готово»: иначе прелоадер висел бы над ним до
+    // предохранителя maxWaitMs.
+    const isLoaderReleased = useLoaderGate(isReady || isGate);
 
     return (
         <>
-            {/* Гейт-экран — тоже «готово»: иначе прелоадер висел бы над ним
-                до предохранителя maxWaitMs. */}
-            <BootPreloaderGate ready={isReady || isGate} />
+            <BootPreloaderGate ready={isLoaderReleased} />
             {GateScreen ? <GateScreen /> : null}
             {!isGate && (
                 <>

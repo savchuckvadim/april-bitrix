@@ -5,6 +5,7 @@ import { readDeal } from '@/modules/entities/deal';
 import { dealProductRowsBlocker } from '@/modules/entities/offer-document';
 import { findMainRow } from '@/modules/entities/row-set';
 import { serviceOfferActions } from '@/modules/entities/service-offer';
+import { requestErrorText } from '@/modules/shared/lib/request-error.util';
 import { saveSnapshot, selectSnapshotSaveError } from '@/modules/entities/snapshot';
 import { DealSendHelper } from '../lib/api/deal-send-helper';
 import {
@@ -54,8 +55,12 @@ const awaitWrite = async (response: DealSendResponse, onWriting: () => void): Pr
     return { kind: 'written' };
 };
 
-const sendErrorText = (error: unknown): string =>
-    error instanceof Error ? error.message : 'сделка не отправлена';
+/**
+ * Причина сбоя для менеджера: текст бэка («сделка уже создаётся, повторите через
+ * несколько секунд», «нет воронки») или русский запасной; английских текстов
+ * библиотеки («Network Error», «Request failed with status code 409») не показываем.
+ */
+const sendErrorText = (error: unknown): string => requestErrorText(error, 'сделка не отправлена');
 
 /** Что известно, когда бэк принял отправку: из этого подтверждение собирает итог. */
 interface AcceptedSend {
@@ -232,8 +237,19 @@ export const saveDealInBackground = (): AppThunk<void> => (dispatch, getState) =
     });
 };
 
-/** Итог создания сделки для счёта: её ID или причина отказа. */
-export type DealCreationOutcome = { ok: true; dealId: number } | { ok: false; error: string };
+/** Создание сделки ещё не закончилось: отправка идёт (до неё или после предела ожидания). */
+export const DEAL_CREATE_PENDING_TEXT = 'Создание сделки ещё идёт, подождите: когда сделка появится, кнопка станет «Выставить счёт»';
+
+/**
+ * Итог создания сделки для счёта. Создана — её ID и подтверждение (слепок, опрос
+ * записи, чтение сделки), которое идёт в фоне: по нему видно, что не записалось.
+ * Не создана — причина; `isPending` — создание ещё идёт, сделки пока нет.
+ */
+export type DealCreationOutcome =
+    | { ok: true; dealId: number; confirmed: Promise<void> }
+    | { ok: false; error: string; isPending: boolean };
+
+const NOTHING_TO_CONFIRM: Promise<void> = Promise.resolve();
 
 /**
  * «Создать сделку и выставить счёт» (экспресс-счёт из компании без сделки):
@@ -241,27 +257,28 @@ export type DealCreationOutcome = { ok: true; dealId: number } | { ok: false; er
  * deal-send без dealId, requestKey, setDealId, dealCreated, затем слепок,
  * опрос записи и чтение сделки). Счёт ждёт только фазы «принята» — появления
  * dealId, не дольше INVOICE_DEAL_CREATE_WAIT_MS; подтверждение идёт дальше в
- * фоне. Сделка уже есть — ничего не создаёт. Отправка уже идёт (создание
- * начато раньше) — ждёт её, второй попытки нет; после сбоя повтор берёт тот же
- * ключ попытки, и бэк второй сделки не заведёт.
+ * фоне. Сделка уже есть — ничего не создаёт. Отправка уже идёт — второй не
+ * начинает и отвечает «ещё идёт» (через форму счёта сюда не попасть: блокер
+ * держит кнопку, пока сделка сохраняется). После сбоя повтор берёт тот же ключ
+ * попытки, и бэк второй сделки не заведёт.
  */
 export const createDealForInvoice = (): AppThunk<Promise<DealCreationOutcome>> => async (dispatch, getState) => {
     const existing = getState().app.dealId;
-    if (existing) return { ok: true, dealId: existing };
-    let target: number;
-    if (getState().dealSend.status === 'sending') {
-        target = progress.current;
-    } else {
-        target = progress.next;
-        dispatch(saveDealInBackground());
-    }
+    if (existing) return { ok: true, dealId: existing, confirmed: NOTHING_TO_CONFIRM };
+    if (getState().dealSend.status === 'sending') return { ok: false, error: DEAL_CREATE_PENDING_TEXT, isPending: true };
+
+    const target = progress.next;
+    const confirmed = dispatch(sendDeal()).then(
+        () => undefined,
+        (error: unknown) => {
+            dispatch(dealSendActions.failed(sendErrorText(error)));
+        },
+    );
     await progress.wait(target, INVOICE_DEAL_CREATE_WAIT_MS);
     const { app, dealSend } = getState();
-    if (app.dealId) return { ok: true, dealId: app.dealId };
-    if (dealSend.status === 'sending') {
-        return { ok: false, error: 'бэк не ответил на создание сделки за минуту, повторите позже' };
-    }
-    return { ok: false, error: dealSend.error ?? 'причина неизвестна' };
+    if (app.dealId) return { ok: true, dealId: app.dealId, confirmed };
+    if (dealSend.status === 'sending') return { ok: false, error: DEAL_CREATE_PENDING_TEXT, isPending: true };
+    return { ok: false, error: dealSend.error ?? 'причина неизвестна', isPending: false };
 };
 
 /**

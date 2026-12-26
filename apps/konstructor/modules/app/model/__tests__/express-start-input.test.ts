@@ -118,6 +118,8 @@ describe('стор → решение: компания без сделки', ()
         ...appData,
         dealId: null,
         company: { ID: '9', TITLE: 'firma test' } as unknown as IBXCompany,
+        // поиск открытой сделки компании прошёл и сделки не нашёл
+        companyDealAbsent: true,
     };
 
     const makeCompanyStore = () => {
@@ -140,10 +142,18 @@ describe('стор → решение: компания без сделки', ()
         return store;
     };
 
+    it('поиск сделки компании не дал ответа (упал, нет воронки) — плитки нет, вход на старт', () => {
+        const store = makeCompanyStore();
+        store.dispatch(appActions.setAppData({ ...companyData, companyDealAbsent: undefined }));
+        expect(inputOf(store as unknown as Store).isCompanyDealAbsent).toBe(false);
+        expect(canStart(store as unknown as Store)).toBe(false);
+        expect(entryOf(store as unknown as Store)).toBe(ROUTE_KONSTRUCTOR.START);
+    });
+
     it('слепок idle навсегда: вечного ожидания нет, плитка есть, вход начинает экспресс', () => {
         const store = makeCompanyStore();
         expect(store.getState().snapshot.status).toBe('idle');
-        expect(inputOf(store as unknown as Store).hasCompany).toBe(true);
+        expect(inputOf(store as unknown as Store).isCompanyDealAbsent).toBe(true);
         expect(canStart(store as unknown as Store)).toBe(true);
         expect(entryOf(store as unknown as Store)).toBe('start');
     });
@@ -152,9 +162,19 @@ describe('стор → решение: компания без сделки', ()
         const store = makeCompanyStore();
         store.dispatch(dealSendActions.started({ requestKey: 'key-1' }));
         expect(canStart(store as unknown as Store)).toBe(false);
+
         store.dispatch(appActions.setDealId(700));
-        store.dispatch(snapshotActions.saveDone(undefined));
+        // у новой сделки слепка нет; отправка закончилась
+        store.dispatch(snapshotActions.none());
         store.dispatch(dealSendActions.done({ dealId: 700, created: true, warnings: [] }));
+        // до записи сборки сделка выглядит пустой: плитка была бы
+        expect(inputOf(store as unknown as Store).hasDeal).toBe(true);
+        expect(canStart(store as unknown as Store)).toBe(true);
+
+        // сборка дошла до сделки — экспресс бы её перезаписал: плитки нет, вход уводит
+        store.dispatch(snapshotActions.saveDone(undefined));
+        expect(inputOf(store as unknown as Store).snapshotSaved).toBe(true);
         expect(canStart(store as unknown as Store)).toBe(false);
+        expect(entryOf(store as unknown as Store)).toBe(ROUTE_KONSTRUCTOR.PRICES);
     });
 });

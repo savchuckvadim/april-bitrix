@@ -8,6 +8,7 @@ import {
     ensureFirstVariant,
     fetchComplectVariants,
     syncOpenComplectVariant,
+    waitComplectVariantsLoading,
 } from '@/modules/entities/complect-variant';
 import { selectClientType } from '@/modules/entities/deal';
 import {
@@ -33,6 +34,7 @@ import { selectCurrentRequisiteInn } from '@/modules/entities/client-inn/model/s
 import { createDealForInvoice, saveDealIfChanged } from '@/modules/features/deal-send';
 import { buildInvoiceGenerateRequest } from '../lib/build-invoice-request.util';
 import { createdDealInvoiceError, dealNotCreatedError } from '../lib/created-deal-error.util';
+import { notifyCreatedDeal } from '../lib/notify-issued';
 import { toInvoiceDate } from '../lib/invoice-date.util';
 import { invoiceIssueErrorText } from '../lib/invoice-issue-error.util';
 import { isCurrentVariantPlan, type InvoiceIssuePlan } from '../lib/invoice-issue-plan.util';
@@ -144,12 +146,14 @@ const endExpressInvoice = (): AppThunk => (dispatch, getState) => {
 /**
  * Список вариантов только что созданной сделки (экспресс-счёт из компании): без
  * сделки он не читается, а первый вариант заводится только по загруженному
- * списку. Список уже есть или грузится — ничего.
+ * списку. Не читался — загружаем; уже грузится (слушатель после чтения сделки) —
+ * ждём ту же загрузку; загружен — ничего.
  */
 const loadVariantsOfNewDeal = (): AppThunk<Promise<void>> => async (dispatch, getState) => {
     const state = getState();
-    if (!selectHasVariantSmart(state) || state.complectVariant.status !== 'idle') return;
-    await dispatch(fetchComplectVariants());
+    if (!selectHasVariantSmart(state)) return;
+    if (state.complectVariant.status === 'idle') await dispatch(fetchComplectVariants());
+    else if (state.complectVariant.status === 'loading') await waitComplectVariantsLoading();
 };
 
 const variantFailure = (state: RootState, prefix: string): string => {
@@ -315,8 +319,13 @@ export const issueInvoice =
             // блокер пропускает без сделки только экспресс-счёт из компании: сделку создаёт эта кнопка.
             // Подписант снят выше, пока сделки нет: это сам менеджер, он же ответственный новой сделки
             const created = await dispatch(createDealForInvoice());
-            if (!created.ok) return { ok: false, error: dealNotCreatedError(created.error), retry: null };
+            if (!created.ok) {
+                // создание ещё идёт — так и сказано; не создалась — с причиной
+                return { ok: false, error: created.isPending ? created.error : dealNotCreatedError(created.error), retry: null };
+            }
             isDealCreatedNow = true;
+            // запись в новую сделку заканчивается в фоне: незаписанное менеджер увидит тостом
+            void created.confirmed.then(() => notifyCreatedDeal(getState().dealSend));
         }
 
         if (!retry) {

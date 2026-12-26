@@ -108,7 +108,8 @@ listeners (app/model/listeners/start-store-listeners.ts):
   а на сервер унесёт следующий saveSnapshot
   (selectDealInvoiceOwnerPair: явной, даже если владелец был известен только по поставщику прежнего слепка). Порядок с
   saveSnapshot — snapshotWritesOf: дописывание ждёт сохранение в пути, сохранение ждёт уже ушедший запрос дописывания
-  (его предел 8 с, SnapshotHelper). Пара из слепка при входе — snapshot.invoiceOwnerRestored, записи не вызывает
+  (его предел 8 с, SnapshotHelper); сохранения одной записи идут строго по одному, а дождавшееся запроса в полёте
+  с тем же телом второй раз не уходит (routing.md, §3 «Очередь записи слепка»). Пара из слепка при входе — snapshot.invoiceOwnerRestored, записи не вызывает
   documentProvider.chosen с byManager и changed (isManagerProviderChange) → ничьи номера становятся номерами прежнего
   (claimInvoiceNumbers, invoiceNumberClaimed; номер сделки ждёт портал и слепок сделки, до портала его прежний поставщик —
   записанный в document_provider; слепок не прочитался — это догадка, владелец из записи сервера её перебивает) +

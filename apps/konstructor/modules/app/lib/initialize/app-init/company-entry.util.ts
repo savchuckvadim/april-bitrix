@@ -24,22 +24,33 @@ export const loadSalesFunnel = async (
 };
 
 /**
+ * Итог поиска открытой сделки компании:
+ *  - found — сделка есть;
+ *  - none — поиск прошёл, подходящей сделки нет: конструктор работает на
+ *    компании без сделки, экспресс-счёт может создать её сам;
+ *  - unknown — слепок портала или воронка недоступны, список сделок не
+ *    прочитался: работаем на компании, но сделку экспресс-счёт не создаёт, иначе
+ *    рядом с существующей появилась бы вторая открытая.
+ */
+export type CompanyDealLookup = { kind: 'found'; dealId: number } | { kind: 'none' } | { kind: 'unknown' };
+
+/**
  * Вход из карточки компании: открытая сделка «ОП Основная» (самая свежая из
- * нескольких), ответственный не важен. null — подходящей сделки нет, и
- * конструктор работает на компании без сделки.
+ * нескольких), ответственный не важен.
  *
  * Слепок портала запрашивается у нашего бэка, ему нужен токен сессии портала:
  * поэтому сначала ждём `sessionReady`.
  */
-export const resolveCompanyDealId = async (
+export const lookupCompanyDeal = async (
     companyId: number,
     domain: string,
     sessionReady: Promise<unknown>,
-): Promise<number | null> => {
+): Promise<CompanyDealLookup> => {
     await sessionReady;
     const funnel = await loadSalesFunnel(domain);
-    if (!funnel) return null;
+    if (!funnel) return { kind: 'unknown' };
     const deals = await listOpenCompanyDeals(companyId, funnel.categoryId);
+    if (!deals) return { kind: 'unknown' };
     const deal = pickCompanyDeal(deals, funnel);
-    return deal ? Number(deal.ID) : null;
+    return deal ? { kind: 'found', dealId: Number(deal.ID) } : { kind: 'none' };
 };

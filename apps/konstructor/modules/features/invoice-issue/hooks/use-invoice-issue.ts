@@ -63,7 +63,7 @@ import {
 import type { IssueRetry } from '../lib/issue-retry.util';
 import { issuedFileLinks, manualCheckText, needsManualCheck } from '../lib/issued-result.util';
 import { findMatchingVariant, type VariantCandidate } from '../lib/match-open-variant.util';
-import { notifyIssued, notifyNumberNotSaved } from '../lib/notify-issued';
+import { notifyIssued, notifyIssueFailedAfterLeave, notifyNumberNotSaved } from '../lib/notify-issued';
 import { invoiceIssueErrorText } from '../lib/invoice-issue-error.util';
 import type { InvoiceIssueMode } from '../model/invoice-issue-mode';
 import {
@@ -243,6 +243,8 @@ export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
     const submit = async (dirtyChoice: DirtyVariantChoice = 'update-current') => {
         if (busyRef.current || blocker || !baseline.isReady) return;
         const submitPlan = decideIssuePlan({ ...planInput, dirtyChoice });
+        // «Создать сделку и выставить счёт»: отказ после ухода с формы менеджер узнает тостом
+        const createsDeal = willCreateDeal;
         busyRef.current = true;
         setIsSubmitting(true);
         setError(null);
@@ -277,9 +279,11 @@ export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
             } else {
                 retryRef.current = outcome.retry;
                 if (mountedRef.current) setError(outcome.error);
+                else if (createsDeal) notifyIssueFailedAfterLeave(outcome.error);
             }
         } catch (failure) {
             if (mountedRef.current) setError(invoiceIssueErrorText(failure));
+            else if (createsDeal) notifyIssueFailedAfterLeave(invoiceIssueErrorText(failure));
         } finally {
             busyRef.current = false;
             baseline.finishFlight(mountedRef.current);

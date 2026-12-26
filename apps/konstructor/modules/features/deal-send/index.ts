@@ -6,6 +6,7 @@ export { useDealFlowSteps } from './hooks/use-deal-flow-steps';
 export { useDealSummaryActions } from './hooks/use-deal-summary-actions';
 export {
     createDealForInvoice,
+    DEAL_CREATE_PENDING_TEXT,
     saveDealIfChanged,
     saveDealInBackground,
     sendDeal,

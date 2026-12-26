@@ -9,7 +9,7 @@ const NEW_DEAL: ExpressStartInput = {
     settings: 'ready',
     invoicesEnabled: true,
     hasDeal: true,
-    hasCompany: true,
+    isCompanyDealAbsent: true,
     isExpressActive: false,
     snapshot: 'none',
     snapshotSaved: false,
@@ -80,7 +80,7 @@ describe('start-actions', () => {
         expect(tilesFor({ ...NEW_DEAL, isSaving: true })).toEqual(WITHOUT_TILE);
         expect(tilesFor({ ...NEW_DEAL, isSaveFailed: true })).toEqual(WITHOUT_TILE);
         expect(tilesFor({ ...NEW_DEAL, portal: 'loading' })).toEqual(WITHOUT_TILE);
-        expect(tilesFor({ ...NEW_DEAL, hasDeal: false, hasCompany: false })).toEqual(WITHOUT_TILE);
+        expect(tilesFor({ ...NEW_DEAL, hasDeal: false, isCompanyDealAbsent: false })).toEqual(WITHOUT_TILE);
         expect(tilesFor({ ...NEW_DEAL, invoicesEnabled: false })).toEqual(WITHOUT_TILE);
     });
 });

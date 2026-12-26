@@ -14,7 +14,7 @@ vi.mock('../../../services/bx-company-entry.service', () => ({
     listOpenCompanyDeals: mocks.listOpenCompanyDeals,
 }));
 
-import { resolveCompanyDealId } from '../company-entry.util';
+import { lookupCompanyDeal } from '../company-entry.util';
 
 const FUNNEL = { categoryId: 34, finalStageIds: new Set(['C34:WON']) };
 const PORTAL = { bitrixDeal: {} };
@@ -41,12 +41,12 @@ describe('сделка компании при входе из её карточ
             openDeal('501', '2026-05-01T10:00:00+03:00'),
         ]);
 
-        const dealId = await resolveCompanyDealId(77, 'portal.bitrix24.ru', SESSION);
+        const lookup = await lookupCompanyDeal(77, 'portal.bitrix24.ru', SESSION);
 
         expect(mocks.loadPortalSnapshot).toHaveBeenCalledWith('portal.bitrix24.ru');
         expect(mocks.getSalesFunnelScope).toHaveBeenCalledWith(PORTAL);
         expect(mocks.listOpenCompanyDeals).toHaveBeenCalledWith(77, 34);
-        expect(dealId).toBe(501);
+        expect(lookup).toEqual({ kind: 'found', dealId: 501 });
     });
 
     it('из нескольких открытых сделок берёт самую свежую', async () => {
@@ -56,15 +56,23 @@ describe('сделка компании при входе из её карточ
             openDeal(3, '2026-03-01T10:00:00+03:00'),
         ]);
 
-        expect(await resolveCompanyDealId(77, 'p.bitrix24.ru', SESSION)).toBe(2);
+        expect(await lookupCompanyDeal(77, 'p.bitrix24.ru', SESSION)).toEqual({ kind: 'found', dealId: 2 });
     });
 
-    it('подходящей сделки нет — null: работаем на компании без сделки', async () => {
+    it('подходящей сделки нет — none: работаем на компании без сделки, и это известно точно', async () => {
         mocks.listOpenCompanyDeals.mockResolvedValue([
             { ...openDeal(9, '2026-05-01T10:00:00+03:00'), STAGE_ID: 'C34:WON' },
         ]);
 
-        expect(await resolveCompanyDealId(77, 'p.bitrix24.ru', SESSION)).toBeNull();
+        expect(await lookupCompanyDeal(77, 'p.bitrix24.ru', SESSION)).toEqual({ kind: 'none' });
+        mocks.listOpenCompanyDeals.mockResolvedValue([]);
+        expect(await lookupCompanyDeal(77, 'p.bitrix24.ru', SESSION)).toEqual({ kind: 'none' });
+    });
+
+    it('список сделок не прочитался (crm.deal.list упал) — unknown', async () => {
+        mocks.listOpenCompanyDeals.mockResolvedValue(null);
+
+        expect(await lookupCompanyDeal(77, 'p.bitrix24.ru', SESSION)).toEqual({ kind: 'unknown' });
     });
 
     it('слепок портала ждёт токен сессии портала', async () => {
@@ -73,7 +81,7 @@ describe('сделка компании при входе из её карточ
             resolveSession = done;
         });
 
-        const running = resolveCompanyDealId(77, 'p.bitrix24.ru', session);
+        const running = lookupCompanyDeal(77, 'p.bitrix24.ru', session);
         await Promise.resolve();
         expect(mocks.loadPortalSnapshot).not.toHaveBeenCalled();
 
@@ -82,18 +90,18 @@ describe('сделка компании при входе из её карточ
         expect(mocks.loadPortalSnapshot).toHaveBeenCalledTimes(1);
     });
 
-    it('воронки sales_base на портале нет — сделки Битрикса не запрашиваются', async () => {
+    it('воронки sales_base на портале нет — сделки Битрикса не запрашиваются, итог неизвестен', async () => {
         mocks.getSalesFunnelScope.mockReturnValue(null);
 
-        expect(await resolveCompanyDealId(77, 'p.bitrix24.ru', SESSION)).toBeNull();
+        expect(await lookupCompanyDeal(77, 'p.bitrix24.ru', SESSION)).toEqual({ kind: 'unknown' });
         expect(mocks.listOpenCompanyDeals).not.toHaveBeenCalled();
     });
 
-    it('слепок портала не загрузился — null, вход не падает', async () => {
+    it('слепок портала не загрузился — unknown, вход не падает', async () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         mocks.loadPortalSnapshot.mockRejectedValue(new Error('сеть'));
 
-        expect(await resolveCompanyDealId(77, 'p.bitrix24.ru', SESSION)).toBeNull();
+        expect(await lookupCompanyDeal(77, 'p.bitrix24.ru', SESSION)).toEqual({ kind: 'unknown' });
         expect(mocks.listOpenCompanyDeals).not.toHaveBeenCalled();
         warn.mockRestore();
     });

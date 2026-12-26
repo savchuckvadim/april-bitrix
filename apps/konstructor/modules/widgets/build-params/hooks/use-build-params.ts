@@ -30,6 +30,11 @@ import { buildParamsChangeNotice, planBuildParamsApply } from '../lib/build-para
 import { initialParamsDraft } from '../lib/params-draft.util';
 import { buildRegionChangeNotice } from '../lib/region-change-notice.util';
 
+export interface UseBuildParamsParams {
+    /** Полный поток, экспресс-счёт можно начать: что сделать после применения параметров */
+    onToInvoice?: () => void;
+}
+
 /**
  * Шаг «Параметры»: регион, линейка, вид доступа. Черновик стартует с текущей
  * сборки (открыли существующую сделку — видно, что выбрано) или с черновика,
@@ -42,11 +47,6 @@ import { buildRegionChangeNotice } from '../lib/region-change-notice.util';
  * полного потока. «Сразу к счёту» (полный поток, `onToInvoice`) применяет
  * черновик и, если он применился, уводит на экспресс-счёт.
  */
-export interface UseBuildParamsParams {
-    /** Полный поток, экспресс-счёт можно начать: что сделать после применения параметров */
-    onToInvoice?: () => void;
-}
-
 export const useBuildParams = ({ onToInvoice }: UseBuildParamsParams = {}) => {
     const dispatch = useAppDispatch();
     const store = useStore<RootState>();

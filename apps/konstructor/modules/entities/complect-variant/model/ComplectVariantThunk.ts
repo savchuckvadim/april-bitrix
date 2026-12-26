@@ -121,7 +121,27 @@ const keepLeaveWarning =
  * Смарт на портале не установлен — слайс остаётся пустым, конструктор
  * работает как раньше.
  */
+/** Последняя начатая загрузка списка: её можно дождаться, не начиная новую. */
+let variantsLoading: Promise<void> | null = null;
+
+/**
+ * Дождаться загрузки списка, которая уже идёт (статус `loading`). Второго
+ * запроса нет; ничего не грузится — сразу.
+ */
+export const waitComplectVariantsLoading = (): Promise<void> => variantsLoading ?? Promise.resolve();
+
 export const fetchComplectVariants =
+    (): AppThunk<Promise<void>> => (dispatch) => {
+        const run = dispatch(loadComplectVariants());
+        variantsLoading = run;
+        const release = () => {
+            if (variantsLoading === run) variantsLoading = null;
+        };
+        void run.then(release, release);
+        return run;
+    };
+
+const loadComplectVariants =
     (): AppThunk<Promise<void>> => async (dispatch, getState) => {
         const state = getState();
         const { dealId, domain } = state.app;

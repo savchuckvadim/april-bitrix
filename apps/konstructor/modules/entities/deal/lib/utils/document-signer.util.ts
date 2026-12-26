@@ -29,11 +29,22 @@ export interface SignerSource {
     deal: Pick<IBXDeal, 'ASSIGNED_BY_ID'> | null;
 }
 
-/** Источник правила из среза `app`: ID сделки лежит рядом с `bitrix`. */
+/**
+ * Источник правила из среза `app`: ID сделки лежит рядом с `bitrix`. Сделку
+ * только что создал конструктор и её ещё не прочитали (`createdDealAssigneeId`):
+ * её ответственный известен — менеджер, от лица которого она создана.
+ */
 export const signerSourceOf = (app: {
     dealId: number | null;
     bitrix: { user: Pick<IBXUser, 'ID'> | null; deal: Pick<IBXDeal, 'ASSIGNED_BY_ID'> | null };
-}): SignerSource => ({ dealId: app.dealId, user: app.bitrix.user, deal: app.bitrix.deal });
+    createdDealAssigneeId?: number | null;
+}): SignerSource => ({
+    dealId: app.dealId,
+    user: app.bitrix.user,
+    deal:
+        app.bitrix.deal ??
+        (app.createdDealAssigneeId ? { ASSIGNED_BY_ID: String(app.createdDealAssigneeId) } : null),
+});
 
 /** Ответственный сделки; 0 — сделки нет или ответственный не указан. */
 export const resolveAssigneeId = (deal: Pick<IBXDeal, 'ASSIGNED_BY_ID'> | null | undefined): number =>

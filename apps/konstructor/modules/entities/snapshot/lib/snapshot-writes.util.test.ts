@@ -223,3 +223,124 @@ describe('порядок записей слепка сделки', () => {
         expect(snapshotWritesOf('d', 902)).toBe(snapshotWritesOf('d', 902));
     });
 });
+
+describe('сохранения одной записи идут строго по одному', () => {
+    it('два сохранения подряд (новая сделка): в полёте один запрос, второй уходит после ответа на первый', async () => {
+        const writes = createSnapshotWrites();
+        const first = deferred();
+        const second = vi.fn(async () => undefined);
+        let inFlight = 0;
+        let maxInFlight = 0;
+        const tracked = (request: () => Promise<void>) => async () => {
+            inFlight += 1;
+            maxInFlight = Math.max(maxInFlight, inFlight);
+            try {
+                await request();
+            } finally {
+                inFlight -= 1;
+            }
+        };
+
+        const saved = [
+            writes.save(tracked(() => first.promise), { fingerprint: () => 'сборка-1' }),
+            writes.save(tracked(second), { fingerprint: () => 'сборка-2' }),
+        ];
+        await tick();
+        expect(second).not.toHaveBeenCalled();
+
+        first.resolve();
+        await Promise.all(saved);
+        expect(second).toHaveBeenCalledTimes(1);
+        expect(maxInFlight).toBe(1);
+    });
+
+    it('дождалось запроса в полёте, и тело то же — второй раз не уходит; сохранение отдаёт успех', async () => {
+        const writes = createSnapshotWrites();
+        const first = deferred();
+        const request = vi.fn(() => first.promise);
+
+        const saved = [
+            writes.save(request, { fingerprint: () => 'сборка' }),
+            writes.save(request, { fingerprint: () => 'сборка' }),
+        ];
+        first.resolve();
+        await Promise.all(saved);
+        expect(request).toHaveBeenCalledTimes(1);
+
+        // за ожиданием другое тело — уходит
+        const flying = deferred();
+        const changed = vi.fn(async () => undefined);
+        const pair = [
+            writes.save(() => flying.promise, { fingerprint: () => 'сборка-3' }),
+            writes.save(changed, { fingerprint: () => 'другая' }),
+        ];
+        flying.resolve();
+        await Promise.all(pair);
+        expect(changed).toHaveBeenCalledTimes(1);
+    });
+
+    it('без запроса в полёте то же тело уходит: запись на сервере могли поменять (другая вкладка, ⟳)', async () => {
+        const writes = createSnapshotWrites();
+        await writes.save(async () => undefined, { fingerprint: () => 'сборка' });
+
+        const again = vi.fn(async () => undefined);
+        await writes.save(again, { fingerprint: () => 'сборка' });
+        expect(again).toHaveBeenCalledTimes(1);
+    });
+
+    it('запрос в полёте упал — тот, кто его ждал, шлёт то же тело сам', async () => {
+        const writes = createSnapshotWrites();
+        const failing = deferred();
+        const retry = vi.fn(async () => undefined);
+
+        const first = writes.save(() => failing.promise, { fingerprint: () => 'сборка' });
+        const second = writes.save(retry, { fingerprint: () => 'сборка' });
+        failing.reject(new Error('сеть'));
+        await expect(first).rejects.toThrow('сеть');
+        await second;
+        expect(retry).toHaveBeenCalledTimes(1);
+    });
+
+    it('дописывание между запросом и ждущим сохранением: то же тело уходит снова', async () => {
+        const writes = createSnapshotWrites();
+        const flying = deferred();
+        const again = vi.fn(async () => undefined);
+
+        const first = writes.save(() => flying.promise, { fingerprint: () => 'сборка' });
+        // дописывание ждёт сохранения в пути, затем меняет запись
+        const amended = writes.amend(async () => 'запись', async () => undefined);
+        flying.resolve();
+        await first;
+        await amended;
+        // ждать некого: отпечатки после дописывания не в счёт
+        await writes.save(again, { fingerprint: () => 'сборка' });
+        expect(again).toHaveBeenCalledTimes(1);
+    });
+
+    it('пока запрос в полёте, ждут двое: уходит последнее, прежнее отдаёт его результат', async () => {
+        const writes = createSnapshotWrites();
+        const flying = deferred();
+        const middle = vi.fn(async () => undefined);
+        const last = vi.fn(async () => undefined);
+
+        const first = writes.save(() => flying.promise);
+        const second = writes.save(middle);
+        const third = writes.save(last);
+        flying.resolve();
+        await Promise.all([first, second, third]);
+
+        expect(middle).not.toHaveBeenCalled();
+        expect(last).toHaveBeenCalledTimes(1);
+    });
+
+    it('сохранения разных записей (периоды сервисного отдела) друг друга не ждут', async () => {
+        const writes = createSnapshotWrites();
+        const current = deferred();
+        const next = vi.fn(async () => undefined);
+
+        void writes.save(() => current.promise);
+        void writes.save(next, { recordKey: '555' });
+        expect(next).toHaveBeenCalledTimes(1);
+        current.resolve();
+    });
+});

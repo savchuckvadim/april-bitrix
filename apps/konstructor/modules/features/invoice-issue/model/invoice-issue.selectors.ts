@@ -18,10 +18,15 @@ export const selectHasVariantSmart = (state: RootState): boolean =>
 
 /**
  * Форма сама создаст сделку («Создать сделку и выставить счёт»): идёт
- * экспресс-счёт, конструктор открыт из компании, сделки ещё нет.
+ * экспресс-счёт, конструктор открыт из компании, сделки ещё нет, и это
+ * известно точно (поиск открытой сделки компании прошёл). Неизвестно —
+ * сделку форма не создаёт: рядом могла бы оказаться вторая открытая.
  */
 export const selectWillCreateDealForInvoice = (state: RootState): boolean =>
-    state.app.expressInvoice && state.app.dealId === null && Boolean(state.app.bitrix.company?.ID);
+    state.app.expressInvoice &&
+    state.app.dealId === null &&
+    state.app.companyDealAbsent &&
+    Boolean(state.app.bitrix.company?.ID);
 
 /** Почему счёт сейчас не выставить; null — можно. */
 export const selectInvoiceIssueBlocker = (state: RootState, choice: SetsChoice): string | null =>

@@ -28,3 +28,33 @@ export const notifyNumberNotSaved = (response: InvoiceGenerateResponse): void =>
         description: `Счёт выставлен. Впишите в поле сделки номер ${response.invoiceNumber?.trim() ?? ''}.`,
     });
 };
+
+/** Что осталось после фонового подтверждения сделки, созданной формой счёта. */
+export interface CreatedDealSendResult {
+    status: string;
+    error: string | null;
+    warnings: readonly { field: string; problem: string; fix: string }[];
+}
+
+/**
+ * Сделку создала форма счёта («Создать сделку и выставить счёт»), а запись в неё
+ * закончилась в фоне: сбой или незаписанные поля показываются тостом — у формы
+ * нет блока, где их показывает обычное сохранение, и сама форма уже может быть закрыта.
+ */
+export const notifyCreatedDeal = ({ status, error, warnings }: CreatedDealSendResult): void => {
+    if (status === 'error' && error) {
+        toast.error('Сделка создана, запись в неё не закончилась', { duration: 15000, description: error });
+        return;
+    }
+    if (warnings.length === 0) return;
+    toast.warning(`Не записано в созданную сделку: ${warnings.length}`, {
+        duration: 15000,
+        description: warnings.map(warning => `${warning.field}: ${warning.problem}. ${warning.fix}`).join('\n'),
+        classNames: { description: 'whitespace-pre-line' },
+    });
+};
+
+/** Форму закрыли, пока шла «Создать сделку и выставить счёт», а итог — отказ: менеджер узнаёт о нём тостом. */
+export const notifyIssueFailedAfterLeave = (error: string): void => {
+    toast.error(error, { duration: 15000 });
+};

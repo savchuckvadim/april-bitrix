@@ -16,12 +16,13 @@ const COMPANY_DEAL_SELECT = [
  * Открытые сделки компании в одной воронке, свежие первыми (crm.deal.list).
  * Воронка и «не закрыта» уходят в фильтр Битрикса: у крупного клиента много
  * сделок других воронок, а список отдаёт не больше пятидесяти за вызов.
- * REST недоступен — пустой список: вход идёт как в компании без сделки.
+ * REST недоступен — null: есть ли сделки, неизвестно (вход идёт на компании,
+ * но экспресс-счёт сделку не создаёт).
  */
 export const listOpenCompanyDeals = async (
     companyId: number,
     categoryId: number,
-): Promise<IBXDeal[]> => {
+): Promise<IBXDeal[] | null> => {
     try {
         const response = await Bitrix.getService().deal.getList(
             {
@@ -35,7 +36,7 @@ export const listOpenCompanyDeals = async (
         return response?.result ?? [];
     } catch (error) {
         console.warn('app-init: сделки компании недоступны', error);
-        return [];
+        return null;
     }
 };
 

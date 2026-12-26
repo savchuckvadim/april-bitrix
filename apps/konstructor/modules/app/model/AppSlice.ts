@@ -59,6 +59,18 @@ const initialState = {
      * переинициализации.
      */
     expressInvoice: false as boolean,
+    /**
+     * Вход из компании: поиск её открытой сделки «ОП Основная» прошёл, и сделки
+     * нет. false — сделка есть, вход из сделки или поиск не удался (тогда,
+     * есть ли сделка, неизвестно). На нём держится экспресс-счёт из компании:
+     * он сам создаёт сделку и вторую открытую заводить не должен.
+     */
+    companyDealAbsent: false as boolean,
+    /**
+     * Сделку только что создал конструктор от лица менеджера (setDealId), а
+     * прочитать её ещё не успели: её ответственный — этот менеджер.
+     */
+    createdDealAssigneeId: null as number | null,
 };
 
 /** Окно подтверждения подписи: имя того, кто подпишет вместо ответственного. */
@@ -88,6 +100,8 @@ export interface InitApp {
     company: IBXCompany | null;
     dealId: number | null;
     placement?: AppPlacement | null;
+    /** Вход из компании: поиск её открытой сделки прошёл и сделки нет */
+    companyDealAbsent?: boolean;
 }
 const appSlice = createSlice({
     name: 'app',
@@ -110,6 +124,8 @@ const appSlice = createSlice({
             state.placement = payload.placement ?? null;
             state.initialized = true;
             state.expressInvoice = false;
+            state.companyDealAbsent = payload.companyDealAbsent ?? false;
+            state.createdDealAssigneeId = null;
         },
 
         /** Плитка «Счёт» на старте (или вход на /express/* без неё): экспресс-счёт начат */
@@ -135,10 +151,14 @@ const appSlice = createSlice({
             state.busy = action.payload;
         },
 
-        /** Сделка создана отправкой из конструктора (deal-send без dealId) */
+        /**
+         * Сделка создана отправкой из конструктора (deal-send без dealId). Её
+         * ответственный — менеджер, от лица которого она создана: пока сделку не
+         * прочитали, подписант — он (без окна «Документ будет подписан вами»).
+         */
         setDealId: (state: AppState, action: PayloadAction<number>) => {
             state.dealId = action.payload;
-            // сделка ещё не прочитана: до setDeal ответственный неизвестен
+            state.createdDealAssigneeId = Number(state.bitrix.user?.ID) || null;
             state.bitrix.assignedUser = null;
             state.bitrix.assigneeStatus = initialAssigneeStatus(signerSourceOf(state));
         },
@@ -150,6 +170,8 @@ const appSlice = createSlice({
         setDeal: (state: AppState, action: PayloadAction<IBXDeal>) => {
             state.bitrix.deal = action.payload;
             state.dealId = Number(action.payload.ID);
+            // сделка прочитана: её ответственный — из неё самой
+            state.createdDealAssigneeId = null;
             state.bitrix.assignedUser = null;
             state.bitrix.assigneeStatus = initialAssigneeStatus(signerSourceOf(state));
         },

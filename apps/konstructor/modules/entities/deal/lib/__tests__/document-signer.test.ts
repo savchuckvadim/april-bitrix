@@ -141,9 +141,11 @@ describe('AppSlice: ответственный сделки', () => {
         expect(signerOf(app)).toBe(assignee);
     });
 
-    it('сделка создана из конструктора: до чтения ответственный неизвестен, после — текущий пользователь', () => {
+    it('сделка создана из конструктора: её ответственный — создавший её менеджер, до чтения и после', () => {
         const created = appReducer(started(null), appActions.setDealId(700));
-        expect(created.bitrix.assigneeStatus).toBe('failed');
+        // окна «Документ будет подписан вами» нет: подписант известен без чтения сделки
+        expect(created.bitrix.assigneeStatus).toBe('none');
+        expect(signerOf(created)).toBe(user);
         const read = appReducer(created, appActions.setDeal(deal('5')));
         expect(read.bitrix.assigneeStatus).toBe('none');
         expect(signerOf(read)).toBe(user);

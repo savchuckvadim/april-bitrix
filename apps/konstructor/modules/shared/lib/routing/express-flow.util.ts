@@ -50,8 +50,13 @@ export interface ExpressStartInput extends SavedBuildInput {
     settings: Pending | 'ready' | 'error';
     /** Настройка портала «Счета в конструкторе» */
     invoicesEnabled: boolean;
-    /** Компания клиента: из её карточки без сделки счёт выставляется в сделку, которую создаст форма */
-    hasCompany: boolean;
+    /**
+     * Компания без сделки, и это известно точно: поиск её открытой сделки при
+     * входе прошёл и сделки нет. Только тогда счёт выставляется в сделку, которую
+     * создаст форма. Поиск упал или сделка не прочиталась — неизвестно, вторая
+     * открытая сделка недопустима: экспресса из компании нет.
+     */
+    isCompanyDealAbsent: boolean;
     /** Экспресс-счёт уже начат плиткой и ещё не закончен (флаг в сторе) */
     isExpressActive: boolean;
 }
@@ -78,7 +83,7 @@ export const isExpressDecidable = (input: ExpressStartInput): boolean => {
  */
 export const canStartExpressInvoice = (input: ExpressStartInput): boolean =>
     input.invoicesEnabled &&
-    (input.hasDeal || input.hasCompany) &&
+    (input.hasDeal || input.isCompanyDealAbsent) &&
     (input.isExpressActive || hasNoSavedBuild(input));
 
 /** Решение на входе в /express/*: ждать, остаться, начать экспресс-счёт или увести. */
@@ -89,7 +94,8 @@ export interface ExpressEntryInput extends ExpressStartInput {
 }
 
 /**
- * Вход на экраны экспресс-счёта. Нет ни сделки, ни компании — на старт сразу.
+ * Вход на экраны экспресс-счёта. Нет сделки, и отсутствие открытой сделки у
+ * компании не подтверждено поиском — на старт сразу.
  * Экспресс начат — остаёмся. Пока что-то дочитывается или пишется — ждём.
  * Компания без сделки: экспресс начинается (сделку создаст форма). Экспресс можно начать
  * (адрес открыт без плитки: «Назад / Вперёд» браузера, перезагрузка) —
@@ -98,7 +104,7 @@ export interface ExpressEntryInput extends ExpressStartInput {
  * поменял бы восстановленную сделку.
  */
 export const expressEntry = (input: ExpressEntryInput): ExpressEntry => {
-    if (!input.hasDeal && !input.hasCompany) return ROUTE_KONSTRUCTOR.START;
+    if (!input.hasDeal && !input.isCompanyDealAbsent) return ROUTE_KONSTRUCTOR.START;
     if (input.isExpressActive) return 'stay';
     if (!isExpressDecidable(input)) return 'wait';
     if (canStartExpressInvoice(input)) return 'start';
@@ -130,9 +136,9 @@ const INVOICE_LOCKED: readonly FlowRoute[] = [ROUTE_KONSTRUCTOR.EXPRESS_INVOICE]
 export const expressLockedSteps = ({
     invoicesEnabled,
     hasDeal,
-    hasCompany,
-}: Pick<ExpressStartInput, 'invoicesEnabled' | 'hasDeal' | 'hasCompany'>): readonly FlowRoute[] =>
-    invoicesEnabled && (hasDeal || hasCompany) ? NO_LOCKS : INVOICE_LOCKED;
+    isCompanyDealAbsent,
+}: Pick<ExpressStartInput, 'invoicesEnabled' | 'hasDeal' | 'isCompanyDealAbsent'>): readonly FlowRoute[] =>
+    invoicesEnabled && (hasDeal || isCompanyDealAbsent) ? NO_LOCKS : INVOICE_LOCKED;
 
 /**
  * Клик по шагу «Счёт» со страницы параметров — то же, что «Далее: Счёт»:

@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
     start: vi.fn(),
     bitrixInit: vi.fn(),
     bootstrapPortalSession: vi.fn(),
-    resolveCompanyDealId: vi.fn(),
+    lookupCompanyDeal: vi.fn(),
     readCompany: vi.fn(),
 }));
 
@@ -27,7 +27,7 @@ vi.mock('../../../portal-session/portal-session', () => ({
     bootstrapPortalSession: mocks.bootstrapPortalSession,
 }));
 vi.mock('../company-entry.util', () => ({
-    resolveCompanyDealId: mocks.resolveCompanyDealId,
+    lookupCompanyDeal: mocks.lookupCompanyDeal,
 }));
 vi.mock('../../../services/bx-company-entry.service', () => ({
     readCompany: mocks.readCompany,
@@ -229,13 +229,13 @@ describe('старт из карточки компании', () => {
     });
 
     it('открытая сделка «ОП Основная» есть: грузится она вместе с компанией', async () => {
-        mocks.resolveCompanyDealId.mockResolvedValue(501);
+        mocks.lookupCompanyDeal.mockResolvedValue({ kind: 'found', dealId: 501 });
         mocks.bitrixInit.mockResolvedValue({ deal: { ID: 501 }, company: COMPANY });
         const dispatch = vi.fn();
 
         await appInit(dispatch);
 
-        expect(mocks.resolveCompanyDealId).toHaveBeenCalledWith(
+        expect(mocks.lookupCompanyDeal).toHaveBeenCalledWith(
             9,
             'portal.bitrix24.ru',
             expect.any(Promise),
@@ -254,7 +254,7 @@ describe('старт из карточки компании', () => {
     });
 
     it('подходящей сделки нет: ошибки нет, компания загружена по ID из placement, сделки нет', async () => {
-        mocks.resolveCompanyDealId.mockResolvedValue(null);
+        mocks.lookupCompanyDeal.mockResolvedValue({ kind: 'none' });
         mocks.readCompany.mockResolvedValue(COMPANY);
         const dispatch = vi.fn();
 
@@ -274,12 +274,26 @@ describe('старт из карточки компании', () => {
                 deal: null,
                 company: COMPANY,
                 placement: { code: 'CRM_COMPANY_DETAIL_TAB', entity: 'company' },
+                // поиск прошёл и сделки нет: экспресс-счёт может создать её сам
+                companyDealAbsent: true,
             },
         });
     });
 
+    it('поиск сделки компании не удался: работаем на компании, но «сделки точно нет» не знаем', async () => {
+        mocks.lookupCompanyDeal.mockResolvedValue({ kind: 'unknown' });
+        mocks.readCompany.mockResolvedValue(COMPANY);
+        const dispatch = vi.fn();
+
+        await appInit(dispatch);
+
+        expect(dispatch.mock.calls.at(-1)?.[0]).toMatchObject({
+            payload: { dealId: null, deal: null, company: COMPANY, companyDealAbsent: false },
+        });
+    });
+
     it('сделка найдена, но не прочиталась: работаем на самой компании', async () => {
-        mocks.resolveCompanyDealId.mockResolvedValue(501);
+        mocks.lookupCompanyDeal.mockResolvedValue({ kind: 'found', dealId: 501 });
         mocks.bitrixInit.mockResolvedValue(null);
         mocks.readCompany.mockResolvedValue(COMPANY);
         const dispatch = vi.fn();
@@ -287,12 +301,13 @@ describe('старт из карточки компании', () => {
         await appInit(dispatch);
 
         expect(dispatch.mock.calls.at(-1)?.[0]).toMatchObject({
-            payload: { dealId: null, deal: null, company: COMPANY },
+            // сделка есть, хотя не прочиталась: создавать вторую экспресс-счёту нельзя
+            payload: { dealId: null, deal: null, company: COMPANY, companyDealAbsent: false },
         });
     });
 
     it('компания не прочиталась: экран «компания недоступна», приложение не стартует', async () => {
-        mocks.resolveCompanyDealId.mockResolvedValue(null);
+        mocks.lookupCompanyDeal.mockResolvedValue({ kind: 'none' });
         mocks.readCompany.mockResolvedValue(null);
         const dispatch = vi.fn();
 
@@ -321,7 +336,7 @@ describe('старт из лида и неизвестной карточки', 
             appActions.setInitializedError({ errorMessage: NO_ENTITY_ERROR }),
         );
         expect(typesOf(dispatch)).not.toContain(appActions.setAppData.type);
-        expect(mocks.resolveCompanyDealId).not.toHaveBeenCalled();
+        expect(mocks.lookupCompanyDeal).not.toHaveBeenCalled();
         expect(mocks.bitrixInit).not.toHaveBeenCalled();
         expect(mocks.readCompany).not.toHaveBeenCalled();
     });

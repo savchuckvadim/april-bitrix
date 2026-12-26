@@ -41,7 +41,7 @@ export const SpendSummaryView = () => {
                     <SpendTotalsTiles month={data.month} totals={data.totals} />
                     <SectionCard
                         title="По порталам"
-                        description={`Сначала самые дорогие. Цена минуты Яндекса — ${data.kopecksPerMinute} коп., меняется в «Настройках приложения».`}
+                        description={`Сначала самые дорогие. Цена минуты Яндекса — ${data.kopecksPerMinute} коп., меняется в «Настройках April».`}
                     >
                         {data.portals.length === 0 ? (
                             <p className="text-sm text-muted-foreground">За этот месяц звонки не распознавались.</p>

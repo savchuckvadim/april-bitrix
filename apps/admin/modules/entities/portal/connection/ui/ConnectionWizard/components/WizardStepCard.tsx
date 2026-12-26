@@ -36,7 +36,7 @@ export const WizardStepCard = ({
     neighbours,
     onOpen,
 }: WizardStepCardProps) => {
-    const status = stepStatusView(step.status);
+    const status = stepStatusView(step.status, step.waiting);
     const hint = stepHintText(step.hint);
 
     return (

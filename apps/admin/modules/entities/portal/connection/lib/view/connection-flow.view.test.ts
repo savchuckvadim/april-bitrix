@@ -4,6 +4,7 @@ import {
     connectionProgress,
     fallbackSteps,
     isNotFoundError,
+    isWaitingStep,
     resolveConnectionFlow,
     stepHintText,
     stepStatusView,
@@ -58,6 +59,26 @@ describe('stepStatusView', () => {
         expect(stepStatusView(null)).toEqual(unknown);
         expect(stepStatusView('skipped')).toEqual(unknown);
         expect(stepStatusView('toString')).toEqual(unknown);
+    });
+});
+
+describe('шаг, где ждём клиента', () => {
+    it('своя подпись вместо «Внимание», цвет тот же', () => {
+        expect(stepStatusView('warn', true)).toEqual({
+            label: 'Ждём подтверждения',
+            tone: 'warning',
+        });
+    });
+
+    it('сделанный уже ничего не ждёт', () => {
+        expect(isWaitingStep({ status: 'warn', waiting: true })).toBe(true);
+        expect(isWaitingStep({ status: 'done', waiting: true })).toBe(false);
+        expect(stepStatusView('done', true).label).toBe('Готово');
+    });
+
+    it('старый сервер поле не присылает — не ждём', () => {
+        expect(isWaitingStep({ status: 'warn' })).toBe(false);
+        expect(isWaitingStep({ status: 'warn', waiting: false })).toBe(false);
     });
 });
 

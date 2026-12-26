@@ -19,7 +19,7 @@ const STATE: Record<WidgetState, { label: string; tone: 'success' | 'destructive
 /**
  * Виджеты по списку портала (`app_widgets`) против последней синхронизации
  * привязок: где привязан, что с ошибкой; по кнопке — сверка с Битриксом
- * ({@link LiveWidgetsCheck}). Ставит и переставляет — вкладка «Кабинет» →
+ * ({@link LiveWidgetsCheck}). Ставит и переставляет — раздел «Кабинет» →
  * «Обновить виджеты».
  */
 export const WidgetsCard = ({ portalId }: { portalId: number }) => {
@@ -53,7 +53,7 @@ export const WidgetsCard = ({ portalId }: { portalId: number }) => {
             </ul>
             {app && <LiveWidgetsCheck portalId={portalId} desired={app.widgets} titles={WIDGET_TITLE} />}
             <Link href={`/portal/${portalId}/cabinet`} className="mt-3 inline-block text-sm text-primary hover:underline">
-                Обновить или переустановить — вкладка «Кабинет»
+                Обновить или переустановить — раздел «Кабинет»
             </Link>
             <div>
                 <GuideLink link={APP_WIDGETS_LINK} />

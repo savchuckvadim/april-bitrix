@@ -36,4 +36,8 @@ describe('employee-ids — значение настройки ↔ список 
         expect(employeeName(447, byId)).toBe('Савчук Вадим');
         expect(employeeName(9, byId)).toBe('id 9 (не найден)');
     });
+
+    it('список ещё не загружен — «не найден» не пишем', () => {
+        expect(employeeName(9, new Map(), false)).toBe('id 9');
+    });
 });

@@ -7,8 +7,8 @@ import { CabinetHelper } from '../api/cabinet-helper';
 import type {
     CabinetAddMember,
     CabinetInviteResult,
-    CabinetNewClient,
     CabinetPasswordLink,
+    CabinetPortalCard,
 } from '../../model';
 
 const helper = new CabinetHelper();
@@ -44,26 +44,16 @@ const useCabinetAction = <TVars, TResult>(
     });
 };
 
-export const useAttachCabinetClient = (portalId: number) =>
-    useCabinetAction(
+/** «Отвязать» портал от организации: сервер разрешит только без участников. */
+export const useDetachCabinetClient = (portalId: number) =>
+    useCabinetAction<void, CabinetPortalCard>(
         portalId,
-        (clientId: number | null) => helper.attachClient(portalId, clientId),
-        'Организация сохранена',
+        () => helper.attachClient(portalId, null),
+        'Портал отвязан от организации',
     );
 
 /** Списки и сводки клиентов, которые меняются вместе с организацией портала. */
 const CLIENT_KEYS: ReadonlyArray<readonly string[]> = [['clients'], ['client-overview']];
-
-/** «Создать организацию» на вкладке «Кабинет»: заводит и сразу привязывает. */
-export const useCreateCabinetClient = (portalId: number) => {
-    const qc = useQueryClient();
-    return useCabinetAction(
-        portalId,
-        (payload: CabinetNewClient) => helper.createClient(portalId, payload),
-        'Организация создана и привязана',
-        () => CLIENT_KEYS.forEach(queryKey => void qc.invalidateQueries({ queryKey })),
-    );
-};
 
 /** Привязать портал к организации со страницы клиента. */
 export const useAttachPortalToClient = () => {

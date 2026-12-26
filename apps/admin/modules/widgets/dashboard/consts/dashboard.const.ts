@@ -76,7 +76,7 @@ export const DASHBOARD_CONNECT_STEPS: readonly DashboardConnectStep[] = [
         title: 'Приложение',
         text: 'Вебхук, ключи локального приложения, установка',
         link: { title: 'Открыть порталы', href: '/portal/list' },
-        note: 'шаги — на вкладке «Подключение» портала',
+        note: 'шаги — в разделе «Подключение» портала',
     },
     {
         title: 'Виджеты и сущности',

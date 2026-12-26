@@ -41,11 +41,11 @@ export const EmployeePicker = ({
         if (id > 0 && !employees.byId.has(id)) {
             list.push({
                 value: String(id),
-                label: employeeName(id, employees.byId),
+                label: employeeName(id, employees.byId, employees.isLoaded),
             });
         }
         return [...list, ...employees.options];
-    }, [allowNone, id, employees.byId, employees.options]);
+    }, [allowNone, id, employees.byId, employees.isLoaded, employees.options]);
 
     const value = id > 0 ? String(id) : allowNone ? NONE_VALUE : undefined;
 

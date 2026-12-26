@@ -19,6 +19,18 @@ export const roleColor = (
 ): (typeof CABINET_ROLE_COLOR)[CabinetRole] =>
     isKnownRole(role) ? CABINET_ROLE_COLOR[role] : 'grey';
 
+/** Кто сейчас владелец; снятый доступ не в счёт. */
+export const currentOwner = (
+    members: readonly CabinetMember[],
+): CabinetMember | null =>
+    members.find(member => !member.revoked && member.role === 'owner') ?? null;
+
+/** Как назвать участника: ФИО, почта или хотя бы роль. */
+export const memberTitle = (member: CabinetMember): string =>
+    `${member.lastName} ${member.firstName}`.trim() ||
+    member.email ||
+    roleTitle(member.role);
+
 export interface MembersSummary {
     /** У кого доступ действует, кроме заявок. */
     active: number;
@@ -32,14 +44,10 @@ export const membersSummary = (
     members: readonly CabinetMember[],
 ): MembersSummary => {
     const current = members.filter(member => !member.revoked);
-    const owner = current.find(member => member.role === 'owner');
+    const owner = currentOwner(members);
     return {
         active: current.filter(member => member.role !== 'pending').length,
         pending: current.filter(member => member.role === 'pending').length,
-        owner: owner
-            ? `${owner.lastName} ${owner.firstName}`.trim() ||
-              owner.email ||
-              roleTitle(owner.role)
-            : null,
+        owner: owner && memberTitle(owner),
     };
 };

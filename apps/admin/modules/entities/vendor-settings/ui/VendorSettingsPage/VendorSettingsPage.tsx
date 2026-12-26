@@ -2,18 +2,17 @@
 
 import { getApiErrorMessage } from '@/modules/entities/pbx/lib/api-error';
 import { HookNotice } from '@/modules/entities/hooks/ui/components/HookNotice';
-import { MailCheckCard } from '@/modules/entities/cabinet-guide';
 import { useVendorSettings } from '../../lib/hooks/use-vendor-settings';
-import { VENDOR_SETTINGS_TEXT, WIDGETS_GROUP } from '../../model';
+import { MAIL_GROUP, VENDOR_SETTINGS_TEXT, WIDGETS_GROUP } from '../../model';
+import { MailSettingsLinkCard } from '../components/MailSettingsLinkCard';
 import { VendorSettingGroupCard } from '../components/VendorSettingGroupCard';
 import { WidgetsPageLinkCard } from '../components/WidgetsPageLinkCard';
 
 /**
- * Раздел «Настройки приложения»: прокси за рубеж и ключи AI-сервисов уровня
+ * Раздел «Настройки April»: прокси за рубеж и ключи AI-сервисов уровня
  * April. Состав, описания и инструкции приходят с бэка — фронт показывает
- * группы и даёт сохранить или очистить каждое значение отдельно. Почта —
- * отдельной карточкой: её настройка живёт в окружении сервера, здесь только
- * состояние и тестовое письмо. Виджеты — на своей странице, здесь ссылка.
+ * группы и даёт сохранить или очистить каждое значение отдельно. Почта
+ * (сохраняется целиком) и виджеты — на своих страницах, здесь ссылки.
  */
 export const VendorSettingsPage = () => {
     const query = useVendorSettings();
@@ -40,7 +39,7 @@ export const VendorSettingsPage = () => {
                 <p className="text-sm text-muted-foreground">{VENDOR_SETTINGS_TEXT.intro}</p>
             </div>
             {query.data.groups.map((group) =>
-                group.group === WIDGETS_GROUP ? (
+                group.group === MAIL_GROUP ? null : group.group === WIDGETS_GROUP ? (
                     <WidgetsPageLinkCard
                         key={group.group}
                         group={group}
@@ -54,7 +53,7 @@ export const VendorSettingsPage = () => {
                     />
                 ),
             )}
-            <MailCheckCard />
+            <MailSettingsLinkCard />
         </div>
     );
 };

@@ -1,9 +1,9 @@
 'use client';
 
-import { toast } from 'sonner';
 import { AButton } from '@workspace/april-ui';
 import { cn } from '@workspace/ui/lib/utils';
 import { ISSUED_LINK_TEXT as TEXT } from '../../../../consts/enroll.const';
+import { copyText } from '../../../../lib/copy-text';
 import type { IssuedLinkView } from '../../../../model';
 
 /**
@@ -11,12 +11,7 @@ import type { IssuedLinkView } from '../../../../model';
  * передают сами.
  */
 export const IssuedLinkBox = ({ link }: { link: IssuedLinkView }) => {
-    const copy = () => {
-        navigator.clipboard
-            .writeText(link.value)
-            .then(() => toast.success(TEXT.copied))
-            .catch(() => toast.error(TEXT.copyFailed));
-    };
+    const copy = () => void copyText(link.value);
 
     return (
         <div className="flex flex-col gap-2">

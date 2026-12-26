@@ -132,6 +132,18 @@ describe('stepMarks', () => {
         ]);
     });
 
+    it('ждём клиента — жёлтый, но своими словами', () => {
+        expect(
+            stepMarks([{ code: 'owner', status: 'warn', waiting: true }]),
+        ).toEqual([
+            {
+                code: 'owner',
+                tone: 'warning',
+                hint: 'Владелец кабинета: ждём подтверждения',
+            },
+        ]);
+    });
+
     it('недоступный шаг виден: точка не сливается с карточкой', () => {
         expect(stepMarks([{ code: 'owner', status: 'blocked' }])).toEqual([
             {

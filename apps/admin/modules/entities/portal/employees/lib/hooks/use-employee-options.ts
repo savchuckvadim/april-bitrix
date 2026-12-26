@@ -37,6 +37,8 @@ export const useEmployeeOptions = (portalId: number) => {
     return {
         options,
         byId,
+        /** Список есть: про отсутствующий id можно сказать «не найден». */
+        isLoaded: query.data !== undefined,
         isLoading: query.isLoading,
         isError: query.isError,
         refresh: () => refresh.mutate(),

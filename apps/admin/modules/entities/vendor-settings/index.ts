@@ -1,4 +1,4 @@
-/** Публичная поверхность раздела «Настройки приложения». */
+/** Публичная поверхность раздела «Настройки April». */
 export { VendorSettingsPage } from './ui/VendorSettingsPage/VendorSettingsPage';
 export {
     VENDOR_SETTINGS_KEY,

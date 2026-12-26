@@ -27,6 +27,12 @@ export const STEP_STATUS_VIEW: Record<ConnectionStepStatus, StepStatusView> = {
     blocked: { label: 'Недоступно', tone: 'muted' },
 };
 
+/** Своё сделали, ждём клиента: подтвердит — шаг станет готовым сам. */
+export const WAITING_STATUS_VIEW: StepStatusView = {
+    label: 'Ждём подтверждения',
+    tone: 'warning',
+};
+
 /** Статуса нет (сводка не загрузилась) или он незнакомый. */
 export const UNKNOWN_STATUS_VIEW: StepStatusView = {
     label: 'Нет данных',
@@ -36,10 +42,21 @@ export const UNKNOWN_STATUS_VIEW: StepStatusView = {
 const isKnownStatus = (status: string): status is ConnectionStepStatus =>
     Object.prototype.hasOwnProperty.call(STEP_STATUS_VIEW, status);
 
-export const stepStatusView = (status: string | null): StepStatusView =>
-    status !== null && isKnownStatus(status)
+/** Шаг ждёт клиента. Сделанный уже ничего не ждёт. */
+export const isWaitingStep = (step: {
+    status: string | null;
+    waiting?: boolean;
+}): boolean => step.waiting === true && step.status !== 'done';
+
+export const stepStatusView = (
+    status: string | null,
+    waiting = false,
+): StepStatusView => {
+    if (isWaitingStep({ status, waiting })) return WAITING_STATUS_VIEW;
+    return status !== null && isKnownStatus(status)
         ? STEP_STATUS_VIEW[status]
         : UNKNOWN_STATUS_VIEW;
+};
 
 /** HTTP 404. AxiosError — `response.status`, клиент пакета — `status`. */
 export const isNotFoundError = (error: unknown): boolean => {

@@ -1,13 +1,12 @@
-import { russianApiErrorText } from '@/modules/entities/pbx/lib/api-error-text';
-import { CONNECT_ERROR_TEXT } from '../consts/connect-errors.const';
-import { START_ERROR, START_RESULT } from '../consts/connect.const';
-import type {
-    StartClientMode,
-    StartConnectionPayload,
-    StartConnectionResult,
-    StartField,
-    StartForm,
-    StartFormErrors,
+import { suggestOrganizationName } from '@/modules/entities/portal/cabinet/lib/view/organization-name';
+import { emailProblem } from '@/modules/entities/portal/people/lib/view/enroll.view';
+import { START_ERROR, START_TEXT } from '../consts/start.const';
+import {
+    NO_EMPLOYEE,
+    type StartClientMode,
+    type StartConnectionPayload,
+    type StartForm,
+    type StartFormErrors,
 } from '../model';
 
 /** Организация из адреса `?clientId=`; пусто или не число — `null`. */
@@ -16,80 +15,104 @@ export const parseClientIdParam = (value: string | null): number | null => {
     return Number.isInteger(id) && id > 0 ? id : null;
 };
 
-/** Пустая форма; пришли с организацией — она уже выбрана. */
-export const initialStartForm = (clientId: number | null): StartForm => ({
+/**
+ * Пустая форма. Пришли с организацией — она уже выбрана; портал заведён —
+ * его домен вписан, а название новой организации предложено по домену.
+ */
+export const initialStartForm = (
+    clientId: number | null,
+    domain: string | null = null,
+): StartForm => ({
     mode: clientId === null ? 'new' : 'existing',
     clientId,
-    name: '',
+    name: suggestOrganizationName(domain),
     email: '',
-    domain: '',
+    domain: domain ?? '',
+    withOwner: true,
+    ownerEmail: '',
+    ownerLastName: '',
+    ownerFirstName: '',
+    ownerEmployee: NO_EMPLOYEE,
 });
 
-/** Чего не хватает до отправки; остальное проверяет сервер. */
-export const validateStartForm = (form: StartForm): StartFormErrors => {
-    const errors: StartFormErrors = {};
+const clientErrors = (form: StartForm): StartFormErrors => {
     if (form.mode === 'existing') {
-        if (form.clientId === null) errors.client = START_ERROR.client;
-    } else {
-        const email = form.email.trim();
-        if (!form.name.trim()) errors.name = START_ERROR.name;
-        if (email && !email.includes('@')) errors.email = START_ERROR.email;
+        return form.clientId === null ? { client: START_ERROR.client } : {};
     }
-    if (!form.domain.trim()) errors.domain = START_ERROR.domain;
+    const errors: StartFormErrors = {};
+    const email = form.email.trim();
+    if (!form.name.trim()) errors.name = START_ERROR.name;
+    if (email && !email.includes('@')) errors.email = START_ERROR.email;
     return errors;
 };
 
-/** Тело запроса: данные только выбранного варианта организации. */
-export const startPayload = (form: StartForm): StartConnectionPayload => {
-    const domain = form.domain.trim();
+/** Владельца сейчас не заводим — его поля не проверяются. */
+const ownerErrors = (form: StartForm): StartFormErrors => {
+    const errors: StartFormErrors = {};
+    if (!form.withOwner) return errors;
+    if (emailProblem(form.ownerEmail) !== null) {
+        errors.ownerEmail = START_ERROR.ownerEmail;
+    }
+    if (!form.ownerLastName.trim()) {
+        errors.ownerLastName = START_ERROR.ownerLastName;
+    }
+    if (!form.ownerFirstName.trim()) {
+        errors.ownerFirstName = START_ERROR.ownerFirstName;
+    }
+    return errors;
+};
+
+/** Чего не хватает до отправки; остальное проверяет сервер. */
+export const validateStartForm = (form: StartForm): StartFormErrors => ({
+    ...clientErrors(form),
+    ...(form.domain.trim() ? {} : { domain: START_ERROR.domain }),
+    ...ownerErrors(form),
+});
+
+/** Данные только выбранного варианта организации. */
+const clientPayload = (
+    form: StartForm,
+): Omit<StartConnectionPayload, 'domain' | 'owner'> => {
     if (form.mode === 'existing') {
-        return form.clientId === null
-            ? { domain }
-            : { domain, clientId: form.clientId };
+        return form.clientId === null ? {} : { clientId: form.clientId };
     }
     const email = form.email.trim();
     return {
-        domain,
         clientName: form.name.trim(),
         ...(email ? { clientEmail: email } : {}),
     };
 };
 
-const statusOf = (error: unknown): number | null => {
-    if (!error || typeof error !== 'object') return null;
-    const { response } = error as { response?: { status?: unknown } };
-    return typeof response?.status === 'number' ? response.status : null;
+const ownerPayload = (
+    form: StartForm,
+): Pick<StartConnectionPayload, 'owner'> => {
+    if (!form.withOwner) return {};
+    return {
+        owner: {
+            email: form.ownerEmail.trim(),
+            firstName: form.ownerFirstName.trim(),
+            lastName: form.ownerLastName.trim(),
+            ...(form.ownerEmployee === NO_EMPLOYEE
+                ? {}
+                : { bitrixUserId: String(form.ownerEmployee) }),
+        },
+    };
 };
 
-/** К какому полю относится отказ 400: сервер называет поле только словами. */
-const fieldOfText = (text: string, mode: StartClientMode): StartField => {
-    if (/e-?mail|почт/i.test(text)) return mode === 'new' ? 'email' : 'client';
-    if (/домен|портал|адрес/i.test(text)) return 'domain';
-    if (/организаци|клиент|назван/i.test(text)) {
-        return mode === 'new' ? 'name' : 'client';
-    }
-    return 'domain';
-};
+/** Тело запроса; владельца не заводим — о нём ни слова. */
+export const startPayload = (form: StartForm): StartConnectionPayload => ({
+    domain: form.domain.trim(),
+    ...clientPayload(form),
+    ...ownerPayload(form),
+});
 
-export interface StartServerError {
-    /** Поле, рядом с которым показать текст; `null` — общая ошибка формы. */
-    field: StartField | null;
-    text: string;
-}
-
-/**
- * Отказ сервера: 409 (портал чужой организации) — у домена, 400 — у поля,
- * о котором говорит текст, остальное — под формой.
- */
-export const startServerError = (
-    error: unknown,
+/** Подпись кнопки: у заведённого портала дело только в организации. */
+export const submitTitle = (
     mode: StartClientMode,
-): StartServerError => {
-    const text = russianApiErrorText(error, CONNECT_ERROR_TEXT);
-    const status = statusOf(error);
-    if (status === 409) return { field: 'domain', text };
-    if (status === 400) return { field: fieldOfText(text, mode), text };
-    return { field: null, text };
+    isKnownPortal: boolean,
+): string => {
+    if (!isKnownPortal) return START_TEXT.submit;
+    return mode === 'new' ? START_TEXT.submitCreate : START_TEXT.submitAttach;
 };
 
 export interface ClientOption {
@@ -109,15 +132,3 @@ export const clientOptions = (
         ...(email ? { hint: email } : {}),
         keywords: [String(id)],
     }));
-
-/** Что получилось: портал и организация заведены или уже были. */
-export const startResultText = (
-    result: StartConnectionResult,
-): { title: string; description: string } => ({
-    title: result.createdPortal
-        ? START_RESULT.created(result.domain)
-        : START_RESULT.existed(result.domain),
-    description: result.createdClient
-        ? START_RESULT.clientCreated(result.clientName)
-        : START_RESULT.clientTaken(result.clientName),
-});

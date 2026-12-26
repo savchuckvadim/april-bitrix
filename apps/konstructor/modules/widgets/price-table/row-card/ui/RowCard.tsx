@@ -21,7 +21,7 @@ interface RowCardProps {
 
 /**
  * Карточка garant-строки: тема комплекта (data-complect), имя с inline-
- * rename, per-row селекты комплект/ОД/договор, коммерческие поля, удаление.
+ * rename, per-row селекты комплект/ОД (договор общий для набора), коммерческие поля, удаление.
  * «Наполнение» — у каждого Гаранта своё, окном (RowCompositionButton).
  */
 export const RowCard = ({ row, collapsed }: RowCardProps) => {
@@ -76,9 +76,8 @@ export const RowCard = ({ row, collapsed }: RowCardProps) => {
                     catalog={card.catalog}
                     allComplects={card.allComplects}
                     availableSupplies={card.availableSupplies}
-                    availableContracts={card.availableContracts}
                     complectLocked={card.complectLocked}
-                    contractLocked={card.contractLocked}
+                    contractHint={card.contractHint}
                     canEdit={card.canEditRefs}
                     onChange={card.changeRefs}
                 />

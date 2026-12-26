@@ -5,11 +5,7 @@ import { Settings2 } from 'lucide-react';
 import { Badge } from '@workspace/ui/components/badge';
 import { resolveSupply, type Catalog } from '@/modules/entities/catalog';
 import { measureNameOf, type KRow } from '@/modules/entities/row-set';
-import type {
-    KComplect,
-    KContract,
-    KSupply,
-} from '@/modules/entities/catalog';
+import type { KComplect, KSupply } from '@/modules/entities/catalog';
 import { rowRefsEditLabel } from '../lib/row-refs-edit-label.util';
 import { RowRefsSelects } from './RowRefsSelects';
 
@@ -18,17 +14,15 @@ interface RowRefsLineProps {
     catalog: Catalog;
     allComplects: KComplect[];
     availableSupplies: KSupply[];
-    availableContracts: KContract[];
     canEdit: boolean;
     /** Комплект основного набора: выбран на шаге «Комплект», здесь не меняется */
     complectLocked: boolean;
-    /** Договор выбирается в строке набора, один на все его товары */
-    contractLocked: boolean;
+    /** Договор один на все товары набора: подсказка, где его менять */
+    contractHint: string;
     onChange: (
         next: Partial<{
             complectCode: string;
             supplyCode: string;
-            contractCode: string;
         }>,
     ) => void;
 }
@@ -37,23 +31,22 @@ interface RowRefsLineProps {
  * Рефы garant-строки — читаемой строкой «Вид поставки • Договор • мера»
  * (легаси NoFunctionalSupplyArea); ⚙ раскрывает селекты правки
  * (комплект / ОД с X-ОД) — редактирование по требованию. Договор меняют в
- * строке набора.
+ * строке набора, в правке на его месте подсказка.
  */
 export const RowRefsLine = ({
     row,
     catalog,
     allComplects,
     availableSupplies,
-    availableContracts,
     canEdit,
     complectLocked,
-    contractLocked,
+    contractHint,
     onChange,
 }: RowRefsLineProps) => {
     const [editing, setEditing] = useState(false);
     const supply = resolveSupply(catalog, row.refs.supplyCode);
     const contract = catalog.contracts.byCode[row.refs.contractCode];
-    const editLabel = rowRefsEditLabel({ complectLocked, contractLocked });
+    const editLabel = rowRefsEditLabel({ complectLocked });
 
     if (editing && canEdit) {
         return (
@@ -63,9 +56,8 @@ export const RowRefsLine = ({
                     catalog={catalog}
                     allComplects={allComplects}
                     availableSupplies={availableSupplies}
-                    availableContracts={availableContracts}
                     complectLocked={complectLocked}
-                    contractLocked={contractLocked}
+                    contractHint={contractHint}
                     disabled={false}
                     onChange={onChange}
                 />

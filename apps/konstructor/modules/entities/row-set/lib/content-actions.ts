@@ -15,6 +15,7 @@ import { rowSetActions } from '../model/RowSetSlice';
  */
 export const isRowSetContentAction = isAnyOf(
     rowSetActions.upsertRow,
+    rowSetActions.upsertSetRows,
     rowSetActions.replaceServiceRow,
     rowSetActions.removeRow,
     rowSetActions.addComparisonSet,

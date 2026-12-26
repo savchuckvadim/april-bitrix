@@ -16,7 +16,9 @@ export interface RowBuilderPanelProps {
 /**
  * Мастер добавления Гаранта под заголовком своего раздела: комплект × ОД ×
  * договор и одна кнопка — «Добавить к основным» или «Добавить набор». Товар
- * основного блока берёт договор набора, селекта договора тогда нет.
+ * основного блока берёт договор набора, селекта договора тогда нет; не
+ * подошёл — в чипах договоры, подходящие набору, с пометкой «станет договором
+ * набора».
  */
 export const RowBuilderPanel = ({ target, onDone }: RowBuilderPanelProps) => {
     const builder = useRowBuilder(target, onDone);
@@ -48,16 +50,20 @@ export const RowBuilderPanel = ({ target, onDone }: RowBuilderPanelProps) => {
             </label>
             {builder.isContractFixed ? null : (
                 <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                    Тип договора
-                    <ChipSelect
-                        ariaLabel="Тип договора"
-                        value={builder.contractCode}
-                        options={builder.availableContracts.map(contract => ({
-                            code: contract.code,
-                            name: contract.name,
-                        }))}
-                        onChange={builder.setContractCode}
-                    />
+                    {builder.contractLabel}
+                    {builder.contractHint ? (
+                        <span className="max-w-64 text-foreground">{builder.contractHint}</span>
+                    ) : (
+                        <ChipSelect
+                            ariaLabel="Тип договора"
+                            value={builder.contractCode}
+                            options={builder.availableContracts.map(contract => ({
+                                code: contract.code,
+                                name: contract.name,
+                            }))}
+                            onChange={builder.setContractCode}
+                        />
+                    )}
                 </label>
             )}
             <div className="ml-auto flex gap-2">

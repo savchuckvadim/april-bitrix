@@ -18,8 +18,8 @@ export interface FlowNavProps extends UseFlowNavParams {
  * вкладке карточки CRM — компактный: ниже полоса, мельче шаги. Объявления
  * экранов (`notice`) стоят в той же липкой плашке под шагами.
  */
-export const FlowNav = ({ compact: isSmall = false, notice, lockedSteps, onStep }: FlowNavProps) => {
-    const flow = useFlowNav({ lockedSteps, onStep });
+export const FlowNav = ({ compact: isSmall = false, notice, onStep }: FlowNavProps) => {
+    const flow = useFlowNav({ onStep });
 
     return (
         <div

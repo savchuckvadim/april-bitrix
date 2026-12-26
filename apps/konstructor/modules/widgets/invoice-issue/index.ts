@@ -1,1 +1,1 @@
-export { InvoiceIssueWidget } from './ui/InvoiceIssueWidget';
+export { InvoiceIssueWidget, type InvoiceIssueWidgetProps } from './ui/InvoiceIssueWidget';

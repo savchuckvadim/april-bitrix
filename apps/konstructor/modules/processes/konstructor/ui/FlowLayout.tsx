@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { FlowFrameProvider, type FlowRoute } from '@/modules/shared/lib/routing';
 import { useFlowLayout } from '../hooks/use-flow-layout';
 import type { UseFlowNavParams } from '../hooks/use-flow-nav';
 import { FlowNav } from './FlowNav';
@@ -13,29 +14,37 @@ export interface FlowLayoutProps extends UseFlowNavParams {
     showNav?: boolean;
     /** Объявление в липкой плашке шагов: рамка не знает, откуда оно */
     notice?: ReactNode;
+    /** Шаги, закрытые по причине поверхности (во фрейме без сделки — «Документ») */
+    lockedSteps?: readonly FlowRoute[];
+    /** Шаги, к которым не ведёт и «Далее» экрана (экспресс-счёт без сделки или счетов) */
+    nextLockedSteps?: readonly FlowRoute[];
 }
 
-/** Рамка шагов сборки: цвет комплекта + степпер над экраном шага. */
+/**
+ * Рамка шагов сборки: цвет комплекта + степпер над экраном шага. Экран внутри
+ * видит закрытые шаги и может занять рамку (FlowFrameProvider).
+ */
 export const FlowLayout = ({
     children,
     compact = false,
     showNav = true,
     notice,
     lockedSteps,
+    nextLockedSteps,
     onStep,
 }: FlowLayoutProps) => {
     const flow = useFlowLayout();
 
     return (
-        <div
-            data-complect={flow.complectAttr}
-            style={flow.complectStyle}
-            className="flex flex-1 flex-col"
-        >
-            {showNav ? (
-                <FlowNav compact={compact} notice={notice} lockedSteps={lockedSteps} onStep={onStep} />
-            ) : notice}
-            <div className="flex flex-1 flex-col">{children}</div>
-        </div>
+        <FlowFrameProvider lockedSteps={lockedSteps} nextLockedSteps={nextLockedSteps}>
+            <div
+                data-complect={flow.complectAttr}
+                style={flow.complectStyle}
+                className="flex flex-1 flex-col"
+            >
+                {showNav ? <FlowNav compact={compact} notice={notice} onStep={onStep} /> : notice}
+                <div className="flex flex-1 flex-col">{children}</div>
+            </div>
+        </FlowFrameProvider>
     );
 };

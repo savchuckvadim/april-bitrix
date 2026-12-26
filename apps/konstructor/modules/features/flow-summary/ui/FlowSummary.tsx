@@ -63,7 +63,7 @@ export const FlowSummary = ({
                         {buttons.nextLabel ? (
                             <Button
                                 onClick={step.goNext}
-                                disabled={nextDisabled}
+                                disabled={nextDisabled || step.isNextLocked}
                                 className={cn('w-full', step.isComplectTone && COMPLECT_ACTION_CLASS)}
                             >
                                 Далее: {buttons.nextLabel}

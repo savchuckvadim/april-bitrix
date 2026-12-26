@@ -13,10 +13,16 @@ export const createSet = (id: string, kind: RowSet['kind']): RowSet => ({
     collapsed: false,
 });
 
-/** Добавить/заменить строку. Строки с одинаковым key заменяются. */
+/**
+ * Добавить/заменить строку. Строки с одинаковым key заменяются. Новый главный
+ * товар встаёт первым: ведущий набора (leadGarantRow) — первый Гарант, и в
+ * старой сборке без главного (шаг «Параметры» создаёт его) им должен стать он.
+ */
 export const upsertRow = (set: RowSet, row: KRow): RowSet => {
     const index = set.rows.findIndex(item => item.key === row.key);
-    if (index === -1) return { ...set, rows: [...set.rows, row] };
+    if (index === -1) {
+        return { ...set, rows: row.role === 'main' ? [row, ...set.rows] : [...set.rows, row] };
+    }
     const rows = [...set.rows];
     rows[index] = row;
     return { ...set, rows };

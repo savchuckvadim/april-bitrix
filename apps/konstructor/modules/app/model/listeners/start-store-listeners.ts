@@ -64,6 +64,7 @@ import { setupInvoiceOwnerListener } from './invoice-owner.listener';
 import { setupInvoicePeekListener } from './invoice-peek.listener';
 import { setupProviderTaxListener } from './provider-tax.listener';
 import { setupRecipientInnListener } from './recipient-inn.listener';
+import { setupSessionResetListener } from './session-reset.listener';
 import { setupSupplyReportListeners } from './supply-report.listener';
 import { setupVariantListeners } from './variants.listener';
 import { setupWordPreviewSignerListener } from './word-preview-signer.listener';
@@ -85,6 +86,7 @@ export function startStoreListeners(
     // Замер первой загрузки: только читает действия.
     startFirstLoadMetricsListener(listenerMiddleware);
     setupAppDataListener(listenerMiddleware);
+    setupSessionResetListener(listenerMiddleware);
     setupDealAssigneeListener(listenerMiddleware);
     setupSnapshotRestoreListener(listenerMiddleware);
     setupSnapshotAdoptListener(listenerMiddleware);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { findCurrentFlowRoute, findFlowNeighbours, isAtRoute, resolveFlowSteps } from '../flow-steps.util';
 import type { FlowSurface } from '../flow-surface';
+import { publicFlowSurface } from '@/modules/public-app/lib/public-flow';
 import { FLOW_STEPS, ROUTE_KONSTRUCTOR } from '../routes';
 
 const PUBLIC_SURFACE: FlowSurface = {
@@ -69,6 +70,23 @@ describe('flow steps', () => {
         );
         expect(findCurrentFlowRoute('/documents')).toBeNull();
         expect(findCurrentFlowRoute('/start')).toBeNull();
+    });
+
+    it('форма счёта — продолжение шага «Документ», журнал счетов шагом не считается', () => {
+        expect(findCurrentFlowRoute('/invoices/new')).toBe(ROUTE_KONSTRUCTOR.DOCUMENT);
+        expect(findCurrentFlowRoute('/invoices')).toBeNull();
+        const steps = resolveFlowSteps('/invoices/new', true);
+        expect(steps.map(step => step.state)).toEqual(['done', 'done', 'done', 'current']);
+        expect(steps.every(step => !step.disabled)).toBe(true);
+        const document = findFlowNeighbours('/invoices/new');
+        expect(document.prev?.route).toBe(ROUTE_KONSTRUCTOR.PRICES);
+        expect(document.next).toBeNull();
+    });
+
+    it('у публичной версии формы счёта нет: шаг «Документ» вырезан вместе с ней', () => {
+        const surface = publicFlowSurface('token');
+        expect(findCurrentFlowRoute('/p/token/invoices/new', surface)).toBeNull();
+        expect(findCurrentFlowRoute('/p/token/prices', surface)).toBe(ROUTE_KONSTRUCTOR.PRICES);
     });
 
     it('до текущего — пройдены, после — впереди', () => {

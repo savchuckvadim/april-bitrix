@@ -37,6 +37,8 @@ const setOf = (state: WithRowSetDeps, setId: string) =>
  * Наполнение строки или регион изменились → пересобрать затронутые сеты:
  * garant-цены + производные сервисные строки (LT-пакет, консалтинг, СТАР,
  * академия). Замена легаси changeCurrentProductAndPrice/setGeneralProductRows.
+ * Смена договора набора пишет все его товары одним upsertSetRows: набор
+ * пересобирается один раз и уже целиком на новом договоре.
  * ВАЖНО: setContext матчится ТОЛЬКО при смене региона — смена налога идёт
  * через setWithTax + provider-tax listener (без пересборки по каталогу,
  * чтобы не убить денормализованные цены восстановленного слепка).
@@ -57,6 +59,7 @@ export function setupRowSetSyncListener(
         }) =>
             action.type === rowSetActions.setRowComposition.type ||
             action.type === rowSetActions.upsertRow.type ||
+            action.type === rowSetActions.upsertSetRows.type ||
             action.type === rowSetActions.resyncSet.type ||
             (action.type === rowSetActions.setContext.type &&
                 action.payload?.regionCode !== undefined),

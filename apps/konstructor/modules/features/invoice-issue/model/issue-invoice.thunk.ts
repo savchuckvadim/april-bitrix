@@ -1,3 +1,4 @@
+import { appActions } from '@/modules/app/model/AppSlice';
 import type { AppThunk, RootState } from '@/modules/app/model/store';
 import { selectCatalog } from '@/modules/entities/catalog';
 import {
@@ -129,6 +130,15 @@ const saveBuild =
         return `Сборка не сохранена: ${reason}. Счёт не выставлен`;
     };
 
+/**
+ * Счёт экспресс-счёта выдан: экспресс закончен, следующая форма работает со
+ * сборкой как обычно. Записанного слепка для этого мало: пока счёт не выдан,
+ * повтор после отказа остаётся планом first (слепок, вариант, товары сделки).
+ */
+const endExpressInvoice = (): AppThunk => (dispatch, getState) => {
+    if (getState().app.expressInvoice) dispatch(appActions.expressInvoiceEnded());
+};
+
 const variantFailure = (state: RootState, prefix: string): string => {
     const reason = state.complectVariant.error ?? 'причина неизвестна';
     return `${prefix}: ${reason}`;
@@ -136,7 +146,9 @@ const variantFailure = (state: RootState, prefix: string): string => {
 
 /**
  * Подготовка сборки к счёту по плану. first: слепок сделки и первый вариант
- * (счёт без варианта на портале со смартом не выставляется). new-variant: правки
+ * (счёт без варианта на портале со смартом не выставляется); вариант уже открыт
+ * (повтор экспресс-счёта после отказа) — слепок и вариант пишутся и ждутся до
+ * запроса, как при current: вариант не записан — счёт не выставлен. new-variant: правки
  * формы становятся новым вариантом тем же действием, что «Создать копию
  * варианта»; прежний вариант не трогается. current: если сборка в памяти разошлась
  * с записью открытого варианта, слепок и вариант пишутся и ждутся до запроса.
@@ -146,9 +158,17 @@ const prepareBuild =
     (plan: InvoiceIssuePlan, params: IssueInvoiceParams): AppThunk<Promise<string | null>> =>
     async (dispatch, getState) => {
         if (plan === 'first') {
-            const saveError = await dispatch(saveBuild());
+            const before = getState();
+            const hasOpenVariant = selectHasVariantSmart(before) && before.complectVariant.openVariantSmartId !== null;
+            // открытый вариант пишется здесь и ждётся: слушатель слепка его пропускает
+            const saveError = await dispatch(saveBuild(hasOpenVariant ? { variantsWrittenByCaller: true } : {}));
             if (saveError) return saveError;
             params.onBuildCommitted();
+            if (hasOpenVariant) {
+                return (await dispatch(syncOpenComplectVariant()))
+                    ? null
+                    : variantFailure(getState(), 'Вариант не записан, счёт не выставлен');
+            }
             await dispatch(ensureFirstVariant());
             const state = getState();
             if (selectHasVariantSmart(state) && state.complectVariant.openVariantSmartId === null) {
@@ -289,6 +309,7 @@ export const issueInvoice =
         }
         // счёт выдан: дальнейшие сбои записи отказом не считаются, иначе менеджер выставит второй
         // поставщик тот, на которого ушёл запрос: пока он был в пути, менеджер мог выбрать другого
+        dispatch(endExpressInvoice());
         const isNumberSaved = dispatch(rememberIssuedNumber(response, frozen.invoiceNumber, providerId));
         // товары сделки — в фоне, как по «Далее» на «Ценах»: окно не уходит, счёт сохранения не ждёт
         dispatch(saveDealIfChanged());

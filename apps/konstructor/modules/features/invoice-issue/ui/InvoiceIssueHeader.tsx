@@ -1,10 +1,12 @@
 'use client';
 
 import { ScreenBackButton, ScreenHeader } from '@/modules/shared';
+// прямым путём: ссылка нужна только шагам экспресс-счёта, в баррель (и стартовый чанк) она не идёт
+import { FullBuildLink } from '@/modules/shared/ui/Screen/FullBuildLink';
 import { useInvoiceIssueHeader } from '../hooks/use-invoice-issue-header';
 import { InvoiceIssueRegionField } from './InvoiceIssueRegionField';
 
-/** Заголовок формы: регион, если сборки ещё нет, и «К счетам». */
+/** Заголовок формы: регион, если сборки ещё нет, «К полной сборке» у экспресс-счёта и «Назад» туда, откуда пришли. */
 export const InvoiceIssueHeader = () => {
     const header = useInvoiceIssueHeader();
 
@@ -14,7 +16,10 @@ export const InvoiceIssueHeader = () => {
             actions={
                 <>
                     {header.needsRegion ? <InvoiceIssueRegionField /> : null}
-                    <ScreenBackButton label="К счетам" disabled={header.isBackDisabled} onClick={header.back} />
+                    {header.hasFullBuild ? (
+                        <FullBuildLink disabled={header.isBackDisabled} onClick={header.toFullBuild} />
+                    ) : null}
+                    <ScreenBackButton label={header.backLabel} disabled={header.isBackDisabled} onClick={header.back} />
                 </>
             }
         />

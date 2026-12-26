@@ -9,6 +9,7 @@ import {
     useVariantsNotice,
 } from '@/modules/features/complect-variant-select';
 import {
+    invoicesTabFrom,
     KONSTRUCTOR_ROUTE_PATH,
     ROUTE_KONSTRUCTOR,
     useKonstructorNavigation,
@@ -65,7 +66,13 @@ export const useAppShell = () => {
         toSettings: () => nav.to(ROUTE_KONSTRUCTOR.SETTINGS),
         toRequisites: () => nav.to(ROUTE_KONSTRUCTOR.REQUISITES),
         toContacts: () => nav.to(ROUTE_KONSTRUCTOR.CONTACTS),
-        toInvoices: () => nav.to(ROUTE_KONSTRUCTOR.INVOICES),
+        // вкладка запоминает шаг, с которого открыта (и шаг экспресс-счёта): её «Назад» вернёт на
+        // него. С формы счёта — исходный шаг формы из её адреса (читается по нажатию, шапка без Suspense).
+        // Уже во вкладке — остаёмся, иначе адрес потерял бы этот шаг
+        toInvoices: () => {
+            if (pathname === KONSTRUCTOR_ROUTE_PATH[ROUTE_KONSTRUCTOR.INVOICES]) return;
+            nav.to(ROUTE_KONSTRUCTOR.INVOICES, invoicesTabFrom(pathname, window.location.search));
+        },
         reload,
     };
 };

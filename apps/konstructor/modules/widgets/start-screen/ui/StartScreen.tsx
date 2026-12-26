@@ -5,7 +5,7 @@ import { ToneBadge } from '@workspace/april-ui/badges';
 import { Screen, ScreenHeader } from '@/modules/shared';
 import { useStartScreen } from '../hooks/use-start-screen';
 
-/** Старт нового предложения: Избранное · Акции · Создать. */
+/** Старт нового предложения: Избранное · Акции · Создать, в сделке без сборки — ещё «Счёт». */
 export const StartScreen = () => {
     const start = useStartScreen();
 
@@ -15,7 +15,7 @@ export const StartScreen = () => {
                 title="Новое предложение"
                 description="Выберите, с чего начать сборку."
             />
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className={start.gridClass}>
                 {start.actions.map(action => (
                     <ActionTile
                         key={action.route}

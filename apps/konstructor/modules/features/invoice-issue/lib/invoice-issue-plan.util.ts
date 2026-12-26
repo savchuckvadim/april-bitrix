@@ -49,6 +49,13 @@ export const currentTargetVariant = (input: InvoiceIssuePlanInput): number | nul
 export const issueSubmitLabel = (plan: InvoiceIssuePlan): string =>
     plan === 'new-variant' ? 'Сохранить как новый вариант и выставить' : 'Выставить счёт';
 
+/**
+ * Уход с формы без счёта откатывает правки к базовой сборке: всем планам,
+ * кроме first — у быстрого счёта в пустой сделке и у экспресс-счёта до первой
+ * выдачи строки формы и есть сборка сделки.
+ */
+export const revertsOnLeave = (plan: InvoiceIssuePlan): boolean => plan !== 'first';
+
 /** Правки в форме можно отменить: есть к чему вернуться и они есть. */
 export const canRevertChanges = (plan: InvoiceIssuePlan, hadBuild: boolean, isDirty: boolean): boolean =>
     hadBuild && isDirty && plan !== 'first';

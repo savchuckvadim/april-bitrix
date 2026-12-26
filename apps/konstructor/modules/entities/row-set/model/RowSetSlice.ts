@@ -1,5 +1,5 @@
 import { createSlice, nanoid, PayloadAction } from '@reduxjs/toolkit';
-import type { KRow, RowSet } from './types';
+import type { BuildParamsDraft, KRow, RowSet } from './types';
 import {
     applySetQuantity,
     buildTotalRow,
@@ -22,6 +22,8 @@ export interface RowSetState {
     editingSetId: string | null;
     /** Контекст ценообразования: регион и налог поставщика */
     context: RowSetContext;
+    /** Неприменённый черновик «Параметров» для экрана полного потока; в слепок не идёт */
+    paramsDraft: BuildParamsDraft | null;
 }
 
 const initialState: RowSetState = {
@@ -30,6 +32,7 @@ const initialState: RowSetState = {
     selectedRowKey: null,
     editingSetId: null,
     context: { regionCode: null, withTax: false },
+    paramsDraft: null,
 };
 
 const findSet = (state: RowSetState, setId: string): RowSet | null => {
@@ -55,6 +58,20 @@ const rowSetSlice = createSlice({
             const set = findSet(state, action.payload.setId);
             if (!set) return;
             writeSet(state, upsertRow(set, action.payload));
+        },
+        /**
+         * Несколько строк одного набора разом: договор набора общий, его смена
+         * пишет все товары одним действием, и слушатель пересборки не видит
+         * набор с разными договорами (applyRowToSet, changeSetContract).
+         */
+        upsertSetRows(
+            state,
+            action: PayloadAction<{ setId: string; rows: KRow[] }>,
+        ) {
+            const set = findSet(state, action.payload.setId);
+            if (!set) return;
+            const rows = action.payload.rows.filter(row => row.setId === set.id);
+            writeSet(state, rows.reduce(upsertRow, set));
         },
         replaceServiceRow(state, action: PayloadAction<KRow>) {
             const set = findSet(state, action.payload.setId);
@@ -273,6 +290,10 @@ const rowSetSlice = createSlice({
         setContext(state, action: PayloadAction<Partial<RowSetContext>>) {
             state.context = { ...state.context, ...action.payload };
         },
+        /** Черновик «Параметров» передан экрану полного потока (null — экран его забрал) */
+        setParamsDraft(state, action: PayloadAction<BuildParamsDraft | null>) {
+            state.paramsDraft = action.payload;
+        },
         /** Прямая запись пересобранного сета (listener sync-set) */
         writeSyncedSet(state, action: PayloadAction<RowSet>) {
             if (state.general.id === action.payload.id) {
@@ -317,6 +338,7 @@ const rowSetSlice = createSlice({
 // обход TS2742 (immer-тип не именуется при pnpm-раскладке)
 const {
     upsertRow: upsertRowAction,
+    upsertSetRows,
     replaceServiceRow: replaceServiceRowAction,
     removeRow: removeRowAction,
     addComparisonSet,
@@ -333,6 +355,7 @@ const {
     stopSetEditing,
     setRowComposition,
     setContext,
+    setParamsDraft,
     writeSyncedSet,
     restore,
     reset,
@@ -341,6 +364,7 @@ const {
 
 export const rowSetActions = {
     upsertRow: upsertRowAction,
+    upsertSetRows,
     replaceServiceRow: replaceServiceRowAction,
     removeRow: removeRowAction,
     addComparisonSet,
@@ -357,6 +381,7 @@ export const rowSetActions = {
     stopSetEditing,
     setRowComposition,
     setContext,
+    setParamsDraft,
     writeSyncedSet,
     restore,
     reset,

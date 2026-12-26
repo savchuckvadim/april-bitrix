@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import oldInit from '../__fixtures__/oldinit.json';
 import { catalogFromOldInit } from '../adapters/from-oldinit';
-import { filterSuppliesForCurrentKind, resolveRefsForBuildParams } from '../compatibility-matrix';
+import { resolveRefsForBuildParams, supplyForAccessKind } from '../compatibility-matrix';
 import { makeCustomSupplyCode, resolveSupply } from '../custom-od.util';
 
 const catalog = catalogFromOldInit(oldInit);
@@ -56,21 +56,82 @@ describe('resolveRefsForBuildParams', () => {
         expect(next?.supplyCode).toBe(custom);
     });
 
-    it('вид на старте сменили, поставка прежнего вида — первая подходящая нового', () => {
+    it('вид на старте сменили: поставка нового вида с тем же числом ОД', () => {
         const toProxima = resolveRefsForBuildParams(
             catalog,
             { complectType: 'prof', supplyKind: 'proxima' },
             { supplyCode: 'internet_5' },
         );
-        const firstProxima = filterSuppliesForCurrentKind(catalog, 'prof', 'proxima_5')[0]!;
-        expect(toProxima?.supplyCode).toBe(firstProxima.code);
+        expect(toProxima?.supplyCode).toBe('proxima_5');
 
         const toInternet = resolveRefsForBuildParams(
             catalog,
             { complectType: 'prof', supplyKind: 'internet' },
             { supplyCode: 'proxima_5' },
         );
-        const firstInternet = filterSuppliesForCurrentKind(catalog, 'prof', 'internet_5')[0]!;
-        expect(toInternet?.supplyCode).toBe(firstInternet.code);
+        expect(toInternet?.supplyCode).toBe('internet_5');
+    });
+});
+
+describe('supplyForAccessKind: поставка под вид доступа (решение владельца 25.12.2026)', () => {
+    it('в фикстуре первой Проксимой стоит Флэш: подбор по числу ОД её обходит', () => {
+        expect(catalog.supplies.items.find(item => item.type === 'proxima')?.code).toBe('proxima_flash');
+        expect(supplyForAccessKind(catalog, 'prof', 'internet_1', 'proxima')).toBe('proxima_1');
+    });
+
+    it.each([
+        ['internet_2', 'proxima', 'proxima_2'],
+        ['internet_50', 'proxima', 'proxima_50'],
+        ['proxima_10', 'internet', 'internet_10'],
+        ['proxima_flash', 'internet', 'internet_1'],
+        ['proxima_local', 'internet', 'internet_1'],
+    ] as const)('%s → %s: %s', (from, kind, expected) => {
+        expect(supplyForAccessKind(catalog, 'prof', from, kind)).toBe(expected);
+    });
+
+    it('Стандартная (0 ОД) у Универсала: самая малая обычная Проксима', () => {
+        expect(supplyForAccessKind(catalog, 'universal', 'internet_std', 'proxima')).toBe('proxima_1');
+    });
+
+    it('X-ОД остаётся X-ОД с тем же числом', () => {
+        expect(supplyForAccessKind(catalog, 'prof', makeCustomSupplyCode('internet', 7), 'proxima')).toBe(
+            makeCustomSupplyCode('proxima', 7),
+        );
+    });
+
+    it('тот же вид доступа: поставка прежняя, если линейке она доступна', () => {
+        expect(supplyForAccessKind(catalog, 'prof', 'proxima_flash', 'proxima')).toBe('proxima_flash');
+        expect(supplyForAccessKind(catalog, 'universal', 'internet_std', 'internet')).toBe('internet_std');
+        // у ПРОФ Стандартной нет
+        expect(supplyForAccessKind(catalog, 'prof', 'internet_std', 'internet')).toBe('internet_1');
+    });
+
+    it('прежней поставки нет: первая обычная поставка вида, без Флэш и Стандартной', () => {
+        expect(supplyForAccessKind(catalog, 'prof', null, 'internet')).toBe('internet_1');
+        expect(supplyForAccessKind(catalog, 'prof', null, 'proxima')).toBe('proxima_1');
+        expect(supplyForAccessKind(catalog, 'universal', null, 'internet')).toBe('internet_1');
+    });
+
+    it('поставки с тем же числом ОД нет: ближайшая по числу ОД, не самая малая', () => {
+        const without = (codes: string[]) => ({
+            ...catalog,
+            supplies: { ...catalog.supplies, items: catalog.supplies.items.filter(item => !codes.includes(item.code)) },
+        });
+        // у Проксимы 1, 2, 3, 10…: к 5 ближе 3
+        expect(supplyForAccessKind(without(['proxima_5']), 'prof', 'internet_5', 'proxima')).toBe('proxima_3');
+        // к 20 одинаково близки 10 и 30: берётся меньшее
+        expect(supplyForAccessKind(without(['proxima_20']), 'prof', 'internet_20', 'proxima')).toBe('proxima_10');
+    });
+
+    it('Стандартная узнаётся и по коду: с ненулевым числом ОД в подбор не идёт', () => {
+        const stdWithUsers = {
+            ...catalog,
+            supplies: {
+                ...catalog.supplies,
+                items: catalog.supplies.items.map(item => (item.code === 'internet_std' ? { ...item, usersQuantity: 1 } : item)),
+            },
+        };
+        expect(supplyForAccessKind(stdWithUsers, 'universal', 'proxima_1', 'internet')).toBe('internet_1');
+        expect(supplyForAccessKind(stdWithUsers, 'universal', null, 'internet')).toBe('internet_1');
     });
 });

@@ -52,6 +52,13 @@ const initialState = {
      * удалось, формирование ждёт ответа менеджера. null — окна нет.
      */
     signerConfirm: null as SignerConfirm | null,
+    /**
+     * Экспресс-счёт начат плиткой «Счёт» в сделке без сохранённой сборки: строка
+     * в памяти собрана его шагом «Параметры» и сборкой сделки ещё не стала.
+     * Снимается после первого выданного счёта, при входе в полный поток и при
+     * переинициализации.
+     */
+    expressInvoice: false as boolean,
 };
 
 /** Окно подтверждения подписи: имя того, кто подпишет вместо ответственного. */
@@ -102,6 +109,16 @@ const appSlice = createSlice({
             state.bitrix.assigneeStatus = initialAssigneeStatus(signerSourceOf(state));
             state.placement = payload.placement ?? null;
             state.initialized = true;
+            state.expressInvoice = false;
+        },
+
+        /** Плитка «Счёт» на старте (или вход на /express/* без неё): экспресс-счёт начат */
+        expressInvoiceStarted: (state: AppState) => {
+            state.expressInvoice = true;
+        },
+        /** Счёт выдан или менеджер ушёл в полный поток: строка в памяти — уже сборка сделки */
+        expressInvoiceEnded: (state: AppState) => {
+            state.expressInvoice = false;
         },
 
         /**

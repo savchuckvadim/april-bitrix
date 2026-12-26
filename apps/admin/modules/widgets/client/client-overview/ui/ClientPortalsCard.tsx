@@ -6,6 +6,7 @@ import { ExternalLink } from 'lucide-react';
 import { AButton, ASelect } from '@workspace/april-ui';
 import { ToneBadge } from '@workspace/april-ui/badges';
 import { SectionCard } from '@workspace/april-ui/surfaces';
+import { TONE_TEXT } from '@workspace/april-ui/tones';
 import { Button } from '@workspace/ui/components/button';
 import type { ClientOverviewPortal } from '@/modules/entities/client';
 import {
@@ -13,13 +14,14 @@ import {
     connectPortalHref,
 } from '@/modules/entities/connect/consts/connect-routes.const';
 import { usePortals } from '@/modules/entities/portal';
-import { AUTH_MODE_TITLE, useAttachPortalToClient } from '@/modules/entities/portal/cabinet';
+import { AUTH_MODE_TITLE, emailMark, useAttachPortalToClient } from '@/modules/entities/portal/cabinet';
 import { portalPeopleHref } from '@/modules/entities/portal/people/consts/people-routes.const';
 import { portalCabinetHref } from '../lib/client-checklist';
 
 /** Портал организации: владелец, люди, приложение, куда идти. */
 function PortalRow({ portal }: { portal: ClientOverviewPortal }) {
     const owner = portal.owner;
+    const email = owner && emailMark(owner);
     return (
         <li className="space-y-1 border-t py-3 first:border-t-0 first:pt-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -48,9 +50,12 @@ function PortalRow({ portal }: { portal: ClientOverviewPortal }) {
                         <span className={owner.hasPassword ? 'text-muted-foreground' : 'text-warning'}>
                             {owner.hasPassword ? ' · пароль задан' : ' · пароль не задан'}
                         </span>
+                        {email && <span className={TONE_TEXT[email.tone]}> · {email.label}</span>}
                     </>
                 ) : (
-                    <span className="text-warning">Владельца нет — выберите его на вкладке «Сотрудники»</span>
+                    <Link href={connectPortalHref(portal.portalId, 'owner')} className="text-warning hover:underline">
+                        Нет владельца — завести
+                    </Link>
                 )}
             </p>
             <p className="text-xs text-muted-foreground">
@@ -111,7 +116,7 @@ function AttachPortal({ clientId }: { clientId: number }) {
 
 /** Порталы организации и привязка ещё одного. */
 export const ClientPortalsCard = ({ clientId, portals }: { clientId: number; portals: ClientOverviewPortal[] }) => (
-    <SectionCard title="Порталы" description="Битрикс24 организации. Доступы и пароли — на вкладке «Сотрудники» каждого портала.">
+    <SectionCard title="Порталы" description="Битрикс24 организации. Доступы и пароли — в разделе «Сотрудники» каждого портала.">
         {portals.length === 0 ? (
             <div className="flex flex-wrap items-center gap-3">
                 <p className="text-sm text-muted-foreground">

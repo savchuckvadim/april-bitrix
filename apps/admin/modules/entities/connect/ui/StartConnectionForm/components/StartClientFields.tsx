@@ -1,7 +1,7 @@
 'use client';
 
 import { MicroSegmented } from '@workspace/april-ui/fields';
-import { START_TEXT as TEXT } from '../../../consts/connect.const';
+import { START_TEXT as TEXT } from '../../../consts/start.const';
 import type { StartFormState } from '../../../lib/hooks/use-start-form';
 import type { StartClientMode } from '../../../model';
 import { ExistingClientField } from './ExistingClientField';

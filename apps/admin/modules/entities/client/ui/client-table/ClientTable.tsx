@@ -3,11 +3,12 @@
 import { ClientResponseDto } from '@workspace/nest-admin-api';
 import { Button } from '@workspace/ui/components/button';
 import { DataTable, Column } from '@/modules/shared/ui/data-table';
+import type { ClientPortalItem } from '../../lib/client-portals';
 
 interface ClientTableProps {
     data: ClientResponseDto[];
-    /** Домены порталов по id клиента. */
-    portalsByClient: ReadonlyMap<number, string[]>;
+    /** Порталы с отметками о владельце по id клиента. */
+    portalsByClient: ReadonlyMap<number, ClientPortalItem[]>;
     isLoading?: boolean;
     onRowClick?: (item: ClientResponseDto) => void;
     onEdit?: (item: ClientResponseDto) => void;
@@ -41,11 +42,14 @@ export function ClientTable({ data, portalsByClient, isLoading, onRowClick, onEd
             id: 'portals',
             header: 'Порталы',
             cell: row => {
-                const domains = portalsByClient.get(Number(row.id)) ?? [];
-                return domains.length ? (
+                const portals = portalsByClient.get(Number(row.id)) ?? [];
+                return portals.length ? (
                     <div className="space-y-0.5 text-sm">
-                        {domains.map(domain => (
-                            <div key={domain}>{domain}</div>
+                        {portals.map(({ portalId, domain, ownerMark }) => (
+                            <div key={portalId}>
+                                {domain}
+                                {ownerMark && <span className="text-xs text-warning"> · {ownerMark}</span>}
+                            </div>
                         ))}
                     </div>
                 ) : (

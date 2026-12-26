@@ -1,14 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { CONNECT_ERROR_TEXT } from '../consts/connect-errors.const';
-import { START_ERROR } from '../consts/connect.const';
+import { START_ERROR } from '../consts/start.const';
 import type { StartForm } from '../model';
 import {
     clientOptions,
     initialStartForm,
     parseClientIdParam,
     startPayload,
-    startResultText,
-    startServerError,
+    submitTitle,
     validateStartForm,
 } from './start-form';
 
@@ -18,18 +16,14 @@ const newClient: StartForm = {
     name: ' ООО Клиент ',
     email: ' info@client.ru ',
     domain: ' https://client.bitrix24.ru/ ',
+    withOwner: true,
+    ownerEmail: ' ivan@client.ru ',
+    ownerLastName: ' Петров ',
+    ownerFirstName: ' Иван ',
+    ownerEmployee: 0,
 };
 const existing: StartForm = { ...newClient, mode: 'existing', clientId: 7 };
-
-const refusal = (status: number, data: unknown) => ({
-    response: { status, data },
-});
-const badRequest = (reason: string) =>
-    refusal(400, {
-        resultCode: 1,
-        message: 'Validation failed',
-        errors: [reason],
-    });
+const noOwnerData = { ownerEmail: '', ownerLastName: '', ownerFirstName: '' };
 
 describe('parseClientIdParam', () => {
     it('целое больше нуля, иначе null', () => {
@@ -51,6 +45,21 @@ describe('initialStartForm', () => {
             clientId: 7,
         });
     });
+
+    it('портал заведён — домен вписан, название предложено по нему', () => {
+        expect(initialStartForm(null, 'client.bitrix24.ru')).toMatchObject({
+            domain: 'client.bitrix24.ru',
+            name: 'client',
+        });
+        expect(initialStartForm(null)).toMatchObject({ domain: '', name: '' });
+    });
+
+    it('владельца заводим сразу, сотрудник не выбран', () => {
+        expect(initialStartForm(null)).toMatchObject({
+            withOwner: true,
+            ownerEmployee: 0,
+        });
+    });
 });
 
 describe('validateStartForm', () => {
@@ -59,18 +68,39 @@ describe('validateStartForm', () => {
         expect(validateStartForm(existing)).toEqual({});
     });
 
-    it('пустая новая организация — название и домен', () => {
+    it('пустая форма — всё обязательное сразу', () => {
         expect(validateStartForm(initialStartForm(null))).toEqual({
             name: START_ERROR.name,
             domain: START_ERROR.domain,
+            ownerEmail: START_ERROR.ownerEmail,
+            ownerLastName: START_ERROR.ownerLastName,
+            ownerFirstName: START_ERROR.ownerFirstName,
         });
     });
 
-    it('email необязателен, но с «@»', () => {
+    it('владельца сейчас не заводим — его поля не проверяются', () => {
+        expect(
+            validateStartForm({
+                ...newClient,
+                ...noOwnerData,
+                withOwner: false,
+            }),
+        ).toEqual({});
+    });
+
+    it('email организации необязателен, но с «@»', () => {
         expect(validateStartForm({ ...newClient, email: '' })).toEqual({});
         expect(validateStartForm({ ...newClient, email: 'info' })).toEqual({
             email: START_ERROR.email,
         });
+    });
+
+    it('email владельца обязателен и полностью', () => {
+        ['', ' ', 'ivan', 'ivan@', 'ivan@client'].forEach(ownerEmail =>
+            expect(validateStartForm({ ...newClient, ownerEmail })).toEqual({
+                ownerEmail: START_ERROR.ownerEmail,
+            }),
+        );
     });
 
     it('существующая не выбрана; поля новой не проверяются', () => {
@@ -86,15 +116,22 @@ describe('validateStartForm', () => {
 });
 
 describe('startPayload', () => {
-    it('новая организация — название и email без пробелов', () => {
+    const owner = {
+        email: 'ivan@client.ru',
+        firstName: 'Иван',
+        lastName: 'Петров',
+    };
+
+    it('новая организация и владелец — без лишних пробелов', () => {
         expect(startPayload(newClient)).toEqual({
             domain: 'https://client.bitrix24.ru/',
             clientName: 'ООО Клиент',
             clientEmail: 'info@client.ru',
+            owner,
         });
     });
 
-    it('пустой email не отправляется', () => {
+    it('пустой email организации не отправляется', () => {
         expect(startPayload({ ...newClient, email: ' ' })).not.toHaveProperty(
             'clientEmail',
         );
@@ -104,46 +141,33 @@ describe('startPayload', () => {
         expect(startPayload(existing)).toEqual({
             domain: 'https://client.bitrix24.ru/',
             clientId: 7,
+            owner,
+        });
+    });
+
+    it('выбран сотрудник Битрикс24 — его номер строкой', () => {
+        const { owner: linked } = startPayload({
+            ...newClient,
+            ownerEmployee: 447,
+        });
+        expect(linked).toEqual({ ...owner, bitrixUserId: '447' });
+    });
+
+    it('переключатель выключен — о владельце ни слова', () => {
+        expect(startPayload({ ...newClient, withOwner: false })).toEqual({
+            domain: 'https://client.bitrix24.ru/',
+            clientName: 'ООО Клиент',
+            clientEmail: 'info@client.ru',
         });
     });
 });
 
-describe('startServerError', () => {
-    it('409 — текст сервера у домена', () => {
-        const text = 'Портал уже привязан к организации «ООО Другая»';
-        expect(
-            startServerError(
-                refusal(409, { resultCode: 1, message: text }),
-                'new',
-            ),
-        ).toEqual({ field: 'domain', text });
-    });
-
-    it.each([
-        ['Это не похоже на домен портала', 'new', 'domain'],
-        ['Укажите название организации', 'new', 'name'],
-        ['Организация не найдена', 'existing', 'client'],
-        ['Некорректный email', 'new', 'email'],
-        ['Некорректный email', 'existing', 'client'],
-        ['Что-то не так', 'new', 'domain'],
-    ] as const)('400 «%s» (%s) — поле %s', (reason, mode, field) => {
-        expect(startServerError(badRequest(reason), mode)).toEqual({
-            field,
-            text: reason,
-        });
-    });
-
-    it('прочее — общей ошибкой, без английского текста', () => {
-        expect(
-            startServerError(
-                refusal(500, { message: 'Internal error' }),
-                'new',
-            ),
-        ).toEqual({ field: null, text: CONNECT_ERROR_TEXT.other(500) });
-        expect(startServerError(new Error('Network Error'), 'new')).toEqual({
-            field: null,
-            text: CONNECT_ERROR_TEXT.network,
-        });
+describe('submitTitle', () => {
+    it('у заведённого портала — что сделаем с организацией', () => {
+        expect(submitTitle('new', false)).toBe('Начать подключение');
+        expect(submitTitle('existing', false)).toBe('Начать подключение');
+        expect(submitTitle('new', true)).toBe('Создать и привязать');
+        expect(submitTitle('existing', true)).toBe('Привязать');
     });
 });
 
@@ -163,36 +187,5 @@ describe('clientOptions', () => {
             },
             { value: '8', label: 'ИП Петров', keywords: ['8'] },
         ]);
-    });
-});
-
-describe('startResultText', () => {
-    const result = {
-        portalId: 42,
-        domain: 'client.bitrix24.ru',
-        clientId: 7,
-        clientName: 'ООО Клиент',
-        createdClient: true,
-        createdPortal: true,
-    };
-
-    it('всё новое', () => {
-        expect(startResultText(result)).toEqual({
-            title: 'Портал client.bitrix24.ru заведён',
-            description: 'Организация «ООО Клиент» создана.',
-        });
-    });
-
-    it('портал и организация уже были', () => {
-        expect(
-            startResultText({
-                ...result,
-                createdClient: false,
-                createdPortal: false,
-            }),
-        ).toEqual({
-            title: 'Портал client.bitrix24.ru уже был заведён',
-            description: 'Привязан к организации «ООО Клиент».',
-        });
     });
 });

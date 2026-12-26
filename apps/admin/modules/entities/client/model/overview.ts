@@ -8,6 +8,8 @@ export interface ClientOverviewOwner {
     email: string | null;
     /** Пароль задан — может входить на сайте кабинета. */
     hasPassword: boolean;
+    /** Почта подтверждена; сервер до обновления поле не присылает. */
+    emailVerified?: boolean;
 }
 
 export interface ClientOverviewPortal {
@@ -39,6 +41,8 @@ export interface ClientOverviewPerson {
     name: string;
     email: string | null;
     hasPassword: boolean;
+    /** Почта подтверждена; сервер до обновления поле не присылает. */
+    emailVerified?: boolean;
     portals: ClientOverviewPersonPortal[];
 }
 

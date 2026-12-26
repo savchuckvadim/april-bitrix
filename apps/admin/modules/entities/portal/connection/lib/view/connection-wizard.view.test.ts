@@ -4,6 +4,7 @@ import { CONNECTION_STEP_CODES } from '../../model';
 import { fallbackSteps, type ConnectionStepView } from './connection-flow.view';
 import {
     attentionTitles,
+    canPickEmployee,
     currentStepCode,
     entitiesMarkAction,
     findStep,
@@ -12,6 +13,7 @@ import {
     stepDescription,
     stepHref,
     stepShortTitle,
+    waitingTitles,
     wizardNavItems,
 } from './connection-wizard.view';
 
@@ -25,6 +27,9 @@ const step = (
     summary: '',
     hint: '',
 });
+
+/** Владелец заведён, а почту ещё не подтвердил. */
+const waitingOwner = { ...step('owner', 'warn'), waiting: true };
 
 const steps = [
     step('client', 'done'),
@@ -82,6 +87,43 @@ describe('currentStepCode', () => {
         expect(currentStepCode(steps, 'organization')).toBe('owner');
     });
 
+    it('где ждём клиента, мимо, пока есть другие обязательные', () => {
+        expect(
+            currentStepCode(
+                [
+                    step('client', 'done'),
+                    waitingOwner,
+                    step('webhook', 'todo'),
+                ],
+                null,
+            ),
+        ).toBe('webhook');
+    });
+
+    it('осталось только ждать — он и открыт, шаг по желанию не раньше', () => {
+        expect(
+            currentStepCode(
+                [
+                    step('client', 'done'),
+                    waitingOwner,
+                    step('webhook', 'done'),
+                    step('employees', 'todo'),
+                ],
+                null,
+            ),
+        ).toBe('owner');
+    });
+
+    it('шаг по желанию — после всех обязательных', () => {
+        const optional = step('employees', 'todo');
+        expect(
+            currentStepCode([optional, step('widgets', 'todo')], null),
+        ).toBe('widgets');
+        expect(
+            currentStepCode([step('client', 'done'), optional], null),
+        ).toBe('employees');
+    });
+
     it('всё сделано или статусов нет — первый', () => {
         expect(
             currentStepCode(
@@ -118,6 +160,26 @@ describe('attentionTitles', () => {
     it('только шаги с замечанием', () => {
         expect(attentionTitles(steps)).toEqual(['Владелец']);
         expect(attentionTitles(fallbackSteps())).toEqual([]);
+    });
+
+    it('где ждём клиента — отдельной строкой', () => {
+        const waiting = [waitingOwner, step('webhook', 'warn')];
+        expect(attentionTitles(waiting)).toEqual(['Вебхук']);
+        expect(waitingTitles(waiting)).toEqual(['Владелец']);
+        expect(waitingTitles(steps)).toEqual([]);
+    });
+});
+
+describe('canPickEmployee', () => {
+    it('портал отдаст сотрудников: вебхук задан или есть приложение', () => {
+        expect(canPickEmployee([step('webhook', 'done')])).toBe(true);
+        expect(canPickEmployee([step('webhook', 'warn')])).toBe(true);
+    });
+
+    it('вебхука нет или сводка не загрузилась — выбирать не из чего', () => {
+        expect(canPickEmployee([step('webhook', 'todo')])).toBe(false);
+        expect(canPickEmployee(fallbackSteps())).toBe(false);
+        expect(canPickEmployee([])).toBe(false);
     });
 });
 

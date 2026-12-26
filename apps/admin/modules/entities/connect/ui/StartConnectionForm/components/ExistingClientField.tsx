@@ -2,7 +2,7 @@
 
 import { FieldCombobox } from '@workspace/april-ui/fields';
 import { ALL_CLIENTS_PARAMS, useClients } from '@/modules/entities/client';
-import { START_TEXT as TEXT } from '../../../consts/connect.const';
+import { START_TEXT as TEXT } from '../../../consts/start.const';
 import type { StartFormState } from '../../../lib/hooks/use-start-form';
 import { clientOptions } from '../../../lib/start-form';
 

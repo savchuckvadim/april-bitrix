@@ -1,6 +1,8 @@
 'use client';
 
 import { ABadge, AButton } from '@workspace/april-ui';
+import { TONE_TEXT } from '@workspace/april-ui/tones';
+import { cn } from '@workspace/ui/lib/utils';
 import { CABINET_TEXT as TEXT } from '../../../consts/cabinet.const';
 import {
     useApproveCabinetMember,
@@ -9,6 +11,7 @@ import {
     useRevokeCabinetMember,
 } from '../../../lib/hooks/use-cabinet';
 import { roleColor, roleTitle } from '../../../lib/view/cabinet-role';
+import { emailMark } from '../../../lib/view/email-mark';
 import type { CabinetMember, CabinetPasswordLink } from '../../../model';
 
 interface CabinetMemberRowProps {
@@ -17,7 +20,7 @@ interface CabinetMemberRowProps {
     onLink: (link: CabinetPasswordLink) => void;
 }
 
-/** Участник: кто, роль, есть ли пароль, действия April. */
+/** Участник: кто, роль, что с почтой и паролем, действия April. */
 export const CabinetMemberRow = ({
     portalId,
     member,
@@ -32,6 +35,7 @@ export const CabinetMemberRow = ({
         makeOwner.isPending ||
         link.isPending ||
         revoke.isPending;
+    const email = member.revoked ? null : emailMark(member);
 
     const confirmThen = (text: string, run: () => void) => () => {
         if (window.confirm(text)) run();
@@ -58,6 +62,11 @@ export const CabinetMemberRow = ({
                     color={member.revoked ? 'grey' : roleColor(member.role)}
                     size="small"
                 />
+                {email && (
+                    <div className={cn('mt-1 text-xs', TONE_TEXT[email.tone])}>
+                        {email.label}
+                    </div>
+                )}
                 {!member.hasPassword && !member.revoked && (
                     <div className="mt-1 text-xs text-muted-foreground">
                         {TEXT.noPassword}

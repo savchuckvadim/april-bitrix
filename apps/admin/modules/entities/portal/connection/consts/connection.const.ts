@@ -1,6 +1,6 @@
 import { CONNECT_BOARD_PATH } from '@/modules/entities/connect/consts/connect-routes.const';
 
-/** Адрес вкладки «Подключение» портала. */
+/** Адрес раздела «Подключение» портала. */
 export const portalConnectionHref = (portalId: number): string =>
     `/portal/${portalId}/connection`;
 
@@ -11,6 +11,7 @@ export const connectionLinks = {
     keys: (portalId: number): string => `/portal/${portalId}/keys`,
     entities: (portalId: number): string => `/portal/${portalId}/pbx`,
     settings: (portalId: number): string => `/portal/${portalId}/app-settings`,
+    cabinet: (portalId: number): string => `/portal/${portalId}/cabinet`,
     application: (portalId: number): string =>
         `/marketplace/applications/${portalId}`,
 } as const;
@@ -38,6 +39,8 @@ export const CONNECTION_TEXT = {
     stepsLabel: 'Шаги подключения',
     attention: (titles: readonly string[]): string =>
         `Внимание: ${titles.join(', ')}`,
+    waiting: (titles: readonly string[]): string =>
+        `Ждём подтверждения: ${titles.join(', ')}. Дальше можно идти`,
     summaryLabel: 'Сейчас:',
     hintPrefix: 'Что сделать:',
     unknownStep:
@@ -50,7 +53,7 @@ export const CONNECTION_TEXT = {
         'Ключи только этого портала: у каждого портала своё локальное приложение.',
     entitiesLink: 'Поля и сущности портала',
     entitiesText:
-        'Поля, смарт-процессы и списки ставятся на вкладке «Поля и сущности». Когда всё поставлено, вернитесь сюда.',
+        'Поля, смарт-процессы и списки ставятся в разделе «Поля и сущности». Когда всё поставлено, вернитесь сюда.',
     entitiesMark: 'Отметить: поставлено',
     entitiesUnmark: 'Снять отметку',
     entitiesMarkHint:
@@ -58,11 +61,11 @@ export const CONNECTION_TEXT = {
     entitiesMarked: 'Отметка поставлена',
     entitiesUnmarked: 'Отметка снята',
     entitiesMarkFailed: 'Отметка не сохранилась',
-    widgetsText: 'Какие виджеты нужны клиенту, отмечается на вкладке портала.',
-    widgetsLink: 'Выбрать виджеты: вкладка «Настройки»',
+    widgetsText: 'Какие виджеты нужны клиенту, отмечается в настройках портала.',
+    widgetsLink: 'Выбрать виджеты: раздел «Настройки приложений»',
     cardLoading: 'Загрузка…',
     cardError: 'Не удалось загрузить кабинет портала',
-    cabinetNotice: 'Пошаговое подключение — вкладка «Подключение»',
+    cabinetNotice: 'Пошаговое подключение — раздел «Подключение»',
 } as const;
 
 /** Плашки над шагами: портал ждёт одобрения или отключён. */

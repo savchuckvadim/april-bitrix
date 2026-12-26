@@ -58,6 +58,11 @@ export interface ConnectionFlowStep {
     code: string;
     title: string;
     status: ConnectionStepStatus;
+    /**
+     * Ждём клиента, дальше можно идти: владелец ещё не подтвердил почту.
+     * Сервер до обновления поле не присылает — значит, не ждём.
+     */
+    waiting?: boolean;
     /** Что сейчас видно по порталу. */
     summary: string;
     /** Что сделать дальше. */

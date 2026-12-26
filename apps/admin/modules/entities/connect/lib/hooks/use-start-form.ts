@@ -1,24 +1,17 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { connectPortalHref } from '../../consts/connect-routes.const';
 import type {
     StartClientMode,
+    StartConnectionResult,
     StartField,
     StartForm,
     StartFormErrors,
+    StartTextField,
 } from '../../model';
-import {
-    initialStartForm,
-    startPayload,
-    startServerError,
-    validateStartForm,
-} from '../start-form';
+import { startServerError } from '../start-errors';
+import { startPayload, validateStartForm } from '../start-form';
 import { useStartConnection } from './use-start-connection';
-
-/** Организация выбирается на первом шаге, поэтому дальше — владелец. */
-const NEXT_STEP = 'owner';
 
 const withError = (
     errors: StartFormErrors,
@@ -26,17 +19,19 @@ const withError = (
     text: string | undefined,
 ): StartFormErrors => ({ ...errors, [field]: text });
 
-/** Форма «Новое подключение»: значения, ошибки полей и отправка. */
-export const useStartForm = (clientId: number | null) => {
-    const router = useRouter();
-    const [form, setForm] = useState<StartForm>(() =>
-        initialStartForm(clientId),
-    );
+/**
+ * Форма «организация, портал, владелец»: значения, ошибки полей и отправка.
+ *
+ * initial — с чем форма открывается, дальше значения живут в ней.
+ */
+export const useStartForm = (
+    initial: StartForm,
+    onStarted: (result: StartConnectionResult) => void,
+) => {
+    const [form, setForm] = useState<StartForm>(initial);
     const [errors, setErrors] = useState<StartFormErrors>({});
     const [formError, setFormError] = useState<string | null>(null);
-    const start = useStartConnection(result =>
-        router.push(connectPortalHref(result.portalId, NEXT_STEP)),
-    );
+    const start = useStartConnection(onStarted);
 
     /** Меняет поле и снимает его ошибку: она относилась к прошлому вводу. */
     const change = (patch: Partial<StartForm>, field: StartField) => {
@@ -45,8 +40,15 @@ export const useStartForm = (clientId: number | null) => {
         setFormError(null);
     };
 
-    const setMode = (mode: StartClientMode) => {
-        setForm(prev => ({ ...prev, mode }));
+    const changeText = (field: StartTextField, value: string) => {
+        const patch: Partial<Record<StartTextField, string>> = {};
+        patch[field] = value;
+        change(patch, field);
+    };
+
+    /** Меняет состав полей — прежние ошибки к нему не относятся. */
+    const switchTo = (patch: Partial<StartForm>) => {
+        setForm(prev => ({ ...prev, ...patch }));
         setErrors({});
         setFormError(null);
     };
@@ -58,7 +60,7 @@ export const useStartForm = (clientId: number | null) => {
         if (Object.keys(found).length > 0) return;
         start.mutate(startPayload(form), {
             onError: error => {
-                const { field, text } = startServerError(error, form.mode);
+                const { field, text } = startServerError(error, form);
                 if (field) setErrors(withError({}, field, text));
                 else setFormError(text);
             },
@@ -70,9 +72,11 @@ export const useStartForm = (clientId: number | null) => {
         errors,
         formError,
         change,
-        setMode,
+        changeText,
+        setMode: (mode: StartClientMode) => switchTo({ mode }),
+        setWithOwner: (withOwner: boolean) => switchTo({ withOwner }),
         submit,
-        // Портал заведён — ждём перехода в мастер, второй раз не отправляем.
+        // Уже заведено — ждём, пока форму сменит итог; второй раз не отправляем.
         isBusy: start.isPending || start.isSuccess,
     };
 };

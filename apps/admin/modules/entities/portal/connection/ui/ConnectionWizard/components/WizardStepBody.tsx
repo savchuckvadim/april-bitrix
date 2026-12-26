@@ -3,7 +3,7 @@
 import {
     CabinetAuthModeBlock,
     CabinetClientBlock,
-    CabinetMembersBlock,
+    CabinetOwnerBlock,
 } from '@/modules/entities/portal/cabinet';
 import { PeoplePanel } from '@/modules/entities/portal/people';
 import { CONNECTION_TEXT as TEXT } from '../../../consts/connection.const';
@@ -26,7 +26,7 @@ interface WizardStepBodyProps {
  * Рабочий блок шага — уже существующие блоки «Кабинета», «Ключей» и
  * «Сотрудников». Шаг, о котором админка ещё не знает, показывается подсказкой
  * сервера без формы. Владельца заводят до вебхука, когда сотрудников портала
- * ещё не видно, поэтому у его шага своя простая форма.
+ * ещё не видно, поэтому у его шага свой блок: только владелец.
  */
 export const WizardStepBody = ({
     portalId,
@@ -50,7 +50,7 @@ export const WizardStepBody = ({
         case 'owner':
             return (
                 <CabinetCardGate portalId={portalId}>
-                    {card => <CabinetMembersBlock card={card} />}
+                    {card => <CabinetOwnerBlock card={card} />}
                 </CabinetCardGate>
             );
         case 'employees':

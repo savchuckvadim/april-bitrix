@@ -87,8 +87,8 @@ export interface StepMark {
 
 /** Отметки шагов в строке портала — по порядку, с подсказкой. */
 export const stepMarks = (steps: readonly ConnectionBoardStep[]): StepMark[] =>
-    steps.map(({ code, status }, index) => {
-        const { label, tone } = stepStatusView(status);
+    steps.map(({ code, status, waiting }, index) => {
+        const { label, tone } = stepStatusView(status, waiting);
         const title = isConnectionStepCode(code)
             ? CONNECTION_STEP_TEXT[code].title
             : TEXT.stepFallback(index + 1);

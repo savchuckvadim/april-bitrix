@@ -21,8 +21,8 @@ export const FEATURES_TEXT = {
         `готово ${ready} из ${total}`,
     partDisabled: 'не включена порталу',
     partDisabledHint:
-        'Включить эту часть можно на вкладке «Настройки» → «Приложение April на портале».',
-    partDisabledLink: 'Открыть вкладку «Настройки»',
+        'Включить эту часть можно в разделе «Настройки приложений» → «Приложение April на портале».',
+    partDisabledLink: 'Открыть «Настройки приложений»',
 } as const;
 
 /** Подписи внутри карточки возможности. */
@@ -34,7 +34,7 @@ export const FEATURE_CARD_TEXT = {
         'Список «Что нужно» ещё неполный: часть полей, списков и роботов в него пока не внесена. Даже если здесь всё готово, проверьте возможность на портале.',
     recipients: (title: string, count: number): string =>
         `Рассылку «${title}» получают: ${count}`,
-    recipientsLink: 'Выбрать получателей: вкладка «Сотрудники»',
+    recipientsLink: 'Выбрать получателей: раздел «Сотрудники»',
     install: 'Установить всё',
 } as const;
 
@@ -42,7 +42,7 @@ export const FEATURE_CARD_TEXT = {
 export const FEATURES_SUMMARY_TEXT = {
     progress: (ready: number, total: number): string =>
         `Возможности портала: ${FEATURES_TEXT.progress(ready, total)}`,
-    link: 'Что нужно каждой: вкладка «Возможности»',
+    link: 'Что нужно каждой: раздел «Возможности»',
 } as const;
 
 /** Порядок чипов отбора. */

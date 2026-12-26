@@ -1,5 +1,9 @@
-export * from './consts/routes.consts';
-export * from './lib/resolve-deep-route';
-export * from './lib/resolve-side-bar';
-export * from './hooks/use-routing.hook';
-export * from './hooks/use-current-side-bar';
+export type {
+    HeaderNavSection,
+    SideNavItem,
+    SideNavPage,
+} from './model/navigation.types';
+export { PORTALS_ITEM } from './consts/sections/clients.const';
+export { HOME_ITEM } from './consts/sections/home.const';
+export { useHeaderNav } from './hooks/use-header-nav';
+export { useSideNav } from './hooks/use-side-nav';

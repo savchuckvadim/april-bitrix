@@ -85,7 +85,7 @@ export const ConnectionCard = ({ portal }: { portal: AdminPortalResponseDto }) =
                 </p>
             )}
             <Link href={`/portal/${portal.id}/cabinet`} className="mt-2 inline-block text-sm text-primary hover:underline">
-                Ключи и виджеты — во вкладке «Кабинет»
+                Ключи и виджеты — в разделе «Кабинет»
             </Link>
         </SectionCard>
     );

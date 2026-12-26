@@ -1,1 +1,2 @@
-export * from "./crm-shell";
+export * from './content-frame';
+export * from './crm-shell';

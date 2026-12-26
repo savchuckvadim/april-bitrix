@@ -26,6 +26,9 @@ export const FeaturesRoute = () => {
                 <p className="max-w-3xl text-sm text-muted-foreground">
                     {TEXT.description}
                 </p>
+                <p className="max-w-3xl text-sm text-muted-foreground">
+                    {TEXT.manualNote}
+                </p>
             </header>
             <FeaturesPanel key={portalId} portalId={portalId} />
         </div>

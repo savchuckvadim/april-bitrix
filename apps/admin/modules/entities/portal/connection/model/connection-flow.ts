@@ -20,6 +20,11 @@ export const CONNECTION_STEP_CODES = [
 ] as const;
 export type ConnectionStepCode = (typeof CONNECTION_STEP_CODES)[number];
 
+/** Шаги по желанию: в «готово N из M» не входят, как и в сводке сервера. */
+export const CONNECTION_OPTIONAL_STEPS: readonly string[] = [
+    'employees',
+] satisfies ConnectionStepCode[];
+
 /** done — сделано, todo — нужно сделать, warn — есть замечание, blocked — пока нельзя. */
 export const CONNECTION_STEP_STATUSES = [
     'done',

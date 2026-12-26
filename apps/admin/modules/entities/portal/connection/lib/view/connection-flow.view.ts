@@ -2,6 +2,7 @@ import type { Tone } from '@workspace/april-ui/tones';
 import { CONNECTION_TEXT } from '../../consts/connection.const';
 import { CONNECTION_STEP_TEXT } from '../../consts/connection-steps.const';
 import {
+    CONNECTION_OPTIONAL_STEPS,
     CONNECTION_STEP_CODES,
     type ConnectionFlow,
     type ConnectionFlowStep,
@@ -94,14 +95,17 @@ export const resolveConnectionFlow = ({
     return { state: 'failed', steps: fallbackSteps() };
 };
 
-/** «Готово N из M»; статусов нет — `null`. */
+/** «Готово N из M» по обязательным шагам; статусов нет — `null`. */
 export const connectionProgress = (
     steps: readonly ConnectionStepView[],
 ): { done: number; total: number } | null => {
     if (steps.every(step => step.status === null)) return null;
+    const required = steps.filter(
+        step => !CONNECTION_OPTIONAL_STEPS.includes(step.code),
+    );
     return {
-        done: steps.filter(step => step.status === 'done').length,
-        total: steps.length,
+        done: required.filter(step => step.status === 'done').length,
+        total: required.length,
     };
 };
 

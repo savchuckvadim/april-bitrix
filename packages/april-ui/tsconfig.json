@@ -8,5 +8,6 @@
         "moduleResolution": "Bundler"
     },
     "include": ["."],
-    "exclude": ["node_modules", "dist"]
+    // Тесты гоняет vitest приложения event-sales (своего у пакета нет).
+    "exclude": ["node_modules", "dist", "src/**/__tests__"]
 }

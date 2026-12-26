@@ -720,3 +720,38 @@ s.snapshot
   (`isConsaltingLockedFreeblock`). Старый код `pbcaonsalting` (индекс 8 таблицы v1 и слепки v2) читается как
   `bcaonsalting` через `LEGACY_FREEBLOCK_ALIASES`: `normalizeFreeBlockCodes` заменяет код и убирает повторы, его зовут
   `normalizeComposition` и разбор слепков v1.
+
+## Вкладка карточки: шаги точками и фрейм на весь экран (26.12.2026)
+
+«Маленький экран» — вкладка карточки CRM (`*_DETAIL_TAB`, `selectIsSmallDisplay`). Над приложением стоят заголовок карточки
+Битрикса и строка её вкладок.
+
+- **Шаги точками.** `StepNav` (`@workspace/april-ui/navigation`) получил проп `marker`: `number` (по умолчанию, кружок с номером)
+  и `dot` (точка без цифр). Вид точки выбирает `stepMarkerKind` (`step-nav.util.ts`): текущий шаг — крупная точка в цвет тона,
+  пройденный — закрашенная, будущий — пустая с обводкой, закрытый — мелкая приглушённая; рисует `StepNavMarker`. Точки включает
+  только `FlowNav` во вкладке карточки (`compact`), полоса шагов там около 24 px (была 32). Админка и большое окно остаются с номерами.
+  Тест `packages/april-ui/src/navigation/__tests__/step-nav.test.ts` идёт в прогоне конструктора (`vitest.config.ts`).
+- **Фрейм сам встаёт на весь экран.** Общий код в `@workspace/bitrix`, `packages/bitrix/src/core/lib/small-frame*`
+  (устройство описано в шапке `small-frame.util.ts`); включён только в конструкторе. `app-init` сразу после `Bitrix.start`
+  зовёт `beginSmallFrame` (`modules/app/lib/small-frame/small-frame.ts`): сессия `createSmallFrameSession` ставит наблюдатель
+  высоты и один раз выравнивает карточку. Пока идёт это первое выравнивание, `App` держит экран загрузки
+  (`useSmallFrameAlign().isHoldingLoader`, предел `SMALL_FRAME_HOLD_MAX_MS`).
+- **Как выравнивается.** `small-frame-measure.ts` меряет фрейм через IntersectionObserver (корень по умолчанию, работает и в
+  чужом origin): `cutTop` — сколько фрейма ушло за верх экрана, `visible` — сколько видно. Автомат
+  `small-frame-align.util.ts` (`startAlign` → `nextAlign`, чистые функции) ведёт шаги: проверка калибровки (`check`), проба
+  (`probe`: фрейм на 800 px выше, карточка в 500, отсюда `offset = scroll − cutTop` и высота видимой области), подводка
+  (`approach`, до четырёх шагов), контрольный замер (`confirm`). Прогон `runAlign` (`small-frame-align.runner.ts`) ждёт,
+  пока два замера подряд совпадут, и следит за общим пределом времени.
+- **Калибровка** `{ offset, browserUi, dpr }` лежит в `localStorage` под ключом
+  `april:small-frame:v1:<портал>:<placement>`. С ней вход обходится без пробы, а наблюдатель высоты держит
+  `outerHeight − browserUi` вместо «окно минус 130». Другой масштаб страницы (`dpr`) — калибровка не применяется.
+- **Сбой** (нет записей наблюдателя, замеры не сходятся, вышло время, верх фрейма не ушёл за экран при пробе, Битрикс не
+  выполнил команду): прежняя высота, карточка возвращается наверх (если её успели прокрутить), калибровка стирается,
+  в консоли `console.warn('[small-frame] …')`. На экране ошибок нет.
+- **Кнопка «Развернуть на весь экран»** (`ShellActions`, `useAppShell().frameExpand`) повторяет выравнивание. Больше карточку
+  ничто не двигает: менеджер прокрутил её к вкладкам Битрикса — так и остаётся; кнопка ⟳ выравнивание не повторяет.
+- **Выключить.** Для всех: `ALIGN_ENABLED = false` в `modules/app/lib/small-frame/small-frame.ts` — высота «окно минус 130»,
+  без прокрутки и без кнопки. В одном браузере без выкладки: в консоли фрейма
+  `localStorage.setItem('april:small-frame:align', 'off')` и перезагрузка.
+- **Тесты** автомата, прогона и сессии — `packages/bitrix/src/core/lib/__tests__/small-frame-*.spec.ts` на модели карточки
+  `fake-card.ts` (запуск из `packages/bitrix`: `pnpm exec vitest run src/core/lib`). В Битриксе это локально не воспроизводится.

@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { BootPreloaderGate } from '@workspace/april-ui/feedback';
 
 import { useApp } from '../lib/hooks/app';
-import { useSmallFrameFit } from '../lib/hooks/use-small-frame-fit';
+import { useSmallFrameAlign } from '../lib/hooks/use-small-frame-align';
 import { IS_PROD } from '../consts/app-global';
 import { store } from '../model/store';
 import { AppPreloader } from './AppPreloader';
@@ -25,11 +25,14 @@ declare global {
  * приложение готово (гидратации для этого мало). AppPreloader (тот же знак) —
  * на повторную инициализацию (⟳) и долгое действие «документ → сделка», когда
  * boot-прелоадера в DOM уже нет.
+ *
+ * Во вкладке карточки фрейм при входе сам встаёт на весь экран (сессию
+ * запускает app-init): пока карточка прокручивается к шапке приложения, экран
+ * загрузки остаётся — пробные прокрутки и смена высоты идут под ним.
  */
 export const App = ({ children }: { children: ReactNode }) => {
     const { app, initialized, isLoading, isClient } = useApp();
-    // вкладка карточки: фрейм с окно браузера, шапка приложения к верху окна
-    useSmallFrameFit();
+    const { isHoldingLoader } = useSmallFrameAlign();
 
     // Dev-консоль: store.getState() в браузере (рецепты — docs/dev-guide.md §7)
     useEffect(() => {
@@ -47,7 +50,7 @@ export const App = ({ children }: { children: ReactNode }) => {
         <>
             {/* Гейт-экран — тоже «готово»: иначе прелоадер висел бы над ним
                 до предохранителя maxWaitMs. */}
-            <BootPreloaderGate ready={isReady || isGate} />
+            <BootPreloaderGate ready={(isReady || isGate) && !isHoldingLoader} />
             {GateScreen ? <GateScreen /> : null}
             {!isGate && (
                 <>

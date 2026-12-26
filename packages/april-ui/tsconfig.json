@@ -8,6 +8,7 @@
         "moduleResolution": "Bundler"
     },
     "include": ["."],
-    // Тесты гоняет vitest приложения event-sales (своего у пакета нет).
+    // Тесты гоняет vitest приложений (своего у пакета нет): связь с бэкендом —
+    // event-sales, строку шагов — konstructor.
     "exclude": ["node_modules", "dist", "src/**/__tests__"]
 }

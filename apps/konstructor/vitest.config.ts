@@ -17,7 +17,12 @@ export default defineConfig({
     },
     test: {
         environment: 'node',
-        include: ['modules/**/*.test.ts'],
+        include: [
+            'modules/**/*.test.ts',
+            // Строка шагов: своего vitest у пакета april-ui нет, а точки
+            // вместо цифр рисует только конструктор.
+            '../../packages/april-ui/src/navigation/**/*.test.ts',
+        ],
         server: {
             deps: {
                 // workspace-пакеты — сырые TS-исходники, vitest должен их

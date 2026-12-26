@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import { useReload } from '@/modules/app/lib/hooks/app';
+import { useSmallFrameAlign } from '@/modules/app/lib/hooks/use-small-frame-align';
 import { useAppDispatch, useAppSelector } from '@/modules/app';
 import { selectInvoicesEnabled } from '@/modules/entities/app-settings';
 import {
@@ -17,12 +18,16 @@ import {
 import { isInvoicesButtonVisible } from '../lib/invoices-button.util';
 import { BUILD_STEPS, isSavedOnLeave } from '../lib/save-on-leave.util';
 
-/** Действия шапки: «домой», варианты, служебные разделы, обновление. */
+/**
+ * Действия шапки: «домой», варианты, служебные разделы, обновление, во вкладке
+ * карточки — «Развернуть на весь экран».
+ */
 export const useAppShell = () => {
     const dispatch = useAppDispatch();
     const pathname = usePathname();
     const nav = useKonstructorNavigation();
     const { reload, isLoading } = useReload();
+    const frame = useSmallFrameAlign();
     const newVariant = useNewVariant();
     useVariantsNotice();
     // список не загрузился: кнопка остаётся, причину показывает экран вариантов
@@ -74,5 +79,12 @@ export const useAppShell = () => {
             nav.to(ROUTE_KONSTRUCTOR.INVOICES, invoicesTabFrom(pathname, window.location.search));
         },
         reload,
+        // вкладка карточки: карточка Битрикса снова прокручивается к шапке приложения,
+        // высота фрейма встаёт по окну (менеджер сам прокрутил карточку к её вкладкам)
+        frameExpand: {
+            isAvailable: frame.canExpand,
+            isBusy: frame.isAligning,
+            run: frame.expand,
+        },
     };
 };

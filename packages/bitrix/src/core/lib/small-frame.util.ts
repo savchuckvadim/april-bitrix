@@ -2,11 +2,25 @@
  * «Маленький экран» — вкладка карточки CRM (`*_DETAIL_TAB`): фрейм на всю
  * ширину блока и высотой с окно браузера, скролл у приложения свой.
  *
- * Страницу Битрикса к шапке приложения НЕ подкручиваем: родитель на
- * `setScroll` делает `window.scrollTo` в документе карточки по абсолютной
- * позиции, а верх фрейма в этом документе изнутри фрейма не узнать — догадка
- * уводила карточку в самый низ. Менеджер докручивает сам, и когда карточка
- * дошла до низа, приложение как раз встаёт на весь экран.
+ * Этот файл — правило по умолчанию. Высота здесь догадка: окно браузера минус
+ * запас на его интерфейс (`BROWSER_UI_PX`). Страницу Битрикса правило не
+ * подкручивает: родитель на `setScroll` делает `window.scrollTo` в документе
+ * карточки по абсолютной позиции, верх фрейма в этом документе вслепую не
+ * угадать. Легаси слал `scrollParentWindow(100)`, автоскролл до 12.11 уводил
+ * карточку в самый низ — оба убраны. Менеджер докручивает карточку сам.
+ *
+ * Точное выравнивание лежит рядом и включается приложением явно (сейчас
+ * только конструктор): `createSmallFrameSession().begin(api, { storageKey, align: true })`.
+ * Оно меряет положение фрейма (`small-frame-measure.ts`: IntersectionObserver
+ * отдаёт видимую часть фрейма и в чужом origin), один раз при входе
+ * прокручивает карточку ровно к шапке приложения и ставит высоту по видимой
+ * области; пара «верх фрейма, интерфейс браузера» запоминается на портал и вид
+ * вкладки. Решения — чистые функции в `small-frame-align.util.ts`, прогон —
+ * `small-frame-align.runner.ts`, состояние и наблюдатель —
+ * `small-frame-session.ts`. Любой сбой замера возвращает правило этого файла.
+ *
+ * `watchSmallFrameHeight(api)` без третьего аргумента работает как раньше: так
+ * его зовут «Звонки» и сервисное приложение.
  */
 
 /**
@@ -41,20 +55,34 @@ export interface FrameHeightFitter {
 }
 
 /**
+ * Какую высоту держать сейчас. null — высоту не трогать: фреймом занято
+ * выравнивание (`small-frame-session.ts`).
+ */
+export type SmallFrameTarget = () => number | null;
+
+const windowTarget: SmallFrameTarget = () =>
+    smallFrameHeight(window.outerHeight, window.screen.availHeight);
+
+/**
  * Держит высоту фрейма равной окну браузера: сразу, при resize/focus и раз в
  * секунду (смена окна браузера фрейму событий не шлёт). Повторно не дёргает
  * Битрикс, пока высота совпадает. Возвращает отписку.
+ *
+ * `resolveTarget` подменяет цель: сессия выравнивания отдаёт измеренную
+ * высоту видимой области. Без него цель — правило `smallFrameHeight`.
  */
 export const watchSmallFrameHeight = (
     fitter: FrameHeightFitter,
     checkMs: number = SMALL_FRAME_CHECK_MS,
+    resolveTarget: SmallFrameTarget = windowTarget,
 ): (() => void) => {
     let applied = 0;
     let busy = false;
 
     const sync = async () => {
         if (busy) return;
-        const target = smallFrameHeight(window.outerHeight, window.screen.availHeight);
+        const target = resolveTarget();
+        if (target === null) return;
         if (target === applied && Math.abs(window.innerHeight - target) <= 1) return;
         busy = true;
         const ok = await fitter.fitToHeight(target);

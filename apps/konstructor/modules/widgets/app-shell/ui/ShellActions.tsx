@@ -5,6 +5,7 @@ import {
     Files,
     House,
     Landmark,
+    Maximize2,
     Receipt,
     RefreshCcw,
     Settings,
@@ -24,6 +25,7 @@ export interface ShellActionsProps {
 /**
  * Правый край шапки: «домой», служебные разделы, обновление, оформление.
  * Один угол на всё приложение — как в «Звонках». `slim` — мельче кнопки (24 вместо 32 px).
+ * Во вкладке карточки рядом с обновлением стоит «Развернуть на весь экран».
  */
 export const ShellActions = ({ slim = false }: ShellActionsProps) => {
     const shell = useAppShell();
@@ -102,6 +104,17 @@ export const ShellActions = ({ slim = false }: ShellActionsProps) => {
                 size={size}
                 side="bottom"
             />
+            {shell.frameExpand.isAvailable ? (
+                <IconAction
+                    icon={Maximize2}
+                    label="Развернуть на весь экран"
+                    hint="Прокрутить карточку к шапке приложения и подогнать высоту под окно"
+                    disabled={shell.frameExpand.isBusy}
+                    onClick={shell.frameExpand.run}
+                    size={size}
+                    side="bottom"
+                />
+            ) : null}
             <IconAction
                 icon={RefreshCcw}
                 label="Обновить"

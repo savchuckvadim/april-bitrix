@@ -1,5 +1,11 @@
 export { StepNav } from './StepNav';
-export type { StepNavItem, StepNavProps, StepNavState } from './StepNav';
+export type { StepNavProps } from './StepNav';
+export type {
+    StepNavItem,
+    StepNavMarkerVariant,
+    StepNavSize,
+    StepNavState,
+} from './step-nav.types';
 
 // Разделы одной страницы: список слева от содержимого
 export { SectionNav } from './SectionNav';

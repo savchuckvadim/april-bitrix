@@ -15,6 +15,7 @@ import { ThemeTogglePanel } from '@workspace/theme';
 import { NewVariantConfirmDialog } from '@/modules/features/complect-variant-select';
 import { cn } from '@workspace/ui/lib/utils';
 import { useAppShell } from '../hooks/use-app-shell';
+import { FrameExpandAction } from './FrameExpandAction';
 
 export interface ShellActionsProps {
     /** Мельче кнопки (24 вместо 32 px) */
@@ -24,6 +25,7 @@ export interface ShellActionsProps {
 /**
  * Правый край шапки: «домой», служебные разделы, обновление, оформление.
  * Один угол на всё приложение — как в «Звонках». `slim` — мельче кнопки (24 вместо 32 px).
+ * Во вкладке карточки рядом с обновлением стоит «Развернуть на весь экран».
  */
 export const ShellActions = ({ slim = false }: ShellActionsProps) => {
     const shell = useAppShell();
@@ -101,6 +103,12 @@ export const ShellActions = ({ slim = false }: ShellActionsProps) => {
                 onClick={shell.toSettings}
                 size={size}
                 side="bottom"
+            />
+            <FrameExpandAction
+                isAvailable={shell.frameExpand.isAvailable}
+                isBusy={shell.frameExpand.isBusy}
+                onExpand={shell.frameExpand.run}
+                size={size}
             />
             <IconAction
                 icon={RefreshCcw}

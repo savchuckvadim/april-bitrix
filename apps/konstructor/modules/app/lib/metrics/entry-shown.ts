@@ -7,6 +7,7 @@ import {
 } from '@workspace/app-metrics';
 import type { EntryTarget } from '@/modules/processes/konstructor/lib/entry-route.util';
 import { ROUTE_KONSTRUCTOR } from '@/modules/shared/lib/routing';
+import { bootLoaderRelease } from '../loader-gate/loader-release';
 import { firstLoad } from './first-load';
 
 const ENTRY_PAGE: Partial<Record<EntryTarget, FirstLoadPage>> = {
@@ -18,6 +19,9 @@ const ENTRY_PAGE: Partial<Record<EntryTarget, FirstLoadPage>> = {
 /**
  * Вход решил, что показать: экран — замер закончен, каталог не загрузился —
  * ошибка. `wait` — ждём дальше.
+ *
+ * Отметка показа ставится, когда экран загрузки снят: во вкладке карточки он
+ * может ещё висеть над уже выбранным экраном (ждёт выравнивание фрейма).
  */
 export const reportEntryTarget = (target: EntryTarget): void => {
     if (target === 'wait') return;
@@ -27,9 +31,11 @@ export const reportEntryTarget = (target: EntryTarget): void => {
         return;
     }
     firstLoad.setPage(ENTRY_PAGE[target] ?? FIRST_LOAD_PAGE.other);
-    firstLoad.mark(FIRST_LOAD_STAGE.entryShown);
-    firstLoad.shown({
-        delivery: FIRST_LOAD_DELIVERY.none,
-        source: FIRST_LOAD_SOURCE.server,
+    bootLoaderRelease.whenReleased(() => {
+        firstLoad.mark(FIRST_LOAD_STAGE.entryShown);
+        firstLoad.shown({
+            delivery: FIRST_LOAD_DELIVERY.none,
+            source: FIRST_LOAD_SOURCE.server,
+        });
     });
 };

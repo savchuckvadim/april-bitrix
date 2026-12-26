@@ -12,6 +12,7 @@ export const selectExpressStartInput = (state: RootState): ExpressStartInput => 
     settings: state.appSettings.status,
     invoicesEnabled: selectInvoicesEnabled(state),
     hasDeal: state.app.dealId !== null,
+    isCompanyDealAbsent: Boolean(state.app.bitrix.company?.ID) && state.app.companyDealAbsent,
     isExpressActive: state.app.expressInvoice,
     snapshot: state.snapshot.status,
     snapshotSaved: state.snapshot.savedInSession,

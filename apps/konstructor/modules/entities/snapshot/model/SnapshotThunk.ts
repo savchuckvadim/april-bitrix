@@ -8,6 +8,7 @@ import type { RestoredState, SnapshotDocumentDrafts, SnapshotV2 } from './types'
 import type { V1Record } from '../lib/v1/types';
 import { SnapshotHelper, hasSnapshotApi } from '../lib/api/snapshot-helper';
 import { readStoredInvoiceOwners } from '../lib/invoice-owner-storage.util';
+import { snapshotFingerprint } from '../lib/snapshot-fingerprint.util';
 import { snapshotWritesOf } from '../lib/snapshot-writes.util';
 import { settleInvoiceOwner } from './ConfirmOwnerThunk';
 import { snapshotActions, type SaveDonePayload } from './SnapshotSlice';
@@ -245,7 +246,9 @@ export const buildCurrentSnapshotV2 = (
  * ещё неизвестно — запрос ждёт выяснения, и пара «номер — поставщик» берётся
  * после него (settleInvoiceOwner). Начали за это время новое сохранение того же
  * периода — уйдёт только оно. Запись пары, которая уже в пути, запрос тоже пропускает вперёд
- * (snapshotWritesOf).
+ * (snapshotWritesOf). Сохранения одной записи идут строго по одному: два
+ * отправителя подряд («Создать сделку» и счёт, saveDone-слушатели) не шлют
+ * параллельных запросов; дождавшийся с тем же телом второй раз его не шлёт.
  */
 export const saveSnapshot =
     (options: SaveDonePayload = {}): AppThunk<Promise<boolean>> =>
@@ -273,6 +276,8 @@ export const saveSnapshot =
             await snapshotWritesOf(domain, dealId).save(() => snapshotHelper.saveSnapshot(bodyNow()), {
                 ready: ownerSettled,
                 recordKey: String(snapshot.serviceSmartId ?? ''),
+                // дождались запроса в полёте, и он записал ту же сборку (два отправителя подряд), — запроса нет
+                fingerprint: () => snapshotFingerprint(bodyNow()),
             });
             dispatch(snapshotActions.saveDone(options.variantsWrittenByCaller ? options : undefined));
             return true;

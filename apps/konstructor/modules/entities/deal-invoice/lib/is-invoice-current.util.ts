@@ -1,4 +1,4 @@
-import type { DealInvoice } from '@/modules/entities/deal-invoice';
+import type { DealInvoice } from '../model';
 
 /** Строка набора, приведённая к виду строки счёта. */
 export interface CompareRow {

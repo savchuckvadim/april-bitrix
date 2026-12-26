@@ -6,7 +6,9 @@ import {
     buildOfRecord,
     createComplectVariant,
     ensureFirstVariant,
+    fetchComplectVariants,
     syncOpenComplectVariant,
+    waitComplectVariantsLoading,
 } from '@/modules/entities/complect-variant';
 import { selectClientType } from '@/modules/entities/deal';
 import {
@@ -29,11 +31,13 @@ import {
 import { saveSnapshot, selectSnapshotSaveError, type SaveDonePayload } from '@/modules/entities/snapshot';
 // прямой путь, мимо барреля: селектор читают блокеры и слушатели оболочки
 import { selectCurrentRequisiteInn } from '@/modules/entities/client-inn/model/selectors';
-import { saveDealIfChanged } from '@/modules/features/deal-send';
+import { createDealForInvoice, saveDealIfChanged } from '@/modules/features/deal-send';
 import { buildInvoiceGenerateRequest } from '../lib/build-invoice-request.util';
+import { createdDealInvoiceError, dealNotCreatedError } from '../lib/created-deal-error.util';
+import { notifyCreatedDeal } from '../lib/notify-issued';
 import { toInvoiceDate } from '../lib/invoice-date.util';
 import { invoiceIssueErrorText } from '../lib/invoice-issue-error.util';
-import type { InvoiceIssuePlan } from '../lib/invoice-issue-plan.util';
+import { isCurrentVariantPlan, type InvoiceIssuePlan } from '../lib/invoice-issue-plan.util';
 import { invoiceRecipient } from '../lib/invoice-recipient.util';
 import type { SetsChoice } from '../lib/invoice-sets-choice.util';
 import { isNumberWrittenByServer } from '../lib/issued-number-write.util';
@@ -57,7 +61,10 @@ export interface IssueInvoiceParams {
     /** Прошлая неудачная отправка: живёт, пока отпечаток тела прежний */
     retry: IssueRetry | null;
     makeOperationId: () => string;
-    /** Правки формы стали частью сделки (слепок или вариант записаны): откатывать их нельзя */
+    /**
+     * Правки формы стали частью сделки: записан слепок (first, update-current) или
+     * заведён новый вариант. Откатывать их нельзя, базовая сборка формы — нынешняя.
+     */
     onBuildCommitted: () => void;
 }
 
@@ -139,10 +146,26 @@ const endExpressInvoice = (): AppThunk => (dispatch, getState) => {
     if (getState().app.expressInvoice) dispatch(appActions.expressInvoiceEnded());
 };
 
+/**
+ * Список вариантов только что созданной сделки (экспресс-счёт из компании): без
+ * сделки он не читается, а первый вариант заводится только по загруженному
+ * списку. Не читался — загружаем; уже грузится (слушатель после чтения сделки) —
+ * ждём ту же загрузку; загружен — ничего.
+ */
+const loadVariantsOfNewDeal = (): AppThunk<Promise<void>> => async (dispatch, getState) => {
+    const state = getState();
+    if (!selectHasVariantSmart(state)) return;
+    if (state.complectVariant.status === 'idle') await dispatch(fetchComplectVariants());
+    else if (state.complectVariant.status === 'loading') await waitComplectVariantsLoading();
+};
+
 const variantFailure = (state: RootState, prefix: string): string => {
     const reason = state.complectVariant.error ?? 'причина неизвестна';
     return `${prefix}: ${reason}`;
 };
+
+/** Слепок записан, вариант отстал: следующее нажатие допишет вариант и выставит счёт. */
+export const VARIANT_BEHIND_TAIL = 'Правки сохранены в сделке, счёт не выставлен: «Выставить счёт» допишет вариант и выставит счёт';
 
 /**
  * Подготовка сборки к счёту по плану. first: слепок сделки и первый вариант
@@ -152,6 +175,12 @@ const variantFailure = (state: RootState, prefix: string): string => {
  * формы становятся новым вариантом тем же действием, что «Создать копию
  * варианта»; прежний вариант не трогается. current: если сборка в памяти разошлась
  * с записью открытого варианта, слепок и вариант пишутся и ждутся до запроса.
+ * update-current («Изменить текущий вариант»): правки формы становятся сборкой
+ * открытого варианта — слепок и запись варианта всегда пишутся и ждутся до
+ * запроса. Слепок записан — базовая сборка формы сразу нынешняя (commit), как у
+ * first: слепок сделки на сервере уже правленый, и уход ничего не откатывает.
+ * Вариант не записан — счёт не выставлен; запись варианта догонит следующее
+ * нажатие (план current видит, что вариант отстал от сборки).
  * Возвращает текст отказа либо null.
  */
 const prepareBuild =
@@ -169,6 +198,7 @@ const prepareBuild =
                     ? null
                     : variantFailure(getState(), 'Вариант не записан, счёт не выставлен');
             }
+            await dispatch(loadVariantsOfNewDeal());
             await dispatch(ensureFirstVariant());
             const state = getState();
             if (selectHasVariantSmart(state) && state.complectVariant.openVariantSmartId === null) {
@@ -185,6 +215,20 @@ const prepareBuild =
                 return variantFailure(state, 'Вариант не создан, счёт не выставлен');
             }
             params.onBuildCommitted();
+            return null;
+        }
+        if (plan === 'update-current') {
+            if (getState().complectVariant.openVariantSmartId === null) {
+                return 'Вариант закрыт, менять нечего: счёт не выставлен';
+            }
+            // одна запись варианта: слушатель слепка её пропускает, вариант пишется здесь и ждётся
+            const saveError = await dispatch(saveBuild({ variantsWrittenByCaller: true }));
+            if (saveError) return saveError;
+            // слепок сделки уже правленый: память и форма с ним заодно, откат при уходе его бы разошёл
+            params.onBuildCommitted();
+            if (!(await dispatch(syncOpenComplectVariant()))) {
+                return `${variantFailure(getState(), 'Вариант не записан')}. ${VARIANT_BEHIND_TAIL}`;
+            }
             return null;
         }
         const state = getState();
@@ -229,7 +273,9 @@ const rememberIssuedNumber =
 
 /**
  * «Выставить счёт»: блокер → подписант (ответственный сделки; пока он
- * читается, счёт ждёт) → подготовка сборки → запрос с ключом нажатия → после
+ * читается, счёт ждёт) → [экспресс-счёт из компании без сделки: создание
+ * сделки — createDealForInvoice, ждём dealId; не создалась — счёт не уходит]
+ * → подготовка сборки (план first: слепок, список и первый вариант) → запрос с ключом нажатия → после
  * выдачи товары сделки пишутся в фоне, если сборка менялась (saveDealIfChanged:
  * сделку не создаёт, счёт не ждёт). Результат по факту ответа сервера.
  * Поставщика сменили, пока счёт готовился, — отказ: номер в форме взят для
@@ -259,15 +305,17 @@ export const issueInvoice =
 
         const frozen: Frozen = retry ? { ...retry, invoiceNumber: params.invoiceNumber } : {
             plan: params.plan,
-            variantSmartId: params.plan === 'current' ? params.targetVariantSmartId : null,
+            variantSmartId: isCurrentVariantPlan(params.plan) ? params.targetVariantSmartId : null,
             invoiceDate: toInvoiceDate(new Date()),
             invoiceNumber: params.invoiceNumber,
             manager: await dispatch(ensureDocumentManager()),
         };
         let prepared = retry?.variantCreated ?? false;
+        // сделку создала эта же отправка: отказ дальше говорит, что сделка есть, а счёта нет
+        let isDealCreatedNow = false;
         const fail = (error: string, fingerprint: string, slot: IssueRetry['slot'] = null): IssueInvoiceOutcome => ({
             ok: false,
-            error,
+            error: isDealCreatedNow ? createdDealInvoiceError(error) : error,
             retry: keepRetry({
                 ...frozen,
                 variantCreated: prepared,
@@ -275,6 +323,19 @@ export const issueInvoice =
                 slot,
             }),
         });
+
+        if (getState().app.dealId === null) {
+            // блокер пропускает без сделки только экспресс-счёт из компании: сделку создаёт эта кнопка.
+            // Подписант снят выше, пока сделки нет: это сам менеджер, он же ответственный новой сделки
+            const created = await dispatch(createDealForInvoice());
+            if (!created.ok) {
+                // создание ещё идёт — так и сказано; не создалась — с причиной
+                return { ok: false, error: created.isPending ? created.error : dealNotCreatedError(created.error), retry: null };
+            }
+            isDealCreatedNow = true;
+            // запись в новую сделку заканчивается в фоне: незаписанное менеджер увидит тостом
+            void created.confirmed.then(() => notifyCreatedDeal(getState().dealSend));
+        }
 
         if (!retry) {
             // сменили до подготовки: вариант ещё не заводим

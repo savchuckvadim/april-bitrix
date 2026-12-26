@@ -13,7 +13,7 @@ import { formatRub } from '@/modules/shared/lib/money';
 import { safeWebUrl } from '@/modules/shared/lib/safe-url.util';
 import type { InvoiceGroup } from './group-invoices.util';
 import { invoiceProviderName, invoiceTaxLabel, type InvoiceTaxLabel } from './invoice-provider.util';
-import type { InvoiceFreshness } from './is-invoice-current.util';
+import type { InvoiceFreshness } from '@/modules/entities/deal-invoice/lib/is-invoice-current.util';
 
 /** Всё, что строка счёта показывает, в готовом виде. */
 export interface InvoiceRowModel {

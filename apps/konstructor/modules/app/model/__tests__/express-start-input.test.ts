@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { combineReducers, configureStore, createListenerMiddleware } from '@reduxjs/toolkit';
+import type { IBXCompany } from '@bitrix/domain';
 import type { IBXUser } from '@bitrix/domain/interfaces/bitrix.interface';
 import { DEFAULT_KONSTRUCTOR_APP_CONFIG } from '@/modules/entities/app-settings/model/types';
 import { complectVariantReducer } from '@/modules/entities/complect-variant/model/ComplectVariantSlice';
@@ -109,5 +110,71 @@ describe('стор → решение экспресс-счёта', () => {
         store.dispatch(snapshotActions.saveFailed('Network Error'));
         expect(canStart(store)).toBe(true);
         expect(entryOf(store)).toBe('stay');
+    });
+});
+
+describe('стор → решение: компания без сделки', () => {
+    const companyData = {
+        ...appData,
+        dealId: null,
+        company: { ID: '9', TITLE: 'firma test' } as unknown as IBXCompany,
+        // поиск открытой сделки компании прошёл и сделки не нашёл
+        companyDealAbsent: true,
+    };
+
+    const makeCompanyStore = () => {
+        const listeners = createListenerMiddleware();
+        setupSessionResetListener(listeners);
+        const store = configureStore({
+            reducer: combineReducers({
+                app: appReducer,
+                rowSet: rowSetReducer,
+                snapshot: snapshotReducer,
+                dealSend: dealSendReducer,
+                complectVariant: complectVariantReducer,
+                portal: (state: PortalState = PORTAL) => state,
+                appSettings: (state: typeof SETTINGS = SETTINGS) => state,
+            }),
+            middleware: getDefault => getDefault({ serializableCheck: false }).prepend(listeners.middleware),
+        });
+        // без сделки слепок не читается: статус остаётся idle
+        store.dispatch(appActions.setAppData(companyData));
+        return store;
+    };
+
+    it('поиск сделки компании не дал ответа (упал, нет воронки) — плитки нет, вход на старт', () => {
+        const store = makeCompanyStore();
+        store.dispatch(appActions.setAppData({ ...companyData, companyDealAbsent: undefined }));
+        expect(inputOf(store as unknown as Store).isCompanyDealAbsent).toBe(false);
+        expect(canStart(store as unknown as Store)).toBe(false);
+        expect(entryOf(store as unknown as Store)).toBe(ROUTE_KONSTRUCTOR.START);
+    });
+
+    it('слепок idle навсегда: вечного ожидания нет, плитка есть, вход начинает экспресс', () => {
+        const store = makeCompanyStore();
+        expect(store.getState().snapshot.status).toBe('idle');
+        expect(inputOf(store as unknown as Store).isCompanyDealAbsent).toBe(true);
+        expect(canStart(store as unknown as Store)).toBe(true);
+        expect(entryOf(store as unknown as Store)).toBe('start');
+    });
+
+    it('«Создать сделку» в полёте — плитки нет; сделка создана и сборка записана — тоже нет', () => {
+        const store = makeCompanyStore();
+        store.dispatch(dealSendActions.started({ requestKey: 'key-1' }));
+        expect(canStart(store as unknown as Store)).toBe(false);
+
+        store.dispatch(appActions.setDealId(700));
+        // у новой сделки слепка нет; отправка закончилась
+        store.dispatch(snapshotActions.none());
+        store.dispatch(dealSendActions.done({ dealId: 700, created: true, warnings: [] }));
+        // до записи сборки сделка выглядит пустой: плитка была бы
+        expect(inputOf(store as unknown as Store).hasDeal).toBe(true);
+        expect(canStart(store as unknown as Store)).toBe(true);
+
+        // сборка дошла до сделки — экспресс бы её перезаписал: плитки нет, вход уводит
+        store.dispatch(snapshotActions.saveDone(undefined));
+        expect(inputOf(store as unknown as Store).snapshotSaved).toBe(true);
+        expect(canStart(store as unknown as Store)).toBe(false);
+        expect(entryOf(store as unknown as Store)).toBe(ROUTE_KONSTRUCTOR.PRICES);
     });
 });

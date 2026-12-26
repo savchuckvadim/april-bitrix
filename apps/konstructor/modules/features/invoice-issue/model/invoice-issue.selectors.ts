@@ -16,11 +16,24 @@ import { isNothingChosen, type SetsChoice } from '../lib/invoice-sets-choice.uti
 export const selectHasVariantSmart = (state: RootState): boolean =>
     Boolean(getComplectVariantPbxSmartEntityId(state.portal.current));
 
+/**
+ * Форма сама создаст сделку («Создать сделку и выставить счёт»): идёт
+ * экспресс-счёт, конструктор открыт из компании, сделки ещё нет, и это
+ * известно точно (поиск открытой сделки компании прошёл). Неизвестно —
+ * сделку форма не создаёт: рядом могла бы оказаться вторая открытая.
+ */
+export const selectWillCreateDealForInvoice = (state: RootState): boolean =>
+    state.app.expressInvoice &&
+    state.app.dealId === null &&
+    state.app.companyDealAbsent &&
+    Boolean(state.app.bitrix.company?.ID);
+
 /** Почему счёт сейчас не выставить; null — можно. */
 export const selectInvoiceIssueBlocker = (state: RootState, choice: SetsChoice): string | null =>
     invoiceIssueBlocker({
         hasDomain: Boolean(state.app.domain),
         dealId: state.app.dealId,
+        canCreateDeal: selectWillCreateDealForInvoice(state),
         companyId: Number(state.app.bitrix.company?.ID) || 0,
         hasMainRow: Boolean(findMainRow(state.rowSet.general)),
         regionCode: state.rowSet.context.regionCode,

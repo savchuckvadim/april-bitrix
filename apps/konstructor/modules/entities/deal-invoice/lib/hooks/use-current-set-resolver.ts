@@ -4,18 +4,16 @@ import { useMemo } from 'react';
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { selectCatalog, selectCatalogReady } from '@/modules/entities/catalog';
 import { selectAlternativeSets, selectGeneralSet } from '@/modules/entities/row-set';
-import {
-    createCurrentSetResolver,
-    type CurrentSetResolver,
-} from '../lib/current-invoice-set.util';
-import { selectHasVariantSmart } from '../lib/has-variant-smart.selector';
+import { createCurrentSetResolver, type CurrentSetResolver } from '../current-invoice-set.util';
 
 /**
- * Поиск нынешнего набора счёта (для метки актуальности). Резолвер пересоздаётся
- * только при смене живой сборки, записей вариантов или каталога; сами наборы
- * считаются в нём по требованию, поэтому рендер без счетов ничего не разбирает.
+ * Поиск нынешнего набора счёта: метка актуальности во вкладке «Счета» и сверка
+ * прежних счетов варианта в форме счёта. Резолвер пересоздаётся только при смене
+ * живой сборки, записей вариантов или каталога; сами наборы считаются в нём по
+ * требованию, поэтому рендер без счетов ничего не разбирает. Есть ли на портале
+ * смарт вариантов, решает вызывающий: у вкладки и у формы свои селекторы.
  */
-export const useCurrentSetResolver = (): CurrentSetResolver => {
+export const useCurrentSetResolver = (hasVariantSmart: boolean): CurrentSetResolver => {
     const catalog = useAppSelector(selectCatalog);
     const isCatalogReady = useAppSelector(selectCatalogReady);
     const general = useAppSelector(selectGeneralSet);
@@ -23,7 +21,6 @@ export const useCurrentSetResolver = (): CurrentSetResolver => {
     const regionCode = useAppSelector(state => state.rowSet.context.regionCode);
     const records = useAppSelector(state => state.complectVariant.records);
     const openVariantSmartId = useAppSelector(state => state.complectVariant.openVariantSmartId);
-    const hasVariantSmart = useAppSelector(selectHasVariantSmart);
 
     return useMemo(
         () =>

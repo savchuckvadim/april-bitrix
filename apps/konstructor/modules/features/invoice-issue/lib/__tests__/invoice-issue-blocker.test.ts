@@ -24,6 +24,7 @@ import {
 const ready = (patch: Partial<InvoiceIssueBlockerInput> = {}): InvoiceIssueBlockerInput => ({
     hasDomain: true,
     dealId: 37844,
+    canCreateDeal: false,
     companyId: 501,
     hasMainRow: true,
     regionCode: 'stv',
@@ -69,6 +70,31 @@ describe('блокеры формы «Выставить счёт»', () => {
         expect(invoiceIssueBlocker(ready({ clientType: null, requisiteInn: null }))).toBe(
             CLIENT_TYPE_REQUIRED_BLOCKER,
         );
+    });
+});
+
+describe('экспресс-счёт из компании без сделки', () => {
+    const fromCompany = (patch: Partial<InvoiceIssueBlockerInput> = {}) =>
+        ready({ dealId: null, canCreateDeal: true, ...patch });
+
+    it('«сначала сохраните сделку» не действует: сделку создаст кнопка формы', () => {
+        expect(invoiceIssueBlocker(fromCompany())).toBeNull();
+    });
+
+    it.each([
+        [{ companyId: 0 }, NO_COMPANY_BLOCKER],
+        [{ clientType: null }, CLIENT_TYPE_REQUIRED_BLOCKER],
+        [{ requisiteInn: null }, INVOICE_INN_REQUIRED_BLOCKER],
+        [{ hasProvider: false }, NO_PROVIDER_BLOCKER],
+        [{ regionCode: null }, NO_REGION_BLOCKER],
+        [{ hasMainRow: false }, NO_MAIN_ROW_BLOCKER],
+        [{ hasDomain: false }, NO_DEAL_BLOCKER],
+    ] as Array<[Partial<InvoiceIssueBlockerInput>, string]>)('остальные блокеры действуют: %j', (patch, text) => {
+        expect(invoiceIssueBlocker(fromCompany(patch))).toBe(text);
+    });
+
+    it('без режима экспресса сделка без сохранения по-прежнему нужна', () => {
+        expect(invoiceIssueBlocker(ready({ dealId: null, canCreateDeal: false }))).toBe(NO_DEAL_BLOCKER);
     });
 });
 

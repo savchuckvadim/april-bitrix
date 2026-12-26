@@ -9,6 +9,7 @@ const NEW_DEAL: ExpressStartInput = {
     settings: 'ready',
     invoicesEnabled: true,
     hasDeal: true,
+    isCompanyDealAbsent: true,
     isExpressActive: false,
     snapshot: 'none',
     snapshotSaved: false,
@@ -57,6 +58,13 @@ describe('start-actions', () => {
         expect(tilesFor(NEW_DEAL)).toEqual([...WITHOUT_TILE, 'Счёт']);
     });
 
+    it('из компании без сделки плитка «Счёт» есть: слепок и варианты не читаются (idle)', () => {
+        expect(tilesFor({ ...NEW_DEAL, hasDeal: false, snapshot: 'idle', hasVariantSmart: true, variants: 'idle' })).toEqual([
+            ...WITHOUT_TILE,
+            'Счёт',
+        ]);
+    });
+
     it('без сохранённой сборки решает не строка в памяти: экспресс идёт — плитка остаётся', () => {
         expect(tilesFor({ ...NEW_DEAL, isExpressActive: true })).toEqual([...WITHOUT_TILE, 'Счёт']);
     });
@@ -72,7 +80,7 @@ describe('start-actions', () => {
         expect(tilesFor({ ...NEW_DEAL, isSaving: true })).toEqual(WITHOUT_TILE);
         expect(tilesFor({ ...NEW_DEAL, isSaveFailed: true })).toEqual(WITHOUT_TILE);
         expect(tilesFor({ ...NEW_DEAL, portal: 'loading' })).toEqual(WITHOUT_TILE);
-        expect(tilesFor({ ...NEW_DEAL, hasDeal: false })).toEqual(WITHOUT_TILE);
+        expect(tilesFor({ ...NEW_DEAL, hasDeal: false, isCompanyDealAbsent: false })).toEqual(WITHOUT_TILE);
         expect(tilesFor({ ...NEW_DEAL, invoicesEnabled: false })).toEqual(WITHOUT_TILE);
     });
 });

@@ -1,5 +1,5 @@
-import { BuildParamsScreen } from '@/modules/widgets/build-params';
+import { DealParamsPage } from '@/modules/pages/build-params/DealParamsPage';
 
 export default function ParamsPage() {
-    return <BuildParamsScreen />;
+    return <DealParamsPage />;
 }

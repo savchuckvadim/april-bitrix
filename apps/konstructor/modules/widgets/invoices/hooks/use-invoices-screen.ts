@@ -22,9 +22,9 @@ import {
 } from '../lib/invoice-provider.util';
 import { toInvoiceRowModel, type InvoiceGroupModel } from '../lib/invoice-row-model.util';
 import { invoicesEmptyNote } from '../lib/invoices-empty-note.util';
-import { resolveInvoiceFreshness } from '../lib/is-invoice-current.util';
+import { resolveInvoiceFreshness } from '@/modules/entities/deal-invoice/lib/is-invoice-current.util';
 import { variantGroupTitle } from '../lib/variant-group-title.util';
-import { useCurrentSetResolver } from './use-current-set-resolver';
+import { useCurrentSetResolver } from '@/modules/entities/deal-invoice/lib/hooks/use-current-set-resolver';
 import { usePayLinkScreen } from './use-pay-link-screen';
 
 /** Почему кнопки действий недоступны: подсказка для менеджера. */
@@ -50,7 +50,7 @@ export const useInvoicesScreen = () => {
 
     const hasDeal = dealId !== null && Boolean(domain);
     const list = useDealInvoices(hasDeal ? { domain, dealId } : null);
-    const resolveCurrentSet = useCurrentSetResolver();
+    const resolveCurrentSet = useCurrentSetResolver(hasVariantSmart);
 
     const actions = useDealInvoiceActions({
         domain,

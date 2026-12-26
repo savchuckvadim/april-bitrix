@@ -1,26 +1,36 @@
 'use client';
 
-import { Loader2 } from 'lucide-react';
 import { Button } from '@workspace/ui/components/button';
 import { BlockerNote } from '@/modules/shared';
 import { useInvoiceIssueContext } from '../model/invoice-issue-context';
+import { InvoiceIssueMainAction } from './InvoiceIssueMainAction';
+import { InvoiceIssueNewVariantAction } from './InvoiceIssueNewVariantAction';
 
-/** Главная кнопка формы, «Отменить изменения», причина блокировки и ошибка отправки. */
+/**
+ * Кнопки формы, причина блокировки и ошибка отправки. Главная кнопка стоит в
+ * одном блоке с отметкой «Аннулировать прежний». Открытый вариант правили в
+ * форме: главная — «Изменить текущий вариант и выставить», над ней строка о
+ * неоплаченных счетах затронутых наборов; ниже — «Сохранить как новый вариант и
+ * выставить» с подписью, что прежние счета остаются. «Отменить изменения» — последней.
+ */
 export const InvoiceIssueSubmit = () => {
     const issue = useInvoiceIssueContext();
 
     return (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3">
             <BlockerNote reason={issue.blocker} needsRequisites={issue.needsRequisites} />
             {issue.error ? (
                 <p role="alert" className="text-sm text-destructive">
                     {issue.error}
                 </p>
             ) : null}
-            <Button className="w-full" disabled={Boolean(issue.blocker) || issue.isSubmitting} onClick={issue.submit}>
-                {issue.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : null}
-                {issue.isSubmitting ? 'Выставляю счёт…' : issue.submitLabel}
-            </Button>
+            {issue.variantWarning ? (
+                <p role="status" className="text-xs text-warning">
+                    {issue.variantWarning}
+                </p>
+            ) : null}
+            <InvoiceIssueMainAction />
+            <InvoiceIssueNewVariantAction />
             {issue.canRevert ? (
                 <Button variant="ghost" className="w-full" disabled={issue.isSubmitting} onClick={issue.revert}>
                     Отменить изменения

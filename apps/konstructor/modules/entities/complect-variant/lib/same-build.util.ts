@@ -52,3 +52,7 @@ const fingerprint = (build: BuildLike): string =>
  */
 export const isSameBuild = (left: BuildLike, right: BuildLike): boolean =>
     fingerprint(left) === fingerprint(right);
+
+/** Два набора совпадают по тем же правилам, что сборки: строки, цены, скидки, наполнение. */
+export const isSameSet = (left: RowSet, right: RowSet): boolean =>
+    JSON.stringify(canonical(projectSet(left))) === JSON.stringify(canonical(projectSet(right)));

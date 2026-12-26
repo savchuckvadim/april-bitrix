@@ -47,8 +47,9 @@ export const useComplectBuilder = () => {
     const mainRow = useAppSelector(selectMainRow);
     const general = useAppSelector(selectGeneralSet);
 
-    // экран наполнения открыт: пометка «наполнение по умолчанию» (быстрый счёт) снимается
-    const isReviewPending = context.compositionReviewed === false;
+    // экран наполнения открыт: наполнение смотрели. Пометка «по умолчанию» (быстрый счёт)
+    // снимается, а экспресс-счёт после возврата с «Комплекта» её уже не ставит
+    const isReviewPending = context.compositionReviewed !== true;
     useEffect(() => {
         if (isReviewPending) dispatch(rowSetActions.setContext({ compositionReviewed: true }));
     }, [dispatch, isReviewPending]);

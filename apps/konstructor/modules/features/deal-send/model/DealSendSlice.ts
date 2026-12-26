@@ -25,6 +25,11 @@ export interface DealSendState {
      */
     failure: string | null;
     /**
+     * Последний сбой — несохранённая сборка (слепок): поля в сделку дошли. Форма
+     * счёта пишет слепок сама, и об этом сбое говорит она.
+     */
+    isBuildNotSaved: boolean;
+    /**
      * «Далее» нажали, пока шла отправка: сразу после неё уйдёт ещё одна, с
      * актуальным состоянием сборки (две отправки подряд не теряют правки).
      */
@@ -43,6 +48,7 @@ const initialState: DealSendState = {
     error: null,
     requestKey: null,
     failure: null,
+    isBuildNotSaved: false,
     resaveQueued: false,
     lastDealId: null,
     lastCreated: false,
@@ -58,6 +64,7 @@ const dealSendSlice = createSlice({
             state.status = 'sending';
             state.phase = 'request';
             state.error = null;
+            state.isBuildNotSaved = false;
             state.warnings = [];
             state.requestKey = action.payload.requestKey;
         },
@@ -85,7 +92,17 @@ const dealSendSlice = createSlice({
             state.phase = null;
             state.error = action.payload;
             state.failure = action.payload;
+            state.isBuildNotSaved = false;
             // часть полей могла дойти: что лежит в сделке, теперь неизвестно
+            state.saved = null;
+        },
+        /** Сделка записана, слепок сборки не сохранился: сбой с пометкой, кто о нём скажет */
+        buildNotSaved(state: DealSendState, action: PayloadAction<string>) {
+            state.status = 'error';
+            state.phase = null;
+            state.error = action.payload;
+            state.failure = action.payload;
+            state.isBuildNotSaved = true;
             state.saved = null;
         },
         /** Запись дошла до сделки: она равна этой сборке; null — дошла ли, неизвестно */

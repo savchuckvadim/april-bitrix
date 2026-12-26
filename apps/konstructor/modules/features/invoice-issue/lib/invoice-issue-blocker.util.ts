@@ -18,6 +18,11 @@ export const DEAL_SENDING_BLOCKER = 'Сделка сохраняется, под
 export interface InvoiceIssueBlockerInput {
     hasDomain: boolean;
     dealId: number | null;
+    /**
+     * Экспресс-счёт из компании без сделки: сделку создаст сама форма
+     * («Создать сделку и выставить счёт»), «сначала сохраните сделку» не действует
+     */
+    canCreateDeal: boolean;
     /** Компания сделки: счёт выставляется на неё */
     companyId: number;
     hasMainRow: boolean;
@@ -47,10 +52,12 @@ export const isDealSendBlockingInvoice = (dealSend: { status: string; phase: str
 /**
  * Почему счёт сейчас не выставить: подпись к заблокированной кнопке; null —
  * можно. Тип клиента и ИНН те же блокеры, что у КП со счётом: по ним бэк
- * подбирает шаблон и печатает плательщика.
+ * подбирает шаблон и печатает плательщика. Без сделки счёт ждёт её сохранения,
+ * кроме экспресс-счёта из компании: там сделку создаёт кнопка формы, а
+ * компания, ИНН и тип клиента, поставщик и регион проверяются как обычно.
  */
 export const invoiceIssueBlocker = (input: InvoiceIssueBlockerInput): string | null => {
-    if (!input.hasDomain || input.dealId === null) return NO_DEAL_BLOCKER;
+    if (!input.hasDomain || (input.dealId === null && !input.canCreateDeal)) return NO_DEAL_BLOCKER;
     if (!input.companyId) return NO_COMPANY_BLOCKER;
     if (input.isSnapshotFailed) return SNAPSHOT_FAILED_BLOCKER;
     if (!input.hasMainRow) return NO_MAIN_ROW_BLOCKER;

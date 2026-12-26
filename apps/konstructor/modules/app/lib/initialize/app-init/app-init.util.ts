@@ -17,7 +17,7 @@ import { firstLoad } from '../../metrics/first-load';
 import { bootstrapPortalSession } from '../../portal-session/portal-session';
 import { readCompany } from '../../services/bx-company-entry.service';
 import { beginSmallFrame } from '../../small-frame/small-frame';
-import { resolveCompanyDealId } from './company-entry.util';
+import { lookupCompanyDeal } from './company-entry.util';
 import { resolvePlacementEntity } from './placement-entity.util';
 
 /** Код ошибки инициализации «не во фрейме Bitrix в PROD». */
@@ -44,7 +44,8 @@ export const COMPANY_UNAVAILABLE_ERROR = 'companyunavailable';
  *
  * Из карточки компании dealId — её открытая сделка «ОП Основная»; нет такой —
  * конструктор работает на компании без сделки (dealId и deal пустые), сделку
- * создаёт кнопка «Создать сделку».
+ * создают кнопки «Создать сделку» и «Создать сделку и выставить счёт»
+ * (экспресс-счёт).
  *
  * Во вкладке карточки рядом с загрузкой сделки стартует сессия фрейма
  * (`beginSmallFrame`): высота под окно и прокрутка карточки к шапке приложения.
@@ -114,10 +115,15 @@ export const appInit = async (dispatch: AppDispatch) => {
     // загрузка и виден экран загрузки. Вне фрейма двигать нечего.
     if (inFrame) beginSmallFrame(bitrix.api, domain, placement.placement);
 
+    // из компании: «сделки точно нет» знаем, только если поиск прошёл (экспресс-счёт создаёт её сам)
+    const companyLookup = entity.kind === 'company' ? await lookupCompanyDeal(entity.id, domain, sessionReady) : null;
     let dealId =
         entity.kind === 'deal'
             ? entity.id
-            : await resolveCompanyDealId(entity.id, domain, sessionReady);
+            : companyLookup?.kind === 'found'
+              ? companyLookup.dealId
+              : null;
+    const companyDealAbsent = companyLookup?.kind === 'none';
 
     // Сделка+компания из Bitrix REST — best-effort: в dev против чужого
     // портала REST может быть недоступен, init не должен падать.
@@ -179,6 +185,7 @@ export const appInit = async (dispatch: AppDispatch) => {
             company,
             dealId,
             placement: { code: placement.placement, entity: entity.kind },
+            companyDealAbsent,
         }),
     );
 };

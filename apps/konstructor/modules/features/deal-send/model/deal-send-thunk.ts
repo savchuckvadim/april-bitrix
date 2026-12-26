@@ -1,12 +1,17 @@
 import type { AppThunk, RootState } from '@/modules/app/model/store';
 import { appActions } from '@/modules/app/model/AppSlice';
+// поиск открытой сделки компании — тот же, что на входе из карточки компании
+import { findOpenCompanyDeal } from '@/modules/app/lib/initialize/app-init/company-entry.util';
 import { selectCatalog } from '@/modules/entities/catalog';
 import { readDeal } from '@/modules/entities/deal';
 import { dealProductRowsBlocker } from '@/modules/entities/offer-document';
+import { getSalesFunnelScope } from '@/modules/entities/portal';
 import { findMainRow } from '@/modules/entities/row-set';
 import { serviceOfferActions } from '@/modules/entities/service-offer';
+import { requestErrorText } from '@/modules/shared/lib/request-error.util';
 import { saveSnapshot, selectSnapshotSaveError } from '@/modules/entities/snapshot';
 import { DealSendHelper } from '../lib/api/deal-send-helper';
+import { companyDealRefusal } from '../lib/company-deal-check.util';
 import {
     contractTypeWarning,
     dealWriteError,
@@ -33,6 +38,13 @@ type DealSendResponse = Awaited<ReturnType<DealSendHelper['send']>>;
 export const DOCUMENT_DEAL_SAVE_WAIT_MS = 8000;
 
 /**
+ * Сколько «Создать сделку и выставить счёт» ждёт, пока бэк примет создание
+ * сделки. Дольше — счёт не выставляется с понятной причиной; создание идёт
+ * дальше само, повтор с тем же ключом второй сделки не заведёт.
+ */
+export const INVOICE_DEAL_CREATE_WAIT_MS = 60000;
+
+/**
  * Дожидается записи полей и строк: бэк ставит её в очередь и отдаёт operationId.
  * Нет operationId и нет отметки «не поставлено» — писать было нечего.
  */
@@ -47,8 +59,12 @@ const awaitWrite = async (response: DealSendResponse, onWriting: () => void): Pr
     return { kind: 'written' };
 };
 
-const sendErrorText = (error: unknown): string =>
-    error instanceof Error ? error.message : 'сделка не отправлена';
+/**
+ * Причина сбоя для менеджера: текст бэка («сделка уже создаётся, повторите через
+ * несколько секунд», «нет воронки») или русский запасной; английских текстов
+ * библиотеки («Network Error», «Request failed with status code 409») не показываем.
+ */
+const sendErrorText = (error: unknown): string => requestErrorText(error, 'сделка не отправлена');
 
 /** Что известно, когда бэк принял отправку: из этого подтверждение собирает итог. */
 interface AcceptedSend {
@@ -59,9 +75,25 @@ interface AcceptedSend {
 }
 
 /**
+ * Перед созданием сделки компании ещё раз ищем её открытую сделку: признак
+ * «сделки нет» со входа мог устареть (вкладка открыта давно, сделку завели
+ * рядом) или поиск на входе не прошёл. Один запрос crm.deal.list, только в
+ * момент создания; воронка — из портала в сторе. Отказ — текст, null — создаём.
+ * Без компании искать нечего: проверка не делается.
+ */
+const companyDealCheck = async (state: RootState): Promise<string | null> => {
+    const companyId = Number(state.app.bitrix.company?.ID) || 0;
+    if (!companyId) return null;
+    // портал ещё не загрузился — воронки нет, поиск скажет «неизвестно»
+    return companyDealRefusal(await findOpenCompanyDeal(companyId, getSalesFunnelScope(state.portal?.current ?? null)));
+};
+
+/**
  * Фаза «принята»: проверки и POST deal-send (бэк ставит запись в очередь и
- * создаёт сделку, если её нет), созданная сделка — в приложение. null —
- * отправка не удалась, причина уже в слайсе.
+ * создаёт сделку, если её нет), созданная сделка — в приложение. Сделки нет —
+ * сначала проверка, что у компании нет открытой (companyDealCheck): это
+ * защищает и «Создать сделку», и экспресс-счёт. null — отправка не удалась,
+ * причина уже в слайсе.
  */
 const acceptDealSend = (): AppThunk<Promise<AcceptedSend | null>> => async (dispatch, getState) => {
     const state = getState();
@@ -82,6 +114,12 @@ const acceptDealSend = (): AppThunk<Promise<AcceptedSend | null>> => async (disp
     const requestKey = resolveRequestKey(dealId, state.dealSend.requestKey);
     dispatch(dealSendActions.started({ requestKey }));
     try {
+        // статус уже «отправляется»: второе нажатие во время проверки ничего не начнёт
+        const refusal = dealId === null ? await companyDealCheck(state) : null;
+        if (refusal) {
+            dispatch(dealSendActions.failed(refusal));
+            return null;
+        }
         const response = await helper.send(dealSendRequestOf(state, mainRow, { dealId, requestKey }));
         if (response.created) {
             // слепок дальше пишется уже с новым dealId; ключ попытки отработал
@@ -117,7 +155,7 @@ const confirmDealSend =
 
             if (!isSnapshotSaved) {
                 const reason = selectSnapshotSaveError(getState()) ?? 'ошибка сохранения';
-                dispatch(dealSendActions.failed(`Сделка записана, предложение не сохранилось: ${reason}`));
+                dispatch(dealSendActions.buildNotSaved(`Сделка записана, предложение не сохранилось: ${reason}`));
                 return false;
             }
             if (write.kind === 'failed') {
@@ -225,12 +263,57 @@ export const saveDealInBackground = (): AppThunk<void> => (dispatch, getState) =
     });
 };
 
+/** Создание сделки ещё не закончилось: отправка идёт (до неё или после предела ожидания). */
+export const DEAL_CREATE_PENDING_TEXT = 'Создание сделки ещё идёт, подождите: когда сделка появится, кнопка станет «Выставить счёт»';
+
+/**
+ * Итог создания сделки для счёта. Создана — её ID и подтверждение (слепок, опрос
+ * записи, чтение сделки), которое идёт в фоне: по нему видно, что не записалось.
+ * Не создана — причина; `isPending` — создание ещё идёт, сделки пока нет.
+ */
+export type DealCreationOutcome =
+    | { ok: true; dealId: number; confirmed: Promise<void> }
+    | { ok: false; error: string; isPending: boolean };
+
+const NOTHING_TO_CONFIRM: Promise<void> = Promise.resolve();
+
+/**
+ * «Создать сделку и выставить счёт» (экспресс-счёт из компании без сделки):
+ * сделку создаёт та же отправка, что у кнопки «Создать сделку» (sendDeal:
+ * deal-send без dealId, requestKey, setDealId, dealCreated, затем слепок,
+ * опрос записи и чтение сделки). Счёт ждёт только фазы «принята» — появления
+ * dealId, не дольше INVOICE_DEAL_CREATE_WAIT_MS; подтверждение идёт дальше в
+ * фоне. Сделка уже есть — ничего не создаёт. Отправка уже идёт — второй не
+ * начинает и отвечает «ещё идёт» (через форму счёта сюда не попасть: блокер
+ * держит кнопку, пока сделка сохраняется). После сбоя повтор берёт тот же ключ
+ * попытки, и бэк второй сделки не заведёт.
+ */
+export const createDealForInvoice = (): AppThunk<Promise<DealCreationOutcome>> => async (dispatch, getState) => {
+    const existing = getState().app.dealId;
+    if (existing) return { ok: true, dealId: existing, confirmed: NOTHING_TO_CONFIRM };
+    if (getState().dealSend.status === 'sending') return { ok: false, error: DEAL_CREATE_PENDING_TEXT, isPending: true };
+
+    const target = progress.next;
+    const confirmed = dispatch(sendDeal()).then(
+        () => undefined,
+        (error: unknown) => {
+            dispatch(dealSendActions.failed(sendErrorText(error)));
+        },
+    );
+    await progress.wait(target, INVOICE_DEAL_CREATE_WAIT_MS);
+    const { app, dealSend } = getState();
+    if (app.dealId) return { ok: true, dealId: app.dealId, confirmed };
+    if (dealSend.status === 'sending') return { ok: false, error: DEAL_CREATE_PENDING_TEXT, isPending: true };
+    return { ok: false, error: dealSend.error ?? 'причина неизвестна', isPending: false };
+};
+
 /**
  * Переход к документам («Далее: Документ», степпер, открытие варианта, заготовка
  * «Избранного»): сборка с подтверждённого сохранения менялась — сделка
  * сохраняется в фоне, не менялась — запросов нет. Первый переход за сессию
  * сохраняет всегда: что лежит в сделке, ещё неизвестно. Без сделки ничего не
- * делает: её создаёт кнопка «Создать сделку».
+ * делает: её создают только явные кнопки — «Создать сделку» и «Создать сделку
+ * и выставить счёт» (createDealForInvoice).
  */
 export const saveDealIfChanged = (): AppThunk<void> => (dispatch, getState) => {
     const state = getState();
@@ -250,8 +333,8 @@ export const saveDealIfChanged = (): AppThunk<void> => (dispatch, getState) => {
  *
  * Отправка уже идёт: пишет то же — ждём её ответа, повтора нет; пишет другое —
  * повтор встаёт в очередь (уходит после подтверждения идущей), ждём его.
- * Сбой документ не останавливает. Без сделки ничего не делает: создаёт её
- * только кнопка «Создать сделку».
+ * Сбой документ не останавливает. Без сделки ничего не делает: создают её
+ * только явные кнопки — «Создать сделку» и «Создать сделку и выставить счёт».
  */
 export const saveDealBeforeDocument = (): AppThunk<Promise<void>> => async (dispatch, getState) => {
     try {

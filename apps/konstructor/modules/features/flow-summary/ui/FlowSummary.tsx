@@ -23,6 +23,8 @@ export interface FlowSummaryProps {
     showBack?: boolean;
     /** «Далее»; false — экран сам предлагает действие вместо перехода (шаг «Цены» без сделки). */
     showNext?: boolean;
+    /** Под «Далее»: второстепенный переход («Сразу к счёту» на «Параметрах») */
+    afterNext?: ReactNode;
     children: ReactNode;
 }
 
@@ -39,6 +41,7 @@ export const FlowSummary = ({
     actions,
     showBack = true,
     showNext = true,
+    afterNext,
     children,
 }: FlowSummaryProps) => {
     const step = useFlowStepActions(onNext);
@@ -70,6 +73,7 @@ export const FlowSummary = ({
                                 <ArrowRight aria-hidden />
                             </Button>
                         ) : null}
+                        {afterNext}
                     </div>
                 }
             >

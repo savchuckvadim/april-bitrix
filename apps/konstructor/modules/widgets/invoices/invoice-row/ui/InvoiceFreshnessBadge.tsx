@@ -1,7 +1,8 @@
 'use client';
 
 import { ToneBadge } from '@workspace/april-ui/badges';
-import type { InvoiceFreshness } from '../../lib/is-invoice-current.util';
+import { STALE_INVOICE_LABEL } from '@/modules/entities/deal-invoice';
+import type { InvoiceFreshness } from '@/modules/entities/deal-invoice/lib/is-invoice-current.util';
 
 export interface InvoiceFreshnessBadgeProps {
     freshness: InvoiceFreshness;
@@ -26,7 +27,7 @@ export const InvoiceFreshnessBadge = ({ freshness }: InvoiceFreshnessBadgeProps)
             size="sm"
             title="Вариант менялся после выставления счёта: строки, суммы, поставка или договор уже другие"
         >
-            Состав счёта расходится с нынешним набором
+            {STALE_INVOICE_LABEL}
         </ToneBadge>
     );
 };

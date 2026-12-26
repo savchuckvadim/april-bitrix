@@ -24,22 +24,44 @@ export const loadSalesFunnel = async (
 };
 
 /**
- * Вход из карточки компании: открытая сделка «ОП Основная» (самая свежая из
- * нескольких), ответственный не важен. null — подходящей сделки нет, и
- * конструктор работает на компании без сделки.
+ * Итог поиска открытой сделки компании:
+ *  - found — сделка есть;
+ *  - none — поиск прошёл, подходящей сделки нет: конструктор работает на
+ *    компании без сделки, экспресс-счёт может создать её сам;
+ *  - unknown — слепок портала или воронка недоступны, список сделок не
+ *    прочитался: работаем на компании, но сделку экспресс-счёт не создаёт, иначе
+ *    рядом с существующей появилась бы вторая открытая.
+ */
+export type CompanyDealLookup = { kind: 'found'; dealId: number } | { kind: 'none' } | { kind: 'unknown' };
+
+/**
+ * Открытая сделка компании в воронке «ОП Основная» (самая свежая из
+ * нескольких), ответственный не важен. Один запрос crm.deal.list. Воронки нет
+ * или список не прочитался — unknown.
+ */
+export const findOpenCompanyDeal = async (
+    companyId: number,
+    funnel: SalesFunnelScope | null,
+): Promise<CompanyDealLookup> => {
+    if (!funnel) return { kind: 'unknown' };
+    const deals = await listOpenCompanyDeals(companyId, funnel.categoryId);
+    if (!deals) return { kind: 'unknown' };
+    const deal = pickCompanyDeal(deals, funnel);
+    return deal ? { kind: 'found', dealId: Number(deal.ID) } : { kind: 'none' };
+};
+
+/**
+ * Вход из карточки компании: её открытая сделка (findOpenCompanyDeal) по
+ * воронке из слепка портала.
  *
  * Слепок портала запрашивается у нашего бэка, ему нужен токен сессии портала:
  * поэтому сначала ждём `sessionReady`.
  */
-export const resolveCompanyDealId = async (
+export const lookupCompanyDeal = async (
     companyId: number,
     domain: string,
     sessionReady: Promise<unknown>,
-): Promise<number | null> => {
+): Promise<CompanyDealLookup> => {
     await sessionReady;
-    const funnel = await loadSalesFunnel(domain);
-    if (!funnel) return null;
-    const deals = await listOpenCompanyDeals(companyId, funnel.categoryId);
-    const deal = pickCompanyDeal(deals, funnel);
-    return deal ? Number(deal.ID) : null;
+    return findOpenCompanyDeal(companyId, await loadSalesFunnel(domain));
 };

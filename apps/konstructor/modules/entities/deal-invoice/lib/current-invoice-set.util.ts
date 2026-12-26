@@ -1,5 +1,5 @@
 import { resolveSupply, type Catalog } from '@/modules/entities/catalog';
-import type { DealInvoice } from '@/modules/entities/deal-invoice';
+import type { DealInvoice } from '../model';
 import {
     buildOfRecord,
     type BuildLike,

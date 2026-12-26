@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { CABINET_ROLES } from '../../consts/cabinet-roles.const';
 import type { CabinetMember } from '../../model';
 import {
+    currentOwner,
     isKnownRole,
+    memberTitle,
     membersSummary,
     roleColor,
     roleTitle,
@@ -45,6 +47,32 @@ describe('роли кабинета', () => {
         expect(roleColor('owner')).toBe('april');
         expect(roleColor('pending')).toBe('warning');
         expect(roleColor('director')).toBe('grey');
+    });
+});
+
+describe('currentOwner', () => {
+    it('действующий владелец, где бы он ни стоял в списке', () => {
+        const owner = member({ id: 'm-2', role: 'owner' });
+        expect(currentOwner([member(), owner])).toBe(owner);
+    });
+
+    it('владельца нет или у него снят доступ', () => {
+        expect(currentOwner([member()])).toBeNull();
+        expect(
+            currentOwner([member({ role: 'owner', revoked: true })]),
+        ).toBeNull();
+    });
+});
+
+describe('memberTitle', () => {
+    const noName = { firstName: '', lastName: '' };
+
+    it('ФИО, без него — почта, без неё — роль', () => {
+        expect(memberTitle(member())).toBe('Петров Иван');
+        expect(memberTitle(member(noName))).toBe('ivan@client.test');
+        expect(memberTitle(member({ ...noName, email: null }))).toBe(
+            'сотрудник',
+        );
     });
 });
 

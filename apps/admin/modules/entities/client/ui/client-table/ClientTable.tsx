@@ -3,11 +3,12 @@
 import { ClientResponseDto } from '@workspace/nest-admin-api';
 import { Button } from '@workspace/ui/components/button';
 import { DataTable, Column } from '@/modules/shared/ui/data-table';
+import type { ClientPortalItem } from '../../lib/client-portals';
 
 interface ClientTableProps {
     data: ClientResponseDto[];
-    /** Домены порталов по id клиента. */
-    portalsByClient: ReadonlyMap<number, string[]>;
+    /** Порталы с отметками о владельце по id клиента. */
+    portalsByClient: ReadonlyMap<number, ClientPortalItem[]>;
     isLoading?: boolean;
     onRowClick?: (item: ClientResponseDto) => void;
     onEdit?: (item: ClientResponseDto) => void;
@@ -15,6 +16,12 @@ interface ClientTableProps {
 
 const formatDate = (value: string | null | undefined): string =>
     value ? new Date(value).toLocaleDateString('ru-RU') : '—';
+
+/** Статус словами: `active` — «действует», незнакомый — как есть. */
+const statusText = ({ is_active, status }: ClientResponseDto): string => {
+    if (is_active === false) return 'отключён';
+    return !status || status === 'active' ? 'действует' : status;
+};
 
 /**
  * Клиенты (организации): название, email, порталы, статус. Удаления нет:
@@ -41,11 +48,14 @@ export function ClientTable({ data, portalsByClient, isLoading, onRowClick, onEd
             id: 'portals',
             header: 'Порталы',
             cell: row => {
-                const domains = portalsByClient.get(Number(row.id)) ?? [];
-                return domains.length ? (
+                const portals = portalsByClient.get(Number(row.id)) ?? [];
+                return portals.length ? (
                     <div className="space-y-0.5 text-sm">
-                        {domains.map(domain => (
-                            <div key={domain}>{domain}</div>
+                        {portals.map(({ portalId, domain, ownerMark }) => (
+                            <div key={portalId}>
+                                {domain}
+                                {ownerMark && <span className="text-xs text-warning"> · {ownerMark}</span>}
+                            </div>
                         ))}
                     </div>
                 ) : (
@@ -56,7 +66,7 @@ export function ClientTable({ data, portalsByClient, isLoading, onRowClick, onEd
         {
             id: 'status',
             header: 'Статус',
-            cell: row => (row.is_active === false ? 'отключён' : (row.status ?? 'действует')),
+            cell: statusText,
             className: 'w-32',
         },
         {

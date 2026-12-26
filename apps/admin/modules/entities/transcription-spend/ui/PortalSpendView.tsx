@@ -85,7 +85,7 @@ export const PortalSpendView = ({ portalId, domain }: PortalSpendViewProps) => {
                                 <p className="text-sm text-muted-foreground">Нет распознанных звонков.</p>
                             )}
                             <p className="mt-3 text-xs text-muted-foreground">
-                                Цена меняется в <Link className="text-primary hover:underline" href="/settings">«Настройках приложения»</Link>,
+                                Цена меняется в <Link className="text-primary hover:underline" href="/settings">«Настройках April»</Link>,
                                 группа «Разборы звонков». Попытки, когда Яндекс сорвался и звонок распознал запасной,
                                 здесь не видны, хотя Яндекс мог их посчитать.
                             </p>

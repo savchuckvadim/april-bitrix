@@ -34,6 +34,8 @@ export interface CabinetMember {
     bitrixUserId: string | null;
     revoked: boolean;
     hasPassword: boolean;
+    /** Почта подтверждена; сервер до обновления поле не присылает. */
+    emailVerified?: boolean;
     createdAt: string | null;
 }
 
@@ -95,13 +97,6 @@ export interface CabinetAddMember {
     lastName: string;
     bitrixUserId?: string;
     makeOwner?: boolean;
-}
-
-/** Новая организация с портала (POST admin/cabinet/portals/:id/client). */
-export interface CabinetNewClient {
-    name: string;
-    /** Пусто — организация без email. */
-    email: string | null;
 }
 
 /** «Подключение Битрикс24» (бэк: admin/cabinet/portals/:id/bitrix-app). */

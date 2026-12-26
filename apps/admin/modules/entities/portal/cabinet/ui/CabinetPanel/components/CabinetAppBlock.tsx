@@ -12,14 +12,14 @@ import { AUTH_MODE_TITLE, WIDGET_TITLE } from '../../../consts/cabinet-app.const
 interface CabinetAppBlockProps {
     portalId: number;
     app: CabinetAppStatus;
-    /** Блок «Перевод на OAuth» внутри; на вкладке «Подключение» он — отдельный шаг. */
+    /** Блок «Перевод на OAuth» внутри; в «Подключении» он — отдельный шаг. */
     showAuthMode?: boolean;
 }
 
 /**
  * Приложение April на портале: установлено ли, чем бэкенд ходит в портал,
  * какие виджеты должны стоять — и кнопки «Обновить» / «Переустановить».
- * Список виджетов и режим меняются во вкладке «Настройки» портала, адреса
+ * Список виджетов и режим меняются в «Настройках приложений» портала, адреса
  * фронтов — на странице «Виджеты приложения».
  */
 export const CabinetAppBlock = ({ portalId, app, showAuthMode = true }: CabinetAppBlockProps) => {
@@ -63,9 +63,9 @@ export const CabinetAppBlock = ({ portalId, app, showAuthMode = true }: CabinetA
                 )}
             </p>
             <p className="text-xs text-muted-foreground">
-                Список и режим — на{' '}
+                Список и режим — в разделе{' '}
                 <Link href={`/portal/${portalId}/app-settings`} className="text-primary hover:underline">
-                    вкладке «Настройки»
+                    «Настройки приложений»
                 </Link>{' '}
                 («Приложение April на портале»); адреса фронтов —{' '}
                 <Link href={CONNECT_WIDGETS_PATH} className="text-primary hover:underline">

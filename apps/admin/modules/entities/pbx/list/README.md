@@ -63,4 +63,5 @@
   `PROPERTY_N` (его интеграции передают в `lists.element.add`), `bitrixId` —
   CODE свойства.
 - Регистрация: карточка в `pbx/page.tsx` (slug `list`) и пункт в
-  `portalPbxEntities` (`routes.consts.ts`, id 11).
+  `PORTAL_PBX_PAGES`
+  (`modules/processes/routing/consts/portal/pbx-pages.const.ts`).

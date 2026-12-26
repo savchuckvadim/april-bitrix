@@ -29,6 +29,8 @@ export const EmployeesPicker = ({
 }: EmployeesPickerProps) => {
     const employees = useEmployeeOptions(portalId);
     const picked = new Set(ids);
+    const nameOf = (id: number) =>
+        employeeName(id, employees.byId, employees.isLoaded);
     const available = employees.options.filter(
         option => !picked.has(Number(option.value)),
     );
@@ -43,11 +45,11 @@ export const EmployeesPicker = ({
                             className="inline-flex items-center gap-1 rounded-md border bg-muted/40 py-0.5 pl-2 pr-1 text-sm"
                             title={`Bitrix-id ${id}`}
                         >
-                            {employeeName(id, employees.byId)}
+                            {nameOf(id)}
                             <button
                                 type="button"
                                 className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
-                                aria-label={`${TEXT.remove}: ${employeeName(id, employees.byId)}`}
+                                aria-label={`${TEXT.remove}: ${nameOf(id)}`}
                                 disabled={disabled}
                                 onClick={() =>
                                     onChange(ids.filter(item => item !== id))

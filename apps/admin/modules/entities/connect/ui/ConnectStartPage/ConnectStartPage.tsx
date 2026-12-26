@@ -2,16 +2,16 @@
 
 import { useSearchParams } from 'next/navigation';
 import { GuideLink } from '@/modules/shared/ui/guide';
-import { START_TEXT as TEXT } from '../../consts/connect.const';
 import {
     CONNECT_BOARD_PATH,
     CONNECT_CLIENT_PARAM,
 } from '../../consts/connect-routes.const';
+import { START_TEXT as TEXT } from '../../consts/start.const';
 import { parseClientIdParam } from '../../lib/start-form';
-import { StartConnectionForm } from './components/StartConnectionForm';
+import { NewConnection } from './components/NewConnection';
 
 /**
- * «Новое подключение»: организация и адрес портала, дальше — мастер.
+ * «Новое подключение»: организация, адрес портала и владелец, дальше — мастер.
  * Читает `?clientId=` из адреса, поэтому страница оборачивает в `Suspense`.
  */
 export const ConnectStartPage = () => {
@@ -29,7 +29,7 @@ export const ConnectStartPage = () => {
                 />
             </div>
             {/* key: другая организация в адресе — форма начинается заново. */}
-            <StartConnectionForm key={clientId ?? 'new'} clientId={clientId} />
+            <NewConnection key={clientId ?? 'new'} clientId={clientId} />
         </div>
     );
 };

@@ -4,6 +4,8 @@ import { use } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@workspace/ui/components/button';
 import { usePortal } from '@/modules/entities/portal';
+import { portalDeleteTarget } from '@/modules/entities/portal/lib/portal-delete-target';
+import { DeleteEntitySection } from '@/modules/shared/ui/delete-check';
 import { PortalOverview } from '@/modules/widgets/portal/portal-overview';
 
 /** Карточка портала: сводка — подключение, виджеты, нагрузка, поддержка, AI и ссылки. */
@@ -39,6 +41,7 @@ export default function PortalDetailPage({
                 ← К списку порталов
             </Button>
             <PortalOverview portal={portal} />
+            <DeleteEntitySection target={portalDeleteTarget(portal.id)} />
         </div>
     );
 }

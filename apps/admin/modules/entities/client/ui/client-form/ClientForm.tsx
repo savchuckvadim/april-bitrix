@@ -25,8 +25,8 @@ interface ClientFormProps {
 
 /**
  * Организация-клиент: название, email (уникален на всю базу) и, при
- * правке, «действует». Порталы и доступы — на странице клиента и во
- * вкладке «Кабинет» портала.
+ * правке, «действует». Порталы и доступы — на странице клиента и в разделе
+ * «Кабинет» портала.
  */
 export function ClientForm({ initialData, onSubmit, onCancel, isLoading = false, mode = 'create' }: ClientFormProps) {
     const {
@@ -43,7 +43,7 @@ export function ClientForm({ initialData, onSubmit, onCancel, isLoading = false,
                 <CardTitle>{mode === 'create' ? 'Новый клиент' : 'Клиент'}</CardTitle>
                 <CardDescription>
                     {mode === 'create'
-                        ? 'Организация, которой принадлежат порталы. Портал привяжете на странице клиента или во вкладке «Кабинет» портала.'
+                        ? 'Организация, которой принадлежат порталы. Портал привяжете на странице клиента или в разделе «Кабинет» портала.'
                         : 'Название и email организации.'}
                 </CardDescription>
             </CardHeader>

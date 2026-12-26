@@ -12,10 +12,11 @@ import {
     portalBadge,
     portalTitle,
 } from '../../../lib/view/board.view';
+import { ownerMark } from '../../../lib/view/owner-mark.view';
 import type { ConnectionBoardPortal } from '../../../model';
 import { BoardStepMarks } from './BoardStepMarks';
 
-/** Строка портала: чей, сколько готово, что сделать и «Продолжить». */
+/** Строка портала: чей и что с владельцем, сколько готово, что дальше. */
 export const BoardPortalRow = ({
     portal,
 }: {
@@ -23,6 +24,7 @@ export const BoardPortalRow = ({
 }) => {
     const done = isPortalDone(portal);
     const badge = portalBadge(portal);
+    const owner = ownerMark(portal.steps);
     const { nextStep } = portal;
 
     return (
@@ -43,6 +45,7 @@ export const BoardPortalRow = ({
                         {TEXT.noClient}
                     </span>
                 )}
+                {owner && <p className="text-xs text-warning">{owner}</p>}
             </TableCell>
             <TableCell>
                 <BoardStepMarks portal={portal} />

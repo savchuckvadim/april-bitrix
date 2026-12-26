@@ -13,6 +13,8 @@ export interface ConnectionBoardStep {
     /** Строка: новый сервер может прислать шаг, о котором админка не знает. */
     code: string;
     status: ConnectionStepStatus;
+    /** Ждём клиента, дальше можно идти; поля нет — не ждём. */
+    waiting?: boolean;
 }
 
 /** Что делать по порталу дальше. */

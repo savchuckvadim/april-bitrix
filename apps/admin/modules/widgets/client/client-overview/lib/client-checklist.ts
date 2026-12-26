@@ -40,7 +40,7 @@ export function clientChecklist(overview: ClientOverview): GuideCheck[] {
             portals.length > 0,
             portals.length
                 ? `Порталов: ${portals.length}.`
-                : 'Откройте портал → вкладка «Кабинет» → выберите эту организацию → «Привязать». Или ниже — «Привязать портал».',
+                : 'Откройте портал → «Кабинет» → выберите эту организацию → «Привязать». Или ниже — «Привязать портал».',
             null,
         ),
         check(

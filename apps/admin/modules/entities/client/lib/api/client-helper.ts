@@ -1,5 +1,6 @@
 import { AdminClientGetAllClientsParams, ClientResponseDto, ClientWithRelationsResponseDto, CreateClientDto, UpdateClientDto, customAxios, getAdminClientManagement } from "@workspace/nest-admin-api";
 import type { ClientOverview } from "../../model/overview";
+import type { DeletionCheck, DeletionResult } from "@/modules/shared/ui/delete-check";
 
 export class ClientHelper {
     private api: ReturnType<typeof getAdminClientManagement>;
@@ -22,9 +23,20 @@ export class ClientHelper {
         return response;
     }
 
-    async deleteClient(id: number) {
-        const response = await this.api.adminClientDeleteClient(id);
-        return response;
+    /** Что мешает удалить клиента и что исчезнет вместе с ним. */
+    getDeletionCheck(id: number): Promise<DeletionCheck> {
+        return customAxios<DeletionCheck>({
+            url: `/api/admin/clients/${id}/deletion`,
+            method: "GET",
+        });
+    }
+
+    deleteClient(id: number, name: string): Promise<DeletionResult> {
+        return customAxios<DeletionResult>({
+            url: `/api/admin/clients/${id}`,
+            method: "DELETE",
+            data: { name },
+        });
     }
 
     /** Сводка организации: порталы, владельцы, люди (бэк: @lib/cabinet). */

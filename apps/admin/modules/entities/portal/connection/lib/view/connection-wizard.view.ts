@@ -2,11 +2,12 @@ import type { StepNavItem } from '@workspace/april-ui/navigation';
 import { CONNECTION_STEP_PARAM } from '../../consts/step-param.const';
 import { CONNECTION_STEP_TEXT } from '../../consts/connection-steps.const';
 import {
+    CONNECTION_OPTIONAL_STEPS,
     CONNECTION_STEP_CODES,
     type ConnectionOrigin,
     type ConnectionStepCode,
 } from '../../model';
-import type { ConnectionStepView } from './connection-flow.view';
+import { isWaitingStep, type ConnectionStepView } from './connection-flow.view';
 
 /** Знает ли админка такой шаг. Сервер может прислать и новый код. */
 export const isConnectionStepCode = (
@@ -31,25 +32,54 @@ export const findStep = <T extends { code: string }>(
     code: string,
 ): T | null => steps.find(step => step.code === code) ?? null;
 
+const WEBHOOK_STEP: ConnectionStepCode = 'webhook';
+
 /**
- * Какой шаг открыт: из адреса, если такой есть в списке, иначе первый не
- * сделанный. Всё сделано или статусов нет — первый.
+ * Отдаст ли портал список сотрудников: вебхук задан или бэкенд ходит через
+ * приложение (тогда у шага «Внимание»). Сводки нет — считаем, что нет.
+ */
+export const canPickEmployee = (
+    steps: readonly Pick<ConnectionStepView, 'code' | 'status'>[],
+): boolean => {
+    const status = findStep(steps, WEBHOOK_STEP)?.status;
+    return status === 'done' || status === 'warn';
+};
+
+/**
+ * С какого шага продолжить — то же правило, что у «Продолжить» на доске:
+ * первый не сделанный обязательный; где ждём клиента — только если других
+ * обязательных не осталось. Шаг по желанию — последним.
+ */
+const stepToContinue = (
+    steps: readonly ConnectionStepView[],
+): ConnectionStepView | undefined => {
+    const undone = steps.filter(
+        step => step.status !== null && step.status !== 'done',
+    );
+    const required = undone.filter(
+        step => !CONNECTION_OPTIONAL_STEPS.includes(step.code),
+    );
+    return (
+        required.find(step => !isWaitingStep(step)) ?? required[0] ?? undone[0]
+    );
+};
+
+/**
+ * Какой шаг открыт: из адреса, если такой есть в списке, иначе тот, с
+ * которого продолжить. Всё сделано или статусов нет — первый.
  */
 export const currentStepCode = (
     steps: readonly ConnectionStepView[],
     fromUrl: string | null,
 ): string | null => {
     if (fromUrl && findStep(steps, fromUrl)) return fromUrl;
-    const undone = steps.find(
-        step => step.status !== null && step.status !== 'done',
-    );
-    return (undone ?? steps[0])?.code ?? null;
+    return (stepToContinue(steps) ?? steps[0])?.code ?? null;
 };
 
 /**
  * Полоса шагов: сделанные — с галкой, текущий подсвечен. Состояний
- * «внимание» и «недоступно» у полосы нет, их показывают карточка шага и
- * строка под полосой ({@link attentionTitles}).
+ * «внимание», «ждём» и «недоступно» у полосы нет, их показывают карточка
+ * шага и строки под полосой ({@link attentionTitles}, {@link waitingTitles}).
  */
 export const wizardNavItems = (
     steps: readonly ConnectionStepView[],
@@ -70,7 +100,13 @@ export const wizardNavItems = (
 export const attentionTitles = (
     steps: readonly ConnectionStepView[],
 ): string[] =>
-    steps.filter(step => step.status === 'warn').map(stepShortTitle);
+    steps
+        .filter(step => step.status === 'warn' && !isWaitingStep(step))
+        .map(stepShortTitle);
+
+/** Подписи шагов, где своё сделали и ждём клиента. */
+export const waitingTitles = (steps: readonly ConnectionStepView[]): string[] =>
+    steps.filter(isWaitingStep).map(stepShortTitle);
 
 export interface StepNeighbours {
     prev: string | null;

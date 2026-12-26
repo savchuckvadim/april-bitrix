@@ -17,9 +17,19 @@
  * экране ошибок нет. Калибровка стирается, только когда замеры с ней
  * разошлись; временный сбой (вышло время, нет замеров, Битрикс не выполнил
  * команду) её не трогает. Сбой, при котором карточку успели прокрутить, идёт
- * в счёт: после `ALIGN_FAILURES_LIMIT` таких подряд выравнивание при входе по
- * этому ключу неделю не запускается, иначе карточка прыгала бы на каждом
- * входе. Кнопка пробует всегда, успех счёт обнуляет.
+ * в счёт, сбои автомата и временные считаются раздельно: после
+ * `ALIGN_FAILURES_LIMIT` сбоев автомата или `ALIGN_TRANSIENT_LIMIT` временных
+ * подряд выравнивание при входе по этому ключу неделю не запускается, иначе
+ * карточка прыгала бы на каждом входе. Кнопка пробует всегда, успех счёт
+ * обнуляет.
+ *
+ * Без рабочего localStorage (инкогнито, запрет сторонних данных во фрейме)
+ * калибровку негде хранить, и каждый вход шёл бы с пробой. Поэтому вход
+ * карточку не двигает, высота считается по прежнему правилу; кнопка работает.
+ *
+ * Каждая команда Битриксу ждёт ответа не дольше
+ * `SMALL_FRAME_COMMAND_TIMEOUT_MS`: порт без ответа не оставляет
+ * выравнивание «идущим» навсегда.
  *
  * С `align: false` (или выключателем в localStorage) поведение прежнее:
  * `watchSmallFrameHeight(port)`, без прокрутки и без кнопки.
@@ -31,11 +41,11 @@ import {
     smallFrameTargetHeight,
     type AlignMode,
     type SmallFrameCalibration,
-    type SmallFrameFailures,
 } from './small-frame-align.util';
 import {
     clearSmallFrameFailures,
     isSmallFrameAlignSwitchedOff,
+    isSmallFrameStorageWorking,
     readSmallFrameCalibration,
     readSmallFrameFailures,
     removeSmallFrameCalibration,
@@ -49,6 +59,9 @@ import {
     watchSmallFrameHeight,
     type FrameHeightFitter,
 } from './small-frame.util';
+
+/** Сколько одна команда Битриксу (высота, прокрутка) ждёт ответа: дальше она считается невыполненной. */
+export const SMALL_FRAME_COMMAND_TIMEOUT_MS = 2000;
 
 /** Что сессии нужно от Битрикса (подходит `BitrixBaseApi`). */
 export interface SmallFramePort extends FrameHeightFitter {
@@ -89,17 +102,31 @@ const IDLE: SmallFrameSessionState = { enabled: false, running: false, hold: fal
 
 const pause = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
 
-/** Прокрутка карточки: позиция целая (иначе SDK отклоняет), сбой — false. */
-const scrollCard = async (port: SmallFramePort, to: number): Promise<boolean> => {
-    try {
-        const sent = port.scrollParentTo(Math.max(0, Math.round(to)));
-        if (!sent) return false;
-        await sent;
-        return true;
-    } catch {
-        return false;
-    }
-};
+/** Ответ команды или false, если Битрикс не ответил за отведённое время либо отказал. */
+const answered = (command: Promise<boolean>): Promise<boolean> =>
+    new Promise(resolve => {
+        const timer = setTimeout(() => resolve(false), SMALL_FRAME_COMMAND_TIMEOUT_MS);
+        const finish = (ok: boolean): void => {
+            clearTimeout(timer);
+            resolve(ok);
+        };
+        command.then(finish, () => finish(false));
+    });
+
+/** Высота фрейма: отказ и молчание Битрикса — false. */
+const fitFrame = (port: SmallFramePort, height: number): Promise<boolean> =>
+    answered(Promise.resolve().then(() => port.fitToHeight(height)));
+
+/** Прокрутка карточки: позиция целая (иначе SDK отклоняет); отказ и молчание — false. */
+const scrollCard = (port: SmallFramePort, to: number): Promise<boolean> =>
+    answered(
+        Promise.resolve().then(async () => {
+            const sent = port.scrollParentTo(Math.max(0, Math.round(to)));
+            if (!sent) return false;
+            await sent;
+            return true;
+        }),
+    );
 
 export const createSmallFrameSession = ({
     createMeasurer = createFrameMeasurer,
@@ -109,7 +136,6 @@ export const createSmallFrameSession = ({
     let port: SmallFramePort | null = null;
     let storageKey = '';
     let calibration: SmallFrameCalibration | null = null;
-    let failures: SmallFrameFailures | null = null;
     /** Подгонка наблюдателя в пути: выравнивание ждёт её, чтобы высоты не перебили друг друга. */
     let pendingFit: Promise<boolean> = Promise.resolve(false);
 
@@ -136,7 +162,7 @@ export const createSmallFrameSession = ({
                     calibration,
                 },
                 {
-                    resize: height => activePort.fitToHeight(height),
+                    resize: height => fitFrame(activePort, height),
                     scroll: to => scrollCard(activePort, to),
                     measure: measurer.measure,
                     pause,
@@ -154,7 +180,6 @@ export const createSmallFrameSession = ({
         if (outcome.ok === true) {
             calibration = outcome.calibration;
             writeSmallFrameCalibration(storageKey, outcome.calibration);
-            failures = null;
             clearSmallFrameFailures(storageKey);
             return;
         }
@@ -163,8 +188,12 @@ export const createSmallFrameSession = ({
             removeSmallFrameCalibration(storageKey);
         }
         if (outcome.moved) {
-            failures = countSmallFrameFailure(failures, Date.now());
-            writeSmallFrameFailures(storageKey, failures);
+            // счёт читаем заново: пока страница была открыта, его могла изменить другая вкладка
+            const failures = readSmallFrameFailures(storageKey);
+            writeSmallFrameFailures(
+                storageKey,
+                countSmallFrameFailure(failures, outcome.reason, Date.now()),
+            );
         }
         console.warn(
             `[small-frame] выравнивание вкладки карточки не удалось (${outcome.reason}): высота фрейма возвращена`,
@@ -195,10 +224,14 @@ export const createSmallFrameSession = ({
                 return;
             }
             storageKey = options.storageKey;
-            calibration = readSmallFrameCalibration(storageKey);
-            failures = readSmallFrameFailures(storageKey);
+            const hasStorage = isSmallFrameStorageWorking();
+            calibration = hasStorage ? readSmallFrameCalibration(storageKey) : null;
             patch({ enabled: true });
-            if (isAutoAlignSuspended(failures, Date.now())) {
+            if (!hasStorage) {
+                console.warn(
+                    '[small-frame] localStorage недоступен: выравнивание при входе не запускается, высота по прежнему правилу; кнопка «Развернуть на весь экран» работает',
+                );
+            } else if (isAutoAlignSuspended(readSmallFrameFailures(storageKey), Date.now())) {
                 console.warn(
                     '[small-frame] выравнивание при входе на паузе после сбоев подряд; кнопка «Развернуть на весь экран» пробует всегда',
                 );
@@ -209,7 +242,7 @@ export const createSmallFrameSession = ({
             watchSmallFrameHeight(
                 {
                     fitToHeight: height => {
-                        pendingFit = nextPort.fitToHeight(height).catch(() => false);
+                        pendingFit = fitFrame(nextPort, height);
                         return pendingFit;
                     },
                 },

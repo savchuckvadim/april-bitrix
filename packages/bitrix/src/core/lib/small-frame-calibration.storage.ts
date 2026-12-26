@@ -1,8 +1,9 @@
 /**
  * Калибровка вкладки карточки и счётчик сбоев выравнивания в localStorage.
- * Хранилище во фрейме бывает закрыто (запрет сторонних данных в браузере):
- * тогда калибровка живёт до перезагрузки страницы, каждое новое открытие
- * начинается с пробы, а сбои подряд не копятся.
+ * Хранилище во фрейме бывает закрыто (инкогнито, запрет сторонних данных в
+ * браузере). Без него калибровку негде хранить, и каждый вход шёл бы с
+ * пробой и прыжком карточки, поэтому сессия сначала проверяет хранилище
+ * (`isSmallFrameStorageWorking`) и без него карточку при входе не двигает.
  */
 import {
     parseSmallFrameCalibration,
@@ -23,6 +24,26 @@ const storage = (): Storage | null => {
         return typeof window === 'undefined' ? null : window.localStorage;
     } catch {
         return null;
+    }
+};
+
+const STORAGE_CHECK_KEY = 'april:small-frame:check';
+
+/**
+ * Хранилище работает: пробная запись читается обратно. Одного наличия
+ * `localStorage` мало: в закрытом хранилище объект есть, но запись бросает
+ * ошибку или молча теряется.
+ */
+export const isSmallFrameStorageWorking = (): boolean => {
+    try {
+        const store = storage();
+        if (!store) return false;
+        store.setItem(STORAGE_CHECK_KEY, '1');
+        const isKept = store.getItem(STORAGE_CHECK_KEY) === '1';
+        store.removeItem(STORAGE_CHECK_KEY);
+        return isKept;
+    } catch {
+        return false;
     }
 };
 

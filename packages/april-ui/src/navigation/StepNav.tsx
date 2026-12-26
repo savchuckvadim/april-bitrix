@@ -4,7 +4,7 @@ import { Fragment } from 'react';
 import { cn } from '@workspace/ui/lib/utils';
 import type { Tone } from '../lib/tones';
 import { StepNavMarker } from './StepNavMarker';
-import { STEP_BUTTON_CLASS } from './step-nav.util';
+import { STEP_BUTTON_CLASS, stepButtonName } from './step-nav.util';
 import type {
     StepNavItem,
     StepNavMarkerVariant,
@@ -25,8 +25,9 @@ export interface StepNavProps {
      * dot — точки вместо кружков с номером: строка шагов ещё ниже, цифры в ней
      * не мельчат. Текущий шаг — крупная точка в цвет тона, пройденный —
      * закрашенная, будущий — пустая с обводкой, закрытый — приглушённая.
-     * Название шага уходит в `aria-label` и `title` кнопки: на узком экране
-     * подпись остаётся только у текущего шага, и цифры на её месте здесь нет.
+     * Номер и название шага («Шаг 2: Комплект») уходят в `aria-label` и `title`
+     * кнопки: на узком экране подпись остаётся только у текущего шага, и
+     * цифры на её месте здесь нет.
      */
     marker?: StepNavMarkerVariant;
     className?: string;
@@ -35,8 +36,8 @@ export interface StepNavProps {
 /**
  * Навигация по шагам мастера: номер, подпись, пройденные — с галкой.
  *
- * В отличие от {@link StepChoiceBar} это не выбор значения, а переход между
- * экранами: каждый шаг — кнопка, текущий помечен `aria-current="step"`.
+ * {@link StepChoiceBar} выбирает значение, здесь шаги ведут с экрана на
+ * экран: каждый шаг — кнопка, текущий помечен `aria-current="step"`.
  * Маршрутов компонент не знает — переход делает вызывающий в `onSelect`.
  * На узком экране подпись остаётся только у текущего шага.
  */
@@ -76,9 +77,18 @@ export const StepNav = ({
                                 step.state === 'current' ? 'step' : undefined
                             }
                             // точка без цифры: на узком экране подпись шага скрыта,
-                            // имя кнопке и подсказку мыши даёт сама кнопка
-                            aria-label={marker === 'dot' ? step.label : undefined}
-                            title={marker === 'dot' ? step.label : undefined}
+                            // имя с номером («Шаг 2: Комплект») и подсказку мыши
+                            // даёт сама кнопка
+                            aria-label={
+                                marker === 'dot'
+                                    ? stepButtonName(index + 1, step.label)
+                                    : undefined
+                            }
+                            title={
+                                marker === 'dot'
+                                    ? stepButtonName(index + 1, step.label)
+                                    : undefined
+                            }
                             onClick={() => onSelect?.(step.code)}
                             className={cn(
                                 'flex cursor-pointer items-center rounded-full transition-colors',

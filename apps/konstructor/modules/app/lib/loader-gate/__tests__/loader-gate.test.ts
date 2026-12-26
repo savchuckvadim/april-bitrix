@@ -1,5 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
-import { isLoaderReleased, LOADER_HOLD_AFTER_READY_MS } from '../loader-gate.util';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+    isLoaderReleased,
+    LOADER_HOLD_AFTER_READY_MS,
+    scheduleLoaderHold,
+} from '../loader-gate.util';
 import { createReleaseSignal } from '../loader-release';
 
 describe('когда гасить экран загрузки', () => {
@@ -32,6 +36,63 @@ describe('когда гасить экран загрузки', () => {
 
     it('предел ожидания — меньше секунды', () => {
         expect(LOADER_HOLD_AFTER_READY_MS).toBe(800);
+    });
+});
+
+describe('предел ожидания выравнивания', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+        vi.clearAllTimers();
+        vi.useRealTimers();
+    });
+
+    it('приложение готово, выравнивание идёт: экран загрузки снимается ровно через 800 мс', () => {
+        let isHoldExpired = false;
+        const isReleased = (): boolean =>
+            isLoaderReleased({ isAppReady: true, isAligning: true, isHoldExpired });
+
+        scheduleLoaderHold({ isAppReady: true, isHoldExpired }, () => {
+            isHoldExpired = true;
+        });
+        expect(isReleased()).toBe(false);
+
+        vi.advanceTimersByTime(LOADER_HOLD_AFTER_READY_MS - 1);
+        expect(isReleased()).toBe(false);
+
+        vi.advanceTimersByTime(1);
+        expect(isReleased()).toBe(true);
+    });
+
+    it('приложение ещё не готово — предел не заводится: отсчёт идёт от готовности', () => {
+        const onExpire = vi.fn();
+
+        const cancel = scheduleLoaderHold({ isAppReady: false, isHoldExpired: false }, onExpire);
+        vi.advanceTimersByTime(LOADER_HOLD_AFTER_READY_MS * 10);
+
+        expect(cancel).toBeUndefined();
+        expect(vi.getTimerCount()).toBe(0);
+        expect(onExpire).not.toHaveBeenCalled();
+    });
+
+    it('предел уже вышел — второй раз не заводится', () => {
+        const onExpire = vi.fn();
+
+        expect(scheduleLoaderHold({ isAppReady: true, isHoldExpired: true }, onExpire)).toBeUndefined();
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('отмена (приложение перечитывают) снимает таймер', () => {
+        const onExpire = vi.fn();
+
+        const cancel = scheduleLoaderHold({ isAppReady: true, isHoldExpired: false }, onExpire);
+        cancel?.();
+        vi.advanceTimersByTime(LOADER_HOLD_AFTER_READY_MS * 2);
+
+        expect(onExpire).not.toHaveBeenCalled();
+        expect(vi.getTimerCount()).toBe(0);
     });
 });
 

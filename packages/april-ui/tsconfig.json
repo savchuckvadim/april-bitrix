@@ -9,6 +9,6 @@
     },
     "include": ["."],
     // Тесты гоняет vitest приложений (своего у пакета нет): связь с бэкендом —
-    // event-sales, строку шагов — konstructor.
+    // event-sales, строку шагов и занятую кнопку-иконку — konstructor.
     "exclude": ["node_modules", "dist", "src/**/__tests__"]
 }

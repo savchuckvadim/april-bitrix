@@ -101,6 +101,29 @@ describe('прогон выравнивания', () => {
     });
 
     it.each([
+        ['на 30', 30],
+        ['на 150', 150],
+        ['на 600', 600],
+    ])(
+        'видимая область стала выше %s: фрейм наращивается на месте, прыжка к 500 нет',
+        async (_title, growth) => {
+            const viewport = 919 + growth;
+            const card = fakeCard({ viewport, below: 0 });
+            const { deps, commands } = harness(card);
+
+            const outcome = await runAlign(contextOf(CALIBRATION), deps);
+
+            expect(outcome).toEqual({
+                ok: true,
+                height: viewport,
+                calibration: { offset: 178, browserUi: OUTER - viewport, dpr: 1 },
+            });
+            expect(commands).not.toContainEqual(PROBE_JUMP);
+            expect(card).toMatchObject({ scroll: 178, frame: viewport });
+        },
+    );
+
+    it.each([
         ['выше', 214],
         ['ниже', 150],
     ])(
@@ -208,7 +231,7 @@ describe('сбой и откат', () => {
         expect(card).toMatchObject({ scroll: 178, frame: 919 });
     });
 
-    it('замеры пропали после пробы: два пустых подряд — сбой, прокрутку откат не трогает', async () => {
+    it('наблюдатель замолчал сразу после пробы: два пустых подряд — сбой, карточка возвращается наверх', async () => {
         const card = fakeCard();
         let calls = 0;
         const { deps, commands, measureCount, elapsed } = harness(card, {
@@ -224,11 +247,32 @@ describe('сбой и откат', () => {
         // замер до команд и два пустых после пробы
         expect(measureCount()).toBe(1 + ALIGN_EMPTY_LIMIT);
         expect(elapsed()).toBeLessThan(ALIGN_TIMEOUT_MS / 10);
-        expect(commands).not.toContainEqual(TO_TOP);
-        expect(commands.at(-1)).toEqual({ kind: 'resize', height: BASE });
+        // на пробной прокрутке шапка приложения срезана: там карточку не оставляем
+        expect(commands.slice(-2)).toEqual([{ kind: 'resize', height: BASE }, TO_TOP]);
+        expect(card).toMatchObject({ scroll: 0, frame: BASE });
     });
 
-    it('замеры не сходятся (карточку крутит менеджер): возвращается только высота', async () => {
+    it('вышло время сразу после пробы: карточка возвращается наверх', async () => {
+        const card = fakeCard();
+        let clock = 0;
+        const { deps, commands } = harness(card, {
+            deps: {
+                // родитель применяет пробную прокрутку дольше общего предела
+                pause: async ms => {
+                    clock += ms + ALIGN_TIMEOUT_MS;
+                },
+                now: () => clock,
+            },
+        });
+
+        const outcome = await runAlign(contextOf(), deps);
+
+        expect(outcome).toEqual({ ok: false, reason: 'timeout', refuted: false, moved: true });
+        expect(commands.slice(-2)).toEqual([{ kind: 'resize', height: BASE }, TO_TOP]);
+        expect(card).toMatchObject({ scroll: 0, frame: BASE });
+    });
+
+    it('после пробы замеры есть, но расходятся (карточку крутит менеджер): возвращается только высота', async () => {
         const card = fakeCard();
         let drift = 0;
         const { deps, commands } = harness(card, {
@@ -302,9 +346,9 @@ describe('сбой и откат', () => {
         expect(card.scroll).toBe(0);
     });
 
-    it('Битрикс отклонил прокрутку: откат', async () => {
+    it('Битрикс отклонил прокрутку: карточку не двигали, откат без прокрутки', async () => {
         const card = fakeCard();
-        const { deps } = harness(card, {
+        const { deps, commands } = harness(card, {
             deps: {
                 scroll: async () => {
                     throw new Error('Wrong scroll number');
@@ -314,7 +358,73 @@ describe('сбой и откат', () => {
 
         const outcome = await runAlign(contextOf(), deps);
 
-        expect(outcome).toMatchObject({ ok: false, reason: 'command-failed' });
+        expect(outcome).toEqual({
+            ok: false,
+            reason: 'command-failed',
+            refuted: false,
+            moved: false,
+        });
+        expect(commands).not.toContainEqual(TO_TOP);
+        expect(card.scroll).toBe(0);
+    });
+
+    it('Битрикс не выполнил пробную прокрутку (ответил отказом): сбой без движения карточки', async () => {
+        const card = fakeCard();
+        const { deps, commands } = harness(card, { deps: { scroll: async () => false } });
+
+        const outcome = await runAlign(contextOf(), deps);
+
+        expect(outcome).toEqual({
+            ok: false,
+            reason: 'command-failed',
+            refuted: false,
+            moved: false,
+        });
+        expect(commands).not.toContainEqual(TO_TOP);
+    });
+
+    it('время вышло на последнем замере, а замер удачный: итог — успех', async () => {
+        const card = fakeCard();
+        let clock = 0;
+        let pauses = 0;
+        const { deps } = harness(card, {
+            deps: {
+                // вторая пауза замера проверки затянулась дольше общего предела
+                pause: async ms => {
+                    pauses += 1;
+                    clock += pauses === 2 ? ALIGN_TIMEOUT_MS + 500 : ms;
+                },
+                now: () => clock,
+            },
+        });
+
+        const outcome = await runAlign(contextOf(CALIBRATION), deps);
+
+        expect(clock).toBeGreaterThan(ALIGN_TIMEOUT_MS);
+        expect(outcome).toEqual({ ok: true, height: 919, calibration: CALIBRATION });
+        expect(card).toMatchObject({ scroll: 178, frame: 919 });
+    });
+
+    it('время вышло, а автомату нужны ещё команды: сбой по времени', async () => {
+        const card = fakeCard();
+        let clock = 0;
+        let pauses = 0;
+        const { deps } = harness(card, {
+            deps: {
+                // затянулась вторая пауза замера после пробы: дальше нужна подводка
+                pause: async ms => {
+                    pauses += 1;
+                    clock += pauses === 2 ? ALIGN_TIMEOUT_MS + 500 : ms;
+                },
+                now: () => clock,
+            },
+        });
+
+        const outcome = await runAlign(contextOf(), deps);
+
+        expect(outcome).toEqual({ ok: false, reason: 'timeout', refuted: false, moved: true });
+        // замер после пробы устойчив: карточка возвращается наверх
+        expect(card).toMatchObject({ scroll: 0, frame: BASE });
     });
 
     it('вышло время посреди подводки: возвращается только высота', async () => {

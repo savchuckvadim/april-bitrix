@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { StepNav } from '../StepNav';
-import { stepMarkerKind } from '../step-nav.util';
+import { stepButtonName, stepMarkerKind } from '../step-nav.util';
 import type { StepNavItem } from '../step-nav.types';
 
 const STEPS: StepNavItem[] = [
@@ -50,12 +50,14 @@ describe('строка шагов точками', () => {
         expect(markup.match(/aria-current="step"/g)).toHaveLength(1);
     });
 
-    it('у каждой кнопки шага есть имя и подсказка: на узком экране подпись не текущего шага скрыта', () => {
-        for (const step of STEPS) {
-            expect(markup).toContain(`aria-label="${step.label}"`);
-            expect(markup).toContain(`title="${step.label}"`);
-        }
-        // подпись не текущего шага видна только с md
+    it('имя кнопки шага несёт номер и название: «Шаг 2: Комплект»', () => {
+        expect(stepButtonName(2, 'Комплект')).toBe('Шаг 2: Комплект');
+        STEPS.forEach((step, index) => {
+            const name = `Шаг ${index + 1}: ${step.label}`;
+            expect(markup).toContain(`aria-label="${name}"`);
+            expect(markup).toContain(`title="${name}"`);
+        });
+        // на узком экране подпись не текущего шага скрыта: имя даёт сама кнопка
         expect(markup).toContain('hidden md:inline');
     });
 
@@ -78,7 +80,9 @@ describe('строка шагов с номерами — вид по умолч
     });
 
     it('имя кнопки — номер и подпись, как раньше: aria-label и title не добавляются', () => {
-        expect(markup).not.toContain('aria-label="Параметры"');
+        // у самой навигации имя есть («Шаги»), у кнопок шагов своего нет
+        expect(markup.match(/aria-label="/g)).toHaveLength(1);
+        expect(markup).not.toContain('aria-label="Шаг 1: ');
         expect(markup).not.toContain('title=');
     });
 });

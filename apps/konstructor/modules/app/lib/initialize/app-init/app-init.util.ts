@@ -66,7 +66,7 @@ export const appInit = async (dispatch: AppDispatch) => {
         dispatch(appActions.setInitializedError({ errorMessage: NON_AUTH_ERROR }));
         return;
     }
-    // Вне фрейма без тестового портала/сделки в env — не угадываем, а просим настроить.
+    // Вне фрейма без тестового портала/сделки в env просим настроить: угадывать их нельзя.
     if (!inFrame && !HAS_DEV_PLACEMENT) {
         firstLoad.cancel();
         dispatch(appActions.setInitializedError({ errorMessage: DEV_PLACEMENT_HINT }));
@@ -150,7 +150,7 @@ export const appInit = async (dispatch: AppDispatch) => {
 
     // Без компании не собрать ни реквизиты, ни документы — дальше идти незачем.
     // Проверяем только когда сделка реально прочиталась: deal === null означает
-    // «REST недоступен», а не «компании нет».
+    // «REST недоступен», о компании он ничего не говорит.
     if (deal && !company) {
         firstLoad.cancel();
         dispatch(

@@ -3,19 +3,24 @@ import {
     ALIGN_ADVANCE_OVERSHOOT,
     ALIGN_CHECK_MARGIN,
     ALIGN_FAILURES_LIMIT,
+    ALIGN_GROW_EXTRAS,
     ALIGN_MAX_RETRIES,
     ALIGN_MAX_STEPS,
     ALIGN_PROBE_EXTRA,
     ALIGN_PROBE_SCROLL,
     ALIGN_SUSPEND_MS,
+    ALIGN_TRACE_START,
+    ALIGN_TRANSIENT_LIMIT,
     countSmallFrameFailure,
     frameHeightForViewport,
     frameMeasureOf,
     isAlignedTo,
     isAutoAlignSuspended,
     isCalibrationFor,
+    isParkedAtProbe,
     isSameMeasure,
     isSamePosition,
+    isTransientFailure,
     nextAlign,
     offsetFromCut,
     parseSmallFrameCalibration,
@@ -25,12 +30,14 @@ import {
     smallFrameFailuresKey,
     smallFrameTargetHeight,
     startAlign,
+    traceAfterScroll,
     viewportFromMeasure,
     type AlignCommand,
     type AlignContext,
     type AlignMode,
     type AlignState,
     type AlignStep,
+    type AlignTrace,
     type SmallFrameCalibration,
 } from '../small-frame-align.util';
 import { BROWSER_UI_PX, SMALL_FRAME_MIN_HEIGHT } from '../small-frame.util';
@@ -95,6 +102,7 @@ const approachState = (state: Partial<AlignState> = {}): AlignState => ({
     steps: 1,
     retries: 0,
     before: null,
+    anchored: true,
     probed: true,
     refuted: false,
     ...state,
@@ -224,37 +232,87 @@ describe('память о сбоях', () => {
         );
     });
 
-    it('сбои подряд считаются, время последнего запоминается', () => {
-        const first = countSmallFrameFailure(null, NOW);
-        expect(first).toEqual({ count: 1, at: NOW });
-        expect(countSmallFrameFailure(first, NOW + 5)).toEqual({ count: 2, at: NOW + 5 });
+    it.each(['no-measure', 'timeout', 'command-failed'] as const)(
+        '%s — временный сбой: помешали обстоятельства',
+        reason => {
+            expect(isTransientFailure(reason)).toBe(true);
+        },
+    );
+
+    it.each([
+        'probe-no-cut',
+        'steps-limit',
+        'confirm-mismatch',
+        'resize-ignored',
+        'viewport-unknown',
+        'viewport-changed',
+        'offset-out-of-range',
+    ] as const)('%s — сбой автомата: замеры были, положение не нашлось', reason => {
+        expect(isTransientFailure(reason)).toBe(false);
+    });
+
+    it('сбои автомата и временные считаются раздельно, время последнего запоминается', () => {
+        const first = countSmallFrameFailure(null, 'probe-no-cut', NOW);
+        expect(first).toEqual({ logic: 1, transient: 0, at: NOW });
+
+        const second = countSmallFrameFailure(first, 'timeout', NOW + 5);
+        expect(second).toEqual({ logic: 1, transient: 1, at: NOW + 5 });
+
+        expect(countSmallFrameFailure(second, 'steps-limit', NOW + 9)).toEqual({
+            logic: 2,
+            transient: 1,
+            at: NOW + 9,
+        });
     });
 
     it('запись счётчика читается обратно, испорченная — сбоев не было', () => {
-        expect(parseSmallFrameFailures(JSON.stringify({ count: 2, at: NOW }))).toEqual({
-            count: 2,
-            at: NOW,
-        });
+        const failures = { logic: 1, transient: 3, at: NOW };
+        expect(parseSmallFrameFailures(JSON.stringify(failures))).toEqual(failures);
         expect(parseSmallFrameFailures(null)).toBeNull();
-        expect(parseSmallFrameFailures('{count')).toBeNull();
-        expect(parseSmallFrameFailures(JSON.stringify({ count: 0, at: NOW }))).toBeNull();
-        expect(parseSmallFrameFailures(JSON.stringify({ count: '2', at: NOW }))).toBeNull();
+        expect(parseSmallFrameFailures('{logic')).toBeNull();
+        expect(parseSmallFrameFailures(JSON.stringify({ logic: 0, transient: 0, at: NOW }))).toBeNull();
+        expect(parseSmallFrameFailures(JSON.stringify({ logic: '2', transient: 0, at: NOW }))).toBeNull();
+        expect(parseSmallFrameFailures(JSON.stringify({ logic: -1, transient: 0, at: NOW }))).toBeNull();
+        // запись прежнего вида, без раздельного счёта
+        expect(parseSmallFrameFailures(JSON.stringify({ count: 2, at: NOW }))).toBeNull();
     });
 
-    it('один сбой выравнивание при входе не останавливает', () => {
+    it('один сбой автомата выравнивание при входе не останавливает', () => {
         expect(isAutoAlignSuspended(null, NOW)).toBe(false);
-        expect(isAutoAlignSuspended({ count: ALIGN_FAILURES_LIMIT - 1, at: NOW }, NOW)).toBe(false);
+        expect(
+            isAutoAlignSuspended({ logic: ALIGN_FAILURES_LIMIT - 1, transient: 0, at: NOW }, NOW),
+        ).toBe(false);
     });
 
-    it('два сбоя подряд — пауза на неделю, потом снова одна попытка', () => {
-        const failures = { count: ALIGN_FAILURES_LIMIT, at: NOW };
+    it('два сбоя автомата подряд — пауза на неделю, потом снова одна попытка', () => {
+        const failures = { logic: ALIGN_FAILURES_LIMIT, transient: 0, at: NOW };
 
         expect(isAutoAlignSuspended(failures, NOW + 1)).toBe(true);
         expect(isAutoAlignSuspended(failures, NOW + ALIGN_SUSPEND_MS - 1)).toBe(true);
         expect(isAutoAlignSuspended(failures, NOW + ALIGN_SUSPEND_MS)).toBe(false);
         // попытка через неделю снова не удалась — ещё неделя
-        const again = countSmallFrameFailure(failures, NOW + ALIGN_SUSPEND_MS);
+        const again = countSmallFrameFailure(failures, 'probe-no-cut', NOW + ALIGN_SUSPEND_MS);
         expect(isAutoAlignSuspended(again, NOW + ALIGN_SUSPEND_MS + 1)).toBe(true);
+    });
+
+    it('временные сбои: два входа на слабой машине паузу не ставят, предел — пять подряд', () => {
+        let failures = null as ReturnType<typeof countSmallFrameFailure> | null;
+        for (let entry = 1; entry < ALIGN_TRANSIENT_LIMIT; entry += 1) {
+            failures = countSmallFrameFailure(failures, 'timeout', NOW + entry);
+            expect(isAutoAlignSuspended(failures, NOW + entry)).toBe(false);
+        }
+
+        failures = countSmallFrameFailure(failures, 'no-measure', NOW + ALIGN_TRANSIENT_LIMIT);
+        expect(failures).toMatchObject({ logic: 0, transient: ALIGN_TRANSIENT_LIMIT });
+        expect(isAutoAlignSuspended(failures, NOW + ALIGN_TRANSIENT_LIMIT)).toBe(true);
+    });
+
+    it('часы перевели назад: запись со временем из будущего паузу не держит', () => {
+        const failures = { logic: ALIGN_FAILURES_LIMIT, transient: 0, at: NOW };
+
+        expect(isAutoAlignSuspended(failures, NOW)).toBe(true);
+        expect(isAutoAlignSuspended(failures, NOW - 1)).toBe(false);
+        expect(isAutoAlignSuspended(failures, NOW - ALIGN_SUSPEND_MS)).toBe(false);
     });
 });
 
@@ -342,13 +400,67 @@ describe('вход с калибровкой', () => {
         expect(card).toMatchObject({ scroll: 214, frame: 929 });
     });
 
-    it('видимая область стала выше (панель закладок скрыли): подводке её не узнать — проба', () => {
-        const card = fakeCard({ viewport: 953 });
-        const { step, commands } = drive(contextOf(CALIBRATION), card);
+    it.each([
+        // запаса высоты проверки хватило: фрейм и так выходит за низ экрана
+        ['на 30 (скрыли панель закладок)', 30, [919 + ALIGN_CHECK_MARGIN, 949]],
+        ['на 150', 150, [919 + ALIGN_CHECK_MARGIN, 919 + 200, 1069]],
+        ['на 600 (окно развернули)', 600, [919 + ALIGN_CHECK_MARGIN, 919 + 200, 919 + 800, 1519]],
+    ])(
+        'видимая область стала выше %s: фрейм наращивается, прокрутки к 500 нет',
+        (_title, growth, heights) => {
+            const viewport = 919 + growth;
+            // под фреймом карточка кончается: пока фрейм ниже области, до него не докрутить
+            const card = fakeCard({ viewport, below: 0 });
+            const { step, commands } = drive(contextOf(CALIBRATION), card);
 
-        expect(commands).toContainEqual(PROBE_JUMP);
-        expect(step).toMatchObject({ kind: 'done', height: 953 });
-        expect(card).toMatchObject({ scroll: 178, frame: 953 });
+            expect(commands).not.toContainEqual(PROBE_JUMP);
+            // прокрутка всё время одна и та же — запомненный верх фрейма
+            expect(scrollsOf(commands).every(command => command.kind === 'scroll' && command.to === 178)).toBe(true);
+            expect(resizesOf(commands)).toEqual(heights.map(height => ({ kind: 'resize', height })));
+            expect(step).toMatchObject({
+                kind: 'done',
+                height: viewport,
+                calibration: { offset: 178, browserUi: OUTER - viewport },
+            });
+            expect(card).toMatchObject({ scroll: 178, frame: viewport });
+        },
+    );
+
+    it('область выше, чем дотягивается наращивание, — проба', () => {
+        const ctx = contextOf(CALIBRATION);
+        // фрейм виден целиком и после последнего шага наращивания
+        const whole = { cutTop: 0, visible: 919 + 800, frameHeight: 919 + 800 };
+        const state: AlignState = {
+            ...approachState({ probed: false }),
+            phase: 'grow',
+            frameHeight: 919 + 800,
+        };
+
+        expect(nextAlign(ctx, state, whole)).toMatchObject({
+            kind: 'run',
+            state: { phase: 'probe', refuted: true },
+        });
+    });
+
+    it('после шага вперёд по зазору срез не появился и видно больше известного: проба, наращивать нечего', () => {
+        const ctx = contextOf(CALIBRATION);
+        // где верх фрейма — неизвестно: зазор считали от прежней высоты области
+        const state = approachState({
+            scroll: 630,
+            frameHeight: 919 + ALIGN_CHECK_MARGIN,
+            anchored: false,
+            probed: false,
+        });
+        const more = { cutTop: 0, visible: 943, frameHeight: 919 + ALIGN_CHECK_MARGIN };
+
+        expect(nextAlign(ctx, state, more)).toMatchObject({
+            kind: 'run',
+            state: { phase: 'probe', refuted: true },
+        });
+    });
+
+    it('шаги наращивания — 200 и 800 px к цели', () => {
+        expect(ALIGN_GROW_EXTRAS).toEqual([200, 800]);
     });
 
     it('калибровка снята при другом масштабе — сразу проба', () => {
@@ -712,27 +824,57 @@ describe('сбои', () => {
 });
 
 describe('откат', () => {
-    it('карточка стоит на пробной прокрутке: прежняя высота и карточка наверх', () => {
-        expect(rollbackCommands(contextOf(), { refuted: false, parked: true })).toEqual([
+    const parked: AlignTrace = { moved: true, refuted: false, atProbe: true, settle: 'stable' };
+
+    it('после выполненной прокрутки итог прошлого замера больше не действует', () => {
+        const before: AlignTrace = { moved: false, refuted: false, atProbe: false, settle: 'stable' };
+
+        expect(traceAfterScroll(before, 'probe')).toEqual({
+            moved: true,
+            refuted: false,
+            atProbe: true,
+            settle: null,
+        });
+        // следующая прокрутка уже не пробная: карточка у фрейма
+        expect(traceAfterScroll(parked, 'approach')).toMatchObject({ atProbe: false, settle: null });
+        expect(ALIGN_TRACE_START).toEqual({ moved: false, refuted: false, atProbe: false, settle: null });
+    });
+
+    it.each([
+        ['замер устойчив', 'stable'],
+        ['наблюдатель молчит', 'silent'],
+        ['вышло время', 'timeout'],
+        ['замера после пробы ещё не было', null],
+    ] as const)('карточка на пробной прокрутке, %s — её возвращаем наверх', (_title, settle) => {
+        expect(isParkedAtProbe({ ...parked, settle })).toBe(true);
+        expect(rollbackCommands(contextOf(), { ...parked, settle })).toEqual([
             { kind: 'resize', height: BASE },
             { kind: 'scroll', to: 0 },
         ]);
     });
 
-    it('в остальных случаях только высота: с прокруткой менеджера откат не спорит', () => {
-        expect(rollbackCommands(contextOf(), { refuted: false, parked: false })).toEqual([
-            { kind: 'resize', height: BASE },
-        ]);
+    it('замеры есть, но расходятся — карточку ведёт менеджер: только высота', () => {
+        const dragged: AlignTrace = { ...parked, settle: 'unstable' };
+
+        expect(isParkedAtProbe(dragged)).toBe(false);
+        expect(rollbackCommands(contextOf(), dragged)).toEqual([{ kind: 'resize', height: BASE }]);
+    });
+
+    it('последняя прокрутка не пробная — карточка у фрейма, наверх её не уводим', () => {
+        const near: AlignTrace = { ...parked, atProbe: false, settle: 'silent' };
+
+        expect(isParkedAtProbe(near)).toBe(false);
+        expect(rollbackCommands(contextOf(), near)).toEqual([{ kind: 'resize', height: BASE }]);
     });
 
     it('калибровка не опровергнута — высота по ней', () => {
-        expect(rollbackCommands(contextOf(CALIBRATION), { refuted: false, parked: false })).toEqual([
+        expect(rollbackCommands(contextOf(CALIBRATION), ALIGN_TRACE_START)).toEqual([
             { kind: 'resize', height: 919 },
         ]);
     });
 
     it('замеры разошлись с калибровкой — высота по прежнему правилу', () => {
-        expect(rollbackCommands(contextOf(CALIBRATION), { refuted: true, parked: true })).toEqual([
+        expect(rollbackCommands(contextOf(CALIBRATION), { ...parked, refuted: true })).toEqual([
             { kind: 'resize', height: BASE },
             { kind: 'scroll', to: 0 },
         ]);

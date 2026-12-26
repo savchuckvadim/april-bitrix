@@ -5,14 +5,17 @@
  * (`small-frame-session.ts`), а тесты подставляют модель карточки.
  */
 import {
+    ALIGN_TRACE_START,
     isSameMeasure,
     nextAlign,
     rollbackCommands,
     startAlign,
+    traceAfterScroll,
     type AlignCommand,
     type AlignContext,
     type AlignFailure,
     type FrameMeasure,
+    type SettleVerdict,
     type SmallFrameCalibration,
 } from './small-frame-align.util';
 
@@ -59,52 +62,57 @@ export type AlignOutcome =
           moved: boolean;
       };
 
+/** Замер после команд и чем он закончился. */
+interface Settled {
+    measure: FrameMeasure | null;
+    verdict: SettleVerdict;
+}
+
 const execute = (deps: AlignDeps, command: AlignCommand): Promise<boolean> =>
     command.kind === 'resize' ? deps.resize(command.height) : deps.scroll(command.to);
 
 /**
  * Замер, которому можно верить: после паузы меряем повторно, пока два замера
- * подряд не совпадут. null — не совпали за отведённые попытки, вышло время
- * или наблюдатель молчит (`ALIGN_EMPTY_LIMIT` пустых замеров подряд, считая
- * `empties` пустых до вызова).
+ * подряд не совпадут (`stable`). Иначе замера нет: наблюдатель молчит
+ * (`silent` — `ALIGN_EMPTY_LIMIT` пустых замеров подряд, считая `empties`
+ * пустых до вызова), вышло время (`timeout`) или замеры так и не сошлись
+ * (`unstable`).
  */
 const settledMeasure = async (
     deps: AlignDeps,
     deadline: number,
     empties = 0,
-): Promise<FrameMeasure | null> => {
+): Promise<Settled> => {
     await deps.pause(ALIGN_SETTLE_FIRST_MS);
     let previous = await deps.measure();
     let streak = previous ? 0 : empties + 1;
     for (let sample = 0; sample < ALIGN_SETTLE_SAMPLES; sample += 1) {
-        if (streak >= ALIGN_EMPTY_LIMIT || deps.now() > deadline) return null;
+        if (streak >= ALIGN_EMPTY_LIMIT) return { measure: null, verdict: 'silent' };
+        if (deps.now() > deadline) return { measure: null, verdict: 'timeout' };
         await deps.pause(ALIGN_SETTLE_GAP_MS);
         const next = await deps.measure();
-        if (previous && next && isSameMeasure(previous, next)) return next;
+        if (previous && next && isSameMeasure(previous, next)) {
+            return { measure: next, verdict: 'stable' };
+        }
         streak = next ? 0 : streak + 1;
         previous = next;
     }
-    return null;
+    return { measure: null, verdict: streak > 0 ? 'silent' : 'unstable' };
 };
 
 /**
  * Выравнивание целиком. Любой сбой (нет замеров, вышло время, Битрикс не
  * выполнил команду, автомат сдался) заканчивается откатом высоты. Прокрутку
- * откат возвращает наверх в одном случае: карточка стоит на пробной
- * прокрутке и замер после неё устойчив. Замеры не сходятся — карточку, скорее
- * всего, крутит сам менеджер, и с его прокруткой откат не спорит.
+ * откат возвращает наверх только с пробной прокрутки, куда карточку увели мы
+ * (`isParkedAtProbe`); если замеры при этом расходятся, карточку ведёт сам
+ * менеджер, и с его прокруткой откат не спорит.
  */
 export const runAlign = async (ctx: AlignContext, deps: AlignDeps): Promise<AlignOutcome> => {
     const deadline = deps.now() + ALIGN_TIMEOUT_MS;
-    /** Что прогон успел сделать с карточкой: от этого зависят откат и учёт сбоя. */
-    const trace = { moved: false, refuted: false, atProbe: false, stable: false };
+    let trace = ALIGN_TRACE_START;
 
     const rollback = async (reason: AlignFailure): Promise<AlignOutcome> => {
-        const commands = rollbackCommands(ctx, {
-            refuted: trace.refuted,
-            parked: trace.atProbe && trace.stable,
-        });
-        for (const command of commands) {
+        for (const command of rollbackCommands(ctx, trace)) {
             try {
                 await execute(deps, command);
             } catch {
@@ -116,7 +124,9 @@ export const runAlign = async (ctx: AlignContext, deps: AlignDeps): Promise<Alig
 
     /** Фрейм ещё без высоты: ставим её по прежнему правилу и меряем снова. */
     const firstFit = async (): Promise<FrameMeasure | null> =>
-        (await deps.resize(ctx.baseHeight)) ? settledMeasure(deps, deadline, 1) : null;
+        (await deps.resize(ctx.baseHeight))
+            ? (await settledMeasure(deps, deadline, 1)).measure
+            : null;
 
     try {
         // наблюдатель молчит и после первой подгонки (скрытый фрейм, фоновая
@@ -126,20 +136,19 @@ export const runAlign = async (ctx: AlignContext, deps: AlignDeps): Promise<Alig
 
         let step = startAlign(ctx, current);
         while (step.kind === 'run') {
-            trace.refuted = step.state.refuted;
+            trace = { ...trace, refuted: step.state.refuted };
             for (const command of step.commands) {
                 if (deps.now() > deadline) return await rollback('timeout');
-                if (command.kind === 'scroll') {
-                    trace.moved = true;
-                    trace.atProbe = step.state.phase === 'probe';
-                    trace.stable = false;
-                }
                 if (!(await execute(deps, command))) return await rollback('command-failed');
+                // карточка сдвинулась только теперь: отказ команды её не трогал
+                if (command.kind === 'scroll') trace = traceAfterScroll(trace, step.state.phase);
             }
-            const measure = await settledMeasure(deps, deadline);
-            trace.stable = measure !== null;
-            if (deps.now() > deadline) return await rollback('timeout');
-            step = nextAlign(ctx, step.state, measure);
+            const settled = await settledMeasure(deps, deadline);
+            trace = { ...trace, settle: settled.verdict };
+            if (settled.verdict === 'timeout') return await rollback('timeout');
+            // замер удачный — решает автомат, даже если время вышло на этом же
+            // замере: готовый итог не выбрасываем
+            step = nextAlign(ctx, step.state, settled.measure);
         }
         if (step.kind === 'fail') return await rollback(step.reason);
         // положение уже проверено замером: остаётся снять запас высоты

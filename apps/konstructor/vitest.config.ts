@@ -22,6 +22,9 @@ export default defineConfig({
             // Строка шагов: своего vitest у пакета april-ui нет, а точки
             // вместо цифр рисует только конструктор.
             '../../packages/april-ui/src/navigation/**/*.test.ts',
+            // Занятая кнопка-иконка (aria-busy): её первой завёл конструктор,
+            // кнопкой «Развернуть на весь экран».
+            '../../packages/april-ui/src/actions/**/*.test.ts',
         ],
         server: {
             deps: {

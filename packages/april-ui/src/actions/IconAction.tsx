@@ -24,6 +24,12 @@ export interface IconActionProps {
     external?: boolean;
     /** Выключенное состояние; у ссылки (href) не действует. */
     disabled?: boolean;
+    /**
+     * Действие уже идёт. Кнопка остаётся в порядке обхода клавиатурой, и фокус
+     * с неё не слетает (с disabled слетел бы): читалке уходят aria-disabled и
+     * aria-busy, повторные нажатия не проходят. У ссылки (href) не действует.
+     */
+    busy?: boolean;
     /** Нажатое состояние для кнопок-переключателей. */
     pressed?: boolean;
     /** Число в углу — сколько всего стоит за действием; 0 не показывается. */
@@ -71,6 +77,7 @@ export const IconAction = ({
     href,
     external = false,
     disabled,
+    busy = false,
     pressed,
     count = 0,
     variant = 'ghost',
@@ -87,6 +94,7 @@ export const IconAction = ({
         'disabled:pointer-events-none disabled:opacity-50',
         VARIANT_CLASS[variant],
         pressed && 'bg-muted text-foreground',
+        busy && 'cursor-progress opacity-50',
         hasCount && 'relative',
         SIZE_CLASS[size],
         className,
@@ -110,10 +118,12 @@ export const IconAction = ({
         control = (
             <button
                 type="button"
-                onClick={onClick}
+                onClick={busy ? undefined : onClick}
                 disabled={disabled}
                 aria-label={label}
                 aria-pressed={pressed}
+                aria-disabled={busy || undefined}
+                aria-busy={busy || undefined}
                 className={classes}
             >
                 {content}

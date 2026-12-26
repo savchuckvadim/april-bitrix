@@ -25,3 +25,17 @@ export const isLoaderReleased = ({
     isAligning,
     isHoldExpired,
 }: LoaderGateInput): boolean => isAppReady && (!isAligning || isHoldExpired);
+
+/**
+ * Заводит предел ожидания: приложение готово, предел ещё не выходил — через
+ * `LOADER_HOLD_AFTER_READY_MS` зовёт `onExpire`. Возвращает отмену; заводить
+ * нечего (приложение не готово или предел уже вышел) — undefined.
+ */
+export const scheduleLoaderHold = (
+    { isAppReady, isHoldExpired }: Pick<LoaderGateInput, 'isAppReady' | 'isHoldExpired'>,
+    onExpire: () => void,
+): (() => void) | undefined => {
+    if (!isAppReady || isHoldExpired) return undefined;
+    const timer = setTimeout(onExpire, LOADER_HOLD_AFTER_READY_MS);
+    return () => clearTimeout(timer);
+};

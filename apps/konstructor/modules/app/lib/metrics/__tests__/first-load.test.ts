@@ -15,8 +15,21 @@ vi.mock('@workspace/app-metrics', async importOriginal => ({
     createFirstLoadTracker: () => tracker,
 }));
 
+/** Сигнал «экран загрузки снят»: у каждого теста свой, порядок тестов на итог не влияет. */
+const loader = vi.hoisted(() => ({
+    signal: null as null | { release(): void; whenReleased(run: () => void): void },
+}));
+
+vi.mock('../../loader-gate/loader-release', async importOriginal => ({
+    ...(await importOriginal<typeof import('../../loader-gate/loader-release')>()),
+    bootLoaderRelease: {
+        release: () => loader.signal?.release(),
+        whenReleased: (run: () => void) => loader.signal?.whenReleased(run),
+    },
+}));
+
 import { ROUTE_KONSTRUCTOR } from '@/modules/shared/lib/routing';
-import { bootLoaderRelease } from '../../loader-gate/loader-release';
+import { bootLoaderRelease, createReleaseSignal } from '../../loader-gate/loader-release';
 import { reportEntryTarget } from '../entry-shown';
 import { startFirstLoad } from '../first-load';
 
@@ -28,7 +41,10 @@ const open = (pathname: string, env = 'production') => {
 };
 
 describe('замер конструктора', () => {
-    beforeEach(() => vi.clearAllMocks());
+    beforeEach(() => {
+        vi.clearAllMocks();
+        loader.signal = createReleaseSignal();
+    });
     afterEach(() => {
         vi.unstubAllEnvs();
         vi.unstubAllGlobals();
@@ -58,8 +74,6 @@ describe('замер конструктора', () => {
         expect(tracker.failed).not.toHaveBeenCalled();
     });
 
-    // Сигнал «экран загрузки снят» один на модуль: этот тест идёт первым из двух
-    // и сам его подаёт, следующий проверяет уже снятый экран загрузки.
     it('экран входа решён под экраном загрузки — отметка показа ждёт, пока его снимут', () => {
         reportEntryTarget(ROUTE_KONSTRUCTOR.VARIANTS);
         expect(tracker.setPage).toHaveBeenCalledWith('variants');
@@ -76,6 +90,8 @@ describe('замер конструктора', () => {
     });
 
     it('экран загрузки уже снят — экран входа показан сразу', () => {
+        bootLoaderRelease.release();
+
         reportEntryTarget(ROUTE_KONSTRUCTOR.VARIANTS);
         expect(tracker.setPage).toHaveBeenCalledWith('variants');
         expect(tracker.mark).toHaveBeenCalledWith('entry-shown');

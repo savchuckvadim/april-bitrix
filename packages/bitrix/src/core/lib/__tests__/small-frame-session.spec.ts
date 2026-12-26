@@ -4,12 +4,17 @@ import {
     ALIGN_PROBE_EXTRA,
     ALIGN_PROBE_SCROLL,
     ALIGN_SUSPEND_MS,
+    ALIGN_TRANSIENT_LIMIT,
     smallFrameCalibrationKey,
     smallFrameFailuresKey,
 } from '../small-frame-align.util';
 import { SMALL_FRAME_ALIGN_SWITCH_KEY } from '../small-frame-calibration.storage';
 import type { FrameMeasurer } from '../small-frame-measure';
-import { createSmallFrameSession, type SmallFramePort } from '../small-frame-session';
+import {
+    SMALL_FRAME_COMMAND_TIMEOUT_MS,
+    createSmallFrameSession,
+    type SmallFramePort,
+} from '../small-frame-session';
 import { BROWSER_UI_PX } from '../small-frame.util';
 import { applyCommand, fakeCard, measureCard, type FakeCard } from './fake-card';
 
@@ -20,8 +25,16 @@ const LEGACY_HEIGHT = OUTER - BROWSER_UI_PX;
 const CALIBRATION = { offset: 178, browserUi: 121, dpr: 1 };
 const START = new Date('2026-12-26T10:00:00Z');
 
-/** Окно фрейма: размеры браузера, высота самого фрейма — из модели карточки. */
-const stubWindow = (card: FakeCard, stored: Record<string, string> = {}) => {
+/**
+ * Окно фрейма: размеры браузера, высота самого фрейма — из модели карточки.
+ * `isStorageClosed` — хранилище есть, но запись в него бросает ошибку
+ * (инкогнито, запрет сторонних данных).
+ */
+const stubWindow = (
+    card: FakeCard,
+    stored: Record<string, string> = {},
+    isStorageClosed = false,
+) => {
     const items = new Map(Object.entries(stored));
     const fake = {
         outerHeight: OUTER,
@@ -35,6 +48,7 @@ const stubWindow = (card: FakeCard, stored: Record<string, string> = {}) => {
         localStorage: {
             getItem: (key: string) => items.get(key) ?? null,
             setItem: (key: string, value: string) => {
+                if (isStorageClosed) throw new Error('QuotaExceededError');
                 items.set(key, value);
             },
             removeItem: (key: string) => {
@@ -61,6 +75,18 @@ const honestMeasurer = (card: FakeCard): FrameMeasurer => ({
     measure: async () => measureCard(card),
     dispose: () => undefined,
 });
+
+/** Наблюдатель отвечает на первый замер и замолкает: вкладку браузера увели в фон посреди выравнивания. */
+const mutedAfterFirst = (card: FakeCard): FrameMeasurer => {
+    let calls = 0;
+    return {
+        measure: async () => {
+            calls += 1;
+            return calls > 1 ? null : measureCard(card);
+        },
+        dispose: () => undefined,
+    };
+};
 
 /** Наблюдатель, от которого записи не приходят (фрейм скрыт, вкладка в фоне). */
 const SILENT_MEASURER: FrameMeasurer = {
@@ -210,9 +236,10 @@ describe('сессия вкладки карточки', () => {
         expect(scrollsOf(port)).toHaveLength(scrolls);
     });
 
-    it('сессия экран загрузки сама не отпускает: сколько ждать выравнивание, решает приложение', async () => {
+    it('Битрикс не отвечает: команда ждёт ответа не дольше своего предела, кнопка снова доступна', async () => {
         const card = fakeCard();
         stubWindow(card);
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         const port: SmallFramePort = {
             fitToHeight: () => new Promise<boolean>(() => undefined),
             scrollParentTo: () => Promise.resolve(),
@@ -220,9 +247,14 @@ describe('сессия вкладки карточки', () => {
         const session = sessionOf(card);
 
         session.begin(port, { storageKey: KEY, align: true });
-        await vi.advanceTimersByTimeAsync(10_000);
-
+        await vi.advanceTimersByTimeAsync(SMALL_FRAME_COMMAND_TIMEOUT_MS - 100);
         expect(session.getSnapshot()).toEqual({ enabled: true, running: true, hold: true });
+
+        // первая команда и откат высоты: по одному пределу на каждую
+        await vi.advanceTimersByTimeAsync(SMALL_FRAME_COMMAND_TIMEOUT_MS * 2 + 500);
+
+        expect(session.getSnapshot()).toEqual(IDLE);
+        expect(warn.mock.calls[0]?.[0]).toContain('command-failed');
     });
 
     it('align: false — прежнее поведение: высота «окно минус запас», без прокрутки и без кнопки', async () => {
@@ -303,7 +335,7 @@ describe('память о сбое', () => {
 
         expect(vi.mocked(console.warn).mock.calls[0]?.[0]).toContain('probe-no-cut');
         expect(items.has(KEY)).toBe(false);
-        expect(storedOf(items, FAILS_KEY)).toMatchObject({ count: 1 });
+        expect(storedOf(items, FAILS_KEY)).toMatchObject({ logic: 1, transient: 0 });
         expect(card).toMatchObject({ scroll: 0, frame: LEGACY_HEIGHT });
         expect(session.getSnapshot()).toEqual(IDLE);
     });
@@ -317,7 +349,7 @@ describe('память о сбое', () => {
             sessionOf(card).begin(port, { storageKey: KEY, align: true });
             await vi.advanceTimersByTimeAsync(5000);
             expect(scrollsOf(port)).toContain(ALIGN_PROBE_SCROLL);
-            expect(storedOf(items, FAILS_KEY)).toMatchObject({ count: entry });
+            expect(storedOf(items, FAILS_KEY)).toMatchObject({ logic: entry, transient: 0 });
         }
 
         const port = portOf(card);
@@ -329,12 +361,16 @@ describe('память о сбое', () => {
 
         expect(port.scrollParentTo).not.toHaveBeenCalled();
         expect(card).toMatchObject({ scroll: 0, frame: LEGACY_HEIGHT });
-        expect(storedOf(items, FAILS_KEY)).toMatchObject({ count: ALIGN_FAILURES_LIMIT });
+        expect(storedOf(items, FAILS_KEY)).toMatchObject({ logic: ALIGN_FAILURES_LIMIT });
     });
 
     it('через неделю выравнивание при входе пробует снова', async () => {
         const card = fakeCard();
-        const failures = { count: ALIGN_FAILURES_LIMIT, at: START.getTime() - ALIGN_SUSPEND_MS };
+        const failures = {
+            logic: ALIGN_FAILURES_LIMIT,
+            transient: 0,
+            at: START.getTime() - ALIGN_SUSPEND_MS,
+        };
         const { items } = stubWindow(card, { [FAILS_KEY]: JSON.stringify(failures) });
         const port = portOf(card);
 
@@ -348,7 +384,7 @@ describe('память о сбое', () => {
 
     it('кнопка пробует и на паузе; успех обнуляет счёт и возвращает выравнивание при входе', async () => {
         const card = fakeCard();
-        const failures = { count: ALIGN_FAILURES_LIMIT, at: START.getTime() - 1000 };
+        const failures = { logic: ALIGN_FAILURES_LIMIT, transient: 0, at: START.getTime() - 1000 };
         const { items } = stubWindow(card, { [FAILS_KEY]: JSON.stringify(failures) });
         const port = portOf(card);
         const session = sessionOf(card);
@@ -376,7 +412,7 @@ describe('память о сбое', () => {
 
     it('неудачная попытка кнопкой тоже идёт в счёт', async () => {
         const card = tallHeaderCard();
-        const failures = { count: ALIGN_FAILURES_LIMIT, at: START.getTime() - 1000 };
+        const failures = { logic: ALIGN_FAILURES_LIMIT, transient: 0, at: START.getTime() - 1000 };
         const { items } = stubWindow(card, { [FAILS_KEY]: JSON.stringify(failures) });
         const port = portOf(card);
         const session = sessionOf(card);
@@ -386,6 +422,146 @@ describe('память о сбое', () => {
         await vi.advanceTimersByTimeAsync(5000);
         await expanding;
 
-        expect(storedOf(items, FAILS_KEY)).toMatchObject({ count: ALIGN_FAILURES_LIMIT + 1 });
+        expect(storedOf(items, FAILS_KEY)).toMatchObject({ logic: ALIGN_FAILURES_LIMIT + 1 });
+    });
+
+    it('счёт сбоев читается из хранилища заново: давно открытая страница чужой счёт не затирает', async () => {
+        const card = tallHeaderCard();
+        const failures = { logic: ALIGN_FAILURES_LIMIT, transient: 0, at: START.getTime() - 1000 };
+        const { items } = stubWindow(card, { [FAILS_KEY]: JSON.stringify(failures) });
+        const session = sessionOf(card);
+        session.begin(portOf(card), { storageKey: KEY, align: true });
+
+        // пока страница открыта, сбои записали другие вкладки
+        items.set(FAILS_KEY, JSON.stringify({ logic: 5, transient: 1, at: START.getTime() }));
+        const expanding = session.expand();
+        await vi.advanceTimersByTimeAsync(5000);
+        await expanding;
+
+        expect(storedOf(items, FAILS_KEY)).toMatchObject({ logic: 6, transient: 1 });
+    });
+
+    it('временный сбой с прокруткой карточки: два входа подряд паузу не ставят', async () => {
+        // каждый вход — новая страница со своей карточкой, хранилище общее
+        let stored: Record<string, string> = {};
+        for (let entry = 1; entry <= 2; entry += 1) {
+            const card = fakeCard();
+            const { items } = stubWindow(card, stored);
+            const port = portOf(card);
+            sessionOf(card, mutedAfterFirst(card)).begin(port, { storageKey: KEY, align: true });
+            await vi.advanceTimersByTimeAsync(5000);
+
+            expect(scrollsOf(port)).toContain(ALIGN_PROBE_SCROLL);
+            expect(storedOf(items, FAILS_KEY)).toMatchObject({ logic: 0, transient: entry });
+            // наблюдатель замолчал на пробной прокрутке: карточку вернули наверх
+            expect(card.scroll).toBe(0);
+            stored = Object.fromEntries(items);
+        }
+
+        // третий вход выравнивает как обычно, успех счёт обнуляет
+        const card = fakeCard();
+        const { items } = stubWindow(card, stored);
+        sessionOf(card).begin(portOf(card), { storageKey: KEY, align: true });
+        await vi.advanceTimersByTimeAsync(5000);
+
+        expect(card).toMatchObject({ scroll: 178, frame: 919 });
+        expect(items.has(FAILS_KEY)).toBe(false);
+    });
+
+    it('пять временных сбоев подряд — пауза на неделю', async () => {
+        const card = fakeCard();
+        const failures = {
+            logic: 0,
+            transient: ALIGN_TRANSIENT_LIMIT - 1,
+            at: START.getTime() - 1000,
+        };
+        const { items } = stubWindow(card, { [FAILS_KEY]: JSON.stringify(failures) });
+
+        const failing = portOf(card);
+        sessionOf(card, mutedAfterFirst(card)).begin(failing, { storageKey: KEY, align: true });
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(storedOf(items, FAILS_KEY)).toMatchObject({ logic: 0, transient: ALIGN_TRANSIENT_LIMIT });
+
+        const port = portOf(card);
+        const session = sessionOf(card);
+        session.begin(port, { storageKey: KEY, align: true });
+        expect(session.getSnapshot()).toEqual(IDLE);
+        await vi.advanceTimersByTimeAsync(5000);
+
+        expect(port.scrollParentTo).not.toHaveBeenCalled();
+    });
+
+    it('временный сбой без прокрутки карточки в счёт не идёт, сколько бы их ни было', async () => {
+        const card = fakeCard();
+        const { items } = stubWindow(card);
+
+        for (let entry = 0; entry < ALIGN_TRANSIENT_LIMIT + 1; entry += 1) {
+            sessionOf(card, SILENT_MEASURER).begin(portOf(card), { storageKey: KEY, align: true });
+            await vi.advanceTimersByTimeAsync(3000);
+        }
+
+        expect(items.has(FAILS_KEY)).toBe(false);
+    });
+});
+
+describe('хранилище недоступно', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.setSystemTime(START);
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+        vi.clearAllTimers();
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+
+    it('вход карточку не двигает: высота по прежнему правилу, экран загрузки не ждёт', async () => {
+        const card = fakeCard();
+        const { items } = stubWindow(card, {}, true);
+        const port = portOf(card);
+        const session = sessionOf(card);
+
+        session.begin(port, { storageKey: KEY, align: true });
+        expect(session.getSnapshot()).toEqual(IDLE);
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(port.scrollParentTo).not.toHaveBeenCalled();
+        expect(card).toMatchObject({ scroll: 0, frame: LEGACY_HEIGHT });
+        expect(vi.mocked(console.warn).mock.calls[0]?.[0]).toContain('localStorage');
+        expect(items.size).toBe(0);
+    });
+
+    it('кнопка «Развернуть» работает: проба, карточка у шапки приложения', async () => {
+        const card = fakeCard();
+        stubWindow(card, {}, true);
+        const port = portOf(card);
+        const session = sessionOf(card);
+        session.begin(port, { storageKey: KEY, align: true });
+        await vi.advanceTimersByTimeAsync(3000);
+
+        const expanding = session.expand();
+        await vi.advanceTimersByTimeAsync(3000);
+        await expanding;
+
+        expect(card).toMatchObject({ scroll: 178, frame: 919 });
+        expect(session.getSnapshot()).toEqual(IDLE);
+        // калибровка живёт до перезагрузки страницы: высоту наблюдатель держит по ней
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(card.frame).toBe(919);
+    });
+
+    it('хранилище, в которое запись молча теряется, тоже считается недоступным', async () => {
+        const card = fakeCard();
+        const fake = stubWindow(card).fake;
+        fake.localStorage.setItem = () => undefined;
+        const port = portOf(card);
+
+        sessionOf(card).begin(port, { storageKey: KEY, align: true });
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(port.scrollParentTo).not.toHaveBeenCalled();
     });
 });

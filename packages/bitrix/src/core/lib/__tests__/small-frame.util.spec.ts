@@ -13,7 +13,7 @@ describe('smallFrameHeight', () => {
         expect(smallFrameHeight(1032, 1032)).toBe(1032 - BROWSER_UI_PX);
     });
 
-    it('окно на полэкрана — по окну, не по монитору', () => {
+    it('окно на полэкрана — высота по окну браузера, размер монитора её не меняет', () => {
         expect(smallFrameHeight(800, 1032)).toBe(800 - BROWSER_UI_PX);
     });
 

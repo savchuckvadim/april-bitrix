@@ -92,5 +92,10 @@ export const stepMarks = (steps: readonly ConnectionBoardStep[]): StepMark[] =>
         const title = isConnectionStepCode(code)
             ? CONNECTION_STEP_TEXT[code].title
             : TEXT.stepFallback(index + 1);
-        return { code, tone, hint: `${title}: ${label.toLowerCase()}` };
+        return {
+            code,
+            // Приглушённая заливка сливается с карточкой: точки не видно.
+            tone: tone === 'muted' ? 'neutral' : tone,
+            hint: `${title}: ${label.toLowerCase()}`,
+        };
     });

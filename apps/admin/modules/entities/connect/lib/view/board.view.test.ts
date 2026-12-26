@@ -132,6 +132,16 @@ describe('stepMarks', () => {
         ]);
     });
 
+    it('недоступный шаг виден: точка не сливается с карточкой', () => {
+        expect(stepMarks([{ code: 'owner', status: 'blocked' }])).toEqual([
+            {
+                code: 'owner',
+                tone: 'neutral',
+                hint: 'Владелец кабинета: недоступно',
+            },
+        ]);
+    });
+
     it('незнакомый шаг — по номеру, без внутреннего кода', () => {
         expect(stepMarks([{ code: 'billing', status: 'todo' }])).toEqual([
             { code: 'billing', tone: 'info', hint: 'Шаг 1: нужно сделать' },

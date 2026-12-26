@@ -157,6 +157,16 @@ describe('connectionProgress', () => {
         ).toEqual({ done: 1, total: 3 });
     });
 
+    it('шаг по желанию не в счёт, как на доске подключений', () => {
+        expect(
+            connectionProgress([
+                step({}),
+                step({ code: 'employees', status: 'done' }),
+                step({ code: 'widgets', status: 'todo' }),
+            ]),
+        ).toEqual({ done: 1, total: 2 });
+    });
+
     it('без статусов — null', () => {
         expect(connectionProgress(fallbackSteps())).toBeNull();
         expect(connectionProgress([])).toBeNull();

@@ -17,10 +17,15 @@
  * Из них выводится всё остальное:
  *   - верх фрейма в документе карточки: `offset = scroll − cutTop`, пока верх
  *     срезан (`cutTop > 0`) и карточка действительно дошла до `scroll`;
- *   - высота видимой области: `V = visible`, пока фрейм выходит за её низ.
+ *   - высота видимой области: `V = visible`, пока фрейм выходит за её низ;
+ *   - зазор над фреймом: `V − visible`, пока верх не срезан, фрейм выходит за
+ *     низ и `V` известна.
  *
- * Найденную пару хранит калибровка `{ offset, browserUi = outerHeight − V }`:
- * следующий вход проверяет её одним замером и пробу не повторяет.
+ * Найденную пару хранит калибровка `{ offset, browserUi = outerHeight − V }`.
+ * Следующий вход проверяет её одним замером. Не сошлось (у другой сделки
+ * шапка карточки выше или ниже) — замер проверки уже несёт поправку, и
+ * прокрутка подводится от него. Проба с далёкой прокруткой нужна, только
+ * когда калибровки нет или подводка от неё не сошлась.
  */
 import { SMALL_FRAME_MIN_HEIGHT, smallFrameHeight } from './small-frame.util';
 
@@ -32,6 +37,13 @@ export const ALIGN_PROBE_SCROLL = 500;
 
 /** Запас высоты при проверке калибровки: фрейм выходит за низ видимой области, и её высота видна в замере. */
 export const ALIGN_CHECK_MARGIN = 48;
+
+/**
+ * На сколько подводка заходит дальше зазора над фреймом: верх фрейма уходит
+ * за экран, и срез даёт его положение точно. Меньше запаса высоты проверки,
+ * чтобы фрейм и после этого шага выходил за низ видимой области.
+ */
+export const ALIGN_ADVANCE_OVERSHOOT = 24;
 
 /** Срез верха в пределах пикселя: фрейм стоит у верха экрана. */
 export const ALIGN_CUT_TOLERANCE = 1;
@@ -47,6 +59,12 @@ export const ALIGN_MAX_RETRIES = 2;
 
 /** Видимая область ниже этого — замер неправдоподобен. */
 export const ALIGN_MIN_VIEWPORT = 200;
+
+/** Столько сбоев подряд — и автоматическое выравнивание по этому ключу встаёт на паузу. */
+export const ALIGN_FAILURES_LIMIT = 2;
+
+/** На сколько встаёт на паузу автоматическое выравнивание после сбоев подряд: 7 дней. */
+export const ALIGN_SUSPEND_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Верх фрейма в документе карточки дальше этого — запись калибровки испорчена. */
 const MAX_OFFSET = 5000;
@@ -86,10 +104,14 @@ export const frameMeasureOf = (
     };
 };
 
+/** Положение фрейма на экране то же: срез верха и видимая высота совпали. */
+export const isSamePosition = (a: FrameMeasure, b: FrameMeasure): boolean =>
+    Math.abs(a.cutTop - b.cutTop) <= SAME_MEASURE_TOLERANCE &&
+    Math.abs(a.visible - b.visible) <= SAME_MEASURE_TOLERANCE;
+
 /** Родитель применяет прокрутку и размер не сразу: замер готов, когда два подряд совпали. */
 export const isSameMeasure = (a: FrameMeasure, b: FrameMeasure): boolean =>
-    Math.abs(a.cutTop - b.cutTop) <= SAME_MEASURE_TOLERANCE &&
-    Math.abs(a.visible - b.visible) <= SAME_MEASURE_TOLERANCE &&
+    isSamePosition(a, b) &&
     Math.abs(a.frameHeight - b.frameHeight) <= SAME_MEASURE_TOLERANCE;
 
 /** Что запомнено о вкладке карточки на этом портале. */
@@ -106,31 +128,72 @@ export interface SmallFrameCalibration {
 export const smallFrameCalibrationKey = (domain: string, placement: string): string =>
     `april:small-frame:v1:${domain}:${placement}`;
 
+/** Ключ счётчика сбоев: рядом с калибровкой, чтобы стирание калибровки его не трогало. */
+export const smallFrameFailuresKey = (calibrationKey: string): string => `${calibrationKey}:fails`;
+
 const isFiniteNumber = (value: unknown): value is number =>
     typeof value === 'number' && Number.isFinite(value);
 
-/** Запись из хранилища; любая странность — калибровки нет. */
-export const parseSmallFrameCalibration = (
-    raw: string | null | undefined,
-): SmallFrameCalibration | null => {
+const parseRecord = (raw: string | null | undefined): Record<string, unknown> | null => {
     if (!raw) return null;
     try {
         const data: unknown = JSON.parse(raw);
-        if (typeof data !== 'object' || data === null) return null;
-        const { offset, browserUi, dpr } = data as Record<string, unknown>;
-        if (!isFiniteNumber(offset) || !isFiniteNumber(browserUi) || !isFiniteNumber(dpr)) {
-            return null;
-        }
-        if (offset < 0 || offset > MAX_OFFSET || dpr <= 0) return null;
-        return { offset, browserUi, dpr };
+        return typeof data === 'object' && data !== null ? (data as Record<string, unknown>) : null;
     } catch {
         return null;
     }
 };
 
+/** Запись из хранилища; любая странность — калибровки нет. */
+export const parseSmallFrameCalibration = (
+    raw: string | null | undefined,
+): SmallFrameCalibration | null => {
+    const record = parseRecord(raw);
+    if (!record) return null;
+    const { offset, browserUi, dpr } = record;
+    if (!isFiniteNumber(offset) || !isFiniteNumber(browserUi) || !isFiniteNumber(dpr)) return null;
+    if (offset < 0 || offset > MAX_OFFSET || dpr <= 0) return null;
+    return { offset, browserUi, dpr };
+};
+
 /** Калибровка годится, пока масштаб тот же, что при замере. */
 export const isCalibrationFor = (calibration: SmallFrameCalibration, dpr: number): boolean =>
     Math.abs(calibration.dpr - dpr) < 0.01;
+
+/** Сбои выравнивания подряд по одному ключу (портал и вид вкладки). */
+export interface SmallFrameFailures {
+    /** Сколько сбоев подряд. */
+    count: number;
+    /** Когда был последний, мс с начала эпохи. */
+    at: number;
+}
+
+/** Запись счётчика из хранилища; любая странность — сбоев не было. */
+export const parseSmallFrameFailures = (
+    raw: string | null | undefined,
+): SmallFrameFailures | null => {
+    const record = parseRecord(raw);
+    if (!record) return null;
+    const { count, at } = record;
+    if (!isFiniteNumber(count) || !isFiniteNumber(at) || count < 1) return null;
+    return { count, at };
+};
+
+/** Ещё один сбой подряд. */
+export const countSmallFrameFailure = (
+    failures: SmallFrameFailures | null,
+    now: number,
+): SmallFrameFailures => ({ count: (failures?.count ?? 0) + 1, at: now });
+
+/**
+ * Автоматическое выравнивание на паузе: сбоев подряд набралось на предел, и с
+ * последнего прошло меньше недели. Карточка у такого портала прыгала бы на
+ * каждом входе. Кнопка «Развернуть на весь экран» пробует всегда.
+ */
+export const isAutoAlignSuspended = (failures: SmallFrameFailures | null, now: number): boolean =>
+    failures !== null &&
+    failures.count >= ALIGN_FAILURES_LIMIT &&
+    now - failures.at < ALIGN_SUSPEND_MS;
 
 /** Высота фрейма под видимую область; пол тот же, что у прежнего правила. */
 export const frameHeightForViewport = (viewport: number): number =>
@@ -188,11 +251,12 @@ export type AlignCommand =
     | { kind: 'scroll'; to: number };
 
 /**
- * check — проверка калибровки; probe — проба с заведомо далёкой прокруткой;
- * approach — подводка прокрутки к верху фрейма; confirm — итоговая высота
- * выставлена, контрольный замер.
+ * place — кнопка: карточка ставится в запомненное положение, высота фрейма не
+ * меняется; check — проверка калибровки с запасом высоты; probe — проба с
+ * заведомо далёкой прокруткой; approach — подводка прокрутки к верху фрейма;
+ * confirm — итоговая высота после пробы выставлена, контрольный замер.
  */
-export type AlignPhase = 'check' | 'probe' | 'approach' | 'confirm';
+export type AlignPhase = 'place' | 'check' | 'probe' | 'approach' | 'confirm';
 
 export interface AlignState {
     phase: AlignPhase;
@@ -200,14 +264,18 @@ export interface AlignState {
     scroll: number;
     /** Какую высоту фрейма просили. */
     frameHeight: number;
-    /** Высота видимой области: из калибровки или из пробы; null — ещё не измерена. */
+    /** Высота видимой области: из калибровки или из замера; null — ещё не измерена. */
     viewport: number | null;
     /** Сколько раз прокрутку уже подводили. */
     steps: number;
     /** Сколько раз этот шаг перемеряли. */
     retries: number;
-    /** Замер, по которому выбрана эта прокрутка: тот же после неё — похоже на устаревший. */
+    /** Замер до команд этого шага: то же положение после них — похоже на устаревший замер. */
     before: FrameMeasure | null;
+    /** Проба уже была: следующий сбой окончательный. */
+    probed: boolean;
+    /** Замеры разошлись с калибровкой: подводка от неё не сошлась. */
+    refuted: boolean;
 }
 
 export type AlignFailure =
@@ -219,7 +287,7 @@ export type AlignFailure =
     | 'probe-no-cut'
     /** Фрейм не вышел за низ экрана: высоту видимой области не узнать. */
     | 'viewport-unknown'
-    /** У верха экрана видно больше, чем показала проба. */
+    /** У верха экрана видно больше, чем известная высота области. */
     | 'viewport-changed'
     /** Расчёт дал прокрутку выше начала документа. */
     | 'offset-out-of-range'
@@ -235,14 +303,29 @@ export type AlignFailure =
 export type AlignStep =
     /** Выполнить команды и замерить. */
     | { kind: 'run'; state: AlignState; commands: AlignCommand[] }
-    /** Готово: фрейм высотой `height`, калибровку сохранить. */
-    | { kind: 'done'; height: number; calibration: SmallFrameCalibration }
+    /** Готово: выполнить `commands` (итоговая высота), калибровку сохранить. */
+    | {
+          kind: 'done';
+          height: number;
+          calibration: SmallFrameCalibration;
+          commands: AlignCommand[];
+      }
     /** Откат к прежнему правилу. */
     | { kind: 'fail'; reason: AlignFailure };
 
+/**
+ * entry — вход в приложение: калибровка проверяется строго, фрейм на время
+ * проверки чуть выше видимой области (идёт под экраном загрузки).
+ * expand — кнопка «Развернуть на весь экран»: приложение открыто, запас
+ * высоты мигнул бы его низом. Карточка ставится в запомненное положение без
+ * смены высоты; строгая проверка идёт, только если положение не сошлось.
+ */
+export type AlignMode = 'entry' | 'expand';
+
 export interface AlignContext {
+    mode: AlignMode;
     outerHeight: number;
-    /** Высота фрейма по прежнему правилу: от неё проба, к ней откат. */
+    /** Высота фрейма по прежнему правилу: от неё проба, к ней откат без калибровки. */
     baseHeight: number;
     dpr: number;
     calibration: SmallFrameCalibration | null;
@@ -252,14 +335,31 @@ const resizeTo = (height: number): AlignCommand => ({ kind: 'resize', height });
 const scrollTo = (to: number): AlignCommand => ({ kind: 'scroll', to });
 const fail = (reason: AlignFailure): AlignStep => ({ kind: 'fail', reason });
 
+/** Высота видимой области по калибровке; null — калибровки под этот масштаб нет. */
+const calibratedViewport = (ctx: AlignContext): number | null => {
+    const { calibration } = ctx;
+    if (!calibration || !isCalibrationFor(calibration, ctx.dpr)) return null;
+    const viewport = Math.round(ctx.outerHeight - calibration.browserUi);
+    return viewport >= ALIGN_MIN_VIEWPORT ? viewport : null;
+};
+
 /** Тот же шаг ещё раз: замер мог прийти раньше, чем родитель применил команду. */
 const remeasure = (state: AlignState, reason: AlignFailure): AlignStep =>
     state.retries >= ALIGN_MAX_RETRIES
         ? fail(reason)
         : { kind: 'run', state: { ...state, retries: state.retries + 1 }, commands: [] };
 
-/** Проба: фрейм намного выше окна, карточка прокручена заведомо ниже его верха. */
-const probeStep = (ctx: AlignContext): AlignStep => {
+/** Положение то же, что до команд шага: родитель мог ещё не показать их результат. */
+const looksStale = (state: AlignState, measure: FrameMeasure): boolean =>
+    state.before !== null &&
+    state.retries < ALIGN_MAX_RETRIES &&
+    isSamePosition(state.before, measure);
+
+/**
+ * Проба: фрейм намного выше окна, карточка прокручена заведомо ниже его
+ * верха. `refuted` — до неё дошли от калибровки, с которой замеры разошлись.
+ */
+const probeStep = (ctx: AlignContext, refuted: boolean): AlignStep => {
     const frameHeight = ctx.baseHeight + ALIGN_PROBE_EXTRA;
     return {
         kind: 'run',
@@ -271,34 +371,66 @@ const probeStep = (ctx: AlignContext): AlignStep => {
             steps: 0,
             retries: 0,
             before: null,
+            probed: true,
+            refuted,
         },
         commands: [resizeTo(frameHeight), scrollTo(ALIGN_PROBE_SCROLL)],
     };
 };
 
-/** Положение найдено: ставим итоговую высоту и проверяем её одним замером. */
-const confirmStep = (scroll: number, viewport: number): AlignStep => {
-    const frameHeight = frameHeightForViewport(viewport);
+/** Подводка от калибровки не сошлась — проба; после пробы сбой окончательный. */
+const giveUp = (ctx: AlignContext, state: AlignState, reason: AlignFailure): AlignStep =>
+    state.probed ? fail(reason) : probeStep(ctx, true);
+
+/**
+ * Положение найдено. После пробы высота фрейма меняется на сотни пикселей —
+ * итог проверяем замером. В остальных случаях положение уже проверено:
+ * остаётся снять запас высоты, если он был.
+ */
+const settleStep = (
+    ctx: AlignContext,
+    state: AlignState,
+    viewport: number,
+    measure: FrameMeasure,
+): AlignStep => {
+    const height = frameHeightForViewport(viewport);
+    if (state.probed) {
+        return {
+            kind: 'run',
+            state: {
+                ...state,
+                phase: 'confirm',
+                frameHeight: height,
+                viewport,
+                retries: 0,
+                before: null,
+            },
+            commands: [resizeTo(height), scrollTo(state.scroll)],
+        };
+    }
     return {
-        kind: 'run',
-        state: {
-            phase: 'confirm',
-            scroll,
-            frameHeight,
-            viewport,
-            steps: 0,
-            retries: 0,
-            before: null,
+        kind: 'done',
+        height,
+        calibration: {
+            offset: state.scroll,
+            browserUi: ctx.outerHeight - viewport,
+            dpr: ctx.dpr,
         },
-        commands: [resizeTo(frameHeight), scrollTo(scroll)],
+        commands:
+            Math.abs(measure.frameHeight - height) > ALIGN_SIZE_TOLERANCE ? [resizeTo(height)] : [],
     };
 };
 
-/** Следующая подводка прокрутки по замеру `measure`; шаги кончились — сбой. */
-const approachStep = (state: AlignState, target: number, measure: FrameMeasure): AlignStep => {
-    if (state.steps >= ALIGN_MAX_STEPS) return fail('steps-limit');
+/** Следующая подводка прокрутки по замеру `measure`; шаги кончились — проба или сбой. */
+const approachStep = (
+    ctx: AlignContext,
+    state: AlignState,
+    target: number,
+    measure: FrameMeasure,
+): AlignStep => {
+    if (state.steps >= ALIGN_MAX_STEPS) return giveUp(ctx, state, 'steps-limit');
     const scroll = Math.round(target);
-    if (scroll < 0) return fail('offset-out-of-range');
+    if (scroll < 0) return giveUp(ctx, state, 'offset-out-of-range');
     return {
         kind: 'run',
         state: {
@@ -314,43 +446,148 @@ const approachStep = (state: AlignState, target: number, measure: FrameMeasure):
 };
 
 /**
- * Первый шаг. Есть калибровка под этот масштаб — проверяем её: фрейм чуть
- * выше запомненной видимой области, карточка прокручена в запомненный верх.
- * Калибровки нет — сразу проба.
+ * Поправка прокрутки по замеру.
+ *
+ * Верх срезан — положение фрейма известно точно: назад на срез. Фрейм при
+ * этом накрыл экран — видимая высота и есть высота области.
+ *
+ * Верх у экрана, а видно меньше известной высоты области — над фреймом
+ * осталась карточка. Зазор посчитан от известной высоты, а она могла
+ * измениться, поэтому идём вперёд на зазор и чуть дальше
+ * (`ALIGN_ADVANCE_OVERSHOOT`): следующий замер со срезом даст верх фрейма
+ * точно. Видно больше известной высоты — она неверна, подводка не сошлась.
  */
-export const startAlign = (ctx: AlignContext): AlignStep => {
-    const { calibration } = ctx;
-    if (!calibration || !isCalibrationFor(calibration, ctx.dpr)) return probeStep(ctx);
-    const viewport = Math.round(ctx.outerHeight - calibration.browserUi);
-    if (viewport < ALIGN_MIN_VIEWPORT) return probeStep(ctx);
+const correctStep = (ctx: AlignContext, state: AlignState, measure: FrameMeasure): AlignStep => {
+    if (measure.cutTop > ALIGN_CUT_TOLERANCE) {
+        return approachStep(
+            ctx,
+            { ...state, viewport: viewportFromMeasure(measure) ?? state.viewport },
+            state.scroll - measure.cutTop,
+            measure,
+        );
+    }
+    if (state.viewport === null) {
+        const viewport = viewportFromMeasure(measure);
+        return viewport === null
+            ? giveUp(ctx, state, 'viewport-unknown')
+            : settleStep(ctx, state, viewport, measure);
+    }
+    const gap = state.viewport - measure.visible;
+    if (gap > ALIGN_SIZE_TOLERANCE) {
+        return approachStep(ctx, state, state.scroll + gap + ALIGN_ADVANCE_OVERSHOOT, measure);
+    }
+    if (gap < -ALIGN_SIZE_TOLERANCE) return giveUp(ctx, state, 'viewport-changed');
+    return settleStep(ctx, state, state.viewport, measure);
+};
+
+/**
+ * Строгая проверка калибровки: фрейм чуть выше запомненной видимой области,
+ * карточка прокручена в запомненный верх. `before` — замер до этих команд.
+ */
+const checkStep = (
+    offset: number,
+    viewport: number,
+    before: FrameMeasure | null,
+): AlignStep => {
     const frameHeight = frameHeightForViewport(viewport) + ALIGN_CHECK_MARGIN;
     return {
         kind: 'run',
         state: {
             phase: 'check',
-            scroll: calibration.offset,
+            scroll: offset,
             frameHeight,
             viewport,
             steps: 0,
             retries: 0,
-            before: null,
+            before,
+            probed: false,
+            refuted: false,
         },
-        commands: [resizeTo(frameHeight), scrollTo(calibration.offset)],
+        commands: [resizeTo(frameHeight), scrollTo(offset)],
     };
 };
 
-/** Калибровка сошлась — итоговая высота; иначе перемерить и уйти в пробу. */
+/**
+ * Первый шаг по замеру `current`, снятому до любых команд.
+ *
+ * Калибровки под этот масштаб нет — проба.
+ * Вход (`entry`) — строгая проверка калибровки.
+ * Кнопка (`expand`) — карточка ставится в запомненное положение, высота
+ * фрейма остаётся итоговой. Фрейм уже стоит как надо — команд нет вовсе.
+ */
+export const startAlign = (ctx: AlignContext, current: FrameMeasure): AlignStep => {
+    const viewport = calibratedViewport(ctx);
+    const { calibration } = ctx;
+    if (viewport === null || !calibration) return probeStep(ctx, false);
+    if (ctx.mode === 'entry') return checkStep(calibration.offset, viewport, current);
+
+    const height = frameHeightForViewport(viewport);
+    const hasHeight = Math.abs(current.frameHeight - height) <= ALIGN_SIZE_TOLERANCE;
+    if (hasHeight && isAlignedTo(current, viewport)) {
+        return { kind: 'done', height, calibration, commands: [] };
+    }
+    const toOffset = scrollTo(calibration.offset);
+    return {
+        kind: 'run',
+        state: {
+            phase: 'place',
+            scroll: calibration.offset,
+            frameHeight: height,
+            viewport,
+            steps: 0,
+            retries: 0,
+            before: current,
+            probed: false,
+            refuted: false,
+        },
+        commands: hasHeight ? [toOffset] : [resizeTo(height), toOffset],
+    };
+};
+
+/**
+ * Кнопка: карточка в запомненном положении. Сошлось — готово, высоту никто
+ * не трогал. Не сошлось — калибровка устарела: строгая проверка, как на входе.
+ */
+const afterPlace = (ctx: AlignContext, state: AlignState, measure: FrameMeasure): AlignStep => {
+    if (state.viewport === null) return giveUp(ctx, state, 'viewport-unknown');
+    if (isAlignedTo(measure, state.viewport)) {
+        return settleStep(ctx, state, state.viewport, measure);
+    }
+    if (looksStale(state, measure)) return remeasure(state, 'no-measure');
+    // прокрутка та же, меняется только высота: с прежним замером сравнивать нечего
+    return checkStep(state.scroll, state.viewport, null);
+};
+
+/**
+ * Зазор над фреймом ровно в запомненный верх: так выглядит карточка, которая
+ * ещё стоит в самом начале, — родитель не успел показать прокрутку.
+ */
+const looksUnscrolled = (state: AlignState, measure: FrameMeasure): boolean =>
+    state.viewport !== null &&
+    state.retries < ALIGN_MAX_RETRIES &&
+    measure.cutTop <= ALIGN_CUT_TOLERANCE &&
+    Math.abs(state.viewport - measure.visible - state.scroll) <= ALIGN_SIZE_TOLERANCE;
+
+/**
+ * Проверка калибровки. Сошлась — готово, остаётся снять запас высоты. Не
+ * сошлась — замер уже несёт поправку (срез верха или зазор над фреймом):
+ * подводка идёт от него, без пробы.
+ */
 const afterCheck = (ctx: AlignContext, state: AlignState, measure: FrameMeasure): AlignStep => {
     if (state.viewport !== null && isAlignedTo(measure, state.viewport)) {
-        return confirmStep(state.scroll, state.viewport);
+        return settleStep(ctx, state, state.viewport, measure);
     }
-    return state.retries >= ALIGN_MAX_RETRIES ? probeStep(ctx) : remeasure(state, 'no-measure');
+    if (looksStale(state, measure) || looksUnscrolled(state, measure)) {
+        return remeasure(state, 'no-measure');
+    }
+    return correctStep(ctx, state, measure);
 };
 
 /** Срез появился — известен верх фрейма (и видимая область, если фрейм её накрыл). */
-const afterProbe = (state: AlignState, measure: FrameMeasure): AlignStep => {
+const afterProbe = (ctx: AlignContext, state: AlignState, measure: FrameMeasure): AlignStep => {
     if (measure.cutTop <= ALIGN_CUT_TOLERANCE) return remeasure(state, 'probe-no-cut');
     return approachStep(
+        ctx,
         { ...state, viewport: viewportFromMeasure(measure) },
         offsetFromCut(state.scroll, measure.cutTop),
         measure,
@@ -358,31 +595,16 @@ const afterProbe = (state: AlignState, measure: FrameMeasure): AlignStep => {
 };
 
 /**
- * Подводка. Верх срезан — карточка прокручена дальше верха фрейма (или не
- * дошла до пробы и расчёт перелетел): назад на срез. Верх у экрана, а видно
- * меньше, чем показала проба, — над фреймом осталась карточка: вперёд на зазор.
- *
- * Замер слово в слово как до прокрутки — родитель мог ещё не показать её
- * результат: перемеряем. Так же выглядит упор в конец документа, поэтому
- * после повторов замеру верим.
+ * Подводка. Положение слово в слово как до прокрутки — родитель мог ещё не
+ * показать её результат: перемеряем. Так же выглядит упор в конец документа,
+ * поэтому после повторов замеру верим.
  */
-const afterApproach = (state: AlignState, measure: FrameMeasure): AlignStep => {
-    const looksStale = state.before !== null && isSameMeasure(state.before, measure);
-    if (looksStale && state.retries < ALIGN_MAX_RETRIES) return remeasure(state, 'no-measure');
-    if (measure.cutTop > ALIGN_CUT_TOLERANCE) {
-        return approachStep(state, state.scroll - measure.cutTop, measure);
-    }
-    if (state.viewport === null) {
-        const viewport = viewportFromMeasure(measure);
-        return viewport === null ? fail('viewport-unknown') : confirmStep(state.scroll, viewport);
-    }
-    const gap = state.viewport - measure.visible;
-    if (gap > ALIGN_SIZE_TOLERANCE) return approachStep(state, state.scroll + gap, measure);
-    if (gap < -ALIGN_SIZE_TOLERANCE) return fail('viewport-changed');
-    return confirmStep(state.scroll, state.viewport);
+const afterApproach = (ctx: AlignContext, state: AlignState, measure: FrameMeasure): AlignStep => {
+    if (looksStale(state, measure)) return remeasure(state, 'no-measure');
+    return correctStep(ctx, state, measure);
 };
 
-/** Итог: фрейм у верха экрана и виден на всю видимую область — калибровка в хранилище. */
+/** Итог после пробы: фрейм у верха экрана и виден на всю видимую область. */
 const afterConfirm = (ctx: AlignContext, state: AlignState, measure: FrameMeasure): AlignStep => {
     if (state.viewport === null || !isAlignedTo(measure, state.viewport)) {
         return remeasure(state, 'confirm-mismatch');
@@ -395,6 +617,7 @@ const afterConfirm = (ctx: AlignContext, state: AlignState, measure: FrameMeasur
             browserUi: ctx.outerHeight - state.viewport,
             dpr: ctx.dpr,
         },
+        commands: [],
     };
 };
 
@@ -413,17 +636,40 @@ export const nextAlign = (
         return remeasure(state, 'resize-ignored');
     }
     switch (state.phase) {
+        case 'place':
+            return afterPlace(ctx, state, measure);
         case 'check':
             return afterCheck(ctx, state, measure);
         case 'probe':
-            return afterProbe(state, measure);
+            return afterProbe(ctx, state, measure);
         case 'approach':
-            return afterApproach(state, measure);
+            return afterApproach(ctx, state, measure);
         case 'confirm':
             return afterConfirm(ctx, state, measure);
     }
 };
 
-/** Откат: прежняя высота; карточку возвращаем наверх, только если сами её двигали. */
-export const rollbackCommands = (ctx: AlignContext, scrolled: boolean): AlignCommand[] =>
-    scrolled ? [resizeTo(ctx.baseHeight), scrollTo(0)] : [resizeTo(ctx.baseHeight)];
+export interface RollbackInput {
+    /** Замеры разошлись с калибровкой: высота по ней больше не годится. */
+    refuted: boolean;
+    /**
+     * Карточка стоит на пробной прокрутке: последняя наша команда прокрутки —
+     * проба, и замер после неё устойчив.
+     */
+    parked: boolean;
+}
+
+/**
+ * Откат. Высота — по калибровке, пока замеры её не опровергли, иначе по
+ * прежнему правилу. Карточку наверх возвращаем только с пробной прокрутки:
+ * туда её увели мы, и там шапка приложения срезана. В остальных случаях
+ * прокрутку не трогаем: её мог вести сам менеджер.
+ */
+export const rollbackCommands = (
+    ctx: AlignContext,
+    { refuted, parked }: RollbackInput,
+): AlignCommand[] => {
+    const viewport = refuted ? null : calibratedViewport(ctx);
+    const height = viewport === null ? ctx.baseHeight : frameHeightForViewport(viewport);
+    return parked ? [resizeTo(height), scrollTo(0)] : [resizeTo(height)];
+};

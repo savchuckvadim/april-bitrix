@@ -1,25 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import {
+    ALIGN_ADVANCE_OVERSHOOT,
     ALIGN_CHECK_MARGIN,
+    ALIGN_FAILURES_LIMIT,
     ALIGN_MAX_RETRIES,
     ALIGN_MAX_STEPS,
     ALIGN_PROBE_EXTRA,
     ALIGN_PROBE_SCROLL,
+    ALIGN_SUSPEND_MS,
+    countSmallFrameFailure,
     frameHeightForViewport,
     frameMeasureOf,
     isAlignedTo,
+    isAutoAlignSuspended,
     isCalibrationFor,
     isSameMeasure,
+    isSamePosition,
     nextAlign,
     offsetFromCut,
     parseSmallFrameCalibration,
+    parseSmallFrameFailures,
     rollbackCommands,
     smallFrameCalibrationKey,
+    smallFrameFailuresKey,
     smallFrameTargetHeight,
     startAlign,
     viewportFromMeasure,
     type AlignCommand,
     type AlignContext,
+    type AlignMode,
     type AlignState,
     type AlignStep,
     type SmallFrameCalibration,
@@ -29,13 +38,26 @@ import { applyCommand, fakeCard, measureCard, type FakeCard } from './fake-card'
 
 const OUTER = 1040;
 const BASE = OUTER - BROWSER_UI_PX;
+const CALIBRATION: SmallFrameCalibration = { offset: 178, browserUi: 121, dpr: 1 };
+const PROBE_JUMP: AlignCommand = { kind: 'scroll', to: ALIGN_PROBE_SCROLL };
 
-const contextOf = (calibration: SmallFrameCalibration | null = null): AlignContext => ({
+const contextOf = (
+    calibration: SmallFrameCalibration | null = null,
+    mode: AlignMode = 'entry',
+): AlignContext => ({
+    mode,
     outerHeight: OUTER,
     baseHeight: BASE,
     dpr: 1,
     calibration,
 });
+
+/** Замер модели; фрейм модели обязан быть виден. */
+const currentOf = (card: FakeCard) => {
+    const measure = measureCard(card);
+    if (!measure) throw new Error('фрейм модели не виден');
+    return measure;
+};
 
 /** Прогон автомата на модели карточки: команды применяются сразу, замер честный. */
 const drive = (
@@ -43,17 +65,28 @@ const drive = (
     card: FakeCard,
 ): { step: AlignStep; commands: AlignCommand[] } => {
     const commands: AlignCommand[] = [];
-    let step = startAlign(ctx);
-    for (let turn = 0; step.kind === 'run' && turn < 30; turn += 1) {
-        for (const command of step.commands) {
+    const apply = (list: AlignCommand[]): void => {
+        for (const command of list) {
             applyCommand(card, command);
             commands.push(command);
         }
+    };
+    let step = startAlign(ctx, currentOf(card));
+    for (let turn = 0; step.kind === 'run' && turn < 40; turn += 1) {
+        apply(step.commands);
         step = nextAlign(ctx, step.state, measureCard(card));
     }
+    if (step.kind === 'done') apply(step.commands);
     return { step, commands };
 };
 
+const scrollsOf = (commands: AlignCommand[]): AlignCommand[] =>
+    commands.filter(command => command.kind === 'scroll');
+
+const resizesOf = (commands: AlignCommand[]): AlignCommand[] =>
+    commands.filter(command => command.kind === 'resize');
+
+/** Подводка после пробы: фрейм намного выше окна. */
 const approachState = (state: Partial<AlignState> = {}): AlignState => ({
     phase: 'approach',
     scroll: 178,
@@ -62,6 +95,8 @@ const approachState = (state: Partial<AlignState> = {}): AlignState => ({
     steps: 1,
     retries: 0,
     before: null,
+    probed: true,
+    refuted: false,
     ...state,
 });
 
@@ -84,6 +119,12 @@ describe('замер фрейма', () => {
         expect(isSameMeasure(measure, { ...measure, visible: 919.4 })).toBe(true);
         expect(isSameMeasure(measure, { ...measure, cutTop: 3 })).toBe(false);
         expect(isSameMeasure(measure, { ...measure, frameHeight: 910 })).toBe(false);
+    });
+
+    it('положение то же, даже когда высота фрейма уже другая', () => {
+        const measure = { cutTop: 0, visible: 741, frameHeight: 919 };
+        expect(isSamePosition(measure, { ...measure, frameHeight: 967 })).toBe(true);
+        expect(isSamePosition(measure, { ...measure, visible: 919 })).toBe(false);
     });
 });
 
@@ -115,8 +156,6 @@ describe('расчёт верха фрейма и видимой области'
 });
 
 describe('калибровка', () => {
-    const CALIBRATION: SmallFrameCalibration = { offset: 178, browserUi: 121, dpr: 1 };
-
     it('ключ — портал и вид вкладки', () => {
         expect(smallFrameCalibrationKey('portal.bitrix24.ru', 'CRM_DEAL_DETAIL_TAB')).toBe(
             'april:small-frame:v1:portal.bitrix24.ru:CRM_DEAL_DETAIL_TAB',
@@ -176,65 +215,157 @@ describe('калибровка', () => {
     });
 });
 
-describe('выравнивание по калибровке из кэша', () => {
-    const CALIBRATION: SmallFrameCalibration = { offset: 178, browserUi: 121, dpr: 1 };
+describe('память о сбоях', () => {
+    const NOW = 1_800_000_000_000;
 
+    it('ключ счётчика стоит рядом с ключом калибровки', () => {
+        expect(smallFrameFailuresKey('april:small-frame:v1:p:CRM_DEAL_DETAIL_TAB')).toBe(
+            'april:small-frame:v1:p:CRM_DEAL_DETAIL_TAB:fails',
+        );
+    });
+
+    it('сбои подряд считаются, время последнего запоминается', () => {
+        const first = countSmallFrameFailure(null, NOW);
+        expect(first).toEqual({ count: 1, at: NOW });
+        expect(countSmallFrameFailure(first, NOW + 5)).toEqual({ count: 2, at: NOW + 5 });
+    });
+
+    it('запись счётчика читается обратно, испорченная — сбоев не было', () => {
+        expect(parseSmallFrameFailures(JSON.stringify({ count: 2, at: NOW }))).toEqual({
+            count: 2,
+            at: NOW,
+        });
+        expect(parseSmallFrameFailures(null)).toBeNull();
+        expect(parseSmallFrameFailures('{count')).toBeNull();
+        expect(parseSmallFrameFailures(JSON.stringify({ count: 0, at: NOW }))).toBeNull();
+        expect(parseSmallFrameFailures(JSON.stringify({ count: '2', at: NOW }))).toBeNull();
+    });
+
+    it('один сбой выравнивание при входе не останавливает', () => {
+        expect(isAutoAlignSuspended(null, NOW)).toBe(false);
+        expect(isAutoAlignSuspended({ count: ALIGN_FAILURES_LIMIT - 1, at: NOW }, NOW)).toBe(false);
+    });
+
+    it('два сбоя подряд — пауза на неделю, потом снова одна попытка', () => {
+        const failures = { count: ALIGN_FAILURES_LIMIT, at: NOW };
+
+        expect(isAutoAlignSuspended(failures, NOW + 1)).toBe(true);
+        expect(isAutoAlignSuspended(failures, NOW + ALIGN_SUSPEND_MS - 1)).toBe(true);
+        expect(isAutoAlignSuspended(failures, NOW + ALIGN_SUSPEND_MS)).toBe(false);
+        // попытка через неделю снова не удалась — ещё неделя
+        const again = countSmallFrameFailure(failures, NOW + ALIGN_SUSPEND_MS);
+        expect(isAutoAlignSuspended(again, NOW + ALIGN_SUSPEND_MS + 1)).toBe(true);
+    });
+});
+
+describe('вход с калибровкой', () => {
     it('калибровка верна: одна прокрутка в запомненный верх, пробы нет', () => {
         const card = fakeCard();
         const { step, commands } = drive(contextOf(CALIBRATION), card);
 
-        expect(step).toEqual({ kind: 'done', height: 919, calibration: CALIBRATION });
+        expect(step).toEqual({
+            kind: 'done',
+            height: 919,
+            calibration: CALIBRATION,
+            commands: [{ kind: 'resize', height: 919 }],
+        });
         expect(commands).toEqual([
             { kind: 'resize', height: 919 + ALIGN_CHECK_MARGIN },
             { kind: 'scroll', to: 178 },
             { kind: 'resize', height: 919 },
-            { kind: 'scroll', to: 178 },
         ]);
         expect(card).toMatchObject({ scroll: 178, frame: 919 });
     });
 
-    it('видимая область стала ниже (появилась панель закладок): проба и новая калибровка', () => {
-        const card = fakeCard({ viewport: 885 });
+    it('у этой сделки шапка карточки выше: подводка вперёд до среза и назад, прыжка к 500 нет', () => {
+        const card = fakeCard({ offset: 214 });
         const { step, commands } = drive(contextOf(CALIBRATION), card);
 
-        expect(step).toEqual({
-            kind: 'done',
-            height: 885,
-            calibration: { offset: 178, browserUi: OUTER - 885, dpr: 1 },
-        });
-        expect(commands).toContainEqual({ kind: 'scroll', to: ALIGN_PROBE_SCROLL });
-        expect(card).toMatchObject({ scroll: 178, frame: 885 });
-    });
-
-    it('видимая область стала выше (панель закладок скрыли): проба и новая калибровка', () => {
-        const card = fakeCard({ viewport: 953 });
-        const { step } = drive(contextOf(CALIBRATION), card);
-
-        expect(step).toMatchObject({ kind: 'done', height: 953 });
-        expect(card).toMatchObject({ scroll: 178, frame: 953 });
-    });
-
-    it('шапка карточки стала выше (верх фрейма сместился): проба находит новый верх', () => {
-        const card = fakeCard({ offset: 214 });
-        const { step } = drive(contextOf(CALIBRATION), card);
-
+        expect(scrollsOf(commands)).toEqual([
+            { kind: 'scroll', to: 178 },
+            // зазор 36 и ещё чуть дальше: верх фрейма уходит за экран
+            { kind: 'scroll', to: 178 + 36 + ALIGN_ADVANCE_OVERSHOOT },
+            { kind: 'scroll', to: 214 },
+        ]);
         expect(step).toMatchObject({
             kind: 'done',
+            height: 919,
             calibration: { offset: 214, browserUi: 121 },
         });
         expect(card).toMatchObject({ scroll: 214, frame: 919 });
     });
 
-    it('калибровка снята при другом масштабе — сразу проба', () => {
-        const step = startAlign({ ...contextOf(CALIBRATION), dpr: 1.25 });
+    it('у этой сделки шапка карточки ниже: подводка назад на срез, прыжка к 500 нет', () => {
+        const card = fakeCard({ offset: 150 });
+        const { step, commands } = drive(contextOf(CALIBRATION), card);
 
-        expect(step).toMatchObject({ kind: 'run', state: { phase: 'probe' } });
+        expect(scrollsOf(commands)).toEqual([
+            { kind: 'scroll', to: 178 },
+            { kind: 'scroll', to: 150 },
+        ]);
+        expect(step).toMatchObject({
+            kind: 'done',
+            height: 919,
+            calibration: { offset: 150, browserUi: 121 },
+        });
+        expect(card).toMatchObject({ scroll: 150, frame: 919 });
     });
 
-    it('проверка не сошлась — сначала повторный замер, в пробу только после повторов', () => {
+    it('видимая область стала ниже (появилась панель закладок): подводка находит её без пробы', () => {
+        const card = fakeCard({ viewport: 885 });
+        const { step, commands } = drive(contextOf(CALIBRATION), card);
+
+        expect(scrollsOf(commands)).toEqual([
+            { kind: 'scroll', to: 178 },
+            // зазора над фреймом на деле нет: срез показывает и верх, и новую высоту области
+            { kind: 'scroll', to: 178 + 34 + ALIGN_ADVANCE_OVERSHOOT },
+            { kind: 'scroll', to: 178 },
+        ]);
+        expect(step).toMatchObject({
+            kind: 'done',
+            height: 885,
+            calibration: { offset: 178, browserUi: OUTER - 885, dpr: 1 },
+        });
+        expect(card).toMatchObject({ scroll: 178, frame: 885 });
+    });
+
+    it('шапка карточки выше и видимая область выше разом: в чужое положение подводка не встаёт', () => {
+        // зазор считался от прежней высоты области и вышел короче настоящего
+        const card = fakeCard({ offset: 214, viewport: 929 });
+        const { step } = drive(contextOf(CALIBRATION), card);
+
+        expect(step).toMatchObject({
+            kind: 'done',
+            height: 929,
+            calibration: { offset: 214, browserUi: OUTER - 929 },
+        });
+        expect(card).toMatchObject({ scroll: 214, frame: 929 });
+    });
+
+    it('видимая область стала выше (панель закладок скрыли): подводке её не узнать — проба', () => {
+        const card = fakeCard({ viewport: 953 });
+        const { step, commands } = drive(contextOf(CALIBRATION), card);
+
+        expect(commands).toContainEqual(PROBE_JUMP);
+        expect(step).toMatchObject({ kind: 'done', height: 953 });
+        expect(card).toMatchObject({ scroll: 178, frame: 953 });
+    });
+
+    it('калибровка снята при другом масштабе — сразу проба', () => {
+        const card = fakeCard();
+        const step = startAlign({ ...contextOf(CALIBRATION), dpr: 1.25 }, currentOf(card));
+
+        expect(step).toMatchObject({
+            kind: 'run',
+            state: { phase: 'probe', probed: true, refuted: false },
+        });
+    });
+
+    it('положение после команд то же, что до них: сначала повторный замер, потом подводка', () => {
         const ctx = contextOf(CALIBRATION);
-        let step = startAlign(ctx);
-        const stale = { cutTop: 0, visible: 741, frameHeight: 919 + ALIGN_CHECK_MARGIN };
+        const before = { cutTop: 0, visible: 741, frameHeight: 919 };
+        const stale = { ...before, frameHeight: 919 + ALIGN_CHECK_MARGIN };
+        let step = startAlign(ctx, before);
         for (let retry = 0; retry < ALIGN_MAX_RETRIES; retry += 1) {
             if (step.kind !== 'run') throw new Error('автомат остановился раньше времени');
             step = nextAlign(ctx, step.state, stale);
@@ -242,10 +373,132 @@ describe('выравнивание по калибровке из кэша', () 
         }
         if (step.kind !== 'run') throw new Error('автомат остановился раньше времени');
 
+        // повторы кончились: замеру верим, это зазор над фреймом
+        const target = 178 + 178 + ALIGN_ADVANCE_OVERSHOOT;
         expect(nextAlign(ctx, step.state, stale)).toMatchObject({
             kind: 'run',
-            state: { phase: 'probe' },
+            state: { phase: 'approach', scroll: target, probed: false },
+            commands: [{ kind: 'scroll', to: target }],
         });
+    });
+
+    it('зазор над фреймом ровно в запомненный верх — карточка ещё в начале: повторный замер', () => {
+        const ctx = contextOf(CALIBRATION);
+        // до команд фрейм был ниже и виден целиком: с прежним замером этот не совпадает
+        const step = startAlign(ctx, { cutTop: 0, visible: 600, frameHeight: 600 });
+        if (step.kind !== 'run') throw new Error('первый шаг обязан просить команды');
+        const unscrolled = {
+            cutTop: 0,
+            visible: 919 - CALIBRATION.offset,
+            frameHeight: 919 + ALIGN_CHECK_MARGIN,
+        };
+
+        expect(nextAlign(ctx, step.state, unscrolled)).toMatchObject({
+            kind: 'run',
+            state: { phase: 'check', retries: 1 },
+            commands: [],
+        });
+    });
+
+    it('подводка от калибровки не сошлась — проба, калибровка опровергнута', () => {
+        const ctx = contextOf(CALIBRATION);
+        const drifting = { cutTop: 5, visible: 919, frameHeight: 919 + ALIGN_CHECK_MARGIN };
+        let step: AlignStep = {
+            kind: 'run',
+            state: approachState({
+                scroll: 495,
+                frameHeight: 919 + ALIGN_CHECK_MARGIN,
+                probed: false,
+            }),
+            commands: [],
+        };
+        while (step.kind === 'run' && step.state.phase === 'approach') {
+            step = nextAlign(ctx, step.state, drifting);
+        }
+
+        expect(step).toMatchObject({
+            kind: 'run',
+            state: { phase: 'probe', probed: true, refuted: true },
+            commands: [{ kind: 'resize', height: BASE + ALIGN_PROBE_EXTRA }, PROBE_JUMP],
+        });
+    });
+});
+
+describe('кнопка «Развернуть на весь экран»', () => {
+    const expand = contextOf(CALIBRATION, 'expand');
+
+    it('менеджер прокрутил карточку к вкладкам: одна прокрутка, высоту фрейма не трогаем', () => {
+        const card = fakeCard({ frame: 919 });
+        const { step, commands } = drive(expand, card);
+
+        expect(commands).toEqual([{ kind: 'scroll', to: 178 }]);
+        expect(step).toEqual({ kind: 'done', height: 919, calibration: CALIBRATION, commands: [] });
+        expect(card).toMatchObject({ scroll: 178, frame: 919 });
+    });
+
+    it('фрейм уже у шапки приложения — команд нет вовсе', () => {
+        const card = fakeCard({ frame: 919, scroll: 178 });
+        const { step, commands } = drive(expand, card);
+
+        expect(commands).toEqual([]);
+        expect(step).toEqual({ kind: 'done', height: 919, calibration: CALIBRATION, commands: [] });
+    });
+
+    it('запомненное положение не сошлось (шапка карточки другая): строгая проверка, как на входе', () => {
+        const card = fakeCard({ offset: 214, frame: 919 });
+        const { step, commands } = drive(expand, card);
+
+        expect(commands).not.toContainEqual(PROBE_JUMP);
+        // запас высоты появляется только теперь: калибровка уже не годится
+        expect(resizesOf(commands)).toEqual([
+            { kind: 'resize', height: 919 + ALIGN_CHECK_MARGIN },
+            { kind: 'resize', height: 919 },
+        ]);
+        expect(step).toMatchObject({ kind: 'done', calibration: { offset: 214 } });
+        expect(card).toMatchObject({ scroll: 214, frame: 919 });
+    });
+
+    it('видимая область стала ниже: строгая проверка находит её без пробы', () => {
+        const card = fakeCard({ viewport: 885, frame: 919 });
+        const { step, commands } = drive(expand, card);
+
+        expect(commands).not.toContainEqual(PROBE_JUMP);
+        expect(step).toMatchObject({
+            kind: 'done',
+            height: 885,
+            calibration: { offset: 178, browserUi: OUTER - 885 },
+        });
+        expect(card).toMatchObject({ scroll: 178, frame: 885 });
+    });
+
+    it('положение после прокрутки то же, что до неё: сначала повторный замер', () => {
+        const current = { cutTop: 0, visible: 741, frameHeight: 919 };
+        const step = startAlign(expand, current);
+        if (step.kind !== 'run') throw new Error('первый шаг обязан просить команды');
+
+        expect(nextAlign(expand, step.state, current)).toMatchObject({
+            kind: 'run',
+            state: { phase: 'place', retries: 1 },
+            commands: [],
+        });
+    });
+
+    it('окно успели изменить: высота ставится вместе с прокруткой', () => {
+        const card = fakeCard({ frame: 700 });
+        const { commands } = drive(expand, card);
+
+        expect(commands).toEqual([
+            { kind: 'resize', height: 919 },
+            { kind: 'scroll', to: 178 },
+        ]);
+        expect(card).toMatchObject({ scroll: 178, frame: 919 });
+    });
+
+    it('калибровки нет — проба', () => {
+        const card = fakeCard({ frame: 910 });
+        const step = startAlign(contextOf(null, 'expand'), currentOf(card));
+
+        expect(step).toMatchObject({ kind: 'run', state: { phase: 'probe' } });
     });
 });
 
@@ -257,11 +510,12 @@ describe('проба', () => {
         expect(step).toEqual({
             kind: 'done',
             height: 919,
-            calibration: { offset: 178, browserUi: 121, dpr: 1 },
+            calibration: CALIBRATION,
+            commands: [],
         });
         expect(commands).toEqual([
             { kind: 'resize', height: BASE + ALIGN_PROBE_EXTRA },
-            { kind: 'scroll', to: ALIGN_PROBE_SCROLL },
+            PROBE_JUMP,
             { kind: 'scroll', to: 178 },
             { kind: 'resize', height: 919 },
             { kind: 'scroll', to: 178 },
@@ -283,17 +537,18 @@ describe('проба', () => {
         });
     });
 
-    it('недолёт: над фреймом видна карточка — прокрутка уходит вперёд на зазор', () => {
+    it('недолёт: над фреймом видна карточка — вперёд на зазор и чуть дальше, до среза', () => {
         const step = nextAlign(
             contextOf(),
             approachState({ scroll: 158 }),
             { cutTop: 0, visible: 899, frameHeight: BASE + ALIGN_PROBE_EXTRA },
         );
 
+        const target = 158 + 20 + ALIGN_ADVANCE_OVERSHOOT;
         expect(step).toMatchObject({
             kind: 'run',
-            state: { phase: 'approach', scroll: 178, steps: 2 },
-            commands: [{ kind: 'scroll', to: 178 }],
+            state: { phase: 'approach', scroll: target, steps: 2 },
+            commands: [{ kind: 'scroll', to: target }],
         });
     });
 
@@ -302,8 +557,8 @@ describe('проба', () => {
         const card = fakeCard({ viewport: 1500, below: 0 });
         const { step, commands } = drive(contextOf(), card);
 
-        expect(commands.filter(command => command.kind === 'scroll')).toEqual([
-            { kind: 'scroll', to: ALIGN_PROBE_SCROLL },
+        expect(scrollsOf(commands)).toEqual([
+            PROBE_JUMP,
             { kind: 'scroll', to: 290 },
             { kind: 'scroll', to: 178 },
             { kind: 'scroll', to: 178 },
@@ -312,6 +567,7 @@ describe('проба', () => {
             kind: 'done',
             height: 1500,
             calibration: { offset: 178, browserUi: OUTER - 1500, dpr: 1 },
+            commands: [],
         });
         expect(card).toMatchObject({ scroll: 178, frame: 1500 });
     });
@@ -321,8 +577,8 @@ describe('проба', () => {
         const card = fakeCard({ viewport: 1600, below: 0 });
         const { step, commands } = drive(contextOf(), card);
 
-        expect(commands.filter(command => command.kind === 'scroll')).toEqual([
-            { kind: 'scroll', to: ALIGN_PROBE_SCROLL },
+        expect(scrollsOf(commands)).toEqual([
+            PROBE_JUMP,
             { kind: 'scroll', to: 390 },
             { kind: 'scroll', to: 280 },
             { kind: 'scroll', to: 178 },
@@ -353,7 +609,8 @@ describe('проба', () => {
         expect(step).toEqual({
             kind: 'done',
             height: SMALL_FRAME_MIN_HEIGHT,
-            calibration: { offset: 178, browserUi: 121, dpr: 1 },
+            calibration: CALIBRATION,
+            commands: [],
         });
         expect(card).toMatchObject({ scroll: 178, frame: SMALL_FRAME_MIN_HEIGHT });
     });
@@ -369,7 +626,7 @@ describe('проба', () => {
 describe('сбои', () => {
     it('замера нет — сбой на любом шаге', () => {
         const ctx = contextOf();
-        const step = startAlign(ctx);
+        const step = startAlign(ctx, currentOf(fakeCard()));
         if (step.kind !== 'run') throw new Error('первый шаг обязан просить команды');
 
         expect(nextAlign(ctx, step.state, null)).toEqual({ kind: 'fail', reason: 'no-measure' });
@@ -386,8 +643,8 @@ describe('сбои', () => {
 
     it('фрейм не принял высоту — сбой после повторных замеров', () => {
         const ctx = contextOf();
-        let step = startAlign(ctx);
         const ignored = { cutTop: 0, visible: 600, frameHeight: 600 };
+        let step = startAlign(ctx, ignored);
         for (let turn = 0; step.kind === 'run' && turn <= ALIGN_MAX_RETRIES; turn += 1) {
             step = nextAlign(ctx, step.state, ignored);
         }
@@ -444,15 +701,7 @@ describe('сбои', () => {
         const ctx = contextOf();
         let step: AlignStep = {
             kind: 'run',
-            state: {
-                phase: 'confirm',
-                scroll: 178,
-                frameHeight: 919,
-                viewport: 919,
-                steps: 0,
-                retries: 0,
-                before: null,
-            },
+            state: approachState({ phase: 'confirm', frameHeight: 919, steps: 0 }),
             commands: [],
         };
         const cut = { cutTop: 14, visible: 905, frameHeight: 919 };
@@ -463,14 +712,29 @@ describe('сбои', () => {
 });
 
 describe('откат', () => {
-    it('карточку прокручивали — прежняя высота и карточка наверх', () => {
-        expect(rollbackCommands(contextOf(), true)).toEqual([
+    it('карточка стоит на пробной прокрутке: прежняя высота и карточка наверх', () => {
+        expect(rollbackCommands(contextOf(), { refuted: false, parked: true })).toEqual([
             { kind: 'resize', height: BASE },
             { kind: 'scroll', to: 0 },
         ]);
     });
 
-    it('карточку не трогали — только прежняя высота: с прокруткой менеджера не спорим', () => {
-        expect(rollbackCommands(contextOf(), false)).toEqual([{ kind: 'resize', height: BASE }]);
+    it('в остальных случаях только высота: с прокруткой менеджера откат не спорит', () => {
+        expect(rollbackCommands(contextOf(), { refuted: false, parked: false })).toEqual([
+            { kind: 'resize', height: BASE },
+        ]);
+    });
+
+    it('калибровка не опровергнута — высота по ней', () => {
+        expect(rollbackCommands(contextOf(CALIBRATION), { refuted: false, parked: false })).toEqual([
+            { kind: 'resize', height: 919 },
+        ]);
+    });
+
+    it('замеры разошлись с калибровкой — высота по прежнему правилу', () => {
+        expect(rollbackCommands(contextOf(CALIBRATION), { refuted: true, parked: true })).toEqual([
+            { kind: 'resize', height: BASE },
+            { kind: 'scroll', to: 0 },
+        ]);
     });
 });

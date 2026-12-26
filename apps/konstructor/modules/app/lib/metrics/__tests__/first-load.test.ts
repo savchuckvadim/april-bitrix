@@ -16,6 +16,7 @@ vi.mock('@workspace/app-metrics', async importOriginal => ({
 }));
 
 import { ROUTE_KONSTRUCTOR } from '@/modules/shared/lib/routing';
+import { bootLoaderRelease } from '../../loader-gate/loader-release';
 import { reportEntryTarget } from '../entry-shown';
 import { startFirstLoad } from '../first-load';
 
@@ -57,7 +58,24 @@ describe('замер конструктора', () => {
         expect(tracker.failed).not.toHaveBeenCalled();
     });
 
-    it('экран входа — показан', () => {
+    // Сигнал «экран загрузки снят» один на модуль: этот тест идёт первым из двух
+    // и сам его подаёт, следующий проверяет уже снятый экран загрузки.
+    it('экран входа решён под экраном загрузки — отметка показа ждёт, пока его снимут', () => {
+        reportEntryTarget(ROUTE_KONSTRUCTOR.VARIANTS);
+        expect(tracker.setPage).toHaveBeenCalledWith('variants');
+        expect(tracker.mark).not.toHaveBeenCalled();
+        expect(tracker.shown).not.toHaveBeenCalled();
+
+        bootLoaderRelease.release();
+        expect(tracker.mark).toHaveBeenCalledWith('entry-shown');
+        expect(tracker.shown).toHaveBeenCalledTimes(1);
+        expect(tracker.shown).toHaveBeenCalledWith({
+            delivery: 'none',
+            source: 'server',
+        });
+    });
+
+    it('экран загрузки уже снят — экран входа показан сразу', () => {
         reportEntryTarget(ROUTE_KONSTRUCTOR.VARIANTS);
         expect(tracker.setPage).toHaveBeenCalledWith('variants');
         expect(tracker.mark).toHaveBeenCalledWith('entry-shown');

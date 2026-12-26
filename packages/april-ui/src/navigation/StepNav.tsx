@@ -25,6 +25,8 @@ export interface StepNavProps {
      * dot — точки вместо кружков с номером: строка шагов ещё ниже, цифры в ней
      * не мельчат. Текущий шаг — крупная точка в цвет тона, пройденный —
      * закрашенная, будущий — пустая с обводкой, закрытый — приглушённая.
+     * Название шага уходит в `aria-label` и `title` кнопки: на узком экране
+     * подпись остаётся только у текущего шага, и цифры на её месте здесь нет.
      */
     marker?: StepNavMarkerVariant;
     className?: string;
@@ -73,6 +75,10 @@ export const StepNav = ({
                             aria-current={
                                 step.state === 'current' ? 'step' : undefined
                             }
+                            // точка без цифры: на узком экране подпись шага скрыта,
+                            // имя кнопке и подсказку мыши даёт сама кнопка
+                            aria-label={marker === 'dot' ? step.label : undefined}
+                            title={marker === 'dot' ? step.label : undefined}
                             onClick={() => onSelect?.(step.code)}
                             className={cn(
                                 'flex cursor-pointer items-center rounded-full transition-colors',

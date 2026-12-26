@@ -31,6 +31,12 @@ export const ALIGN_SETTLE_GAP_MS = 50;
  */
 export const ALIGN_SETTLE_SAMPLES = 12;
 
+/**
+ * Столько пустых замеров подряд — и наблюдатель считается молчащим (фрейм
+ * скрыт, вкладка в фоне): сбой сразу, общий предел времени не ждём.
+ */
+export const ALIGN_EMPTY_LIMIT = 2;
+
 export interface AlignDeps {
     /** Выставить высоту фрейма; false — Битрикс не выполнил. */
     resize(height: number): Promise<boolean>;
@@ -44,26 +50,38 @@ export interface AlignDeps {
 
 export type AlignOutcome =
     | { ok: true; height: number; calibration: SmallFrameCalibration }
-    | { ok: false; reason: AlignFailure };
+    | {
+          ok: false;
+          reason: AlignFailure;
+          /** Замеры разошлись с калибровкой: её пора стереть. */
+          refuted: boolean;
+          /** Карточку успели прокрутить: такой сбой менеджер видел. */
+          moved: boolean;
+      };
 
 const execute = (deps: AlignDeps, command: AlignCommand): Promise<boolean> =>
     command.kind === 'resize' ? deps.resize(command.height) : deps.scroll(command.to);
 
 /**
  * Замер, которому можно верить: после паузы меряем повторно, пока два замера
- * подряд не совпадут. Не совпали за отведённые попытки или вышло время — null.
+ * подряд не совпадут. null — не совпали за отведённые попытки, вышло время
+ * или наблюдатель молчит (`ALIGN_EMPTY_LIMIT` пустых замеров подряд, считая
+ * `empties` пустых до вызова).
  */
 const settledMeasure = async (
     deps: AlignDeps,
     deadline: number,
+    empties = 0,
 ): Promise<FrameMeasure | null> => {
     await deps.pause(ALIGN_SETTLE_FIRST_MS);
     let previous = await deps.measure();
+    let streak = previous ? 0 : empties + 1;
     for (let sample = 0; sample < ALIGN_SETTLE_SAMPLES; sample += 1) {
-        if (deps.now() > deadline) return null;
+        if (streak >= ALIGN_EMPTY_LIMIT || deps.now() > deadline) return null;
         await deps.pause(ALIGN_SETTLE_GAP_MS);
         const next = await deps.measure();
         if (previous && next && isSameMeasure(previous, next)) return next;
+        streak = next ? 0 : streak + 1;
         previous = next;
     }
     return null;
@@ -71,46 +89,67 @@ const settledMeasure = async (
 
 /**
  * Выравнивание целиком. Любой сбой (нет замеров, вышло время, Битрикс не
- * выполнил команду, автомат сдался) заканчивается откатом: прежняя высота, а
- * карточка возвращается наверх, если её уже успели прокрутить.
+ * выполнил команду, автомат сдался) заканчивается откатом высоты. Прокрутку
+ * откат возвращает наверх в одном случае: карточка стоит на пробной
+ * прокрутке и замер после неё устойчив. Замеры не сходятся — карточку, скорее
+ * всего, крутит сам менеджер, и с его прокруткой откат не спорит.
  */
 export const runAlign = async (ctx: AlignContext, deps: AlignDeps): Promise<AlignOutcome> => {
     const deadline = deps.now() + ALIGN_TIMEOUT_MS;
-    let scrolled = false;
+    /** Что прогон успел сделать с карточкой: от этого зависят откат и учёт сбоя. */
+    const trace = { moved: false, refuted: false, atProbe: false, stable: false };
 
     const rollback = async (reason: AlignFailure): Promise<AlignOutcome> => {
-        for (const command of rollbackCommands(ctx, scrolled)) {
+        const commands = rollbackCommands(ctx, {
+            refuted: trace.refuted,
+            parked: trace.atProbe && trace.stable,
+        });
+        for (const command of commands) {
             try {
                 await execute(deps, command);
             } catch {
                 // откат доводим до конца: высота и прокрутка возвращаются независимо
             }
         }
-        return { ok: false, reason };
+        return { ok: false, reason, refuted: trace.refuted, moved: trace.moved };
     };
 
     /** Фрейм ещё без высоты: ставим её по прежнему правилу и меряем снова. */
     const firstFit = async (): Promise<FrameMeasure | null> =>
-        (await deps.resize(ctx.baseHeight)) ? settledMeasure(deps, deadline) : null;
+        (await deps.resize(ctx.baseHeight)) ? settledMeasure(deps, deadline, 1) : null;
 
     try {
         // наблюдатель молчит и после первой подгонки (скрытый фрейм, фоновая
         // вкладка) — карточку не прокручиваем вовсе
-        const ready = (await deps.measure()) ?? (await firstFit());
-        if (!ready) return await rollback('no-measure');
+        const current = (await deps.measure()) ?? (await firstFit());
+        if (!current) return await rollback('no-measure');
 
-        let step = startAlign(ctx);
+        let step = startAlign(ctx, current);
         while (step.kind === 'run') {
+            trace.refuted = step.state.refuted;
             for (const command of step.commands) {
                 if (deps.now() > deadline) return await rollback('timeout');
-                if (command.kind === 'scroll') scrolled = true;
+                if (command.kind === 'scroll') {
+                    trace.moved = true;
+                    trace.atProbe = step.state.phase === 'probe';
+                    trace.stable = false;
+                }
                 if (!(await execute(deps, command))) return await rollback('command-failed');
             }
             const measure = await settledMeasure(deps, deadline);
+            trace.stable = measure !== null;
             if (deps.now() > deadline) return await rollback('timeout');
             step = nextAlign(ctx, step.state, measure);
         }
         if (step.kind === 'fail') return await rollback(step.reason);
+        // положение уже проверено замером: остаётся снять запас высоты
+        for (const command of step.commands) {
+            try {
+                await execute(deps, command);
+            } catch {
+                // не получилось — высоту довыставит наблюдатель
+            }
+        }
         return { ok: true, height: step.height, calibration: step.calibration };
     } catch {
         return rollback('command-failed');

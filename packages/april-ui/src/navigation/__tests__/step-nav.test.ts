@@ -50,6 +50,15 @@ describe('строка шагов точками', () => {
         expect(markup.match(/aria-current="step"/g)).toHaveLength(1);
     });
 
+    it('у каждой кнопки шага есть имя и подсказка: на узком экране подпись не текущего шага скрыта', () => {
+        for (const step of STEPS) {
+            expect(markup).toContain(`aria-label="${step.label}"`);
+            expect(markup).toContain(`title="${step.label}"`);
+        }
+        // подпись не текущего шага видна только с md
+        expect(markup).toContain('hidden md:inline');
+    });
+
     it('точки различаются размером, заливкой и обводкой', () => {
         expect(markup).toMatch(/data-step-marker="current"[^>]*><span class="[^"]*size-3[^"]*bg-primary/);
         expect(markup).toMatch(/data-step-marker="done"[^>]*><span class="[^"]*size-2[^"]*bg-primary/);
@@ -66,5 +75,10 @@ describe('строка шагов с номерами — вид по умолч
         expect(markup).toContain('>3<');
         expect(markup).toContain('<svg');
         expect(markup).not.toContain('data-step-marker');
+    });
+
+    it('имя кнопки — номер и подпись, как раньше: aria-label и title не добавляются', () => {
+        expect(markup).not.toContain('aria-label="Параметры"');
+        expect(markup).not.toContain('title=');
     });
 });

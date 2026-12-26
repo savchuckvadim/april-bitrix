@@ -1,11 +1,15 @@
 /**
- * Калибровка вкладки карточки в localStorage. Хранилище во фрейме бывает
- * закрыто (запрет сторонних данных в браузере): тогда калибровка живёт до
- * перезагрузки страницы, а каждое новое открытие начинается с пробы.
+ * Калибровка вкладки карточки и счётчик сбоев выравнивания в localStorage.
+ * Хранилище во фрейме бывает закрыто (запрет сторонних данных в браузере):
+ * тогда калибровка живёт до перезагрузки страницы, каждое новое открытие
+ * начинается с пробы, а сбои подряд не копятся.
  */
 import {
     parseSmallFrameCalibration,
+    parseSmallFrameFailures,
+    smallFrameFailuresKey,
     type SmallFrameCalibration,
+    type SmallFrameFailures,
 } from './small-frame-align.util';
 
 /**
@@ -22,26 +26,23 @@ const storage = (): Storage | null => {
     }
 };
 
-export const readSmallFrameCalibration = (key: string): SmallFrameCalibration | null => {
+const readItem = (key: string): string | null => {
     try {
-        return parseSmallFrameCalibration(storage()?.getItem(key));
+        return storage()?.getItem(key) ?? null;
     } catch {
         return null;
     }
 };
 
-export const writeSmallFrameCalibration = (
-    key: string,
-    calibration: SmallFrameCalibration,
-): void => {
+const writeItem = (key: string, value: string): void => {
     try {
-        storage()?.setItem(key, JSON.stringify(calibration));
+        storage()?.setItem(key, value);
     } catch {
-        // хранилище закрыто или переполнено: калибровка остаётся в памяти страницы
+        // хранилище закрыто или переполнено: запись остаётся в памяти страницы
     }
 };
 
-export const removeSmallFrameCalibration = (key: string): void => {
+const removeItem = (key: string): void => {
     try {
         storage()?.removeItem(key);
     } catch {
@@ -49,10 +50,25 @@ export const removeSmallFrameCalibration = (key: string): void => {
     }
 };
 
-export const isSmallFrameAlignSwitchedOff = (): boolean => {
-    try {
-        return storage()?.getItem(SMALL_FRAME_ALIGN_SWITCH_KEY) === 'off';
-    } catch {
-        return false;
-    }
-};
+export const readSmallFrameCalibration = (key: string): SmallFrameCalibration | null =>
+    parseSmallFrameCalibration(readItem(key));
+
+export const writeSmallFrameCalibration = (
+    key: string,
+    calibration: SmallFrameCalibration,
+): void => writeItem(key, JSON.stringify(calibration));
+
+export const removeSmallFrameCalibration = (key: string): void => removeItem(key);
+
+/** Сбои подряд по ключу калибровки (портал и вид вкладки). */
+export const readSmallFrameFailures = (key: string): SmallFrameFailures | null =>
+    parseSmallFrameFailures(readItem(smallFrameFailuresKey(key)));
+
+export const writeSmallFrameFailures = (key: string, failures: SmallFrameFailures): void =>
+    writeItem(smallFrameFailuresKey(key), JSON.stringify(failures));
+
+export const clearSmallFrameFailures = (key: string): void =>
+    removeItem(smallFrameFailuresKey(key));
+
+export const isSmallFrameAlignSwitchedOff = (): boolean =>
+    readItem(SMALL_FRAME_ALIGN_SWITCH_KEY) === 'off';

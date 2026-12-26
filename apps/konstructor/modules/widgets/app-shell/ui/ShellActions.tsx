@@ -5,7 +5,6 @@ import {
     Files,
     House,
     Landmark,
-    Maximize2,
     Receipt,
     RefreshCcw,
     Settings,
@@ -16,6 +15,7 @@ import { ThemeTogglePanel } from '@workspace/theme';
 import { NewVariantConfirmDialog } from '@/modules/features/complect-variant-select';
 import { cn } from '@workspace/ui/lib/utils';
 import { useAppShell } from '../hooks/use-app-shell';
+import { FrameExpandAction } from './FrameExpandAction';
 
 export interface ShellActionsProps {
     /** Мельче кнопки (24 вместо 32 px) */
@@ -104,17 +104,12 @@ export const ShellActions = ({ slim = false }: ShellActionsProps) => {
                 size={size}
                 side="bottom"
             />
-            {shell.frameExpand.isAvailable ? (
-                <IconAction
-                    icon={Maximize2}
-                    label="Развернуть на весь экран"
-                    hint="Прокрутить карточку к шапке приложения и подогнать высоту под окно"
-                    disabled={shell.frameExpand.isBusy}
-                    onClick={shell.frameExpand.run}
-                    size={size}
-                    side="bottom"
-                />
-            ) : null}
+            <FrameExpandAction
+                isAvailable={shell.frameExpand.isAvailable}
+                isBusy={shell.frameExpand.isBusy}
+                onExpand={shell.frameExpand.run}
+                size={size}
+            />
             <IconAction
                 icon={RefreshCcw}
                 label="Обновить"

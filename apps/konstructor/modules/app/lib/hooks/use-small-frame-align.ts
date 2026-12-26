@@ -29,8 +29,8 @@ export const useSmallFrameAlign = () => {
         canExpand: state.enabled,
         /** Выравнивание идёт: кнопка выключена */
         isAligning: state.running,
-        /** Идёт первое выравнивание: экран загрузки ещё не гасим */
-        isHoldingLoader: state.hold,
+        /** Идёт выравнивание при входе: экран загрузки может его недолго подождать (useLoaderGate) */
+        isAligningOnEntry: state.hold,
         expand,
     };
 };

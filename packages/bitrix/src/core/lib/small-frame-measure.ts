@@ -9,8 +9,11 @@
  */
 import { frameMeasureOf, type FrameMeasure } from './small-frame-align.util';
 
-/** Сколько ждём первую запись наблюдателя: в фоновой вкладке она не приходит. */
-const MEASURE_TIMEOUT_MS = 400;
+/**
+ * Сколько ждём первую запись наблюдателя: у видимого фрейма она приходит со
+ * следующим кадром, в фоновой вкладке не приходит вовсе.
+ */
+export const MEASURE_TIMEOUT_MS = 250;
 
 const TARGET_STYLE =
     'position:fixed;top:0;left:0;width:100%;height:100%;visibility:hidden;pointer-events:none;z-index:-1';
@@ -30,14 +33,17 @@ const NO_MEASURER: FrameMeasurer = {
 /** Первая запись нового наблюдателя — положение цели на этот кадр. */
 const measureOnce = (target: Element): Promise<FrameMeasure | null> =>
     new Promise(resolve => {
+        const waiting: { timer?: ReturnType<typeof setTimeout> } = {};
         const observer = new IntersectionObserver((entries, self) => {
+            // запись пришла: таймер ожидания больше не нужен
+            clearTimeout(waiting.timer);
             self.disconnect();
             const entry = entries[entries.length - 1];
             resolve(entry ? frameMeasureOf(entry.boundingClientRect, entry.intersectionRect) : null);
         });
         observer.observe(target);
-        // запись не пришла: отключаемся сами; после записи таймер уже ничего не меняет
-        setTimeout(() => {
+        // запись не пришла: отключаемся сами
+        waiting.timer = setTimeout(() => {
             observer.disconnect();
             resolve(null);
         }, MEASURE_TIMEOUT_MS);

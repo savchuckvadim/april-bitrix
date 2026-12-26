@@ -20,7 +20,7 @@
 - `useClient(id)` - получение клиента по ID
 - `useCreateClient()` - создание клиента
 - `useUpdateClient()` - обновление клиента
-- `useDeleteClient()` - удаление клиента
+- `clientDeleteTarget(id)` - удаление пустого клиента (окно `shared/ui/delete-check`)
 - `useClientByEmail(email)` - поиск по email
 
 **Страницы:**

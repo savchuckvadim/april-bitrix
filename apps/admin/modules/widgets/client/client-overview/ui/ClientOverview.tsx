@@ -4,8 +4,10 @@ import Link from 'next/link';
 import { ToneBadge } from '@workspace/april-ui/badges';
 import { Button } from '@workspace/ui/components/button';
 import { useClientOverview } from '@/modules/entities/client';
+import { clientDeleteTarget } from '@/modules/entities/client/lib/client-delete-target';
 import { getApiErrorMessage } from '@/modules/entities/pbx/lib/api-error';
 import { HookNotice } from '@/modules/entities/hooks/ui/components/HookNotice';
+import { DeleteEntitySection } from '@/modules/shared/ui/delete-check';
 import { GuideChecklist } from '@/modules/shared/ui/guide';
 import { clientChecklist } from '../lib/client-checklist';
 import { ClientPeopleCard } from './ClientPeopleCard';
@@ -15,9 +17,8 @@ const CABINET_GUIDE = '/marketplace/cabinet-guide';
 
 /**
  * Страница клиента (организации): кто это, что осталось сделать, его
- * порталы с владельцами и люди с доступами. Удаления здесь нет: в БД у
- * порталов клиента каскадное удаление — организацию с порталами бэк и так
- * не удалит.
+ * порталы с владельцами и люди с доступами. Внизу — удаление пустого
+ * клиента (что мешает, решает сервер).
  */
 export const ClientOverview = ({ clientId }: { clientId: number }) => {
     const { data, isLoading, isError, error } = useClientOverview(clientId);
@@ -64,6 +65,8 @@ export const ClientOverview = ({ clientId }: { clientId: number }) => {
                 <ClientPortalsCard clientId={data.clientId} portals={data.portals} />
                 <ClientPeopleCard people={data.people} />
             </div>
+
+            <DeleteEntitySection target={clientDeleteTarget(data.clientId)} />
         </div>
     );
 };

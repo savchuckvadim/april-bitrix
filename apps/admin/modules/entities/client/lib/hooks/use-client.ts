@@ -81,17 +81,3 @@ export const useUpdateClient = () => {
         },
     });
 };
-
-export const useDeleteClient = () => {
-    const queryClient = useQueryClient();
-
-    return useMutation<void, Error, number>({
-        mutationFn: async (id: number) => {
-            await clientHelper.deleteClient(id);
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['clients'] });
-        },
-    });
-};
-

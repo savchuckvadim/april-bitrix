@@ -35,7 +35,7 @@ import { buildInvoiceGenerateRequest } from '../lib/build-invoice-request.util';
 import { createdDealInvoiceError, dealNotCreatedError } from '../lib/created-deal-error.util';
 import { toInvoiceDate } from '../lib/invoice-date.util';
 import { invoiceIssueErrorText } from '../lib/invoice-issue-error.util';
-import type { InvoiceIssuePlan } from '../lib/invoice-issue-plan.util';
+import { isCurrentVariantPlan, type InvoiceIssuePlan } from '../lib/invoice-issue-plan.util';
 import { invoiceRecipient } from '../lib/invoice-recipient.util';
 import type { SetsChoice } from '../lib/invoice-sets-choice.util';
 import { isNumberWrittenByServer } from '../lib/issued-number-write.util';
@@ -165,6 +165,10 @@ const variantFailure = (state: RootState, prefix: string): string => {
  * формы становятся новым вариантом тем же действием, что «Создать копию
  * варианта»; прежний вариант не трогается. current: если сборка в памяти разошлась
  * с записью открытого варианта, слепок и вариант пишутся и ждутся до запроса.
+ * update-current («Изменить текущий вариант»): правки формы становятся сборкой
+ * открытого варианта — слепок и запись варианта всегда пишутся и ждутся до
+ * запроса; вариант не записан — счёт не выставлен; записан — базовая сборка
+ * формы становится нынешней (commit), откатывать нечего.
  * Возвращает текст отказа либо null.
  */
 const prepareBuild =
@@ -197,6 +201,19 @@ const prepareBuild =
             const after = state.complectVariant.openVariantSmartId;
             if (after === null || after === before) {
                 return variantFailure(state, 'Вариант не создан, счёт не выставлен');
+            }
+            params.onBuildCommitted();
+            return null;
+        }
+        if (plan === 'update-current') {
+            if (getState().complectVariant.openVariantSmartId === null) {
+                return 'Вариант закрыт, менять нечего: счёт не выставлен';
+            }
+            // одна запись варианта: слушатель слепка её пропускает, вариант пишется здесь и ждётся
+            const saveError = await dispatch(saveBuild({ variantsWrittenByCaller: true }));
+            if (saveError) return saveError;
+            if (!(await dispatch(syncOpenComplectVariant()))) {
+                return variantFailure(getState(), 'Вариант не записан, счёт не выставлен');
             }
             params.onBuildCommitted();
             return null;
@@ -275,7 +292,7 @@ export const issueInvoice =
 
         const frozen: Frozen = retry ? { ...retry, invoiceNumber: params.invoiceNumber } : {
             plan: params.plan,
-            variantSmartId: params.plan === 'current' ? params.targetVariantSmartId : null,
+            variantSmartId: isCurrentVariantPlan(params.plan) ? params.targetVariantSmartId : null,
             invoiceDate: toInvoiceDate(new Date()),
             invoiceNumber: params.invoiceNumber,
             manager: await dispatch(ensureDocumentManager()),

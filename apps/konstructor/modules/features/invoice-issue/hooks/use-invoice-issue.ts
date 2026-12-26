@@ -31,11 +31,21 @@ import {
     canRevertChanges,
     currentTargetVariant,
     decideIssuePlan,
+    hasDirtyVariantChoice,
+    isCurrentVariantPlan,
+    NEW_VARIANT_SUBMIT_LABEL,
     issueSubmitLabel,
     issueSubmittingLabel,
     revertsOnLeave,
+    type DirtyVariantChoice,
     type InvoiceIssuePlanInput,
 } from '../lib/invoice-issue-plan.util';
+import {
+    isCancelOldChecked,
+    variantIssuedInvoices,
+    variantUpdateWarning,
+    type CancelOldMark,
+} from '../lib/variant-update.util';
 import {
     alternativeSetTitle,
     choiceKeyOf,
@@ -106,10 +116,9 @@ export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
     // без наборов для сравнения выбирать не из чего: счёт идёт по основному блоку
     const choice = useMemo(() => effectiveChoice(chosenSets, alternative), [chosenSets, alternative]);
     const blocker = useAppSelector(state => selectInvoiceIssueBlocker(state, choice));
-    // «аннулировать прежний» относится к счетам отмеченных наборов: выбор стал другим — отметка снята
+    // «аннулировать прежний» относится к счетам отмеченных наборов: выбор стал другим — отметка менеджера не действует
     const choiceKey = choiceKeyOf(choice, alternative);
-    const [cancelForKey, setCancelForKey] = useState<string | null>(null);
-    const cancelOld = cancelForKey === choiceKey;
+    const [cancelMark, setCancelMark] = useState<CancelOldMark | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     // пока счёт выставляется, степпер никуда не уводит: уход откатил бы правки, сделанные уже не здесь
     useFlowBusy(isSubmitting);
@@ -166,7 +175,9 @@ export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
         isNewVariantPending: variants.isNewVariantPending,
         isDirty: baseline.isDirty,
     };
+    // показанный план — главной кнопки; открытый вариант правили — у формы ещё «новый вариант»
     const plan = decideIssuePlan(planInput);
+    const hasVariantChoice = hasDirtyVariantChoice(planInput);
     const targetVariantSmartId = currentTargetVariant(planInput);
     const options = useIssueOptions(plan);
     // быстрый счёт в пустой сделке: строки формы и есть сборка сделки, при уходе они остаются
@@ -191,15 +202,25 @@ export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
     useJournalInvoiceOwner({ loaded: invoices });
     const cancelCandidates = useMemo(
         () =>
-            plan === 'current'
+            isCurrentVariantPlan(plan)
                 ? cancelableInvoices(invoices.items, targetVariantSmartId, issuedSetsSelection(choice, alternative))
                 : [],
         [plan, invoices.items, targetVariantSmartId, choice, alternative],
     );
+    // «Изменить текущий вариант» исправляет ошибку: отметка стоит, пока менеджер её не снял
+    const cancelOld = isCancelOldChecked({ mark: cancelMark, choiceKey, plan });
+    // счета варианта по прежней сборке: о них строка у кнопок выбора
+    const variantWarning = useMemo(
+        () =>
+            hasVariantChoice
+                ? variantUpdateWarning(variantIssuedInvoices(invoices.items, variants.openVariantSmartId))
+                : null,
+        [hasVariantChoice, invoices.items, variants.openVariantSmartId],
+    );
 
     const changeChoice = (update: (current: typeof choice) => typeof choice) => {
         setChoice(update);
-        setCancelForKey(null);
+        setCancelMark(null);
     };
 
     const finish = (response: InvoiceGenerateResponse) => {
@@ -214,25 +235,34 @@ export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
         return true;
     };
 
-    const submit = async () => {
+    /**
+     * Отправка нажатой кнопкой. `dirtyChoice` — выбор менеджера при правленом
+     * открытом варианте: главная кнопка — изменить его, второстепенная — новый
+     * вариант. Без выбора план тот, что показан.
+     */
+    const submit = async (dirtyChoice: DirtyVariantChoice = 'update-current') => {
         if (busyRef.current || blocker || !baseline.isReady) return;
+        const submitPlan = decideIssuePlan({ ...planInput, dirtyChoice });
         busyRef.current = true;
         setIsSubmitting(true);
         setError(null);
         baseline.startFlight();
         // номер на экране — тот, что уходит: после commit() план меняется, а поле не должно
-        options.pinInvoiceNumber();
+        const invoiceNumber = options.numberFor(submitPlan);
+        options.pinInvoiceNumber(submitPlan);
         let keepBusy = false;
         try {
             const outcome = await dispatch(
                 issueInvoice({
-                    plan,
+                    plan: submitPlan,
                     targetVariantSmartId,
                     choice,
                     format: options.format,
                     withStamps: options.withStamps,
-                    invoiceNumber: options.invoiceNumber,
-                    cancelInvoiceIds: cancelOld ? cancelCandidates.map(invoice => invoice.id) : [],
+                    invoiceNumber,
+                    // прежние счета аннулируются только у счёта к тому же варианту; новый вариант их не трогает
+                    cancelInvoiceIds:
+                        cancelOld && isCurrentVariantPlan(submitPlan) ? cancelCandidates.map(invoice => invoice.id) : [],
                     retry: retryRef.current,
                     makeOperationId: () => crypto.randomUUID(),
                     onBuildCommitted: baseline.commit,
@@ -265,6 +295,11 @@ export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
         ret,
         plan,
         submitLabel: issueSubmitLabel(plan, willCreateDeal),
+        // правленый открытый вариант: вторая кнопка — сохранить правки новым вариантом
+        newVariant: hasVariantChoice
+            ? { label: NEW_VARIANT_SUBMIT_LABEL, submit: () => submit('new-variant') }
+            : null,
+        variantWarning,
         submittingLabel: issueSubmittingLabel(willCreateDeal),
         canRevert: canRevertChanges(plan, baseline.hadBuild, baseline.isDirty) && !isSubmitting,
         revert: baseline.revert,
@@ -272,7 +307,7 @@ export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
         needsRequisites: isRequisitesBlocker(blocker),
         isSubmitting,
         error,
-        submit,
+        submit: () => submit('update-current'),
         options,
         result: result
             ? { text: manualCheckText(result), links: issuedFileLinks(result), warnings: result.warnings, again: onAgain }
@@ -300,7 +335,7 @@ export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
                     ? 'Аннулировать прежние неоплаченные счета этих наборов'
                     : 'Аннулировать прежний неоплаченный счёт этого набора',
             details: cancelCandidates.map(invoice => `№ ${invoice.number} (${invoiceSetTitle(invoice)})`).join(', '),
-            toggle: (next: boolean) => setCancelForKey(next ? choiceKey : null),
+            toggle: (next: boolean) => setCancelMark({ key: choiceKey, checked: next }),
         },
         freeLt: freeLtNote(mainRow?.composition, catalog, Boolean(context.serviceDepartment)),
     };

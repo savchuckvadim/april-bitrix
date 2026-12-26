@@ -3,8 +3,12 @@ import {
     canRevertChanges,
     currentTargetVariant,
     decideIssuePlan,
+    hasDirtyVariantChoice,
+    isCurrentVariantPlan,
     issueSubmitLabel,
     issueSubmittingLabel,
+    NEW_VARIANT_SUBMIT_LABEL,
+    revertsOnLeave,
     type InvoiceIssuePlanInput,
 } from '../invoice-issue-plan.util';
 
@@ -33,8 +37,42 @@ describe('decideIssuePlan', () => {
         expect(decideIssuePlan(input())).toBe('current');
     });
 
-    it('строки изменены при открытом варианте: новый вариант', () => {
-        expect(decideIssuePlan(input({ isDirty: true }))).toBe('new-variant');
+    it('строки изменены при открытом варианте: решает выбор менеджера, по умолчанию — изменить текущий', () => {
+        expect(decideIssuePlan(input({ isDirty: true }))).toBe('update-current');
+        expect(decideIssuePlan(input({ isDirty: true, dirtyChoice: 'update-current' }))).toBe('update-current');
+        expect(decideIssuePlan(input({ isDirty: true, dirtyChoice: 'new-variant' }))).toBe('new-variant');
+        expect(hasDirtyVariantChoice(input({ isDirty: true }))).toBe(true);
+    });
+
+    it('выбор есть только у правленого открытого варианта; в остальных случаях он ничего не меняет', () => {
+        const pick = { dirtyChoice: 'new-variant' as const };
+        // без правок — как есть
+        expect(decideIssuePlan(input(pick))).toBe('current');
+        expect(hasDirtyVariantChoice(input())).toBe(false);
+        // без смарта — как есть
+        expect(decideIssuePlan(input({ ...pick, hasVariantSmart: false, openVariantSmartId: null, isDirty: true }))).toBe(
+            'current',
+        );
+        // вариант не открыт, но совпал — к нему
+        expect(
+            decideIssuePlan(input({ dirtyChoice: 'update-current', openVariantSmartId: null, variantRecordsCount: 2, matchedVariantSmartId: 9, isDirty: true })),
+        ).toBe('current');
+        // вариант не открыт и не совпал — новый вариант, одна кнопка
+        const unmatched = input({ dirtyChoice: 'update-current', openVariantSmartId: null, variantRecordsCount: 2, isDirty: true });
+        expect(decideIssuePlan(unmatched)).toBe('new-variant');
+        expect(hasDirtyVariantChoice(unmatched)).toBe(false);
+        // пустая сделка и экспресс — first
+        expect(decideIssuePlan(input({ ...pick, hadBuild: false, isDirty: true }))).toBe('first');
+        expect(hasDirtyVariantChoice(input({ hadBuild: false, isDirty: true }))).toBe(false);
+    });
+
+    it('«изменить текущий» — счёт к тому же варианту, откат при уходе до выдачи и «Отменить изменения» остаются', () => {
+        expect(isCurrentVariantPlan('update-current')).toBe(true);
+        expect(isCurrentVariantPlan('current')).toBe(true);
+        expect(isCurrentVariantPlan('new-variant')).toBe(false);
+        expect(currentTargetVariant(input({ isDirty: true }))).toBe(7);
+        expect(revertsOnLeave('update-current')).toBe(true);
+        expect(canRevertChanges('update-current', true, true)).toBe(true);
     });
 
     it('без смарта вариантов правки счёту не мешают: выставляется как есть', () => {
@@ -70,6 +108,8 @@ describe('подписи и отмена', () => {
         expect(issueSubmitLabel('new-variant')).toBe('Сохранить как новый вариант и выставить');
         expect(issueSubmitLabel('current')).toBe('Выставить счёт');
         expect(issueSubmitLabel('first')).toBe('Выставить счёт');
+        expect(issueSubmitLabel('update-current')).toBe('Изменить текущий вариант и выставить');
+        expect(NEW_VARIANT_SUBMIT_LABEL).toBe('Сохранить как новый вариант и выставить');
         // экспресс-счёт из компании без сделки: кнопка называет, что создаст сделку
         expect(issueSubmitLabel('first', true)).toBe('Создать сделку и выставить счёт');
         // сделка создана, счёт отказал: повтор идёт в неё, кнопка обычная

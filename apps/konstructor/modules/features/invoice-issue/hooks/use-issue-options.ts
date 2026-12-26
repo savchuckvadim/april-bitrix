@@ -22,6 +22,9 @@ export const useIssueOptions = (plan: InvoiceIssuePlan) => {
     const [typed, setTyped] = useState<TypedInvoiceNumber | null>(null);
 
     const shownNumber = shownInvoiceNumber({ typed, providerId, plan, initialNumber });
+    // номер для выбранной кнопки: «новый вариант» начинается с пустого номера, хотя поле показывает номер главной
+    const numberFor = (submitPlan: InvoiceIssuePlan): string =>
+        shownInvoiceNumber({ typed, providerId, plan: submitPlan, initialNumber });
 
     return {
         format,
@@ -29,8 +32,13 @@ export const useIssueOptions = (plan: InvoiceIssuePlan) => {
         withStamps,
         setWithStamps,
         invoiceNumber: shownNumber,
+        numberFor,
         setInvoiceNumber: (value: string) => setTyped({ value, providerId }),
-        /** Показанный номер фиксируется: после записи варианта поле не меняет значение вслед за планом */
-        pinInvoiceNumber: () => setTyped(current => pinTypedNumber(current, shownNumber, providerId)),
+        /**
+         * Номер, который уходит с нажатой кнопкой, фиксируется в поле: после записи
+         * варианта поле не меняет значение вслед за планом
+         */
+        pinInvoiceNumber: (submitPlan: InvoiceIssuePlan = plan) =>
+            setTyped(current => pinTypedNumber(current, numberFor(submitPlan), providerId)),
     };
 };

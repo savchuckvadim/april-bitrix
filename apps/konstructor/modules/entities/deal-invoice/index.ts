@@ -10,6 +10,7 @@ export type {
 } from './model';
 export { generateDealInvoice } from './lib/generate-invoice';
 export { cancelableInvoices, type IssuedSetsSelection } from './lib/cancelable-invoices.util';
+export { STALE_INVOICE_LABEL } from './lib/invoice-freshness-label';
 export { useDealInvoices, useDealInvoiceActions, useInvoicePayLink } from './lib/hooks';
 export {
     PAY_LINK_EMAIL_MAX_LENGTH,

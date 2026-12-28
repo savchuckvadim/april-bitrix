@@ -35,8 +35,10 @@ const MERGED_DEFAULT_STEP = 1;
 
 export type MergedOrderedKpiCode = (typeof MERGED_FUNNEL_STEPS)[number][number];
 
+const STEPS: readonly (readonly string[])[] = MERGED_FUNNEL_STEPS;
+
 const STEP_OF_CODE: ReadonlyMap<string, number> = new Map(
-    MERGED_FUNNEL_STEPS.flatMap((codes, step) =>
+    STEPS.flatMap((codes, step) =>
         codes.map((code): [string, number] => [code, step]),
     ),
 );

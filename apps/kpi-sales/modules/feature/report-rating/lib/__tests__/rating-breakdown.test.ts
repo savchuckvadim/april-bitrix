@@ -64,9 +64,10 @@ describe('рейтинги и подколонки', () => {
 
     it('объединённый рейтинг: подколонок нет, «Просрочено (задачи)» есть', () => {
         const dataset = buildMergedRatingDataset([kpiRow(1, COUNTS)], [] as ReportCallingData[]);
+        // Порядок — как в объединённой таблице: просрочки перед презентациями.
         expect(dataset.actions.map(action => action.code)).toEqual([
-            'presentation_done',
             'tasks_overdue',
+            'presentation_done',
         ]);
     });
 });

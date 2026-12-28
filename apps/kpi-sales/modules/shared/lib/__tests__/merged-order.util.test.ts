@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { orderMergedKpis } from '../merged-order.util';
 
+// Объектами, как в отчёте: голый undefined Array.sort сам уводит в конец.
 const order = (codes: (string | undefined)[]) =>
-    orderMergedKpis(codes, code => code);
+    orderMergedKpis(
+        codes.map(code => ({ code })),
+        item => item.code,
+    ).map(item => item.code);
 
 describe('порядок показателей объединённого отчёта', () => {
     it('как в таблице клиента: просрочки, презентации, взято, решение, КП, продажа, поставка', () => {

@@ -8,6 +8,7 @@ const REPORT: FirstLoadReport = {
     result: 'shown',
     delivery: 'ready',
     source: 'server',
+    tab: 'visible',
     seconds: 4,
     stages: [],
 };

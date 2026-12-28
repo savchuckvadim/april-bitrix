@@ -41,6 +41,13 @@ export const selectDealInvoiceNumber = (state: RootState): string =>
         dealFields: state.portal.current?.bitrixDeal?.bitrixfields ?? null,
     }).invoiceNumber;
 
+/** Срок оплаты из поля сделки (`first_pay_date`, `ГГГГ-ММ-ДД`); нет поля или значения — пусто. */
+export const selectDealInvoiceDate = (state: RootState): string =>
+    resolveInvoiceDefaults({
+        deal: state.app.bitrix.deal,
+        dealFields: state.portal.current?.bitrixDeal?.bitrixfields ?? null,
+    }).invoiceDate;
+
 /** Чей номер счёта в сделке (dealInvoiceNumberOwner); null — неизвестно. */
 export const selectDealInvoiceNumberOwner = (state: RootState): string | null =>
     dealInvoiceNumberOwner(

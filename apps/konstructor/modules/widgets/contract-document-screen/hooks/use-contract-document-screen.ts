@@ -39,7 +39,6 @@ export const useContractDocumentScreen = () => {
         hasUnits: unitsCount > 0,
         unitsCount,
         summary: contractSummaryParts(unitsCount > 0),
-        toHub: () => nav.to(ROUTE_KONSTRUCTOR.DOCUMENT),
         toCreate: () => nav.to(ROUTE_KONSTRUCTOR.START),
     };
 };

@@ -36,7 +36,7 @@ export const FlowLayout = ({
     const flow = useFlowLayout();
 
     return (
-        <FlowFrameProvider lockedSteps={lockedSteps} nextLockedSteps={nextLockedSteps}>
+        <FlowFrameProvider lockedSteps={lockedSteps} nextLockedSteps={nextLockedSteps} hasNav={showNav}>
             <div
                 data-complect={flow.complectAttr}
                 style={flow.complectStyle}

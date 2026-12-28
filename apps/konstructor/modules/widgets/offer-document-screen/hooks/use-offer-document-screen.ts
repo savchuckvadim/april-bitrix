@@ -41,7 +41,6 @@ export const useOfferDocumentScreen = () => {
         hasMainRow,
         templatesLoading,
         zakupkiEnabled,
-        toHub: () => nav.to(ROUTE_KONSTRUCTOR.DOCUMENT),
         toCreate: () => nav.to(ROUTE_KONSTRUCTOR.START),
     };
 };

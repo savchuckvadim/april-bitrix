@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, PackageOpen } from 'lucide-react';
+import { PackageOpen } from 'lucide-react';
 import { EmptyState } from '@workspace/april-ui/feedback';
 import { Button } from '@workspace/ui/components/button';
 import {
@@ -45,12 +45,6 @@ export const ContractDocumentScreen = () => {
             <ScreenHeader
                 title="Договор"
                 description="Поля сделки, реквизиты клиента и спецификация. Документ уходит в таймлайн сделки."
-                actions={
-                    <Button variant="ghost" onClick={screen.toHub}>
-                        <ArrowLeft aria-hidden />
-                        К документам
-                    </Button>
-                }
             />
             <ScreenSplit
                 aside={

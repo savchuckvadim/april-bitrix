@@ -1,6 +1,5 @@
 'use client';
 
-import { ArrowLeft } from 'lucide-react';
 import { EmptyState } from '@workspace/april-ui/feedback';
 import { SectionCard } from '@workspace/april-ui/surfaces';
 import { Button } from '@workspace/ui/components/button';
@@ -35,12 +34,6 @@ const DocumentPlaceholderScreen = ({ kind }: DocumentScreenProps) => {
             <ScreenHeader
                 title={screen.info.title}
                 description={screen.info.description}
-                actions={
-                    <Button variant="ghost" onClick={screen.toHub}>
-                        <ArrowLeft aria-hidden />
-                        К документам
-                    </Button>
-                }
             />
             <EmptyState
                 icon={screen.info.icon}

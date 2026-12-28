@@ -59,16 +59,17 @@ export const allowedContractCodes = (
                   'abonHalf',
                   'abonYear',
                   'abonTwoYears',
+                  'lic',
                   'licHalf',
                   'licYear',
                   'licTwoYears',
                   'key',
               ]
-            : ['internet', 'licHalf', 'licYear', 'licTwoYears', 'key'];
+            : ['internet', 'lic', 'licHalf', 'licYear', 'licTwoYears', 'key'];
     }
     // proxima: Флэш — только договор услуг
     if (supply.code === 'proxima_flash') return ['proxima'];
-    return ['proxima', 'licHalf', 'licYear', 'licTwoYears', 'key'];
+    return ['proxima', 'lic', 'licHalf', 'licYear', 'licTwoYears', 'key'];
 };
 
 export const filterContractsForSupply = (

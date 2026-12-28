@@ -42,6 +42,7 @@ export { skippedVariantsBlocker } from './lib/skipped-variants-blocker';
 export { managerFromBxUser, selectDocumentManager } from './lib/manager.util';
 export { CLIENT_TYPE_REQUIRED_BLOCKER, clientTypeBlocker, toOfferClientType } from './lib/client-type.util';
 export {
+    selectDealInvoiceDate,
     selectDealInvoiceNumber,
     selectDealInvoiceNumberForProvider,
     selectHasComparisonSets,

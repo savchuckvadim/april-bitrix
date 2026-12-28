@@ -1,8 +1,6 @@
 'use client';
 
-import { ArrowLeft } from 'lucide-react';
 import { SectionCard } from '@workspace/april-ui/surfaces';
-import { Button } from '@workspace/ui/components/button';
 import {
     Tabs,
     TabsContent,
@@ -35,37 +33,28 @@ import { useOfferDocumentTabs } from '../hooks/use-offer-document-tabs';
 
 export interface OfferDocumentScreenBodyProps {
     zakupkiEnabled: boolean;
-    toHub: () => void;
 }
 
 /**
  * Экран КП: на месте заголовка — как собрать КП (Word-шаблон или встроенный
- * PDF), «В избранное» (сборка с видом КП и шаблоном) и «К документам». Ниже
+ * PDF) и «В избранное» (сборка с видом КП и шаблоном). Ниже
  * вкладки «Настройка» (оформление: шаблон, стиль, письмо с «Кому»), «Превью» —
  * превью собирается при открытии вкладки — и «3 КП для торгов», когда они
  * включены. Справа — «Сборка» со свёрнутой
  * сводкой и счётом, и «Сформировать» (у сделки с презентациями — через окно
  * вопроса о презентации). Поставщик выбирается в шапке приложения.
  */
-export const OfferDocumentScreenBody = ({
-    zakupkiEnabled,
-    toHub,
-}: OfferDocumentScreenBodyProps) => {
+export const OfferDocumentScreenBody = ({ zakupkiEnabled }: OfferDocumentScreenBodyProps) => {
     const { format } = useOfferPdfDocument();
     const isPdf = format === OFFER_DOCUMENT_FORMAT.PDF;
     const tabs = useOfferDocumentTabs(isPdf);
 
     return (
         <Screen>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                    <OfferDocumentFormatSwitch />
-                    {/* сборка вместе с видом КП и шаблоном — в «Избранное» */}
-                    <SaveToLibraryButton />
-                </div>
-                <Button variant="ghost" onClick={toHub}>
-                    <ArrowLeft aria-hidden />К документам
-                </Button>
+            <div className="flex flex-wrap items-center gap-2">
+                <OfferDocumentFormatSwitch />
+                {/* сборка вместе с видом КП и шаблоном — в «Избранное» */}
+                <SaveToLibraryButton />
             </div>
             <ScreenSplit
                 aside={

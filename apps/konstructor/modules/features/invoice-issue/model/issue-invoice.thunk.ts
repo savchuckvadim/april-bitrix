@@ -24,6 +24,8 @@ import {
     offerDocumentActions,
     providerChangedError,
     resolveRecipientDefaults,
+    saveOfferInvoiceField,
+    selectDealInvoiceDate,
     selectDealInvoiceNumber,
     selectOfferSalesFlowFields,
     toOfferClientType,
@@ -35,7 +37,6 @@ import { createDealForInvoice, saveDealIfChanged } from '@/modules/features/deal
 import { buildInvoiceGenerateRequest } from '../lib/build-invoice-request.util';
 import { createdDealInvoiceError, dealNotCreatedError } from '../lib/created-deal-error.util';
 import { notifyCreatedDeal } from '../lib/notify-issued';
-import { toInvoiceDate } from '../lib/invoice-date.util';
 import { invoiceIssueErrorText } from '../lib/invoice-issue-error.util';
 import { isCurrentVariantPlan, type InvoiceIssuePlan } from '../lib/invoice-issue-plan.util';
 import { invoiceRecipient } from '../lib/invoice-recipient.util';
@@ -56,6 +57,8 @@ export interface IssueInvoiceParams {
     withStamps: boolean;
     /** Пустой номер сервер берёт у нумератора поставщика */
     invoiceNumber: string;
+    /** Срок оплаты из поля формы (`ГГГГ-ММ-ДД`); пусто — без срока */
+    invoiceDate: string;
     /** Счета, которые аннулируются вместе с выдачей нового */
     cancelInvoiceIds: readonly string[];
     /** Прошлая неудачная отправка: живёт, пока отпечаток тела прежний */
@@ -271,6 +274,15 @@ const rememberIssuedNumber =
         return dispatch(adoptIssuedInvoiceNumber({ number: value, providerId, isWrittenByServer }));
     };
 
+/** Срок оплаты выданного счёта: на экран КП и в поле сделки, как с окна «Счёт» экрана КП. Пустой срок сделку не трогает. */
+const rememberPayDate =
+    (invoiceDate: string): AppThunk =>
+    (dispatch, getState) => {
+        if (!invoiceDate) return;
+        dispatch(offerDocumentActions.setInvoiceDate(invoiceDate));
+        if (invoiceDate !== selectDealInvoiceDate(getState())) void dispatch(saveOfferInvoiceField('invoiceDate'));
+    };
+
 /**
  * «Выставить счёт»: блокер → подписант (ответственный сделки; пока он
  * читается, счёт ждёт) → [экспресс-счёт из компании без сделки: создание
@@ -295,19 +307,19 @@ export const issueInvoice =
         const providerId = getState().documentProvider.current?.id ?? null;
         const isProviderChanged = (): boolean => (getState().documentProvider.current?.id ?? null) !== providerId;
 
+        const typed = { invoiceNumber: params.invoiceNumber, invoiceDate: params.invoiceDate };
         let retry = params.retry;
         if (retry) {
             // тело по данным повтора: изменилась сборка или параметры — повтор отбрасывается
-            // номер берётся из поля формы: изменил его менеджер — это уже другая отправка
-            const probe = requestOf(getState(), params, { ...retry, invoiceNumber: params.invoiceNumber }, '');
+            // номер и срок берутся из полей формы: изменил их менеджер — это уже другая отправка
+            const probe = requestOf(getState(), params, { ...retry, ...typed }, '');
             if (!probe || !retryStillApplies(retry, requestFingerprint(probe))) retry = null;
         }
 
-        const frozen: Frozen = retry ? { ...retry, invoiceNumber: params.invoiceNumber } : {
+        const frozen: Frozen = retry ? { ...retry, ...typed } : {
             plan: params.plan,
             variantSmartId: isCurrentVariantPlan(params.plan) ? params.targetVariantSmartId : null,
-            invoiceDate: toInvoiceDate(new Date()),
-            invoiceNumber: params.invoiceNumber,
+            ...typed,
             manager: await dispatch(ensureDocumentManager()),
         };
         let prepared = retry?.variantCreated ?? false;
@@ -372,6 +384,7 @@ export const issueInvoice =
         // поставщик тот, на которого ушёл запрос: пока он был в пути, менеджер мог выбрать другого
         dispatch(endExpressInvoice());
         const isNumberSaved = dispatch(rememberIssuedNumber(response, frozen.invoiceNumber, providerId));
+        dispatch(rememberPayDate(frozen.invoiceDate));
         // товары сделки — в фоне, как по «Далее» на «Ценах»: окно не уходит, счёт сохранения не ждёт
         dispatch(saveDealIfChanged());
         return { ok: true, response, isNumberSaved };

@@ -198,6 +198,7 @@ const params = (retry: IssueInvoiceParams['retry'] = null): IssueInvoiceParams =
     format: 'pdf',
     withStamps: true,
     invoiceNumber: '',
+    invoiceDate: '2027-01-15',
     cancelInvoiceIds: [],
     retry,
     makeOperationId: () => `op-${mocks.generateDealInvoice.mock.calls.length + 1}`,

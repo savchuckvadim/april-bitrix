@@ -103,6 +103,7 @@ const params = (onBuildCommitted: () => void): IssueInvoiceParams => ({
     format: 'pdf',
     withStamps: true,
     invoiceNumber: '',
+    invoiceDate: '2027-01-15',
     cancelInvoiceIds: [],
     retry: null,
     makeOperationId: () => `op-${mocks.generateDealInvoice.mock.calls.length + 1}`,

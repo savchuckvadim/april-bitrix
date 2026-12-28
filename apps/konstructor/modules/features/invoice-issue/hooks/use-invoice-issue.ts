@@ -80,6 +80,7 @@ import {
 } from '../model/invoice-issue.selectors';
 import { issueInvoice } from '../model/issue-invoice.thunk';
 import { useIssueBaseline } from './use-issue-baseline';
+import { useHeldWhile } from './use-held-while';
 import { useIssueOptions } from './use-issue-options';
 
 /**
@@ -283,6 +284,8 @@ export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
         // номер и отметка — те, что уходят: после commit() план меняется, а поле, отметка и повтор не должны
         const invoiceNumber = options.numberFor(submitPlan, pressed);
         options.pinInvoiceNumber(submitPlan, pressed);
+        // срок тоже закрепляется: повтор после обрыва уходит с ним же
+        options.setInvoiceDate(options.invoiceDate);
         const cancel = cancelOnSubmit({ plan: submitPlan, mark: cancelMark, choiceKey, candidates: cancelCandidates });
         if (cancel.mark !== cancelMark) setCancelMark(cancel.mark);
         const failAfterLeave = (text: string) => {
@@ -298,6 +301,7 @@ export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
                     format: options.format,
                     withStamps: options.withStamps,
                     invoiceNumber,
+                    invoiceDate: options.invoiceDate,
                     cancelInvoiceIds: cancel.cancelInvoiceIds,
                     retry: retryRef.current,
                     makeOperationId: () => crypto.randomUUID(),
@@ -328,24 +332,42 @@ export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
         }
     };
 
+    // пока счёт выставляется, подписи и блоки у кнопок стоят на месте
+    const actions = useHeldWhile(
+        {
+            submitLabel: issueSubmitLabel(plan, willCreateDeal),
+            submittingLabel: issueSubmittingLabel(willCreateDeal),
+            // правленый открытый вариант: вторая кнопка — сохранить правки новым вариантом
+            newVariant: hasVariantChoice
+                ? { label: NEW_VARIANT_SUBMIT_LABEL, note: NEW_VARIANT_KEEPS_INVOICES, submit: () => submit('new-variant') }
+                : null,
+            variantWarning,
+            canRevert: canRevertChanges(plan, baseline.hadBuild, baseline.isDirty),
+            blocker,
+            needsRequisites: isRequisitesBlocker(blocker),
+            cancel: {
+                isVisible: cancelCandidates.length > 0,
+                checked: cancelOld && cancelCandidates.length > 0,
+                title:
+                    cancelCandidates.length > 1
+                        ? 'Аннулировать прежние неоплаченные счета этих наборов'
+                        : 'Аннулировать прежний неоплаченный счёт этого набора',
+                details: cancelCandidates.map(invoice => `№ ${invoice.number} (${invoiceSetTitle(invoice)})`).join(', '),
+                toggle: (next: boolean) => setCancelMark({ key: choiceKey, checked: next }),
+            },
+        },
+        isSubmitting,
+    );
+
     return {
+        ...actions,
         isReady: baseline.isReady,
         hadBuild: baseline.hadBuild,
         isExpressBuild: baseline.isExpressBuild,
         isExpressStep: mode === 'express',
         ret,
         plan,
-        submitLabel: issueSubmitLabel(plan, willCreateDeal),
-        // правленый открытый вариант: вторая кнопка — сохранить правки новым вариантом
-        newVariant: hasVariantChoice
-            ? { label: NEW_VARIANT_SUBMIT_LABEL, note: NEW_VARIANT_KEEPS_INVOICES, submit: () => submit('new-variant') }
-            : null,
-        variantWarning,
-        submittingLabel: issueSubmittingLabel(willCreateDeal),
-        canRevert: canRevertChanges(plan, baseline.hadBuild, baseline.isDirty) && !isSubmitting,
         revert: baseline.revert,
-        blocker,
-        needsRequisites: isRequisitesBlocker(blocker),
         isSubmitting,
         error,
         submit: () => submit('update-current'),
@@ -367,16 +389,6 @@ export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
             })),
             toggleAlternative: (id: string) => changeChoice(current => toggleAlternative(current, id)),
             isNothingChosen: isNothingChosen(choice, alternative),
-        },
-        cancel: {
-            isVisible: cancelCandidates.length > 0,
-            checked: cancelOld && cancelCandidates.length > 0,
-            title:
-                cancelCandidates.length > 1
-                    ? 'Аннулировать прежние неоплаченные счета этих наборов'
-                    : 'Аннулировать прежний неоплаченный счёт этого набора',
-            details: cancelCandidates.map(invoice => `№ ${invoice.number} (${invoiceSetTitle(invoice)})`).join(', '),
-            toggle: (next: boolean) => setCancelMark({ key: choiceKey, checked: next }),
         },
         freeLt: freeLtNote(mainRow?.composition, catalog, Boolean(context.serviceDepartment)),
     };

@@ -39,14 +39,19 @@ export const issuedNumbersText = (response: Pick<InvoiceGenerateResponse, 'invoi
 
 /** Так сервер сообщает, что пустой номер присвоил нумератор поставщика. */
 const NUMBER_ASSIGNED_PREFIX = 'Номер счёта не указан: взят следующий номер нумератора';
+/** Нумератора у поставщика нет, сервер выдал запасной номер. */
+const SPARE_NUMBER_PREFIX = 'Номер счёта не указан, нумератор счетов у поставщика не настроен';
 
 /**
  * Замечания, на которые менеджеру надо обратить внимание. Номер от нумератора —
- * обычный случай, его уже называет тост об успехе; запасной номер без
- * настроенного нумератора остаётся предупреждением.
+ * обычный случай, его уже называет тост об успехе. Запасной номер без
+ * нумератора тоже сюда не входит: счёт рабочий, а нумератор настраивает
+ * администратор, ему сервер пишет сам.
  */
 export const attentionWarnings = (warnings: readonly string[]): string[] =>
-    warnings.filter(warning => !warning.startsWith(NUMBER_ASSIGNED_PREFIX));
+    warnings.filter(
+        warning => !warning.startsWith(NUMBER_ASSIGNED_PREFIX) && !warning.startsWith(SPARE_NUMBER_PREFIX),
+    );
 
 /** Замечания сервера списком строк для тоста. */
 export const warningsText = (warnings: readonly string[]): string => warnings.map(item => `• ${item}`).join('\n');

@@ -15,6 +15,8 @@ export interface FlowFrameState {
     nextLockedSteps: readonly FlowRoute[];
     /** Экран занят (счёт выставляется): по степперу никуда не уйти */
     busy: boolean;
+    /** Строка шагов с «Назад» показана: своя кнопка экрану не нужна */
+    hasNav: boolean;
 }
 
 /** Стабильная часть рамки: через неё экран занимает рамку и отдаёт ей «Далее», не перерисовываясь от busy. */
@@ -32,6 +34,7 @@ const NO_LOCKS: readonly FlowRoute[] = [];
 export interface FlowFrameProviderProps {
     lockedSteps?: readonly FlowRoute[];
     nextLockedSteps?: readonly FlowRoute[];
+    hasNav?: boolean;
     children: ReactNode;
 }
 
@@ -39,11 +42,19 @@ export interface FlowFrameProviderProps {
  * Связь рамки шагов с экраном внутри неё: закрытые шаги видны «Далее» экрана,
  * а экран сообщает рамке, что занят, и отдаёт ей своё «Далее».
  */
-export const FlowFrameProvider = ({ lockedSteps = NO_LOCKS, nextLockedSteps = NO_LOCKS, children }: FlowFrameProviderProps) => {
+export const FlowFrameProvider = ({
+    lockedSteps = NO_LOCKS,
+    nextLockedSteps = NO_LOCKS,
+    hasNav = true,
+    children,
+}: FlowFrameProviderProps) => {
     const [busy, setBusy] = useState(false);
     const nextRef = useRef<FlowNextAction | null>(null);
     const control = useMemo(() => ({ setBusy, nextRef }), [setBusy]);
-    const state = useMemo(() => ({ lockedSteps, nextLockedSteps, busy }), [lockedSteps, nextLockedSteps, busy]);
+    const state = useMemo(
+        () => ({ lockedSteps, nextLockedSteps, busy, hasNav }),
+        [lockedSteps, nextLockedSteps, busy, hasNav],
+    );
     return (
         <FlowFrameControlContext.Provider value={control}>
             <FlowFrameStateContext.Provider value={state}>{children}</FlowFrameStateContext.Provider>

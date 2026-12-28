@@ -47,8 +47,8 @@ export const PLAN_NORM_ACTING_SOURCE = {
 export type PlanNormActingSource =
     (typeof PLAN_NORM_ACTING_SOURCE)[keyof typeof PLAN_NORM_ACTING_SOURCE];
 
-/** Срок «одной нормы для всех» по умолчанию — переход на нормы по дням. */
-export const PLAN_COMMON_NORM_DEFAULT_UNIT = 'day' satisfies PlanNormUnit;
+/** Срок новой нормы по умолчанию («для всех» и личной) — нормы ведут по дням. */
+export const PLAN_NORM_DEFAULT_UNIT = 'day' satisfies PlanNormUnit;
 
 /** Доля рабочего дня: не было, полдня, был. */
 export const PLAN_DAY_SHARES = [1, 0.5, 0] as const;

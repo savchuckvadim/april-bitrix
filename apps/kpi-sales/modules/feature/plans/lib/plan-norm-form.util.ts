@@ -7,7 +7,10 @@ import {
     defaultNormRecipients,
     planNormRecipientsPart,
 } from './plan-norm-recipients.util';
-import type { PlanNormRecipients } from './plans-by-day.consts';
+import {
+    PLAN_NORM_DEFAULT_UNIT,
+    type PlanNormRecipients,
+} from './plans-by-day.consts';
 import { PLAN_LIMITS } from './plans-by-day.limits';
 import { PLANS_BY_DAY_TEXT } from './plans-by-day.texts';
 
@@ -25,7 +28,7 @@ export interface PlanNormFormDraft {
 
 /**
  * Черновик по умолчанию: первый показатель, «все», если норму для всех
- * задавать можно (иначе выбор сотрудников — пока никого), срок «в месяц»,
+ * задавать можно (иначе выбор сотрудников — пока никого), срок «в день»,
  * действует с сегодня портала.
  */
 export const initialNormDraft = (
@@ -37,7 +40,7 @@ export const initialNormDraft = (
     recipients: defaultNormRecipients(allowCommon),
     userIds: [],
     value: '',
-    unit: 'month',
+    unit: PLAN_NORM_DEFAULT_UNIT,
     validFrom: today,
 });
 

@@ -18,6 +18,7 @@ import {
     isAutoAlignSuspended,
     isCalibrationFor,
     isParkedAtProbe,
+    isRestingAt,
     isSameMeasure,
     isSamePosition,
     isTransientFailure,
@@ -25,6 +26,7 @@ import {
     offsetFromCut,
     parseSmallFrameCalibration,
     parseSmallFrameFailures,
+    restingScroll,
     rollbackCommands,
     smallFrameCalibrationKey,
     smallFrameFailuresKey,
@@ -57,6 +59,7 @@ const contextOf = (
     baseHeight: BASE,
     dpr: 1,
     calibration,
+    topGap: 0,
 });
 
 /** Замер модели; фрейм модели обязан быть виден. */
@@ -198,7 +201,7 @@ describe('калибровка', () => {
     });
 
     it('цель наблюдателя: с калибровкой — измеренная высота, без неё — прежнее правило', () => {
-        const sizes = { outerHeight: OUTER, availHeight: OUTER, dpr: 1 };
+        const sizes = { outerHeight: OUTER, availHeight: OUTER, dpr: 1, topGap: 0 };
         expect(smallFrameTargetHeight({ ...sizes, calibration: CALIBRATION })).toBe(919);
         expect(smallFrameTargetHeight({ ...sizes, calibration: null })).toBe(BASE);
     });
@@ -210,6 +213,7 @@ describe('калибровка', () => {
                 availHeight: OUTER,
                 dpr: 1.25,
                 calibration: CALIBRATION,
+                topGap: 0,
             }),
         ).toBe(BASE);
         expect(
@@ -218,8 +222,37 @@ describe('калибровка', () => {
                 availHeight: 1000,
                 dpr: 1,
                 calibration: CALIBRATION,
+                topGap: 0,
             }),
         ).toBe(1000 - BROWSER_UI_PX);
+    });
+
+    it('цель наблюдателя: полоска над приложением уменьшает только измеренную высоту', () => {
+        const sizes = { outerHeight: OUTER, availHeight: OUTER, dpr: 1, topGap: 20 };
+        expect(smallFrameTargetHeight({ ...sizes, calibration: CALIBRATION })).toBe(899);
+        expect(smallFrameTargetHeight({ ...sizes, calibration: null })).toBe(BASE);
+    });
+});
+
+describe('полоска карточки над приложением', () => {
+    it('прокрутка отъезжает назад на полоску и не уходит выше начала карточки', () => {
+        expect(restingScroll(178, 20)).toBe(158);
+        expect(restingScroll(178, 0)).toBe(178);
+        expect(restingScroll(12, 20)).toBe(0);
+    });
+
+    it.each([
+        ['стоит с полоской', { cutTop: 0, visible: 899, frameHeight: 899 }, true],
+        ['верх срезан', { cutTop: 15, visible: 884, frameHeight: 899 }, false],
+        ['низ за экраном', { cutTop: 0, visible: 741, frameHeight: 899 }, false],
+    ])('на месте ли фрейм: %s', (_title, measure, expected) => {
+        expect(isRestingAt(measure, 919, 20)).toBe(expected);
+    });
+
+    it('окно ниже пола: фрейм выше видимой области, на месте он при видимом остатке', () => {
+        const measure = { cutTop: 0, visible: 500, frameHeight: SMALL_FRAME_MIN_HEIGHT };
+        expect(isRestingAt(measure, 520, 20)).toBe(true);
+        expect(isRestingAt({ ...measure, visible: 400 }, 520, 20)).toBe(false);
     });
 });
 

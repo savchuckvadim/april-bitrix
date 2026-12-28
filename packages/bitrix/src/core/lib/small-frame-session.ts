@@ -4,8 +4,9 @@
  *
  * `begin` зовётся один раз, как только известны фрейм и вид вкладки:
  *   - ставит наблюдатель высоты (`watchSmallFrameHeight`);
- *   - с `align: true` один раз выравнивает карточку: прокрутка ровно к шапке
- *     приложения, высота по видимой области. Пока идёт это выравнивание,
+ *   - с `align: true` один раз выравнивает карточку: прокрутка к шапке
+ *     приложения с полоской карточки `topGap` над ней, высота по видимой
+ *     области без этой полоски. Пока идёт это выравнивание,
  *     `hold` поднят; сколько из-за него ждать с экраном загрузки, решает
  *     приложение.
  *
@@ -55,6 +56,7 @@ import {
 import { createFrameMeasurer, type FrameMeasurer } from './small-frame-measure';
 import {
     SMALL_FRAME_CHECK_MS,
+    isBrowserWindowMinimized,
     smallFrameHeight,
     watchSmallFrameHeight,
     type FrameHeightFitter,
@@ -74,6 +76,8 @@ export interface SmallFrameSessionOptions {
     storageKey: string;
     /** Выравнивать карточку под приложение; false — только прежнее правило высоты. */
     align: boolean;
+    /** Сколько пикселей карточки оставить видимыми над приложением; по умолчанию 0. */
+    topGap?: number;
 }
 
 export interface SmallFrameSessionState {
@@ -136,6 +140,7 @@ export const createSmallFrameSession = ({
     let port: SmallFramePort | null = null;
     let storageKey = '';
     let calibration: SmallFrameCalibration | null = null;
+    let topGap = 0;
     /** Подгонка наблюдателя в пути: выравнивание ждёт её, чтобы высоты не перебили друг друга. */
     let pendingFit: Promise<boolean> = Promise.resolve(false);
 
@@ -147,8 +152,8 @@ export const createSmallFrameSession = ({
     const align = async (activePort: SmallFramePort, mode: AlignMode): Promise<AlignOutcome> => {
         await pendingFit;
         const outerHeight = window.outerHeight;
-        // окно без размеров: мерить не от чего, остаётся прежнее правило
-        if (!(outerHeight > 0)) {
+        // окно без размеров или свёрнуто: мерить не от чего, остаётся прежнее правило
+        if (!(outerHeight > 0) || isBrowserWindowMinimized(outerHeight)) {
             return { ok: false, reason: 'no-measure', refuted: false, moved: false };
         }
         const measurer = createMeasurer();
@@ -160,6 +165,7 @@ export const createSmallFrameSession = ({
                     baseHeight: smallFrameHeight(outerHeight, window.screen.availHeight),
                     dpr: window.devicePixelRatio || 1,
                     calibration,
+                    topGap,
                 },
                 {
                     resize: height => fitFrame(activePort, height),
@@ -224,6 +230,7 @@ export const createSmallFrameSession = ({
                 return;
             }
             storageKey = options.storageKey;
+            topGap = options.topGap ?? 0;
             const hasStorage = isSmallFrameStorageWorking();
             calibration = hasStorage ? readSmallFrameCalibration(storageKey) : null;
             patch({ enabled: true });
@@ -255,6 +262,7 @@ export const createSmallFrameSession = ({
                               availHeight: window.screen.availHeight,
                               dpr: window.devicePixelRatio || 1,
                               calibration,
+                              topGap,
                           }),
             );
         },

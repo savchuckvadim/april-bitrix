@@ -7,7 +7,7 @@ import type {
 import { isPlanDay, parsePlanValue } from './plan-limits.util';
 import {
     PLAN_COMMON_NORM_DAY_MIN,
-    PLAN_COMMON_NORM_DEFAULT_UNIT,
+    PLAN_NORM_DEFAULT_UNIT,
     PLAN_NORM_STATUS,
 } from './plans-by-day.consts';
 import { PLAN_LIMITS } from './plans-by-day.limits';
@@ -47,7 +47,7 @@ export const initialCommonNormDraft = (
     initial?: PlanCommonNormInitial,
 ): PlanCommonNormDraft => ({
     value: initial ? String(initial.value) : '',
-    unit: initial?.unit ?? PLAN_COMMON_NORM_DEFAULT_UNIT,
+    unit: initial?.unit ?? PLAN_NORM_DEFAULT_UNIT,
     validFrom: firstDayOfMonth(today),
 });
 

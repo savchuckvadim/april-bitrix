@@ -46,7 +46,7 @@ describe('черновик новой нормы по умолчанию', () =>
             recipients: 'all',
             userIds: [],
             value: '',
-            unit: 'month',
+            unit: 'day',
             validFrom: '2026-12-17',
         });
         expect(initialNormDraft([], false, '2026-12-17')).toMatchObject({

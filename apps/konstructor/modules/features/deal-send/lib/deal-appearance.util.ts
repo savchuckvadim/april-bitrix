@@ -1,3 +1,5 @@
+import type { DealWriteResult } from './deal-write-status.util';
+
 /** Ответ ручки статуса, по которому видно новую сделку. */
 export interface DealAppearanceStatus {
     /** Номер сделки; null — Битрикс её ещё не создал */
@@ -6,11 +8,13 @@ export interface DealAppearanceStatus {
     done: boolean;
     /** Последняя ошибка создания */
     error: string | null;
+    result?: DealWriteResult | null;
 }
 
 /** Чем кончилось ожидание новой сделки. */
 export type DealAppearance =
-    | { kind: 'appeared'; dealId: number }
+    /** isSuperseded — в сделку уже легло более позднее сохранение */
+    | { kind: 'appeared'; dealId: number; isSuperseded?: boolean }
     | { kind: 'failed'; reason: string | null }
     /** За отведённое время номера нет: создание идёт дальше само */
     | { kind: 'pending' };
@@ -54,7 +58,9 @@ export const waitForDealAppearance = async (
         await options.wait(options.pauseMs(attempt));
         try {
             const status = await fetchStatus(operationId);
-            if (status.dealId) return { kind: 'appeared', dealId: status.dealId };
+            if (status.dealId) {
+                return { kind: 'appeared', dealId: status.dealId, isSuperseded: status.result?.superseded };
+            }
             if (status.done) return { kind: 'failed', reason: status.error };
         } catch {
             // следующий опрос

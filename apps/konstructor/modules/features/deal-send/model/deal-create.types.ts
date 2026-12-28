@@ -18,3 +18,9 @@ export interface DealCreateRequest extends Omit<DealSendRequest, 'dealId' | 'tar
 export interface DealCreateAccepted extends Pick<DealSendResponse, 'skipped' | 'warnings'> {
     operationId: string;
 }
+
+/** Отправка принята, номер сделки известен. */
+export interface DealSendAccepted extends DealSendResponse {
+    /** Новую сделку уже сохранили позже этой отправки: сборка в ней новее своей */
+    isSuperseded?: boolean;
+}

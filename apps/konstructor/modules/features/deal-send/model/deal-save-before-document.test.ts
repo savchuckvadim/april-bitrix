@@ -11,7 +11,7 @@ import { dealSendActions, dealSendReducer } from './DealSendSlice';
 import { dealSendProgress } from './deal-send-progress';
 import {
     DOCUMENT_DEAL_SAVE_WAIT_MS,
-    hasUnsentEdits,
+    isBuildInDeal,
     saveDealBeforeDocument,
     saveDealInBackground,
     sendDeal,
@@ -150,8 +150,16 @@ afterEach(() => {
     dealSendProgress.reset();
 });
 
-describe('hasUnsentEdits — уводить ли к документам после сохранения', () => {
-    it('сборку поправили, пока шла отправка — правки в сделку не ушли', async () => {
+describe('isBuildInDeal — вести ли к документам после сохранения', () => {
+    it('записано, сборку не правили — «да»', async () => {
+        const store = makeStore();
+
+        await store.dispatch(sendDeal());
+
+        expect(store.dispatch(isBuildInDeal())).toBe(true);
+    });
+
+    it('сборку поправили, пока шла отправка: правки в сделку не ушли — «нет»', async () => {
         const store = makeStore();
         mocks.send.mockImplementation(async () => {
             store.dispatch({ type: EDIT.quantity });
@@ -160,19 +168,19 @@ describe('hasUnsentEdits — уводить ли к документам пос�
 
         expect(await store.dispatch(sendDeal())).toBe(true);
 
-        expect(store.dispatch(hasUnsentEdits())).toBe(true);
+        expect(store.dispatch(isBuildInDeal())).toBe(false);
     });
 
-    it('правок не было либо запись не подтвердилась — «нет»', async () => {
+    // предупреждение висит у кнопки сохранения: на «Документе» его не видно
+    it.each(['pending', 'unknown', 'superseded'] as const)('запись не подтвердилась (%s) — «нет»', async kind => {
         const store = makeStore();
-        await store.dispatch(sendDeal());
-        expect(store.dispatch(hasUnsentEdits())).toBe(false);
-
         mocks.send.mockResolvedValue(QUEUED_RESPONSE);
-        mocks.waitForDealWrite.mockResolvedValue({ kind: 'pending' });
-        await store.dispatch(sendDeal());
-        store.dispatch({ type: EDIT.quantity });
-        expect(store.dispatch(hasUnsentEdits())).toBe(false);
+        mocks.waitForDealWrite.mockResolvedValue({ kind });
+
+        expect(await store.dispatch(sendDeal())).toBe(true);
+
+        expect(store.dispatch(isBuildInDeal())).toBe(false);
+        expect(store.getState().dealSend.warnings).toHaveLength(1);
     });
 });
 

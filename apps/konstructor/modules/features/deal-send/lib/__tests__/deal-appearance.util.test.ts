@@ -33,6 +33,18 @@ describe('ожидание номера новой сделки', () => {
         expect(onSlow).not.toHaveBeenCalled();
     });
 
+    it('сделку успели сохранить позже: это видно вместе с номером', async () => {
+        const fetchStatus = vi
+            .fn()
+            .mockResolvedValue(status({ dealId: 700, done: true, result: { superseded: true } }));
+
+        expect(await waitForDealAppearance('op-1', fetchStatus, vi.fn(), options())).toEqual({
+            kind: 'appeared',
+            dealId: 700,
+            isSuperseded: true,
+        });
+    });
+
     it('номера долго нет: один раз сообщаем, что Битрикс отвечает медленно, и ждём дальше', async () => {
         const fetchStatus = vi
             .fn()

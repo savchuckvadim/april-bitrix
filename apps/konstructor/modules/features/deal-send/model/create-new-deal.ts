@@ -8,7 +8,7 @@ import type { DealSendHelper } from '../lib/api/deal-send-helper';
 import type { DealSendRequest, DealSendResponse } from '../lib/build-deal-send.util';
 import { companyDealRefusal } from '../lib/company-deal-check.util';
 import { waitForDealAppearance } from '../lib/deal-appearance.util';
-import type { DealCreateAccepted, DealCreateRequest } from './deal-create.types';
+import type { DealCreateAccepted, DealCreateRequest, DealSendAccepted } from './deal-create.types';
 
 export interface NewDealInput {
     /** Состояние на начало отправки: из него же собрано тело запроса */
@@ -60,7 +60,7 @@ const createDirectly = async (
  * её поля, поэтому ответ собран как у обычной отправки, и дальше они идут
  * одинаково. Сделка не появилась — ошибка с причиной для менеджера.
  */
-export const createNewDeal = async (helper: DealSendHelper, input: NewDealInput): Promise<DealSendResponse> => {
+export const createNewDeal = async (helper: DealSendHelper, input: NewDealInput): Promise<DealSendAccepted> => {
     let accepted: DealCreateAccepted;
     try {
         accepted = await helper.createInBackground(createRequestOf(input));
@@ -73,5 +73,6 @@ export const createNewDeal = async (helper: DealSendHelper, input: NewDealInput)
     const appearance = await waitForDealAppearance(operationId, id => helper.status(id), input.onSlow);
     if (appearance.kind === 'pending') throw new Error(DEAL_CREATE_NO_ANSWER_TEXT);
     if (appearance.kind === 'failed') throw new Error(creationErrorText(appearance.reason));
-    return { dealId: appearance.dealId, created: true, skipped, operationId, warnings };
+    const { dealId, isSuperseded } = appearance;
+    return { dealId, created: true, skipped, operationId, warnings, isSuperseded };
 };

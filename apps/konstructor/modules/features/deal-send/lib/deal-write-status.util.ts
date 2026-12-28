@@ -1,3 +1,9 @@
+/** Итог законченного задания. */
+export interface DealWriteResult {
+    /** Своё не писали: сделку сохранили позже этой отправки */
+    superseded?: boolean;
+}
+
 /** Ответ ручки статуса записи: нужные поля `GET konstructor/deal-send/status/:operationId`. */
 export interface DealWriteStatus {
     /** waiting | active | retrying | completed | failed | not_found */
@@ -8,12 +14,15 @@ export interface DealWriteStatus {
     ok: boolean;
     /** Последняя ошибка, если не записано */
     error: string | null;
+    result?: DealWriteResult | null;
 }
 
 /** Чем кончилось ожидание записи полей и товарных строк. */
 export type DealWriteOutcome =
     | { kind: 'written' }
     | { kind: 'failed'; reason: string | null }
+    /** В сделке более позднее сохранение: из другой вкладки или от другого сотрудника */
+    | { kind: 'superseded' }
     /** За отведённое время запись не завершилась: задание идёт, итога пока нет */
     | { kind: 'pending' }
     /** Статус узнать не вышло: задания нет или ручка не отвечает */
@@ -27,7 +36,11 @@ export interface DealWritePollOptions {
     wait: (ms: number) => Promise<void>;
 }
 
-/** Бэк повторяет упавшую запись трижды с паузами 2 и 4 с: ждём с запасом. */
+/**
+ * Отказ Битрикса бэк отдаёт после третьей попытки: паузы до неё 2 и 6 с, у новой
+ * сделки 3 и 9 с, ждём с запасом. Портал, который не отвечает, бэк спрашивает
+ * дольше, и такая запись закончится уже без нас.
+ */
 export const DEAL_WRITE_POLL: DealWritePollOptions = {
     intervalMs: 1000,
     maxAttempts: 25,
@@ -51,9 +64,8 @@ export const waitForDealWrite = async (
             answered = true;
             if (status.state === 'not_found') return { kind: 'unknown' };
             if (status.done) {
-                return status.ok
-                    ? { kind: 'written' }
-                    : { kind: 'failed', reason: status.error };
+                if (!status.ok) return { kind: 'failed', reason: status.error };
+                return { kind: status.result?.superseded ? 'superseded' : 'written' };
             }
         } catch {
             // следующий опрос

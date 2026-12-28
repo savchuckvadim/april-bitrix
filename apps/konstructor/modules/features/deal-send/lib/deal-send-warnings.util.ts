@@ -1,6 +1,7 @@
 import { PBX_SALES_KONSTRUCTOR_FIELDS } from '@workspace/pbx-data/entities/field/type/sales/konstructor/pbx-sales-konstructor-field.type';
 import type { Catalog } from '@/modules/entities/catalog';
 import type { KRow } from '@/modules/entities/row-set';
+import type { DealWriteOutcome } from './deal-write-status.util';
 
 /** Что не записалось в сделку и где это поправить. */
 export interface DealSendWarning {
@@ -52,17 +53,22 @@ export const toDealSendWarnings = (skipped: readonly SkippedField[]): DealSendWa
 const WRITE_RETRY_FIX =
     'Проверьте поля сделки через минуту; если они пусты, нажмите «Сохранить сделку» ещё раз';
 
-/**
- * Запись полей и строк не подтверждена: задание ещё идёт (`pending`) или его
- * статус узнать не вышло (`unknown`). Сделка при этом создана и сохранена.
- */
-export const dealWriteWarning = (kind: 'pending' | 'unknown'): DealSendWarning => ({
+/** Запись, которую подтвердить нельзя: сбоя нет, но и своих данных в сделке может не быть. */
+type UnconfirmedWrite = Exclude<DealWriteOutcome['kind'], 'written' | 'failed'>;
+
+const UNCONFIRMED_WRITE: Record<UnconfirmedWrite, Pick<DealSendWarning, 'problem' | 'fix'>> = {
+    pending: { problem: 'ещё не завершилась', fix: WRITE_RETRY_FIX },
+    unknown: { problem: 'не удалось узнать, записались ли поля и товары', fix: WRITE_RETRY_FIX },
+    superseded: {
+        problem: 'в сделке более позднее сохранение, например из другой вкладки',
+        fix: 'Нажмите ⟳, чтобы увидеть его, либо «Сохранить сделку», чтобы записать сборку с этого экрана',
+    },
+};
+
+/** Предупреждение о неподтверждённой записи. Сделка при этом создана и сохранена. */
+export const dealWriteWarning = (kind: UnconfirmedWrite): DealSendWarning => ({
     field: 'Запись в сделку',
-    problem:
-        kind === 'pending'
-            ? 'ещё не завершилась'
-            : 'не удалось узнать, записались ли поля и товары',
-    fix: WRITE_RETRY_FIX,
+    ...UNCONFIRMED_WRITE[kind],
 });
 
 /** Запись полей и строк упала: что случилось и что нажать. */

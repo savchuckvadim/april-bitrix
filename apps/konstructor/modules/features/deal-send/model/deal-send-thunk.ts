@@ -6,7 +6,7 @@ import { dealProductRowsBlocker } from '@/modules/entities/offer-document';
 import { findMainRow } from '@/modules/entities/row-set';
 import { serviceOfferActions } from '@/modules/entities/service-offer';
 import { requestErrorText } from '@/modules/shared/lib/request-error.util';
-import { saveSnapshot, selectSnapshotSaveError } from '@/modules/entities/snapshot';
+import { saveSnapshot, selectSnapshotSaveError, snapshotActions } from '@/modules/entities/snapshot';
 import { DealSendHelper } from '../lib/api/deal-send-helper';
 import type { DealSendResponse } from '../lib/build-deal-send.util';
 import {
@@ -19,6 +19,7 @@ import {
 import { waitForDealWrite, type DealWriteOutcome } from '../lib/deal-write-status.util';
 import { resolveRequestKey } from '../lib/request-key.util';
 import { createNewDeal } from './create-new-deal';
+import type { DealSendAccepted } from './deal-create.types';
 import { dealSendActions } from './DealSendSlice';
 import { dealSendProgress as progress } from './deal-send-progress';
 import { dealSendRequestOf, dealWritePrintOf } from './deal-send-request';
@@ -67,7 +68,7 @@ interface AcceptedSend {
     /** Состояние на начало отправки: именно оно ушло в сделку */
     state: RootState;
     mainRow: NonNullable<ReturnType<typeof findMainRow>>;
-    response: DealSendResponse;
+    response: DealSendAccepted;
 }
 
 /**
@@ -98,7 +99,7 @@ const acceptDealSend = (): AppThunk<Promise<AcceptedSend | null>> => async (disp
         const request = dealSendRequestOf(state, mainRow, { dealId, requestKey });
         // элемент смарта пишется только в готовую сделку: без неё откажет сам бэк
         const isNewDeal = requestKey !== null && !request.target;
-        const response = isNewDeal
+        const response: DealSendAccepted = isNewDeal
             ? await createNewDeal(helper, {
                   state,
                   request,
@@ -128,8 +129,11 @@ const confirmDealSend =
     ({ state, mainRow, response }: AcceptedSend): AppThunk<Promise<boolean>> =>
     async (dispatch, getState) => {
         try {
-            // слепок сделки — после отправки: сделка уже есть, dealId известен
-            const isSnapshotSaved = await dispatch(saveSnapshot());
+            // слепок сделки — после отправки: сделка уже есть, dealId известен. В новой
+            // сделке уже лежит более поздняя сборка — свою поверх неё не кладём; отметка
+            // нужна, чтобы вход, счёт и поставщик её слепка не ждали
+            if (response.isSuperseded) dispatch(snapshotActions.adopted());
+            const isSnapshotSaved = response.isSuperseded || (await dispatch(saveSnapshot()));
             const write = await awaitWrite(response, () => dispatch(dealSendActions.writing()));
             // созданную сделку читаем после записи полей: в ней уже лежит всё, что ушло.
             // Не прочиталась — приложение работает по одному dealId, как раньше.
@@ -150,13 +154,13 @@ const confirmDealSend =
                 return false;
             }
             // снимок на начало отправки: правки, сделанные за время записи, ещё не в сделке.
-            // Запись не подтвердилась (опрос истёк, статуса нет) — следующий переход её повторит
+            // Запись не подтвердилась (опрос истёк, статуса нет, в сделке более позднее
+            // сохранение) — следующий переход к документам её повторит
             dispatch(
                 dealSendActions.saved(write.kind === 'written' ? takeSavedBuild(state, response.dealId) : null),
             );
             const contractWarning = contractTypeWarning(selectCatalog(state), mainRow);
-            const writeWarning: DealSendWarning[] =
-                write.kind === 'pending' || write.kind === 'unknown' ? [dealWriteWarning(write.kind)] : [];
+            const writeWarning: DealSendWarning[] = write.kind === 'written' ? [] : [dealWriteWarning(write.kind)];
             dispatch(
                 dealSendActions.done({
                     dealId: response.dealId,
@@ -249,13 +253,10 @@ export const saveDealInBackground = (): AppThunk<void> => (dispatch, getState) =
 };
 
 /**
- * Пока шла отправка, сборку правили: сделка записана, а правки в неё не ушли.
- * Что лежит в сделке, неизвестно — ответ «нет».
+ * В сделке подтверждённо лежит то, что на экране. «Нет» — сборку правили, пока
+ * шла отправка, или итог записи неизвестен.
  */
-export const hasUnsentEdits = (): AppThunk<boolean> => (_dispatch, getState) => {
-    const state = getState();
-    return state.dealSend.saved !== null && isDealWriteNeeded(state);
-};
+export const isBuildInDeal = (): AppThunk<boolean> => (_dispatch, getState) => !isDealWriteNeeded(getState());
 
 /** Создание сделки ещё не закончилось: отправка идёт (до неё или после предела ожидания). */
 export const DEAL_CREATE_PENDING_TEXT = 'Создание сделки ещё идёт, подождите: когда сделка появится, кнопка станет «Выставить счёт»';

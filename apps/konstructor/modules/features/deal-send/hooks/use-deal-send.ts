@@ -9,7 +9,7 @@ import {
     useKonstructorNavigation,
 } from '@/modules/shared/lib/routing';
 import { dealSendLabel } from '../lib/deal-send-label.util';
-import { hasUnsentEdits, sendDeal } from '../model/deal-send-thunk';
+import { isBuildInDeal, sendDeal } from '../model/deal-send-thunk';
 import { selectIsDealUpToDate } from '../model/saved-build';
 import { useDealSendStatus } from './use-deal-send-status';
 
@@ -19,9 +19,12 @@ import { useDealSendStatus } from './use-deal-send-status';
  * isDone (галочка) держится, пока сохранённая сборка совпадает с текущей:
  * правка цен, наполнения, поставщика или черновика её гасит. С переходом
  * (navigateAfter) кнопка закрыта вместе с «Документом»: ошибки в составе при
- * строгости «не пропускать». Сохранение без перехода открыто всегда. Пока сделка
- * создавалась, менеджер ушёл на другой шаг или правит сборку: к документам его
- * не уводим.
+ * строгости «не пропускать». Сохранение без перехода открыто всегда.
+ *
+ * К документам ведём, только когда в сделке лежит то, что на экране: о правках,
+ * сделанных за время отправки, и о неподтверждённой записи говорит эта кнопка, и
+ * за ней менеджер предупреждения не увидит. Ушёл на другой шаг, пока сделка
+ * создавалась, — возвращать его к документам тоже незачем.
  */
 export const useDealSend = (options: { navigateAfter?: boolean } = {}) => {
     const dispatch = useAppDispatch();
@@ -45,7 +48,7 @@ export const useDealSend = (options: { navigateAfter?: boolean } = {}) => {
         const step = window.location.pathname;
         const ok = await dispatch(sendDeal());
         const isSameStep = window.location.pathname === step;
-        if (ok && goesToDocument && isSameStep && !dispatch(hasUnsentEdits())) nav.to(ROUTE_KONSTRUCTOR.DOCUMENT);
+        if (ok && goesToDocument && isSameStep && dispatch(isBuildInDeal())) nav.to(ROUTE_KONSTRUCTOR.DOCUMENT);
         return ok;
     };
 

@@ -5,13 +5,13 @@ import type { IBXDeal } from '@bitrix/index';
 import { appActions, appReducer } from '@/modules/app/model/AppSlice';
 import type { AppThunk, RootState } from '@/modules/app/model/store';
 import { rootStateWithVariants } from '@/modules/entities/offer-document/lib/__fixtures__/variants-state';
-import { parseSnapshotV2 } from '@/modules/entities/snapshot';
+import { parseSnapshotV2, snapshotActions } from '@/modules/entities/snapshot';
 import type { DealSendRequest } from '../lib/build-deal-send.util';
 import type { DealAppearanceStatus } from '../lib/deal-appearance.util';
 import { dealSendActions, dealSendReducer } from './DealSendSlice';
 import { DEAL_CREATE_NO_ANSWER_TEXT } from './create-new-deal';
 import type { DealCreateAccepted, DealCreateRequest } from './deal-create.types';
-import { hasUnsentEdits, sendDeal } from './deal-send-thunk';
+import { isBuildInDeal, sendDeal } from './deal-send-thunk';
 import { dealSendProgress } from './deal-send-progress';
 
 type CreationStatus = DealSendStatusResponseDto & DealAppearanceStatus;
@@ -292,12 +292,31 @@ describe('«Создать сделку» из компании без сдел�
         expect(dealSend.lastCreated).toBe(true);
     });
 
-    it('сборку, пока ждали, не правили — неотправленных правок нет, кнопка ведёт к документам', async () => {
+    it('сборку, пока ждали, не правили — она вся в сделке, кнопка ведёт к документам', async () => {
         const store = makeStore(companyState());
 
         await store.dispatch(sendDeal());
 
-        expect(store.dispatch(hasUnsentEdits())).toBe(false);
+        expect(store.dispatch(isBuildInDeal())).toBe(true);
+    });
+
+    it('сделку уже сохранили из другой вкладки: свою сборку поверх не кладём, предупреждаем', async () => {
+        mocks.status.mockResolvedValue(writeStatus({ result: { fields: 0, rows: null, superseded: true } }));
+        const actions: string[] = [];
+        const store = makeStore(companyState(), actions);
+
+        const ok = await store.dispatch(sendDeal());
+
+        const { app, dealSend } = store.getState();
+        expect(ok).toBe(true);
+        expect(app.dealId).toBe(NEW_DEAL_ID);
+        expect(mocks.saveSnapshot).not.toHaveBeenCalled();
+        // слепок никто не запросит: без отметки вход и счёт ждали бы его
+        expect(actions).toContain(snapshotActions.adopted.type);
+        expect(dealSend.saved).toBeNull();
+        expect(dealSend.warnings.map(warning => warning.problem)).toEqual([
+            expect.stringContaining('более позднее сохранение'),
+        ]);
     });
 
     it('setDeal уходит в стор: приложение получает сделку тем же действием, что запускает перезапуск инициализации', async () => {

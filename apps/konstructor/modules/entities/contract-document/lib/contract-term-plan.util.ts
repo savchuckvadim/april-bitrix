@@ -62,6 +62,8 @@ export interface ContractTermPlan {
     monthSum: number;
     /** monthSum × months (общая стоимость договора бюджетника, аванс остальных); null без срока */
     total: number | null;
+    /** Цена всего количества товара: предоплата услуг, полная цена лицензий и абонементов */
+    fullSum: number;
     /** Значение поля формы договора со сроком; null — поля в форме нет */
     formMonths: string | null;
     provider: ContractTermProvider | null;
@@ -104,8 +106,8 @@ export const buildContractTermPlan = (input: ContractTermPlanInput): ContractTer
     const start = input.dealFields[CONTRACT_DATE_CODES.start] ?? '';
     const end = input.dealFields[CONTRACT_DATE_CODES.end] ?? '';
 
-    const unitPrice = docTotalRow(input.general, main).price.current;
-    const monthSum = round2(unitPrice / Math.max(contract.durationMonths, 1));
+    const totalPrice = docTotalRow(input.general, main).price;
+    const monthSum = round2(totalPrice.current / Math.max(contract.durationMonths, 1));
 
     const term =
         variant === 'budget-service'
@@ -124,6 +126,7 @@ export const buildContractTermPlan = (input: ContractTermPlanInput): ContractTer
         quantity,
         monthSum,
         total: months === null ? null : round2(monthSum * months),
+        fullSum: round2(totalPrice.sum),
         formMonths: input.formMonths,
         provider: input.provider,
     };

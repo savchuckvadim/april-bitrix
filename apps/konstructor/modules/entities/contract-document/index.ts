@@ -38,6 +38,7 @@ export {
     type ContractTermProvider,
     type ContractTermVariant,
 } from './lib/contract-term-plan.util';
+export { contractSumsOf, type ContractSums } from './lib/contract-sums.util';
 export {
     MAX_CONTRACT_MONTHS,
     monthsBetweenDates,

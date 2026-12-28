@@ -22,6 +22,7 @@ const budgetPlan = (patch: Partial<ContractTermPlan> = {}): ContractTermPlan => 
     quantity: 1,
     monthSum: 1200,
     total: 14400,
+    fullSum: 1200,
     formMonths: null,
     provider: { name: 'Гарант-Сервис', withTax: false },
     ...patch,

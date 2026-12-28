@@ -2,44 +2,39 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { AButton, AInput, Spinner } from '@workspace/april-ui';
-import { inspectPasswordLink, setCabinetPassword } from '@workspace/bitrix';
+import { useRouter } from 'next/navigation';
+import { AButton, Spinner } from '@workspace/april-ui';
+import { inspectPasswordLink } from '@workspace/bitrix';
 import { useCabinetAction, useCabinetLoad } from '../../lib/cabinet-hooks';
-import { passwordProblem } from '../../lib/cabinet-texts';
+import { setPasswordByLink } from '../../lib/cabinet-password.api';
+import { PASSWORD_TEXT as TEXT } from '../../lib/cabinet-texts';
+import { useNewPassword } from '../../lib/use-new-password';
 import { AuthShell } from './AuthShell';
-
-type Field = 'password' | 'repeat';
+import { NewPasswordFields } from './NewPasswordFields';
 
 /**
  * Пароль по ссылке из письма: первый (приглашение в кабинет) или новый
- * (восстановление). Ссылка одноразовая — после сохранения гаснет.
+ * (восстановление). Ссылка одноразовая — после сохранения гаснет, а человек
+ * сразу попадает в кабинет.
  */
 export const SetPasswordForm = ({ token }: { token: string }) => {
+    const router = useRouter();
     const link = useCabinetLoad(() => inspectPasswordLink(token), [token]);
     const action = useCabinetAction();
-    const [form, setForm] = useState<Record<Field, string>>({
-        password: '',
-        repeat: '',
-    });
+    const password = useNewPassword();
     const [done, setDone] = useState(false);
 
-    const problem =
-        form.password.length > 0 ? passwordProblem(form.password) : null;
-    const mismatch =
-        form.repeat.length > 0 && form.repeat !== form.password
-            ? 'Пароли не совпадают'
-            : null;
-
     const submit = async () => {
-        const result = await action.run(() =>
-            setCabinetPassword(token, form.password),
+        const saved = await action.run(() =>
+            setPasswordByLink(token, password.password),
         );
-        if (result) setDone(true);
+        if (saved?.signedIn) router.replace('/account');
+        else if (saved) setDone(true);
     };
 
     if (link.loading) {
         return (
-            <AuthShell title="Пароль">
+            <AuthShell title={TEXT.password}>
                 <Spinner />
             </AuthShell>
         );
@@ -61,10 +56,10 @@ export const SetPasswordForm = ({ token }: { token: string }) => {
 
     if (done) {
         return (
-            <AuthShell title="Пароль сохранён">
-                <p className="text-sm">Теперь можно войти в кабинет с сайта.</p>
+            <AuthShell title={TEXT.savedTitle}>
+                <p className="text-sm">{TEXT.saved}</p>
                 <Link href="/auth/login" className="text-sm text-primary hover:underline">
-                    Войти
+                    {TEXT.login}
                 </Link>
             </AuthShell>
         );
@@ -73,45 +68,22 @@ export const SetPasswordForm = ({ token }: { token: string }) => {
     const isSetup = link.data.purpose === 'setup';
     return (
         <AuthShell
-            title={isSetup ? 'Пароль для кабинета April' : 'Новый пароль'}
+            title={isSetup ? 'Пароль для кабинета April' : TEXT.newPassword}
             description={
                 link.data.emailMasked
                     ? `Учётная запись: ${link.data.emailMasked}`
                     : undefined
             }
         >
-            <AInput<Field>
-                label="Пароль"
-                type="password"
-                autoComplete="new-password"
-                errorMessage={problem}
-                nameForHandler="password"
-                value={form.password}
-                handleChange={(name, value) => setForm((prev) => ({ ...prev, [name]: value }))}
-                handleOnFocus={() => action.clearError()}
+            <NewPasswordFields
+                label={TEXT.password}
+                value={password}
+                onFocus={action.clearError}
             />
-            <AInput<Field>
-                label="Повторите пароль"
-                type="password"
-                autoComplete="new-password"
-                errorMessage={mismatch}
-                nameForHandler="repeat"
-                value={form.repeat}
-                handleChange={(name, value) => setForm((prev) => ({ ...prev, [name]: value }))}
-                handleOnFocus={() => action.clearError()}
-            />
-            <p className="text-xs text-muted-foreground">
-                Не короче 8 символов, хотя бы одна цифра и одна буква.
-            </p>
             {action.error && <p className="text-sm text-destructive">{action.error}</p>}
             <AButton
-                title={action.busy ? 'Сохраняем…' : 'Сохранить пароль'}
-                isActive={
-                    !action.busy &&
-                    form.password.length > 0 &&
-                    !problem &&
-                    form.repeat === form.password
-                }
+                title={action.busy ? TEXT.saving : TEXT.save}
+                isActive={!action.busy && password.ready}
                 clickHendler={() => void submit()}
             />
         </AuthShell>

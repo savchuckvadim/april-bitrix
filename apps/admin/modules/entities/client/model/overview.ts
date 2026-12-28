@@ -43,6 +43,7 @@ export interface ClientOverviewPerson {
     hasPassword: boolean;
     /** Почта подтверждена; сервер до обновления поле не присылает. */
     emailVerified?: boolean;
+    /** Пусто — учётка есть, а доступа к порталам организации нет. */
     portals: ClientOverviewPersonPortal[];
 }
 

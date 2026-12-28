@@ -20,6 +20,7 @@ export const ClientPersonItem = ({ person }: { person: ClientOverviewPerson }) =
                 {email && <span className={cn('text-xs', TONE_TEXT[email.tone])}>{email.label}</span>}
             </div>
             <p className="text-xs text-muted-foreground">
+                {person.portals.length === 0 && 'К порталам этой организации доступа нет'}
                 {person.portals.map((portal, index) => (
                     <span key={portal.portalId}>
                         {index > 0 ? ', ' : ''}

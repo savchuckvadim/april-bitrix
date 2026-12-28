@@ -11,7 +11,7 @@ export const clientDeleteTarget = (clientId: number): DeleteTarget => ({
     remove: (name) => helper.deleteClient(clientId, name),
     texts: {
         action: 'Удалить клиента',
-        description: 'Удалить можно только пустого клиента: сервер сначала проверит, что к нему привязано.',
+        description: 'Удалить можно клиента без порталов и без людей с доступом: сервер сначала проверит, что к нему привязано.',
         dialogTitle: (title) => `Удалить клиента ${title}`.trim(),
         removableTitle: 'Исчезнет вместе с клиентом',
         confirmLabel: (title) => `Введите название: ${title}`,

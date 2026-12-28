@@ -1,4 +1,4 @@
-import type { ContractFormField, ContractSpecificationItem } from '@/modules/entities/contract-document';
+import type { ContractFormField, ContractSpecificationItem, ContractSums } from '@/modules/entities/contract-document';
 import { formatRub } from '@/modules/shared/lib/money';
 
 /** Раздел подробностей спецификации (легаси «Развернуть»). */
@@ -117,9 +117,30 @@ const sumText = (value: unknown): string => {
     return Number.isFinite(amount) ? formatRub(amount) : value;
 };
 
-/** Суммы из общей формы договора в порядке показа; нет поля в форме — суммы нет. */
-export const specificationSums = (contractForm: readonly ContractFormField[]): SpecificationSum[] =>
+/** Подпись и значение из плана срока: сумма по договору называет свой срок. */
+const planSumOf = (
+    code: (typeof SPECIFICATION_SUM_CODES)[number],
+    sums: ContractSums,
+): { label?: string; amount: number } => {
+    if (code === 'month_sum') return { amount: sums.month };
+    if (code === 'prepayment_sum') return { amount: sums.full };
+    const term = sums.periodMonths === null ? '' : ` за ${sums.periodMonths} мес.`;
+    return { label: `Сумма по договору${term}`, amount: sums.period };
+};
+
+/**
+ * Суммы договора в порядке показа; нет поля в форме — суммы нет. Значения
+ * берутся из плана срока: он знает даты договора и ручную цену итога, форма с
+ * бэка их не знает. Плана нет — показывается то, что прислал бэк.
+ */
+export const specificationSums = (
+    contractForm: readonly ContractFormField[],
+    sums: ContractSums | null = null,
+): SpecificationSum[] =>
     SPECIFICATION_SUM_CODES.flatMap(code => {
         const field = contractForm.find(item => 'code' in item && item.code === code);
-        return field ? [{ code, label: field.name, value: sumText(field.value) }] : [];
+        if (!field) return [];
+        if (!sums) return [{ code, label: field.name, value: sumText(field.value) }];
+        const { label = field.name, amount } = planSumOf(code, sums);
+        return [{ code, label, value: formatRub(amount) }];
     });

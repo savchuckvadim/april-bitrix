@@ -18,7 +18,9 @@ import { documentProviderReducer } from '@/modules/entities/provider/model/Docum
 import type { SnapshotV2 } from '@/modules/entities/snapshot/model/types';
 import { snapshotReducer } from '@/modules/entities/snapshot/model/SnapshotSlice';
 import type { DealSendRequest } from '@/modules/features/deal-send/lib/build-deal-send.util';
+import type { DealAppearanceStatus } from '@/modules/features/deal-send/lib/deal-appearance.util';
 import { dealSendActions, dealSendReducer } from '@/modules/features/deal-send/model/DealSendSlice';
+import type { DealCreateAccepted, DealCreateRequest } from '@/modules/features/deal-send/model/deal-create.types';
 import { dealSendProgress } from '@/modules/features/deal-send/model/deal-send-progress';
 import {
     createDealForInvoice,
@@ -38,8 +40,9 @@ import { issueInvoice, type IssueInvoiceOutcome, type IssueInvoiceParams } from 
  */
 const mocks = vi.hoisted(() => ({
     events: [] as string[],
+    createDeal: vi.fn<(request: DealCreateRequest) => Promise<DealCreateAccepted>>(),
     send: vi.fn<(request: DealSendRequest) => Promise<DealSendResponseDto>>(),
-    status: vi.fn<(operationId: string) => Promise<DealSendStatusResponseDto>>(),
+    status: vi.fn<(operationId: string) => Promise<DealSendStatusResponseDto & DealAppearanceStatus>>(),
     readDeal: vi.fn<(dealId: number) => Promise<IBXDeal | null>>(),
     snapshotRequests: [] as SnapshotV2[],
     snapshotInFlight: 0,
@@ -61,14 +64,31 @@ vi.mock('@bitrix/bitrix', () => ({
 }));
 vi.mock('@/modules/features/deal-send/lib/api/deal-send-helper', () => ({
     DealSendHelper: class {
+        createInBackground = async (request: DealCreateRequest) => {
+            mocks.events.push('deal-create');
+            return mocks.createDeal(request);
+        };
         send = async (request: DealSendRequest) => {
-            mocks.events.push(request.dealId ? 'deal-update' : 'deal-create');
+            mocks.events.push('deal-update');
             return mocks.send(request);
         };
         status = mocks.status;
     },
 }));
-// опрос записи без пауз
+// опрос номера сделки и записи без пауз
+vi.mock('@/modules/features/deal-send/lib/deal-appearance.util', async importOriginal => {
+    const actual = await importOriginal<typeof import('@/modules/features/deal-send/lib/deal-appearance.util')>();
+    return {
+        ...actual,
+        waitForDealAppearance: (...[operationId, fetchStatus, onSlow]: Parameters<typeof actual.waitForDealAppearance>) =>
+            actual.waitForDealAppearance(operationId, fetchStatus, onSlow, {
+                pauseMs: () => 0,
+                maxAttempts: 4,
+                slowAfterAttempts: 2,
+                wait: () => Promise.resolve(),
+            }),
+    };
+});
 vi.mock('@/modules/features/deal-send/lib/deal-write-status.util', async importOriginal => {
     const actual = await importOriginal<typeof import('@/modules/features/deal-send/lib/deal-write-status.util')>();
     return {
@@ -142,10 +162,12 @@ const RESPONSE = { invoiceNumber: '', savedToDeal: true, warnings: [] as string[
 let dealSeq = 700;
 let newDealId = dealSeq;
 
-const created = (): DealSendResponseDto => ({ dealId: newDealId, created: true, skipped: [], operationId: 'op-1', warnings: [] });
+const accepted = (): DealCreateAccepted => ({ operationId: 'op-1', skipped: [], warnings: [] });
+const updated = (): DealSendResponseDto => ({ dealId: newDealId, created: false, skipped: [], operationId: 'op-2', warnings: [] });
 const newDeal = (): IBXDeal => ({ ID: newDealId, TITLE: 'firma test', ASSIGNED_BY_ID: '5', COMPANY_ID: '9' }) as unknown as IBXDeal;
-const written = (): DealSendStatusResponseDto => ({
+const written = (): DealSendStatusResponseDto & DealAppearanceStatus => ({
     operationId: 'op-1',
+    dealId: newDealId,
     state: 'completed',
     done: true,
     ok: true,
@@ -233,7 +255,8 @@ beforeEach(() => {
     mocks.snapshotRequests.length = 0;
     mocks.snapshotInFlight = 0;
     mocks.snapshotMaxInFlight = 0;
-    mocks.send.mockImplementation(async () => created());
+    mocks.createDeal.mockImplementation(async () => accepted());
+    mocks.send.mockImplementation(async () => updated());
     mocks.status.mockResolvedValue(written());
     mocks.readDeal.mockImplementation(async () => newDeal());
     mocks.generateDealInvoice.mockResolvedValue(RESPONSE);
@@ -309,9 +332,9 @@ describe('«Создать сделку и выставить счёт»: пор
                 }),
         );
         // загрузку начал слушатель: список в пути, когда сделка появилась
-        mocks.send.mockImplementation(async () => {
+        mocks.createDeal.mockImplementation(async () => {
             store.dispatch(complectVariantActions.loading());
-            return created();
+            return accepted();
         });
 
         const running = store.dispatch(issueInvoice(params()));
@@ -330,7 +353,7 @@ describe('«Создать сделку и выставить счёт»: пор
 describe('«Создать сделку и выставить счёт»: отказы', () => {
     it('сделка не создалась — счёт не уходит, флаг стоит, причина — текстом бэка', async () => {
         mocks.hasVariantSmart.mockReturnValue(true);
-        mocks.send.mockRejectedValue(backendRefusal(409, 'Сделка уже создаётся, повторите через несколько секунд'));
+        mocks.createDeal.mockRejectedValue(backendRefusal(409, 'Сделка уже создаётся, повторите через несколько секунд'));
         const store = makeStore();
 
         const outcome = await store.dispatch(issueInvoice(params()));
@@ -346,7 +369,7 @@ describe('«Создать сделку и выставить счёт»: отк
     });
 
     it('нет связи — русский текст, английского текста библиотеки нет', async () => {
-        mocks.send.mockRejectedValue(networkFailure());
+        mocks.createDeal.mockRejectedValue(networkFailure());
         const store = makeStore();
 
         const outcome = await store.dispatch(issueInvoice(params()));
@@ -356,7 +379,7 @@ describe('«Создать сделку и выставить счёт»: отк
 
     it('повтор после неудачного создания: та же попытка (requestKey), сделка создаётся и счёт выставляется', async () => {
         mocks.hasVariantSmart.mockReturnValue(false);
-        mocks.send.mockRejectedValueOnce(networkFailure());
+        mocks.createDeal.mockRejectedValueOnce(networkFailure());
         const store = makeStore();
 
         const failed = await store.dispatch(issueInvoice(params()));
@@ -365,9 +388,8 @@ describe('«Создать сделку и выставить счёт»: отк
         await settle();
 
         expect(second.ok).toBe(true);
-        const [first, again] = mocks.send.mock.calls.map(([request]) => request);
-        expect(first?.dealId).toBeNull();
-        expect(again?.dealId).toBeNull();
+        const [first, again] = mocks.createDeal.mock.calls.map(([request]) => request);
+        expect(first?.requestKey).toBeTruthy();
         expect(again?.requestKey).toBe(first?.requestKey);
         expect(store.getState().app.dealId).toBe(newDealId);
     });
@@ -418,9 +440,15 @@ describe('«Создать сделку и выставить счёт»: отк
 });
 
 describe('createDealForInvoice', () => {
-    it('бэк не ответил за 60 с — «создание ещё идёт», не «сделка не создана»', async () => {
+    it('сделки нет за 60 с — ответ «создание ещё идёт»; появилась позже — приложение получает её само', async () => {
         vi.useFakeTimers();
-        mocks.send.mockImplementation(() => new Promise(() => undefined));
+        let accept: (value: DealCreateAccepted) => void = () => undefined;
+        mocks.createDeal.mockImplementation(
+            () =>
+                new Promise(resolve => {
+                    accept = resolve;
+                }),
+        );
         const store = makeStore();
 
         const running = store.dispatch(createDealForInvoice());
@@ -429,6 +457,10 @@ describe('createDealForInvoice', () => {
 
         expect(outcome).toEqual({ ok: false, error: DEAL_CREATE_PENDING_TEXT, isPending: true });
         expect(store.getState().app.dealId).toBeNull();
+
+        accept(accepted());
+        await vi.advanceTimersByTimeAsync(10);
+        expect(store.getState().app.dealId).toBe(newDealId);
     });
 
     it('отправка сделки уже идёт — вторая не начинается, ответ «создание ещё идёт»', async () => {
@@ -438,7 +470,7 @@ describe('createDealForInvoice', () => {
         const outcome = await store.dispatch(createDealForInvoice());
 
         expect(outcome).toEqual({ ok: false, error: DEAL_CREATE_PENDING_TEXT, isPending: true });
-        expect(mocks.send).not.toHaveBeenCalled();
+        expect(mocks.createDeal).not.toHaveBeenCalled();
     });
 
     it('сделка уже есть — ничего не создаёт', async () => {
@@ -448,6 +480,6 @@ describe('createDealForInvoice', () => {
         const outcome = await store.dispatch(createDealForInvoice());
 
         expect(outcome).toMatchObject({ ok: true, dealId: 42 });
-        expect(mocks.send).not.toHaveBeenCalled();
+        expect(mocks.createDeal).not.toHaveBeenCalled();
     });
 });

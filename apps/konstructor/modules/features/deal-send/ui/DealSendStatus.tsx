@@ -9,8 +9,8 @@ export interface DealSendStatusProps {
 }
 
 /**
- * Что не так после отправки сделки: текст ошибки и попап «не записано» с
- * адресом правки. Стоит рядом с кнопкой, которая отправляет сделку: у «Создать»
+ * Как идёт отправка сделки: долгое создание, текст ошибки и попап «не записано»
+ * с адресом правки. Стоит рядом с кнопкой, которая отправляет сделку: у «Создать»
  * в итоге и у «Далее», которое само сохраняет сделку.
  */
 export const DealSendStatus = ({ className }: DealSendStatusProps) => {
@@ -18,6 +18,11 @@ export const DealSendStatus = ({ className }: DealSendStatusProps) => {
 
     return (
         <div className={cn('flex flex-col gap-1', className)}>
+            {deal.notice ? (
+                <span role="status" className="text-xs text-muted-foreground">
+                    {deal.notice}
+                </span>
+            ) : null}
             {deal.error ? <span className="text-xs text-destructive">{deal.error}</span> : null}
             <DealSendWarnings warnings={deal.warnings} />
         </div>

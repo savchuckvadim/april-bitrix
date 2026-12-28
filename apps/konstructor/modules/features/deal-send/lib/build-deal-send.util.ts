@@ -2,6 +2,7 @@ import type {
     DealSendDto,
     DealSendFieldDto,
     DealSendProductRowDto,
+    DealSendResponseDto,
 } from '@workspace/nest-konstructor-api';
 import {
     resolveSupply,
@@ -39,6 +40,7 @@ import { setComposition } from '@/modules/entities/document-payload';
 
 export type DealSendField = DealSendFieldDto;
 export type DealSendRequest = DealSendDto;
+export type DealSendResponse = DealSendResponseDto;
 export type DealSendProductRow = DealSendProductRowDto;
 
 export interface DealSendInput {

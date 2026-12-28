@@ -11,6 +11,8 @@ export type DealSendPhase = 'request' | 'write';
 export interface DealSendState {
     status: DealSendStatus;
     phase: DealSendPhase | null;
+    /** Новая сделка создаётся дольше обычного: менеджеру об этом сказано */
+    isCreationSlow: boolean;
     error: string | null;
     /**
      * Ключ незавершённой попытки создать сделку. Остаётся после сбоя, чтобы
@@ -45,6 +47,7 @@ export interface DealSendState {
 const initialState: DealSendState = {
     status: 'idle',
     phase: null,
+    isCreationSlow: false,
     error: null,
     requestKey: null,
     failure: null,
@@ -63,14 +66,20 @@ const dealSendSlice = createSlice({
         started(state: DealSendState, action: PayloadAction<{ requestKey: string | null }>) {
             state.status = 'sending';
             state.phase = 'request';
+            state.isCreationSlow = false;
             state.error = null;
             state.isBuildNotSaved = false;
             state.warnings = [];
             state.requestKey = action.payload.requestKey;
         },
+        /** Битрикс отвечает медленно: сделка создаётся очередью бэка */
+        creationSlowed(state: DealSendState) {
+            state.isCreationSlow = true;
+        },
         /** Сделка создана: ключ попытки отработал */
         dealCreated(state: DealSendState) {
             state.requestKey = null;
+            state.isCreationSlow = false;
         },
         /** Бэк принял запись, ждём, когда поля и строки лягут в сделку */
         writing(state: DealSendState) {

@@ -49,6 +49,14 @@ describe('сделка компании при входе из её карточ
         expect(lookup).toEqual({ kind: 'found', dealId: 501 });
     });
 
+    it('у сделки, созданной конструктором, есть метка попытки', async () => {
+        mocks.listOpenCompanyDeals.mockResolvedValue([
+            { ...openDeal('501', '2026-05-01T10:00:00+03:00'), ORIGIN_ID: 'key-1' },
+        ]);
+
+        expect(await findOpenCompanyDeal(77, FUNNEL)).toEqual({ kind: 'found', dealId: 501, originId: 'key-1' });
+    });
+
     it('из нескольких открытых сделок берёт самую свежую', async () => {
         mocks.listOpenCompanyDeals.mockResolvedValue([
             openDeal(1, '2026-01-01T10:00:00+03:00'),

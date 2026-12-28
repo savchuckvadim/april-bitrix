@@ -125,9 +125,13 @@ listeners (app/model/listeners/start-store-listeners.ts):
   клиента (selectClientTypeOrDefault: компания → сделка → организация) и rqId слепка;
   bxrq.setCurrentRqItems | setCurrentItem | saveBaseCreating → snapshot.setRqId
   dealId × каталог готов → restoreSnapshot → rowSet.restore
-  «Создать сделку» в компании без сделки (features/deal-send): deal-send с requestKey → setDealId → saveSnapshot →
-  опрос status/{operationId} → deal.get → setDeal → initPortal со сделкой (отдел, поставщик, варианты);
-  saveDone без восстановления → snapshot.adopted (вход `/` не ждёт слепка)
+  «Создать сделку» в компании без сделки (features/deal-send, model/create-new-deal.ts): POST deal-send/background
+  (requestKey и сборка: бэк положит её под сделку, даже если вкладку закрыли) → опрос status/{operationId}, пока в нём
+  нет dealId → setDealId → saveSnapshot → опрос того же задания до конца записи → deal.get → setDeal → initPortal со
+  сделкой (отдел, поставщик, варианты); saveDone без восстановления → snapshot.adopted (вход `/` не ждёт слепка).
+  Битрикса ждёт очередь бэка: номер не пришёл за 8 с — подсказка «Битрикс отвечает медленно» (creationSlowed), ждём до
+  десяти минут. Повтор с тем же requestKey второй сделки не заводит: у сделки есть метка ORIGIN_ID, её же узнаёт
+  проверка открытых сделок компании (companyDealRefusal). Бэк без фоновой ручки (404) — прежний POST deal-send
   Сделку создают только явные кнопки: «Создать сделку» и «Создать сделку и выставить счёт» (экспресс-счёт из
   компании, issueInvoice → createDealForInvoice). Вторая — та же отправка sendDeal, но счёт ждёт только фазу
   «принята» (dealId), не дольше INVOICE_DEAL_CREATE_WAIT_MS; подтверждение идёт в фоне. Дальше план first:

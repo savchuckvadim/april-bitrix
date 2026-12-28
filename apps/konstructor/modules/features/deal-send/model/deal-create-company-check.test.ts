@@ -8,20 +8,24 @@ import type { AppThunk, RootState } from '@/modules/app/model/store';
 import { rootStateWithVariants } from '@/modules/entities/offer-document/lib/__fixtures__/variants-state';
 import type { DealSendRequest } from '../lib/build-deal-send.util';
 import { COMPANY_DEAL_CHECK_FAILED, companyDealExistsText } from '../lib/company-deal-check.util';
+import type { DealAppearanceStatus } from '../lib/deal-appearance.util';
 import { dealSendReducer } from './DealSendSlice';
+import type { DealCreateAccepted, DealCreateRequest } from './deal-create.types';
 import { createDealForInvoice, sendDeal } from './deal-send-thunk';
 import { dealSendProgress } from './deal-send-progress';
 
 /**
  * Перед созданием сделки (dealId нет) отправка ещё раз ищет открытую сделку
- * компании: found и unknown — отказ без запроса deal-send, none — создаём. Одна
- * проверка на обе кнопки: «Создать сделку» (sendDeal) и «Создать сделку и
- * выставить счёт» (createDealForInvoice). Поиск, сеть, слепок и Bitrix подменены.
+ * компании: found и unknown — отказ без запроса deal-send, none — создаём.
+ * Сделка этой же попытки препятствием не считается. Одна проверка на обе кнопки:
+ * «Создать сделку» (sendDeal) и «Создать сделку и выставить счёт»
+ * (createDealForInvoice). Поиск, сеть, слепок и Bitrix подменены.
  */
 const mocks = vi.hoisted(() => ({
     lookup: vi.fn<(companyId: number) => Promise<CompanyDealLookup>>(),
+    createInBackground: vi.fn<(request: DealCreateRequest) => Promise<DealCreateAccepted>>(),
     send: vi.fn<(request: DealSendRequest) => Promise<DealSendResponseDto>>(),
-    status: vi.fn<(operationId: string) => Promise<DealSendStatusResponseDto>>(),
+    status: vi.fn<(operationId: string) => Promise<DealSendStatusResponseDto & DealAppearanceStatus>>(),
     saveSnapshot: vi.fn<() => AppThunk<Promise<boolean>>>(),
     readDeal: vi.fn<(dealId: number) => Promise<IBXDeal | null>>(),
 }));
@@ -32,6 +36,7 @@ vi.mock('@/modules/app/lib/initialize/app-init/company-entry.util', async import
 }));
 vi.mock('../lib/api/deal-send-helper', () => ({
     DealSendHelper: class {
+        createInBackground = mocks.createInBackground;
         send = mocks.send;
         status = mocks.status;
     },
@@ -44,6 +49,20 @@ vi.mock('@/modules/entities/deal', async importOriginal => ({
     ...(await importOriginal<typeof import('@/modules/entities/deal')>()),
     readDeal: mocks.readDeal,
 }));
+// опрос без пауз
+vi.mock('../lib/deal-appearance.util', async importOriginal => {
+    const actual = await importOriginal<typeof import('../lib/deal-appearance.util')>();
+    return {
+        ...actual,
+        waitForDealAppearance: (...[operationId, fetchStatus, onSlow]: Parameters<typeof actual.waitForDealAppearance>) =>
+            actual.waitForDealAppearance(operationId, fetchStatus, onSlow, {
+                pauseMs: () => 0,
+                maxAttempts: 4,
+                slowAfterAttempts: 2,
+                wait: () => Promise.resolve(),
+            }),
+    };
+});
 vi.mock('../lib/deal-write-status.util', async importOriginal => {
     const actual = await importOriginal<typeof import('../lib/deal-write-status.util')>();
     return {
@@ -91,9 +110,10 @@ afterEach(() => {
 
 beforeEach(() => {
     for (const mock of Object.values(mocks)) mock.mockReset();
-    mocks.send.mockResolvedValue({ dealId: NEW_DEAL_ID, created: true, skipped: [], operationId: 'op-1', warnings: [] });
+    mocks.createInBackground.mockResolvedValue({ operationId: 'op-1', skipped: [], warnings: [] });
     mocks.status.mockResolvedValue({
         operationId: 'op-1',
+        dealId: NEW_DEAL_ID,
         state: 'completed',
         done: true,
         ok: true,
@@ -128,7 +148,7 @@ describe.each(Object.entries(buttons))('%s: проверка открытой с
         expect(refusal).toBe(companyDealExistsText(812));
         expect(refusal).toBe('У компании уже есть открытая сделка № 812: нажмите ⟳, чтобы открыть её');
         expect(mocks.lookup).toHaveBeenCalledWith(9);
-        expect(mocks.send).not.toHaveBeenCalled();
+        expect(mocks.createInBackground).not.toHaveBeenCalled();
         expect(store.getState().app.dealId).toBeNull();
         expect(store.getState().dealSend.status).toBe('error');
     });
@@ -141,7 +161,7 @@ describe.each(Object.entries(buttons))('%s: проверка открытой с
 
         expect(refusal).toBe(COMPANY_DEAL_CHECK_FAILED);
         expect(refusal).toBe('Не удалось проверить сделки компании: нажмите ⟳ и повторите');
-        expect(mocks.send).not.toHaveBeenCalled();
+        expect(mocks.createInBackground).not.toHaveBeenCalled();
     });
 
     it('открытой сделки нет — сделка создаётся, проверка одна', async () => {
@@ -152,10 +172,25 @@ describe.each(Object.entries(buttons))('%s: проверка открытой с
 
         expect(refusal).toBeNull();
         expect(mocks.lookup).toHaveBeenCalledTimes(1);
-        expect(mocks.send).toHaveBeenCalledTimes(1);
+        expect(mocks.createInBackground).toHaveBeenCalledTimes(1);
         expect(store.getState().app.dealId).toBe(NEW_DEAL_ID);
         // у компании теперь есть сделка: признак «сделки нет» снят
         expect(store.getState().app.companyDealAbsent).toBe(false);
+    });
+
+    it('открыта сделка прошлой попытки (ответ о ней не дошёл) — повтор идёт с тем же ключом и подхватывает её', async () => {
+        mocks.lookup.mockResolvedValueOnce({ kind: 'none' });
+        mocks.createInBackground.mockRejectedValueOnce(new Error('сеть оборвалась'));
+        const store = makeStore(companyState());
+        await press(store);
+        const originId = store.getState().dealSend.requestKey ?? '';
+        mocks.lookup.mockResolvedValueOnce({ kind: 'found', dealId: NEW_DEAL_ID, originId });
+
+        const refusal = await press(store);
+
+        expect(refusal).toBeNull();
+        expect(mocks.createInBackground.mock.lastCall?.[0].requestKey).toBe(originId);
+        expect(store.getState().app.dealId).toBe(NEW_DEAL_ID);
     });
 });
 
@@ -168,6 +203,7 @@ describe('сделка уже есть', () => {
         await store.dispatch(sendDeal());
 
         expect(mocks.lookup).not.toHaveBeenCalled();
+        expect(mocks.createInBackground).not.toHaveBeenCalled();
         expect(mocks.send).toHaveBeenCalledTimes(1);
     });
 });

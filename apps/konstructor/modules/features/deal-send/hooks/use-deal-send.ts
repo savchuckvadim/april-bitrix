@@ -19,7 +19,8 @@ import { useDealSendStatus } from './use-deal-send-status';
  * isDone (галочка) держится, пока сохранённая сборка совпадает с текущей:
  * правка цен, наполнения, поставщика или черновика её гасит. С переходом
  * (navigateAfter) кнопка закрыта вместе с «Документом»: ошибки в составе при
- * строгости «не пропускать». Сохранение без перехода открыто всегда.
+ * строгости «не пропускать». Сохранение без перехода открыто всегда. Пока сделка
+ * создавалась, менеджер ушёл на другой шаг: к документам его не уводим.
  */
 export const useDealSend = (options: { navigateAfter?: boolean } = {}) => {
     const dispatch = useAppDispatch();
@@ -40,8 +41,10 @@ export const useDealSend = (options: { navigateAfter?: boolean } = {}) => {
 
     const send = async () => {
         if (isLocked) return false;
+        const step = window.location.pathname;
         const ok = await dispatch(sendDeal());
-        if (ok && goesToDocument) nav.to(ROUTE_KONSTRUCTOR.DOCUMENT);
+        const isSameStep = window.location.pathname === step;
+        if (ok && goesToDocument && isSameStep) nav.to(ROUTE_KONSTRUCTOR.DOCUMENT);
         return ok;
     };
 

@@ -7,5 +7,6 @@ export * from './lib/v1/types';
 export * from './lib/v1/parse-v1';
 export * from './lib/v1/map-v1';
 export * from './lib/v2/serialize';
+export { toSnapshotBody, type SnapshotBody } from './lib/v2/snapshot-body.util';
 export { isSameInvoiceNumberOwner } from './lib/v2/snapshot-provider.util';
 export * from './lib/api/snapshot-helper';

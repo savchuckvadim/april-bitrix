@@ -11,6 +11,7 @@ import { serviceOfferActions } from '@/modules/entities/service-offer';
 import { requestErrorText } from '@/modules/shared/lib/request-error.util';
 import { saveSnapshot, selectSnapshotSaveError } from '@/modules/entities/snapshot';
 import { DealSendHelper } from '../lib/api/deal-send-helper';
+import type { DealSendResponse } from '../lib/build-deal-send.util';
 import { companyDealRefusal } from '../lib/company-deal-check.util';
 import {
     contractTypeWarning,
@@ -21,14 +22,13 @@ import {
 } from '../lib/deal-send-warnings.util';
 import { waitForDealWrite, type DealWriteOutcome } from '../lib/deal-write-status.util';
 import { resolveRequestKey } from '../lib/request-key.util';
+import { createNewDeal } from './create-new-deal';
 import { dealSendActions } from './DealSendSlice';
 import { dealSendProgress as progress } from './deal-send-progress';
 import { dealSendRequestOf, dealWritePrintOf } from './deal-send-request';
 import { isDealSaveNeeded, isDealWriteNeeded, isSameDealWrite, takeSavedBuild } from './saved-build';
 
 const helper = new DealSendHelper();
-
-type DealSendResponse = Awaited<ReturnType<DealSendHelper['send']>>;
 
 /**
  * Сколько документ ждёт, пока бэк примет сохранение сделки. Дольше — документ
@@ -81,19 +81,20 @@ interface AcceptedSend {
  * момент создания; воронка — из портала в сторе. Отказ — текст, null — создаём.
  * Без компании искать нечего: проверка не делается.
  */
-const companyDealCheck = async (state: RootState): Promise<string | null> => {
+const companyDealCheck = async (state: RootState, requestKey: string): Promise<string | null> => {
     const companyId = Number(state.app.bitrix.company?.ID) || 0;
     if (!companyId) return null;
     // портал ещё не загрузился — воронки нет, поиск скажет «неизвестно»
-    return companyDealRefusal(await findOpenCompanyDeal(companyId, getSalesFunnelScope(state.portal?.current ?? null)));
+    const lookup = await findOpenCompanyDeal(companyId, getSalesFunnelScope(state.portal?.current ?? null));
+    return companyDealRefusal(lookup, requestKey);
 };
 
 /**
- * Фаза «принята»: проверки и POST deal-send (бэк ставит запись в очередь и
- * создаёт сделку, если её нет), созданная сделка — в приложение. Сделки нет —
- * сначала проверка, что у компании нет открытой (companyDealCheck): это
- * защищает и «Создать сделку», и экспресс-счёт. null — отправка не удалась,
- * причина уже в слайсе.
+ * Фаза «принята»: проверки и POST deal-send (бэк ставит запись в очередь),
+ * созданная сделка — в приложение. Сделки нет — сначала проверка, что у компании
+ * нет открытой (companyDealCheck): это защищает и «Создать сделку», и
+ * экспресс-счёт; затем сделку создаёт очередь бэка, а фаза ждёт её номер
+ * (createNewDeal). null — отправка не удалась, причина уже в слайсе.
  */
 const acceptDealSend = (): AppThunk<Promise<AcceptedSend | null>> => async (dispatch, getState) => {
     const state = getState();
@@ -115,12 +116,22 @@ const acceptDealSend = (): AppThunk<Promise<AcceptedSend | null>> => async (disp
     dispatch(dealSendActions.started({ requestKey }));
     try {
         // статус уже «отправляется»: второе нажатие во время проверки ничего не начнёт
-        const refusal = dealId === null ? await companyDealCheck(state) : null;
+        const refusal = requestKey ? await companyDealCheck(state, requestKey) : null;
         if (refusal) {
             dispatch(dealSendActions.failed(refusal));
             return null;
         }
-        const response = await helper.send(dealSendRequestOf(state, mainRow, { dealId, requestKey }));
+        const request = dealSendRequestOf(state, mainRow, { dealId, requestKey });
+        // элемент смарта пишется только в готовую сделку: без неё откажет сам бэк
+        const isNewDeal = requestKey !== null && !request.target;
+        const response = isNewDeal
+            ? await createNewDeal(helper, {
+                  state,
+                  request,
+                  requestKey,
+                  onSlow: () => dispatch(dealSendActions.creationSlowed()),
+              })
+            : await helper.send(request);
         if (response.created) {
             // слепок дальше пишется уже с новым dealId; ключ попытки отработал
             dispatch(appActions.setDealId(response.dealId));

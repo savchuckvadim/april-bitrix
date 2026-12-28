@@ -10,6 +10,7 @@ const COMPANY_DEAL_SELECT = [
     'CATEGORY_ID',
     'STAGE_ID',
     'STAGE_SEMANTIC_ID',
+    'ORIGIN_ID',
 ];
 
 /**

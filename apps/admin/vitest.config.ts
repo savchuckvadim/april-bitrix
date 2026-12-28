@@ -2,6 +2,10 @@ import { defineConfig } from 'vitest/config';
 import path from 'node:path';
 
 export default defineConfig({
+    // Инлайн-конфиг PostCSS, как в apps/kpi-sales: без него Vite ищет
+    // postcss.config.mjs приложения (плагин @tailwindcss/postcss, недоступный
+    // в тестах) и роняет файлы, чей импорт доходит до CSS april-ui.
+    css: { postcss: {} },
     resolve: {
         alias: {
             '@workspace/ui': path.resolve(__dirname, '../../packages/ui/src'),

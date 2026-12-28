@@ -28,7 +28,7 @@ import {
     type PlanColumnsFlags,
     type PlanColumnsTab,
 } from './plan-columns.consts';
-import { PLAN_PERIOD_LABELS } from './plans.data';
+import { PLAN_PERIOD_LABELS, roundPlan } from './plans.data';
 
 /** Колонка плана включённого показателя. */
 export interface PlanColumnSpec {
@@ -66,7 +66,7 @@ export interface PlanColumnsGate {
 }
 
 /**
- * Значение колонки плана: число — план на выбранный период (целое);
+ * Значение колонки плана: число — план на выбранный период (roundPlan);
  * null — сотруднику план не задан («—»); undefined — сотрудник вне
  * области видимости (рядовой видит только свой план) — пустая ячейка.
  */
@@ -202,8 +202,9 @@ export const achievementByUser = (
     new Map(rows.map(row => [row.userId, row]));
 
 /**
- * План сотрудника на выбранный период, до целого. Строки нет (сотрудник
- * вне области видимости) — undefined; план не задан — null.
+ * План сотрудника на выбранный период: целое, меньше единицы — с одним
+ * знаком (roundPlan). Строки нет (сотрудник вне области видимости) —
+ * undefined; план не задан — null.
  */
 export const planCellValue = (
     spec: PlanColumnSpec,
@@ -211,7 +212,7 @@ export const planCellValue = (
 ): PlanColumnValue => {
     if (!row) return undefined;
     const plan = row.cells[spec.indicatorIndex]?.plan ?? null;
-    return plan === null ? null : Math.round(plan);
+    return plan === null ? null : roundPlan(plan);
 };
 
 /**
@@ -235,7 +236,7 @@ export const planTotalGap = (
 
 /**
  * Итог колонки плана — сумма планов сотрудников области видимости (тех
- * же целых, что в строках). Никого в области видимости — undefined;
+ * же чисел, что в строках). Никого в области видимости — undefined;
  * ни у кого нет плана — null.
  */
 export const planTotalValue = (
@@ -247,5 +248,8 @@ export const planTotalValue = (
         .filter((value): value is number | null => value !== undefined);
     if (!values.length) return undefined;
     const plans = values.filter((value): value is number => value !== null);
-    return plans.length ? plans.reduce((sum, value) => sum + value, 0) : null;
+    if (!plans.length) return null;
+    const sum = plans.reduce((total, value) => total + value, 0);
+    // Дроби с одним знаком складываются с хвостом: 0,1 + 0,2 = 0,30000000000000004.
+    return Math.round(sum * 10) / 10;
 };

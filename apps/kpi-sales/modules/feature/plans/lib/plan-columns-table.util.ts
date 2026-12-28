@@ -25,11 +25,14 @@ import {
 } from './plan-columns.util';
 import { READY_PLANS_GAP_TEXT } from './plans-by-day.texts';
 
-/** Текст ячейки вместо числа: «—» без плана, пусто вне области видимости. */
+/**
+ * Текст ячейки вместо числа: «—» без плана, пусто вне области видимости,
+ * дробный план — с запятой («0,1»).
+ */
 const planDisplay = (value: PlanColumnValue): string | undefined => {
     if (value === null) return PLAN_COLUMN_EMPTY_TEXT;
     if (value === undefined) return '';
-    return undefined;
+    return Number.isInteger(value) ? undefined : value.toLocaleString('ru-RU');
 };
 
 /**

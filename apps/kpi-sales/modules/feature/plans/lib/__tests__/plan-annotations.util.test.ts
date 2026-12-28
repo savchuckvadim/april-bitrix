@@ -43,6 +43,49 @@ describe('buildPlanAnnotations', () => {
         expect(annotations.get('1:presentation_done')?.text).toBe('⌖ 4 · 100%');
     });
 
+    describe('план меньше единицы (месячная норма за день, выходной)', () => {
+        const rowsWith = (plan: number, fact: number): PlanAchievementRow[] => [
+            {
+                userId: 1,
+                userName: 'Иванов',
+                cells: INDICATORS.map(({ code }) => ({
+                    code,
+                    plan,
+                    fact,
+                    percent: plan ? fact / plan : null,
+                })),
+            },
+        ];
+        const at = (plan: number, fact: number, codes: string[] = []) =>
+            buildPlanAnnotations(
+                'kpi',
+                INDICATORS,
+                rowsWith(plan, fact),
+                1,
+                new Set(codes),
+            ).get('1:call_done');
+
+        it('без процента: план 0,1, продажа одна — не «1000 %»', () => {
+            const annotation = at(0.1, 1);
+            expect(annotation?.text).toBe('⌖ 0,1');
+            expect(annotation?.className).toBe('text-muted-foreground');
+            expect(annotation?.tooltip).not.toContain('выполнение');
+        });
+
+        it('с колонкой плана подстроки нет совсем', () => {
+            expect(at(0.1, 1, ['calls_done'])).toBeUndefined();
+        });
+
+        it('план ноль — подстроки нет: ни «0», ни «—»', () => {
+            expect(at(0, 3)).toBeUndefined();
+            expect(at(0, 3, ['calls_done'])).toBeUndefined();
+        });
+
+        it('план единица и больше — процент как раньше', () => {
+            expect(at(1, 2)?.text).toBe('⌖ 1 · 200%');
+        });
+    });
+
     it('только показатели своего источника', () => {
         const annotations = buildPlanAnnotations(
             'calling',

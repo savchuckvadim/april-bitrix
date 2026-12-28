@@ -1,5 +1,6 @@
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
 import type { BXUserDto } from '@workspace/nest-kpi-report-sales-api';
+import { buildAirtimeRequestKey } from '../lib/airtime-request-key.util';
 import { AirtimeHelper } from '../lib/api/airtime-helper';
 import {
     AIRTIME_POLL_INTERVAL_MS,
@@ -8,17 +9,6 @@ import {
 import { airtimeActions } from './airtime-slice';
 
 const airtimeHelper = new AirtimeHelper();
-
-/** Формат ключа = requestKey бэка: `${from}|${to}|${sortedIds}`. */
-export const buildAirtimeRequestKey = (
-    from: string,
-    to: string,
-    users: BXUserDto[],
-): string =>
-    `${from}|${to}|${users
-        .map(user => Number(user.ID))
-        .sort((a, b) => a - b)
-        .join('_')}`;
 
 const toBxUserDto = (user: {
     ID?: string | number;

@@ -19,7 +19,7 @@ export const PORTAL_VIEW_LABEL_MAX_LENGTH = 60;
 
 /**
  * Безопасные значения до ответа бэка и при его сбое: ничего не скрыто,
- * графики есть, своих названий нет, колонки планов, «К исполнению»,
+ * графики есть, своих названий нет, колонки планов, эфирного времени, «К исполнению»,
  * отдельные звонки по решению и «Просрочено (задачи)» выключены, подколонок нет;
  * вид таблиц по умолчанию — как до 15.12 (групп нет, полные названия);
  * колонки по умолчанию — все.
@@ -32,6 +32,7 @@ export const defaultPortalViewSettings = (): PortalViewSettings => ({
     plansEvents: false,
     plansMerged: false,
     plansCallings: false,
+    airtimeMerged: false,
     planColumnsHidden: [],
     dueEnabled: false,
     decisionCallsEnabled: false,

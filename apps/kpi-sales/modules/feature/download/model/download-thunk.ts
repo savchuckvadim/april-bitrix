@@ -30,6 +30,8 @@ import {
     selectExcelPlansContext,
 } from './excel-plans';
 import { prepareExcelPlans } from './excel-plans.thunk';
+import { airtimeNotice, selectExcelAirtime } from './excel-airtime';
+import { withExcelAirtimeColumn } from '../lib/excel-airtime-column.util';
 import type { ExcelReportRequest } from './excel-report.types';
 import { buildReportStructure } from '../lib/build-report-structure.util';
 import { buildFinanceExcelPayload } from '../lib/finance-excel.util';
@@ -215,11 +217,17 @@ export const getDownload =
                             wantsPlans,
                         ),
                     );
-                // Последние шаги строк: свои названия, затем колонки планов
-                // (по флагу таблицы в настройках портала; вкладка «Звонки»
+                // Последние шаги строк: свои названия, эфирное время
+                // объединённого отчёта, затем колонки планов (по флагу таблицы в настройках портала; вкладка «Звонки»
                 // выгружает таблицу событий — флаг «Все»/«События»).
+                const labeledRows = labelExcelRows(reportRows, labelOf);
+                const airtime = isMerged
+                    ? selectExcelAirtime(getState())
+                    : undefined;
                 const excelRows = withExcelPlanColumns(
-                    labelExcelRows(reportRows, labelOf),
+                    airtime
+                        ? withExcelAirtimeColumn(labeledRows, airtime)
+                        : labeledRows,
                     selectExcelPlanColumnSpecs(state, planTab, planContext),
                     achievementByUser(planContext.rows),
                     labelOf,
@@ -272,7 +280,10 @@ export const getDownload =
                     document.body.appendChild(link);
                     link.click();
                     link.remove();
-                    if (plansNotice) dispatch(showDownloadNotice(plansNotice));
+                    const notice = [plansNotice, airtimeNotice(airtime)]
+                        .filter(text => text !== null)
+                        .join('. ');
+                    if (notice) dispatch(showDownloadNotice(notice));
                 } else {
                     const app = getState().app;
                     const domain = app.domain;

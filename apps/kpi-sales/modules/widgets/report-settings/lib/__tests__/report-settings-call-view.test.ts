@@ -35,6 +35,7 @@ const view = (patch: Partial<PortalViewSettings> = {}): PortalViewSettings => ({
     plansEvents: false,
     plansMerged: false,
     plansCallings: false,
+    airtimeMerged: false,
     planColumnsHidden: [],
     dueEnabled: false,
     decisionCallsEnabled: false,

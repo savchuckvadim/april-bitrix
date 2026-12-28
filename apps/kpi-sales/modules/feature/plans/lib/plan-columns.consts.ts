@@ -5,12 +5,15 @@ import type { PlanFactSource } from '../model';
 
 /**
  * Источники факта, у которых есть колонки в таблицах отчёта: события
- * (kpi, factKey = innerCode) и бакеты звонков (calling, factKey = id).
- * Финансов и эфирного времени в этих таблицах нет — нет и колонок плана.
+ * (kpi, factKey = innerCode), бакеты звонков (calling, factKey = id) и
+ * эфирное время (airtime) — только в объединённом отчёте и только при
+ * включённой настройке портала: нет колонки факта — нет и плана. Финансов
+ * в этих таблицах нет.
  */
 export const PLAN_COLUMN_FACT_SOURCES = [
     'kpi',
     'calling',
+    'airtime',
 ] as const satisfies readonly PlanFactSource[];
 
 export type PlanColumnFactSource = (typeof PLAN_COLUMN_FACT_SOURCES)[number];
@@ -45,7 +48,7 @@ export const PLAN_COLUMNS_TAB_SOURCES: Record<
     readonly PlanColumnFactSource[]
 > = {
     events: ['kpi'],
-    merged: ['kpi', 'calling'],
+    merged: ['kpi', 'calling', 'airtime'],
     callings: ['calling'],
 };
 

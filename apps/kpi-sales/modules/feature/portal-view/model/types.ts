@@ -47,6 +47,8 @@ export interface PortalViewSettings {
     plansMerged: boolean;
     /** Колонки планов на вкладке «Звонки» (только интерфейс, не Excel). */
     plansCallings: boolean;
+    /** Колонка «Эфирное время» в «Объединённом отчёте» — после звонков. */
+    airtimeMerged: boolean;
     /** Коды плановых показателей, чью колонку не выводить; пусто — все. */
     planColumnsHidden: string[];
     /**
@@ -208,6 +210,8 @@ export interface PortalViewSaveBody {
     plansEvents?: boolean;
     plansMerged?: boolean;
     plansCallings?: boolean;
+    /** «Эфирное время» в «Объединённом отчёте» у всех на портале. */
+    airtimeMerged?: boolean;
     planColumnsHidden?: string[];
     /** Показатели «К исполнению» у всех на портале. */
     dueEnabled?: boolean;

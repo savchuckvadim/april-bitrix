@@ -4,6 +4,7 @@
  * встаёт вплотную слева от факта, связь — по коду колонки факта.
  */
 import type { RTableAction, RTableRow } from '@workspace/april-ui';
+import { formatMinutesClock } from '@/modules/entities/airtime/lib/airtime-format.util';
 import type { IndicatorLabeler } from '@/modules/shared/lib/indicator-labels';
 import type { ReadyPlansStatus } from '../model/plans-by-day.types';
 import type { PlanAchievementRow } from './plan-achievement.util';
@@ -27,11 +28,16 @@ import { READY_PLANS_GAP_TEXT } from './plans-by-day.texts';
 
 /**
  * Текст ячейки вместо числа: «—» без плана, пусто вне области видимости,
- * дробный план — с запятой («0,1»).
+ * дробный план — с запятой («0,1»), план эфирного времени — «1:30», как и
+ * его факт.
  */
-const planDisplay = (value: PlanColumnValue): string | undefined => {
+const planDisplay = (
+    spec: PlanColumnSpec,
+    value: PlanColumnValue,
+): string | undefined => {
     if (value === null) return PLAN_COLUMN_EMPTY_TEXT;
     if (value === undefined) return '';
+    if (spec.factSource === 'airtime') return formatMinutesClock(value);
     return Number.isInteger(value) ? undefined : value.toLocaleString('ru-RU');
 };
 
@@ -65,7 +71,7 @@ export const planTableColumn = (
             tooltip: READY_PLANS_GAP_TEXT[gap].hint,
         };
     }
-    const display = planDisplay(value);
+    const display = planDisplay(spec, value);
     return display === undefined ? column : { ...column, display };
 };
 

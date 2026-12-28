@@ -74,6 +74,21 @@ const rowOf = (userId: number, gaps?: PlanFactGaps): PlanAchievementRow => ({
     cells: cellsOf(gaps),
 });
 
+describe('planFactGaps: эфирное время', () => {
+    const statuses = { kpi: 'ready', calling: 'ready' } as const;
+
+    it('считается или упало — факта нет; готово или не спрашивали — как раньше', () => {
+        expect(planFactGaps({ ...statuses, airtime: 'pending' })).toEqual({
+            airtime: 'pending',
+        });
+        expect(planFactGaps({ ...statuses, airtime: 'failed' })).toEqual({
+            airtime: 'failed',
+        });
+        expect(planFactGaps({ ...statuses, airtime: 'ready' })).toEqual({});
+        expect(planFactGaps({ ...statuses, airtime: 'idle' })).toEqual({});
+    });
+});
+
 describe('planFactGaps', () => {
     it('оба источника готовы — пробелов нет', () => {
         expect(planFactGaps({ kpi: 'ready', calling: 'ready' })).toEqual({});

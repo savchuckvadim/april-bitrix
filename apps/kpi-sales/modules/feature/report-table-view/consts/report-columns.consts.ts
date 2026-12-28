@@ -24,6 +24,7 @@ export const REPORT_COLUMN_GROUP = {
     documents: 'documents',
     outcomes: 'outcomes',
     calls: 'calls',
+    airtime: 'airtime',
     takenToWork: 'taken_to_work',
     decision: 'decision',
     tasks: 'tasks',
@@ -122,6 +123,13 @@ export const REPORT_CALLING_COLUMNS = {
     '300': spec(G.calls, '> 5 мин', 'duration'),
     '600': spec(G.calls, '> 10 мин', 'duration'),
 } as const satisfies Record<CallingBucketId, ReportColumnSpec>;
+
+/** Колонка «Эфирное время» объединённого отчёта (AIRTIME_COLUMN_CODE). */
+export const REPORT_AIRTIME_COLUMN: ReportColumnSpec = spec(
+    G.airtime,
+    'Факт',
+    'duration',
+);
 
 /** Подколонки разреза по типу клиента: короткое название и иконка корзины. */
 export const REPORT_BUCKET_COLUMNS = {

@@ -43,6 +43,7 @@ const RESPONSE: PortalViewResponse = {
         plansEvents: false,
         plansMerged: false,
         plansCallings: false,
+        airtimeMerged: false,
         planColumnsHidden: [],
         dueEnabled: false,
         decisionCallsEnabled: false,

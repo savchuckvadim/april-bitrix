@@ -1,7 +1,11 @@
 export * from './model';
 export { airtimeActions, airtimeReducer } from './model/airtime-slice';
+export { buildAirtimeRequestKey } from './lib/airtime-request-key.util';
 export {
-    buildAirtimeRequestKey,
+    selectTeamAirtimeStatus,
+    type TeamAirtimeStatus,
+} from './model/airtime.selectors';
+export {
     getTeamAirtime,
     getUserAirtime,
     pollTeamAirtimeNow,

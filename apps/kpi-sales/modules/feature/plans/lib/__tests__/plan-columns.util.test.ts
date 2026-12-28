@@ -35,10 +35,11 @@ const specOf = (code: string): PlanColumnSpec => {
 };
 
 describe('planColumnSpecs', () => {
-    it('колонки только у показателей с фактом в событиях и звонках: финансов и эфира нет', () => {
+    it('колонки только у показателей с фактом в событиях, звонках и эфире: финансов нет', () => {
         expect(planColumnSpecs(INDICATORS, []).map(spec => spec.planCode)).toEqual([
             'calls_done',
             'presentations_done',
+            'airtime_minutes',
             'calls_over_30s',
             'offers_sent',
         ]);
@@ -67,7 +68,7 @@ describe('planColumnSpecs', () => {
             planColumnSpecs(INDICATORS, ['calls_done', 'calls_over_30s']).map(
                 spec => spec.planCode,
             ),
-        ).toEqual(['presentations_done', 'offers_sent']);
+        ).toEqual(['presentations_done', 'airtime_minutes', 'offers_sent']);
     });
 });
 
@@ -75,7 +76,7 @@ describe('tablePlanColumnSpecs', () => {
     const codes = (specs: PlanColumnSpec[]): string[] =>
         specs.map(spec => spec.planCode);
 
-    it('события — только показатели событий, звонки — только бакеты, объединённый — оба', () => {
+    it('события — только показатели событий, звонки — только бакеты, объединённый — оба и эфир', () => {
         expect(codes(tablePlanColumnSpecs('events', INDICATORS, GATE_ON))).toEqual([
             'calls_done',
             'presentations_done',
@@ -87,6 +88,7 @@ describe('tablePlanColumnSpecs', () => {
         expect(codes(tablePlanColumnSpecs('merged', INDICATORS, GATE_ON))).toEqual([
             'calls_done',
             'presentations_done',
+            'airtime_minutes',
             'calls_over_30s',
             'offers_sent',
         ]);
@@ -99,7 +101,7 @@ describe('tablePlanColumnSpecs', () => {
         };
         expect(tablePlanColumnSpecs('events', INDICATORS, gate)).toEqual([]);
         expect(tablePlanColumnSpecs('callings', INDICATORS, gate)).toEqual([]);
-        expect(tablePlanColumnSpecs('merged', INDICATORS, gate)).toHaveLength(4);
+        expect(tablePlanColumnSpecs('merged', INDICATORS, gate)).toHaveLength(5);
     });
 
     it('публичная страница — колонок нет', () => {

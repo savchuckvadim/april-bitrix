@@ -95,6 +95,7 @@ export const ReportSettingsForm = ({
                         onLabelReset={settings.resetLabel}
                         onDueChange={settings.setDueEnabled}
                         onDecisionCallsChange={settings.setDecisionCallsEnabled}
+                        onAirtimeChange={settings.setAirtimeMerged}
                         onSwitchChange={settings.setPlanColumnsSwitch}
                         onPlanColumnShown={settings.setPlanColumnShown}
                     />

@@ -16,6 +16,7 @@ import {
     MergedSectionTable,
 } from '@/modules/feature/merged-kpi-calling-report';
 import { MergedSingleActionChart } from '@/modules/feature/merged-kpi-calling-report/ui/MergedSingleActionChart';
+import { useMergedAirtimeColumn } from '@/modules/feature/merged-kpi-calling-report/hooks/use-merged-airtime.hook';
 import { getMergedReportsData } from '@/modules/feature/merged-kpi-calling-report/lib/merge-reports.util';
 import {
     applyMergedSelection,
@@ -27,9 +28,11 @@ import { useIndicatorLabeler } from '@/modules/feature/portal-view';
 import { ConversionTableSettings } from '@/modules/feature/report-conversions/ui/ConversionTableSettings';
 import { useTableConversionAnnotations } from '@/modules/feature/report-conversions/hooks/use-conversions.hook';
 import { usePlanAnnotations, usePlanColumns } from '@/modules/feature/plans';
+import type { PlanFactSource } from '@/modules/feature/plans/model';
 import { useReportTableView } from '@/modules/feature/report-table-view';
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { ChartsGate, labelTableData } from '@/modules/shared';
+import { useJoinedTableColumns } from '@/modules/shared/lib/hooks/use-joined-table-columns';
 // Прямые пути до селекторов и правила готовности, не барель фичи.
 import {
     selectCallingsSourceStatus,
@@ -42,6 +45,9 @@ import { useReportBlockView } from '../../hooks/use-report-block-view';
 import { REPORT_BLOCKS_TEXT } from '../../lib/report-blocks.texts';
 import { RatingFooter } from './RatingFooter';
 import { ReportBlockState } from './ReportBlockState';
+
+/** Чьи планы подписаны под фактом (константа: новый массив пересчитывал бы их). */
+const MERGED_PLAN_SOURCES: PlanFactSource[] = ['kpi', 'calling', 'airtime'];
 
 /**
  * Объединённый отчёт KPI + звонки: вкладки разбивки с рейтингами
@@ -100,10 +106,14 @@ export const MergedReportBlock = ({
     // Колонки планов слева от факта (настройка портала «Объединённый»;
     // undefined — выключены): после отбора «Колонок» план уходит с фактом.
     const planColumns = usePlanColumns('merged', presentUserIds);
-    // План-аннотации: kpi + звонковые показатели (объединённая таблица);
-    // у показателя с колонкой плана — только «⌖ %».
+    // Эфирное время после звонков (настройка портала; undefined —
+    // выключено). Встаёт раньше планов: его план — слева от него.
+    const airtime = useMergedAirtimeColumn();
+    const extraColumns = useJoinedTableColumns(airtime, planColumns);
+    // План-аннотации: kpi + звонковые показатели (объединённая таблица) и
+    // эфирное время; у показателя с колонкой плана — только «⌖ %».
     const planAnnotations = usePlanAnnotations(
-        ['kpi', 'calling'],
+        MERGED_PLAN_SOURCES,
         presentUserIds,
         planColumns?.planCodes,
     );
@@ -119,8 +129,8 @@ export const MergedReportBlock = ({
                 callingsReport={callingsReport as ReportCallingData[]}
                 annotations={annotations}
                 planAnnotations={planAnnotations}
-                withPlanColumns={planColumns?.applyToRows}
-                withPlanTotals={planColumns?.applyToTotals}
+                withPlanColumns={extraColumns?.applyToRows}
+                withPlanTotals={extraColumns?.applyToTotals}
                 withTableView={tableView}
             />
             <ChartsGate>
@@ -145,8 +155,8 @@ export const MergedReportBlock = ({
             )}
             annotations={annotations}
             planAnnotations={planAnnotations}
-            withPlanColumns={planColumns?.applyToRows}
-            withPlanTotals={planColumns?.applyToTotals}
+            withPlanColumns={extraColumns?.applyToRows}
+            withPlanTotals={extraColumns?.applyToTotals}
             withTableView={tableView}
         />
     );
@@ -202,8 +212,11 @@ export const MergedReportBlock = ({
                         getReportTableData(report),
                         getCallingStatisticsTableData(callingsReport),
                     );
+                    const csvData = labelTableData(mergedData, labelOf);
                     exportTableToCSV(
-                        labelTableData(mergedData, labelOf),
+                        airtime
+                            ? { ...csvData, data: airtime.applyToCsv(csvData.data) }
+                            : csvData,
                         'merged-report.csv',
                     );
                 }

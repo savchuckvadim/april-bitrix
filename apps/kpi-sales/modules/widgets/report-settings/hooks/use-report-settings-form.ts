@@ -55,6 +55,7 @@ import {
     setDueEnabled,
     setLabel,
     setPlanColumnShown,
+    setAirtimeMerged,
     setPlanColumnsSwitch,
     type PlanColumnsSwitch,
 } from '../lib/report-settings-indicators';
@@ -145,6 +146,7 @@ export const useReportSettingsForm = () => {
         setDueEnabled: (enabled: boolean) => change(setDueEnabled(form, enabled)),
         setDecisionCallsEnabled: (enabled: boolean) =>
             change(setDecisionCallsEnabled(form, enabled)),
+        setAirtimeMerged: (enabled: boolean) => change(setAirtimeMerged(form, enabled)),
         setPlanColumnsSwitch: (flag: PlanColumnsSwitch, on: boolean) =>
             change(setPlanColumnsSwitch(form, flag, on)),
         setPlanColumnShown: (code: string, shown: boolean) =>

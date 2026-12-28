@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import type { KRow } from '@/modules/entities/row-set';
 import { useCompositionDraft } from './use-composition-draft';
 import { useCompositionEditor } from './use-composition-editor';
@@ -12,9 +13,14 @@ import { useCompositionEditor } from './use-composition-editor';
 export const useRowCompositionDraft = (row: KRow, onDone: () => void) => {
     const draft = useCompositionDraft(row);
     const editor = useCompositionEditor(draft.row, draft.write);
+    // несобранный доп. пакет строки в таблице не даёт, открыть его окно неоткуда: он правится здесь
+    const [hasLooseLtPacket] = useState(() =>
+        editor.ltPackets.some(packet => packet.kind === 'extra' && !packet.isProduct),
+    );
 
     return {
         editor,
+        hasLooseLtPacket,
         changed: draft.changed,
         confirm: () => {
             draft.save();

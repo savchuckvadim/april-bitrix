@@ -2,7 +2,9 @@
 
 import { House } from 'lucide-react';
 import { IconAction } from '@workspace/april-ui/actions';
+import { useBuildErrorGate } from '@/modules/features/build-errors';
 import { FlowFocusNav } from '@/modules/features/flow-summary';
+import { FlowFrameProvider } from '@/modules/shared/lib/routing';
 import { useAppShell } from '../hooks/use-app-shell';
 import { FrameExpandAction } from './FrameExpandAction';
 
@@ -11,10 +13,12 @@ import { FrameExpandAction } from './FrameExpandAction';
  * тонкая полоса с выходом — «К сделке», «Назад» и «Далее». Клиент, статус и
  * служебные разделы возвращаются вместе с полной шапкой на других шагах.
  * «Развернуть на весь экран» остаётся и здесь: полоса бывает только во
- * вкладке карточки.
+ * вкладке карточки. Полоса стоит вне рамки шагов, поэтому замок «не
+ * пропускать» для «Далее» берёт сама.
  */
 export const FocusHeader = () => {
     const shell = useAppShell();
+    const gate = useBuildErrorGate();
 
     return (
         <header className="z-20 flex shrink-0 items-center gap-1 border-b bg-background px-2 py-0.5">
@@ -33,7 +37,9 @@ export const FocusHeader = () => {
                 onExpand={shell.frameExpand.run}
                 align="start"
             />
-            <FlowFocusNav />
+            <FlowFrameProvider nextLockedSteps={gate.lockedSteps} nextLockReason={gate.reason}>
+                <FlowFocusNav />
+            </FlowFrameProvider>
         </header>
     );
 };

@@ -14,10 +14,18 @@ const errorOf = (patch: Partial<BuildError> = {}): BuildError => ({
     message: 'Неправильный вес комплекта: 5 вместо 6',
     place: null,
     isMainRow: true,
+    fixedOn: 'complect',
     closesSteps: true,
     ...patch,
 });
-const comparison = errorOf({ id: 'alt:weight/mismatch', rowKey: 'alt', place: 'Набор 1', isMainRow: false });
+const comparison = errorOf({
+    id: 'alt:weight/mismatch',
+    rowKey: 'alt',
+    place: 'Набор 1',
+    isMainRow: false,
+    fixedOn: 'prices',
+});
+const academy = errorOf({ id: 'main:academy/term-mismatch', code: 'academy/term-mismatch', fixedOn: 'prices' });
 const lockedOn = (errors: BuildError[], current: Parameters<typeof stepsLockedByErrors>[1]) =>
     stepsLockedByErrors(errors, current, FLOW_STEPS);
 
@@ -38,6 +46,11 @@ describe('шаги, закрытые ошибками', () => {
     it('ошибка в наборе для сравнения: на «Цены» пускает, на «Документ» нет', () => {
         expect(lockedOn([comparison], COMPLECT)).toEqual([DOCUMENT]);
         expect(lockedOn([comparison], PRICES)).toEqual([DOCUMENT]);
+    });
+
+    it('академия главного товара не под срок: её меняют на «Ценах», туда пускает', () => {
+        expect(lockedOn([academy], COMPLECT)).toEqual([DOCUMENT]);
+        expect(lockedOn([academy, errorOf()], COMPLECT)).toEqual([PRICES, DOCUMENT]);
     });
 
     it('назад можно всегда: на «Документе» закрывать нечего', () => {

@@ -29,6 +29,7 @@ const errorOf = (code: string, group: BuildError['group'], isMainRow = true): Bu
     message: code,
     place: isMainRow ? null : 'Набор 1',
     isMainRow,
+    fixedOn: isMainRow ? 'complect' : 'prices',
     closesSteps: false,
 });
 const red = (errors: BuildError[]) =>

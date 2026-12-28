@@ -15,6 +15,7 @@ import {
     selectRowSetContext,
     setTermMonths,
 } from '@/modules/entities/row-set';
+import { useClosedDocuments, type FixRoute } from '@/modules/features/build-errors';
 // прямым путём: баррель редактора тянет весь его UI
 import { selectAlertLevels } from '@/modules/features/composition-editor/model/CompositionViewSlice';
 import {
@@ -36,6 +37,7 @@ export const useDocumentHub = () => {
     const { serviceDepartment, regionCode, compositionReviewed } = useAppSelector(selectRowSetContext);
     const levels = useAppSelector(selectAlertLevels);
     const hasMainRow = Boolean(mainRow);
+    const closed = useClosedDocuments();
 
     // несобранный пакет LT и академия не под срок сборку не останавливают, но
     // товара за них нет: сервисы LT в КП идут списком, академии в документах не
@@ -62,8 +64,13 @@ export const useDocumentHub = () => {
 
     return {
         hasMainRow,
-        // быстрый счёт собрал набор с наполнением по умолчанию: менеджеру стоит его проверить
-        isCompositionDefault: compositionReviewed === false,
+        /** Ошибки состава при «не пропускать»: документы закрыты */
+        isClosedByErrors: closed.isClosed,
+        fixRoutes: closed.routes,
+        openFix: (route: FixRoute) => nav.to(route),
+        // быстрый счёт собрал набор с наполнением по умолчанию: менеджеру стоит его проверить;
+        // документы закрыты — туда же ведёт плашка об ошибках
+        isCompositionDefault: compositionReviewed === false && !closed.isClosed,
         toComplect: () => nav.to(ROUTE_KONSTRUCTOR.COMPLECT),
         compositionWarnings,
         documents: DOCUMENT_KINDS,

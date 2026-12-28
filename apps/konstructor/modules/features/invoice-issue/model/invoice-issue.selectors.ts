@@ -12,6 +12,7 @@ import { findMainRow } from '@/modules/entities/row-set';
 import { selectCurrentRequisiteInn } from '@/modules/entities/client-inn/model/selectors';
 import { invoiceIssueBlocker, isDealSendBlockingInvoice } from '../lib/invoice-issue-blocker.util';
 import { isNothingChosen, type SetsChoice } from '../lib/invoice-sets-choice.util';
+import { selectIsInvoiceClosedByErrors } from './composition-errors.selector';
 
 /** На портале есть смарт «Варианты комплекта». */
 export const selectHasVariantSmart = (state: RootState): boolean =>
@@ -37,6 +38,7 @@ export const selectInvoiceIssueBlocker = (state: RootState, choice: SetsChoice):
         canCreateDeal: selectWillCreateDealForInvoice(state),
         companyId: Number(state.app.bitrix.company?.ID) || 0,
         hasMainRow: Boolean(findMainRow(state.rowSet.general)),
+        hasCompositionErrors: selectIsInvoiceClosedByErrors(state),
         regionCode: state.rowSet.context.regionCode,
         hasProvider: Boolean(state.documentProvider.current),
         clientType: selectClientType(state),

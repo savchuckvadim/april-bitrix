@@ -99,6 +99,56 @@ describe('ошибки сборки', () => {
         expect(new Set(errors.map(error => error.id)).size).toBe(errors.length);
     });
 
+    it('где исправлять: наполнение главного на «Комплекте», остальное на «Ценах»', () => {
+        const errors = findBuildErrors({
+            general: setOf(
+                'general',
+                'general',
+                rowOf('general', 'main', 'main', { ...broken, academy: 'academy_2' }),
+                rowOf('general', 'second', 'additional', broken),
+            ),
+            alternative: [setOf('alt_1', 'alternative', rowOf('alt_1', 'alt_1_a', 'comparison', broken))],
+            context,
+            catalog,
+            levels: CLOSED,
+        });
+        const placeOf = (rowKey: string, code: string) =>
+            errors.find(error => error.rowKey === rowKey && error.code === code)?.fixedOn;
+
+        expect(placeOf('main', 'weight/mismatch')).toBe('complect');
+        expect(placeOf('main', 'academy/term-mismatch')).toBe('prices');
+        expect(placeOf('second', 'weight/mismatch')).toBe('prices');
+        expect(placeOf('alt_1_a', 'weight/mismatch')).toBe('prices');
+    });
+
+    it('платный Legal Tech считается на набор: вес складывается из всех Гарантов', () => {
+        const paid = (...codes: string[]): Composition => ({ ...defaultComposition(buh), ltInPacket: codes });
+        const ltErrors = (...rows: KRow[]) =>
+            findBuildErrors({
+                general: setOf('general', 'general', ...rows),
+                alternative: [],
+                context,
+                catalog,
+                levels: { filling: 'warnings', lt: 'block' },
+            }).map(error => [error.rowKey, error.code, error.fixedOn]);
+
+        // по одному сервису веса 1 у каждого: порознь пакета нет, вместе вес 2 — пакет собран
+        expect(
+            ltErrors(
+                rowOf('general', 'main', 'main', paid('ltsut')),
+                rowOf('general', 'second', 'additional', paid('ltdisk')),
+            ),
+        ).toEqual([]);
+        // вместе вес 3: пакета нет, ошибка одна и стоит у первого товара с платным LT
+        expect(
+            ltErrors(
+                rowOf('general', 'main', 'main', paid()),
+                rowOf('general', 'second', 'additional', paid('ltsut', 'ltdisk')),
+                rowOf('general', 'third', 'additional', paid('ltconnect')),
+            ),
+        ).toEqual([['second', 'lt/invalid-packet-weight', 'prices']]);
+    });
+
     it('товар без комплекта в каталоге (старый слепок) пропускается', () => {
         const row = rowOf('general', 'main', 'main', { ...broken, complectCode: 'нет такого' });
         expect(codesOf(setOf('general', 'general', row), RED)).toEqual([]);

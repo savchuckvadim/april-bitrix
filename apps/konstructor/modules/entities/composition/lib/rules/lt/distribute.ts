@@ -120,24 +120,35 @@ const validateIncludedLt = (packet: LtPacketView, ctx: CompositionCtx): RuleViol
         : []),
 ];
 
+const PAID_WEIGHT_CODE = 'lt/invalid-packet-weight';
+const PAID_LOCKED_CODE = 'lt/locked-packet';
+
+/** Нарушение относится к платному пакету Legal Tech. */
+export const isPaidLtViolation = ({ code }: Pick<RuleViolation, 'code'>): boolean =>
+    code === PAID_WEIGHT_CODE || code === PAID_LOCKED_CODE;
+
+/** Платный пакет: веса нет в каталоге или вес закрыт для отдела. */
+export const validatePaidLt = (packet: LtPacketView): RuleViolation[] => {
+    if (packet.status === 'incomplete') {
+        return [violation(PAID_WEIGHT_CODE, `Платный Legal Tech. ${ltPacketHint(packet)}`, 'warning')];
+    }
+    if (packet.status === 'locked') {
+        return [
+            violation(
+                PAID_LOCKED_CODE,
+                `Платный Legal Tech: пакет веса ${packet.weight} доступен только сервисному отделу. ${ltPacketHint(packet)}`,
+                'warning',
+            ),
+        ];
+    }
+    return [];
+};
+
 /** Подсветка: бесплатная часть (свободные места, нестандартный вес) и несобранный платный пакет. */
 export const validateLt = (composition: Composition, ctx: CompositionCtx): RuleViolation[] =>
     describeLtPackets(composition, ctx).flatMap(packet => {
         if (packet.kind === 'included') return validateIncludedLt(packet, ctx);
-        if (packet.kind !== 'paid') return [];
-        if (packet.status === 'incomplete') {
-            return [violation('lt/invalid-packet-weight', `Платный Legal Tech. ${ltPacketHint(packet)}`, 'warning')];
-        }
-        if (packet.status === 'locked') {
-            return [
-                violation(
-                    'lt/locked-packet',
-                    `Платный Legal Tech: пакет веса ${packet.weight} доступен только сервисному отделу. ${ltPacketHint(packet)}`,
-                    'warning',
-                ),
-            ];
-        }
-        return [];
+        return packet.kind === 'paid' ? validatePaidLt(packet) : [];
     });
 
 export const applyLtToggle = (

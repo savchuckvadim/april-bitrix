@@ -3,9 +3,9 @@ import { ROUTE_KONSTRUCTOR, type FlowRoute, type FlowStep } from '@/modules/shar
 
 /**
  * Шаги, закрытые ошибками сборки: только впереди текущего, назад можно всегда.
- * Каждый шаг отвечает за своё: на «Комплекте» правят главный товар, поэтому к
- * «Ценам» не пускают его ошибки; остальные товары и наборы для сравнения правят
- * на «Ценах», поэтому к «Документу» не пускают ошибки любого товара.
+ * К «Ценам» не пускает только то, что правят на «Комплекте»: остальное (академию
+ * под срок, другие товары, наборы для сравнения) исправляют на самих «Ценах».
+ * К «Документу» не пускает любая ошибка.
  */
 export const stepsLockedByErrors = (
     errors: readonly BuildError[],
@@ -17,7 +17,7 @@ export const stepsLockedByErrors = (
     if (!closing.length || currentIndex === -1) return [];
 
     const isLocked = (route: FlowRoute): boolean => {
-        if (route === ROUTE_KONSTRUCTOR.PRICES) return closing.some(error => error.isMainRow);
+        if (route === ROUTE_KONSTRUCTOR.PRICES) return closing.some(error => error.fixedOn === 'complect');
         return route === ROUTE_KONSTRUCTOR.DOCUMENT;
     };
     return steps

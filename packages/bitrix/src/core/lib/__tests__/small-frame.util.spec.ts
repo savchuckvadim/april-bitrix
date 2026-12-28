@@ -3,6 +3,7 @@ import {
     BROWSER_UI_PX,
     SMALL_FRAME_CHECK_MS,
     SMALL_FRAME_MIN_HEIGHT,
+    isBrowserWindowMinimized,
     isDetailTabPlacement,
     smallFrameHeight,
     watchSmallFrameHeight,
@@ -20,6 +21,17 @@ describe('smallFrameHeight', () => {
     it('нет размеров окна — по экрану; низкое окно — не ниже пола', () => {
         expect(smallFrameHeight(0, 1000)).toBe(1000 - BROWSER_UI_PX);
         expect(smallFrameHeight(500, 1000)).toBe(SMALL_FRAME_MIN_HEIGHT);
+    });
+});
+
+describe('isBrowserWindowMinimized', () => {
+    it.each([
+        ['свёрнутое окно Chrome на Windows', 39, true],
+        ['обычное окно', 1040, false],
+        ['окно на полэкрана', 520, false],
+        ['размера окна нет', 0, false],
+    ])('%s', (_title, outerHeight, expected) => {
+        expect(isBrowserWindowMinimized(outerHeight)).toBe(expected);
     });
 });
 
@@ -80,6 +92,21 @@ describe('watchSmallFrameHeight', () => {
 
         expect(fitter.fitToHeight).toHaveBeenCalledTimes(1);
         expect(fitter.fitToHeight).toHaveBeenCalledWith(700);
+    });
+
+    it('окно свернули и развернули: высота фрейма всё это время прежняя', async () => {
+        const { fake, fitter } = stubWindow();
+
+        const stop = watchSmallFrameHeight(fitter);
+        await vi.advanceTimersByTimeAsync(SMALL_FRAME_CHECK_MS);
+        fake.outerHeight = 39;
+        await vi.advanceTimersByTimeAsync(SMALL_FRAME_CHECK_MS * 5);
+        fake.outerHeight = OUTER;
+        await vi.advanceTimersByTimeAsync(SMALL_FRAME_CHECK_MS * 2);
+        stop();
+
+        expect(fitter.fitToHeight).toHaveBeenCalledTimes(1);
+        expect(fake.innerHeight).toBe(OUTER - BROWSER_UI_PX);
     });
 
     it('отписка останавливает сверку окна', async () => {

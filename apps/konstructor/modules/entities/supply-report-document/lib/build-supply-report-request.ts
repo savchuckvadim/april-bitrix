@@ -251,6 +251,14 @@ export const buildSupplyReportGenerateRequest = (
     };
 };
 
+/** Договор и счёт, приложенные в форме: в заявку и в передачу уходят содержимым. */
+export const supplyFilesOf = (state: RootState): InitSupplyFile[] =>
+    Object.entries(state.supplyReport.files).map(([code, file]) => ({
+        code,
+        filename: file.filename,
+        base64: file.base64,
+    }));
+
 /**
  * Запрос `konstructor/init-supply` после отчёта: заявка RPA, файлы в сделку,
  * таймлайн по участникам. Несёт `salesFlow` у отдела продаж: запуск поставки

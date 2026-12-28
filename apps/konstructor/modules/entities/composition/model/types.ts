@@ -90,13 +90,18 @@ export interface CompositionCtx {
     termMonths?: number | null;
 }
 
-export type RuleViolationLevel = 'error' | 'warning';
+/**
+ * error — действие отклонено правилом; warning — нарушение состава, строгость
+ * показа задаёт настройка (alert.types.ts); advice — совет: состав верный,
+ * жёлтый при любой строгости.
+ */
+export type RuleViolationLevel = 'error' | 'warning' | 'advice';
 
 export interface RuleViolation {
     /** Машинный код нарушения (для тестов и UI) */
     code: string;
     message: string;
-    /** error (по умолчанию) — в rules-режиме блокирует; warning — только подсветка */
+    /** error (по умолчанию) — в rules-режиме отклоняет действие; warning и advice — только подсветка */
     level?: RuleViolationLevel;
 }
 

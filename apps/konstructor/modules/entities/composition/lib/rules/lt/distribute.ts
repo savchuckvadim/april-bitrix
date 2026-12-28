@@ -102,7 +102,8 @@ export const setLtSubtitle = (composition: Composition, code: string, subtitle: 
  * бесплатной части ищется по её весу; не нашёлся (у «Офиса» с ЧекДок Премиум
  * вес 6, пакеты 2/4/5/10) — в документах у неё не будет названия пакета, о
  * чём менеджер узнаёт здесь. Формирование это не закрывает: бывают акции с
- * нестандартными пакетами.
+ * нестандартными пакетами. Оба сообщения — советы: при любой строгости
+ * предупреждений жёлтые и шаги не закрывают.
  */
 const validateIncludedLt = (packet: LtPacketView, ctx: CompositionCtx): RuleViolation[] => [
     ...(packet.limit && packet.weight < packet.limit
@@ -110,33 +111,44 @@ const validateIncludedLt = (packet: LtPacketView, ctx: CompositionCtx): RuleViol
               violation(
                   'lt/free-under-limit',
                   `В комплекте «${ctx.complect.title}» бесплатных Legal Tech ${packet.weight} из ${packet.limit}: можно добавить ещё`,
-                  'warning',
+                  'advice',
               ),
           ]
         : []),
     ...(isLtFreeNonstandard(packet)
-        ? [violation('lt/free-nonstandard', ltNonstandardFreeText(packet, ctx), 'warning')]
+        ? [violation('lt/free-nonstandard', ltNonstandardFreeText(packet, ctx), 'advice')]
         : []),
 ];
+
+const PAID_WEIGHT_CODE = 'lt/invalid-packet-weight';
+const PAID_LOCKED_CODE = 'lt/locked-packet';
+
+/** Нарушение относится к платному пакету Legal Tech. */
+export const isPaidLtViolation = ({ code }: Pick<RuleViolation, 'code'>): boolean =>
+    code === PAID_WEIGHT_CODE || code === PAID_LOCKED_CODE;
+
+/** Платный пакет: веса нет в каталоге или вес закрыт для отдела. */
+export const validatePaidLt = (packet: LtPacketView): RuleViolation[] => {
+    if (packet.status === 'incomplete') {
+        return [violation(PAID_WEIGHT_CODE, `Платный Legal Tech. ${ltPacketHint(packet)}`, 'warning')];
+    }
+    if (packet.status === 'locked') {
+        return [
+            violation(
+                PAID_LOCKED_CODE,
+                `Платный Legal Tech: пакет веса ${packet.weight} доступен только сервисному отделу. ${ltPacketHint(packet)}`,
+                'warning',
+            ),
+        ];
+    }
+    return [];
+};
 
 /** Подсветка: бесплатная часть (свободные места, нестандартный вес) и несобранный платный пакет. */
 export const validateLt = (composition: Composition, ctx: CompositionCtx): RuleViolation[] =>
     describeLtPackets(composition, ctx).flatMap(packet => {
         if (packet.kind === 'included') return validateIncludedLt(packet, ctx);
-        if (packet.kind !== 'paid') return [];
-        if (packet.status === 'incomplete') {
-            return [violation('lt/invalid-packet-weight', `Платный Legal Tech. ${ltPacketHint(packet)}`, 'warning')];
-        }
-        if (packet.status === 'locked') {
-            return [
-                violation(
-                    'lt/locked-packet',
-                    `Платный Legal Tech: пакет веса ${packet.weight} доступен только сервисному отделу. ${ltPacketHint(packet)}`,
-                    'warning',
-                ),
-            ];
-        }
-        return [];
+        return packet.kind === 'paid' ? validatePaidLt(packet) : [];
     });
 
 export const applyLtToggle = (

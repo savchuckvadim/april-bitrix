@@ -6,6 +6,7 @@ import {
     selectContractForm,
     selectContractFormStatus,
     selectContractSpecification,
+    selectContractTermPlans,
 } from '@/modules/entities/contract-document';
 import { useSpecificationView } from './use-specification-view';
 
@@ -21,12 +22,14 @@ export const useContractSpecification = () => {
     const error = useAppSelector(state => state.contractDocument.formError);
     const specification = useAppSelector(selectContractSpecification);
     const contractForm = useAppSelector(selectContractForm);
+    const plan = useAppSelector(state => selectContractTermPlans(state).single);
 
     return useSpecificationView({
         status,
         error,
         specification,
         contractForm,
+        plan,
         onChange: (code, value) => dispatch(contractDocumentActions.setSpecificationValue({ code, value })),
     });
 };

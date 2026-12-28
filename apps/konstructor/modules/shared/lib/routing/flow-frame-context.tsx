@@ -11,8 +11,10 @@ export type FlowNextAction = () => boolean | Promise<boolean>;
 export interface FlowFrameState {
     /** Шаги, закрытые поверхностью в степпере (без сделки — «Документ», без счетов — «Счёт») */
     lockedSteps: readonly FlowRoute[];
-    /** Шаги, к которым не ведёт и «Далее» экрана (экспресс-счёт без сделки или счетов) */
+    /** Шаги, к которым не ведёт и «Далее» экрана (экспресс-счёт без сделки, ошибки в составе) */
     nextLockedSteps: readonly FlowRoute[];
+    /** Почему «Далее» закрыто: текст у кнопки; null — без пояснения */
+    nextLockReason: string | null;
     /** Экран занят (счёт выставляется): по степперу никуда не уйти */
     busy: boolean;
     /** Строка шагов с «Назад» показана: своя кнопка экрану не нужна */
@@ -34,6 +36,7 @@ const NO_LOCKS: readonly FlowRoute[] = [];
 export interface FlowFrameProviderProps {
     lockedSteps?: readonly FlowRoute[];
     nextLockedSteps?: readonly FlowRoute[];
+    nextLockReason?: string | null;
     hasNav?: boolean;
     children: ReactNode;
 }
@@ -45,6 +48,7 @@ export interface FlowFrameProviderProps {
 export const FlowFrameProvider = ({
     lockedSteps = NO_LOCKS,
     nextLockedSteps = NO_LOCKS,
+    nextLockReason = null,
     hasNav = true,
     children,
 }: FlowFrameProviderProps) => {
@@ -52,8 +56,8 @@ export const FlowFrameProvider = ({
     const nextRef = useRef<FlowNextAction | null>(null);
     const control = useMemo(() => ({ setBusy, nextRef }), [setBusy]);
     const state = useMemo(
-        () => ({ lockedSteps, nextLockedSteps, busy, hasNav }),
-        [lockedSteps, nextLockedSteps, busy, hasNav],
+        () => ({ lockedSteps, nextLockedSteps, nextLockReason, busy, hasNav }),
+        [lockedSteps, nextLockedSteps, nextLockReason, busy, hasNav],
     );
     return (
         <FlowFrameControlContext.Provider value={control}>

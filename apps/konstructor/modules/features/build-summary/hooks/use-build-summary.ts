@@ -9,6 +9,7 @@ import {
     selectMainRow,
     selectRowSetContext,
 } from '@/modules/entities/row-set';
+import { selectBuildErrors } from '@/modules/features/build-errors';
 import {
     buildSummaryFacts,
     buildSummaryTotal,
@@ -29,15 +30,16 @@ export const useBuildSummary = (collapsible = false) => {
     const general = useAppSelector(selectGeneralSet);
     const mainRow = useAppSelector(selectMainRow);
     const comparisonCount = useAppSelector(selectAlternativeSets).length;
+    const errors = useAppSelector(selectBuildErrors);
 
     // пакет академии выбран, но под срок сделки не подходит — строки в наборе нет
     const hasAcademyRow = general.rows.some(row => row.productType === 'academy');
     const facts = useMemo(
         () =>
             mainRow
-                ? buildSummaryFacts(catalog, context, mainRow, comparisonCount, hasAcademyRow)
+                ? buildSummaryFacts(catalog, context, mainRow, comparisonCount, hasAcademyRow, errors)
                 : [],
-        [catalog, context, mainRow, comparisonCount, hasAcademyRow],
+        [catalog, context, mainRow, comparisonCount, hasAcademyRow, errors],
     );
     const total = useMemo(
         () => buildSummaryTotal(general, context.withTax, catalog),

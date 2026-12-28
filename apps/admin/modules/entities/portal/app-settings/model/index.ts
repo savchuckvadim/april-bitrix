@@ -107,8 +107,9 @@ export type PortalAppSettingGroup = PortalAppSettingGroupDto &
     };
 export type PortalAppSettingsBlock = Omit<
     PortalAppSettingsBlockDto,
-    'settings' | 'groups'
+    'appCode' | 'settings' | 'groups'
 > & {
+    appCode: PortalAppCode;
     settings: PortalAppSettingDescriptor[];
     groups: PortalAppSettingGroup[];
 };
@@ -124,9 +125,16 @@ export type PortalAppSettingsSave = PortalAppSettingsSaveDto;
 /** Ссылка категории на раздел админки (`{portalId}` подставляется). */
 export type PortalAppSettingLink = PortalAppSettingLinkDto;
 
-/** Код приложения (runtime-объект orval — автокомплит без magic strings). */
-export const PORTAL_APP_CODE = PortalAppSettingsBlockDtoAppCode;
-export type PortalAppCode = PortalAppSettingsBlockDtoAppCode;
+/**
+ * Код приложения (runtime-объект — автокомплит без magic strings). Отдел
+ * сервиса появился на бэке позже, чем сгенерирован клиент: код описан здесь.
+ */
+export const PORTAL_APP_CODE = {
+    ...PortalAppSettingsBlockDtoAppCode,
+    'event-service': 'event-service',
+} as const;
+export type PortalAppCode =
+    (typeof PORTAL_APP_CODE)[keyof typeof PORTAL_APP_CODE];
 
 /** Значение настройки в форме: null = «сбросить на дефолт кода». */
 export type PortalAppSettingValue = boolean | number | string | null;

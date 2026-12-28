@@ -45,15 +45,31 @@ const annotationText = (
     return parts.length ? `⌖ ${parts.join(' · ')}` : null;
 };
 
-/** Цвет подстроки: без процента судить о выполнении нечего — спокойный. */
+/**
+ * Период ещё не прошёл и дня (сегодня; неделя, начатая сегодня): темпа нет, и
+ * любой процент был бы «не хуже ожидаемого» — зелёным даже при 0 %.
+ */
+const isTooEarly = (percent: number | null, expected: number): boolean =>
+    expected <= 0 && (percent ?? 0) < 1;
+
+/**
+ * Цвет подстроки. Спокойный, когда судить о выполнении нечем: процента нет
+ * или рано (isTooEarly). Выполненный план зелёный и сегодня.
+ */
 const annotationClass = (
     plan: number,
     percent: number | null,
     expected: number,
 ): string =>
-    (hasPlanPercent(plan)
+    (hasPlanPercent(plan) && !isTooEarly(percent, expected)
         ? TONE_TEXT_CLASS[planTone(percent, expected)]
         : undefined) ?? 'text-muted-foreground';
+
+/** Последняя строка подсказки: с чем сравнивается процент. */
+const paceText = (expected: number): string =>
+    expected <= 0
+        ? 'День ещё идёт — темп пока не оцениваем.'
+        : `Ожидаемый темп к сейчас: ${formatPlanPercent(expected)}.`;
 
 /**
  * Карта план-аннотаций для источника (kpi → основные таблицы событий/
@@ -92,7 +108,7 @@ export const buildPlanAnnotations = (
                     `План «${indicator.displayName}» (${PLAN_PERIOD_LABELS[indicator.periodType]}), ` +
                     `пересчитан на выбранный период: ${formatPlanValue(cell.plan, indicator.unit)}.\n` +
                     `Факт: ${formatPlanValue(cell.fact, indicator.unit)}${done}.\n` +
-                    `Ожидаемый темп к сейчас: ${formatPlanPercent(expected)}.`,
+                    paceText(expected),
             });
         });
     });

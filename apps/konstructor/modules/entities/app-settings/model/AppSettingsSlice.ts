@@ -53,3 +53,5 @@ export const selectZakupkiEnabled = (state: WithAppSettings) => state.appSetting
 export const selectInvoicesEnabled = (state: WithAppSettings) => state.appSettings.config.invoicesEnabled;
 export const selectRequisitesLookupEnabled = (state: WithAppSettings) =>
     state.appSettings.config.requisitesLookupEnabled;
+export const selectLightHandoverEnabled = (state: WithAppSettings) =>
+    state.appSettings.config.lightHandoverEnabled;

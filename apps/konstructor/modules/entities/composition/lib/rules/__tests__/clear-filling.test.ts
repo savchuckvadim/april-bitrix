@@ -58,7 +58,7 @@ describe('«Очистить» наполнение', () => {
             regions: [],
             regionsUnweighted: [],
         });
-        expect(violations.filter(item => item.level !== 'warning')).toEqual([]);
+        expect(violations.filter(item => item.level === 'error')).toEqual([]);
     });
 
     it('«Максимум. Вся Россия»: уходят и все регионы', () => {

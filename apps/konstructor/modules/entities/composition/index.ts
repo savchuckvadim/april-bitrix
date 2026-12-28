@@ -1,5 +1,7 @@
 export * from './model/types';
+export * from './model/alert.types';
 export * from './lib/apply';
+export * from './lib/alert-level.util';
 export * from './lib/merge';
 export * from './lib/regions-edit';
 export * from './lib/all-regions.util';

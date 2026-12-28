@@ -2,13 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { configureStore, type UnknownAction } from '@reduxjs/toolkit';
 import type { IBXDeal } from '@bitrix/index';
 import type { IBXUser } from '@bitrix/domain/interfaces/bitrix.interface';
-import { appActions, appReducer } from '@/modules/app/model/AppSlice';
+import { APP_DEP, appActions, appReducer } from '@/modules/app/model/AppSlice';
 import type { RootState } from '@/modules/app/model/store';
 import { resetEmployeeReads } from '../../../deal';
 import { rootStateWith } from '../../../document-payload/lib/__fixtures__/root-state';
 import { compositionOf, garantRowOf, syncedGeneral } from '../../../document-payload/lib/__fixtures__/two-garant-set';
 import type { PBXField } from '../../../portal';
-import type { SupplyReportGenerateRequest } from '../dto';
+import type { InitSupplyRequest, SupplyReportGenerateRequest } from '../dto';
+import { selectHandoverReportFile } from '../light-handover.selectors';
 import { generateSupplyReport } from '../SupplyReportThunk';
 import { supplyReportActions, supplyReportReducer } from '../SupplyReportSlice';
 import { formItem } from '../../lib/__fixtures__/supply-deal-fields';
@@ -20,6 +21,7 @@ import { formItem } from '../../lib/__fixtures__/supply-deal-fields';
 const mocks = vi.hoisted(() => ({
     getByIds: vi.fn<(ids: number[], select: string[]) => Promise<IBXUser[]>>(),
     generate: vi.fn<(request: SupplyReportGenerateRequest) => Promise<{ result: { link: string; file: string } }>>(),
+    initSupply: vi.fn<(request: InitSupplyRequest) => Promise<{ id_rpa: number }>>(),
 }));
 
 vi.mock('@bitrix/bitrix', () => ({
@@ -28,6 +30,7 @@ vi.mock('@bitrix/bitrix', () => ({
 vi.mock('../../lib/api/supply-report-helper', () => ({
     SupplyReportHelper: class {
         generate = mocks.generate;
+        initSupply = mocks.initSupply;
     },
 }));
 vi.mock('@/modules/entities/snapshot', async importOriginal => ({
@@ -40,8 +43,14 @@ const manager = { ID: '7', NAME: 'Сергей', LAST_NAME: 'Менеджеро�
 const managerField = { code: 'manager_op', bitrixId: 'MANAGER_OP', type: 'employee', items: [] } as unknown as PBXField;
 const DEAL = { ID: 129487, TITLE: 'Сделка', ASSIGNED_BY_ID: '5' } as unknown as IBXDeal;
 
+interface StoreOptions {
+    /** Настройка портала «Передача в отдел сервиса без заявки» */
+    lightHandover?: boolean;
+    department?: APP_DEP;
+}
+
 /** Компания с «Менеджером ОП» = сотрудник 7; ответственный сделки — сам пользователь. */
-const makeStore = () => {
+const makeStore = ({ lightHandover = false, department = APP_DEP.SALES }: StoreOptions = {}) => {
     const base = rootStateWith(syncedGeneral([garantRowOf('general_main', 'main', 'buh', compositionOf('buh'))]));
     const portal = base.portal.current!;
     const company = { ...base.app.bitrix.company, UF_CRM_MANAGER_OP: '7' } as RootState['app']['bitrix']['company'];
@@ -51,10 +60,17 @@ const makeStore = () => {
             ...base.portal,
             current: { ...portal, company: { ...portal.company!, bitrixfields: [...portal.company!.bitrixfields, managerField] } },
         },
-        app: appReducer(
-            base.app,
-            appActions.setAppData({ domain: base.app.domain, user, deal: DEAL, company, dealId: base.app.dealId }),
-        ),
+        app: {
+            ...appReducer(
+                base.app,
+                appActions.setAppData({ domain: base.app.domain, user, deal: DEAL, company, dealId: base.app.dealId }),
+            ),
+            department,
+        },
+        appSettings: {
+            ...base.appSettings,
+            config: { ...base.appSettings.config, lightHandoverEnabled: lightHandover },
+        },
     };
     return configureStore({
         reducer: (current: RootState = state, action: UnknownAction): RootState => ({
@@ -111,5 +127,49 @@ describe('отчёт о поставке: «Менеджер ОП» именем
         });
         expect(await store.dispatch(generateSupplyReport())).toBe(true);
         expect(store.getState().supplyReport.generate.status).toBe('idle');
+    });
+});
+
+describe('отчёт о поставке: что идёт после отчёта', () => {
+    beforeEach(() => {
+        vi.resetAllMocks();
+        resetEmployeeReads();
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        mocks.getByIds.mockResolvedValue([]);
+        mocks.generate.mockResolvedValue({ result: { link: 'https://file', file: 'https://api/file' } });
+        mocks.initSupply.mockResolvedValue({ id_rpa: 88 });
+    });
+
+    const generated = async (options: StoreOptions, needProcess = true) => {
+        const store = makeStore(options);
+        store.dispatch(supplyReportActions.setNeedProcess(needProcess));
+        expect(await store.dispatch(generateSupplyReport())).toBe(true);
+        return store.getState();
+    };
+
+    it('обычный режим: заявка RPA с файлом отчёта, окна передачи нет', async () => {
+        const state = await generated({});
+        expect(mocks.initSupply).toHaveBeenCalledWith(expect.objectContaining({ file: 'https://api/file' }));
+        expect(state.supplyReport.generate.rpaId).toBe(88);
+        expect(selectHandoverReportFile(state)).toBeNull();
+    });
+
+    it('передача без заявки: RPA не создаётся, отчёт готов для окна передачи', async () => {
+        const state = await generated({ lightHandover: true });
+        expect(mocks.initSupply).not.toHaveBeenCalled();
+        expect(state.supplyReport.generate.rpaId).toBeNull();
+        expect(selectHandoverReportFile(state)).toBe('https://api/file');
+    });
+
+    it('сервисный отдел: перезаключение идёт заявкой и при включённой настройке', async () => {
+        const state = await generated({ lightHandover: true, department: APP_DEP.SERVICE });
+        expect(mocks.initSupply).toHaveBeenCalledWith(expect.objectContaining({ flow: 'renewal' }));
+        expect(selectHandoverReportFile(state)).toBeNull();
+    });
+
+    it('галка процесса снята: только отчёт', async () => {
+        const state = await generated({ lightHandover: true }, false);
+        expect(mocks.initSupply).not.toHaveBeenCalled();
+        expect(selectHandoverReportFile(state)).toBeNull();
     });
 });

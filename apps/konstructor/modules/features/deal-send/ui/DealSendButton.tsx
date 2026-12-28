@@ -30,7 +30,7 @@ export const DealSendButton = ({
                 size={size}
                 className={className}
                 onClick={() => void deal.send()}
-                disabled={deal.isSending}
+                disabled={deal.isSending || deal.isLocked}
             >
                 {deal.isDone ? <Check className="h-4 w-4" /> : <Send className="h-4 w-4" />}
                 {deal.label}

@@ -2,7 +2,7 @@ import { SectionCard } from '@workspace/april-ui/surfaces';
 import type { ClientOverviewPerson } from '@/modules/entities/client';
 import { ClientPersonItem } from './ClientPersonItem';
 
-/** Люди организации с доступом к кабинетам: кто, где и с какой ролью. */
+/** Учётки организации: у кого, где и какая роль; без доступа — тоже видны. */
 export const ClientPeopleCard = ({ people }: { people: ClientOverviewPerson[] }) => (
     <SectionCard
         title="Люди"
@@ -10,7 +10,7 @@ export const ClientPeopleCard = ({ people }: { people: ClientOverviewPerson[] })
     >
         {people.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-                Доступов пока нет — откройте портал → «Сотрудники» → «Завести».
+                Учёток пока нет — откройте портал → «Сотрудники» → «Завести».
             </p>
         ) : (
             <ul className="space-y-2">

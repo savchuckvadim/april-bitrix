@@ -122,4 +122,33 @@ describe('суммы общей формы договора', () => {
         ]);
         expect(sums.map(sum => norm(sum.value))).toEqual(['216 048 ₽', '64 814,4 ₽', '2 592 576 ₽']);
     });
+
+    describe('план срока известен', () => {
+        const norm = (text: string) => text.replace(/\s/g, ' ');
+        const form = [
+            field('month_sum', 'Сумма в месяц', '10000'),
+            field('prepayment_sum', 'Сумма предоплаты', '30000'),
+            field('period_sum', 'Сумма по договору за 12 мес.', '120000'),
+        ];
+
+        it('услуги: сумма по договору за его срок, срок написан в подписи', () => {
+            const sums = specificationSums(form, { month: 9000, full: 27000, period: 90000, periodMonths: 10 });
+            expect(sums.map(sum => [sum.label, norm(sum.value)])).toEqual([
+                ['Сумма в месяц', '9 000 ₽'],
+                ['Сумма предоплаты', '27 000 ₽'],
+                ['Сумма по договору за 10 мес.', '90 000 ₽'],
+            ]);
+        });
+
+        it('лицензия: срок внутри цены, в подписи его нет', () => {
+            const sums = specificationSums(form, { month: 9000, full: 108000, period: 108000, periodMonths: null });
+            expect(sums[2]).toMatchObject({ label: 'Сумма по договору' });
+            expect(norm(sums[2]!.value)).toBe('108 000 ₽');
+        });
+
+        it('поля в форме нет — суммы нет и по плану', () => {
+            const sums = specificationSums([form[2]!], { month: 1, full: 2, period: 3, periodMonths: 4 });
+            expect(sums.map(sum => sum.code)).toEqual(['period_sum']);
+        });
+    });
 });

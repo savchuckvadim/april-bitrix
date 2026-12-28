@@ -6,6 +6,27 @@ import { IS_PROD } from '../consts/app-global';
 import { appActions } from './AppSlice';
 import type { AppThunk } from './store';
 
+export interface DocumentRunOptions {
+    /**
+     * После документа на экране есть ещё шаг (передача в отдел сервиса): в
+     * сделку не уходим, её откроет сам шаг через openDealPage.
+     */
+    stay?: boolean;
+}
+
+/**
+ * Уход в карточку сделки: экран загрузки остаётся до ухода страницы. Вне
+ * Битрикса или без сделки ничего не делает и отвечает false.
+ */
+export const openDealPage = (): AppThunk<boolean> => (dispatch, getState) => {
+    const { domain, dealId } = getState().app;
+    const url = IS_PROD ? getCrmUrl(domain, 'deal', dealId) : null;
+    if (!url) return false;
+    dispatch(appActions.setBusy('Открываю сделку…'));
+    (window.top ?? window).location.replace(url);
+    return true;
+};
+
 /**
  * Документ → сделка: экран загрузки на всё время генерации, повторное
  * нажатие ничего не запускает. В Битриксе после успеха уводим окно в
@@ -17,7 +38,11 @@ import type { AppThunk } from './store';
  * фоне): сбой сохранения документ не останавливает.
  */
 export const runDocumentToDeal =
-    (message: string, task: () => Promise<boolean>): AppThunk<Promise<boolean>> =>
+    (
+        message: string,
+        task: () => Promise<boolean>,
+        { stay = false }: DocumentRunOptions = {},
+    ): AppThunk<Promise<boolean>> =>
     async (dispatch, getState) => {
         if (getState().app.busy) return false;
         dispatch(appActions.setBusy(message));
@@ -31,14 +56,8 @@ export const runDocumentToDeal =
             await dispatch(saveDealBeforeDocument());
             ok = await task();
         } finally {
-            const { domain, dealId } = getState().app;
-            const url = ok && IS_PROD ? getCrmUrl(domain, 'deal', dealId) : null;
-            if (url) {
-                dispatch(appActions.setBusy('Открываю сделку…'));
-                (window.top ?? window).location.replace(url);
-            } else {
-                dispatch(appActions.setBusy(null));
-            }
+            const isLeaving = ok && !stay && dispatch(openDealPage());
+            if (!isLeaving) dispatch(appActions.setBusy(null));
         }
         return ok;
     };

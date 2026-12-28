@@ -13,12 +13,13 @@
  * только конструктор): `createSmallFrameSession().begin(api, { storageKey, align: true })`.
  * Оно меряет положение фрейма (`small-frame-measure.ts`: IntersectionObserver
  * отдаёт видимую часть фрейма и в чужом origin), один раз при входе
- * прокручивает карточку ровно к шапке приложения и ставит высоту по видимой
- * области; пара «верх фрейма, интерфейс браузера» запоминается на портал и вид
- * вкладки. Решения — чистые функции в `small-frame-align.util.ts`, прогон —
- * `small-frame-align.runner.ts`, состояние и наблюдатель —
- * `small-frame-session.ts`. Сбой выравнивания возвращает высоту: по
- * калибровке, пока замеры её не опровергли, иначе по правилу этого файла.
+ * прокручивает карточку к шапке приложения и ставит высоту по видимой области;
+ * `topGap` оставляет над приложением полоску карточки. Пара «верх фрейма,
+ * интерфейс браузера» запоминается на портал и вид вкладки. Решения — чистые
+ * функции в `small-frame-align.util.ts`, прогон — `small-frame-align.runner.ts`,
+ * состояние и наблюдатель — `small-frame-session.ts`. Сбой выравнивания
+ * возвращает высоту: по калибровке, пока замеры её не опровергли, иначе по
+ * правилу этого файла.
  *
  * `watchSmallFrameHeight(api)` без третьего аргумента работает как раньше: так
  * его зовут «Звонки» и сервисное приложение.
@@ -34,11 +35,24 @@ export const BROWSER_UI_PX = 130;
 /** Ниже не ужимаем: на совсем низком окне приложение листается целиком. */
 export const SMALL_FRAME_MIN_HEIGHT = 560;
 
+/**
+ * Окно браузера ниже этого рабочим не бывает: у свёрнутого окна Chrome на
+ * Windows `outerHeight` — несколько десятков пикселей.
+ */
+export const MIN_BROWSER_WINDOW_PX = 200;
+
 /** Как часто сверять окно браузера: фрейм не получает resize, когда меняют окно. */
 export const SMALL_FRAME_CHECK_MS = 1000;
 
 export const isDetailTabPlacement = (code: string | null | undefined): boolean =>
     Boolean(code?.endsWith('_DETAIL_TAB'));
+
+/**
+ * Окно браузера свёрнуто: размер у него есть, но к экрану он не относится.
+ * Ноль сюда не входит: там размера окна нет совсем, и высота идёт по экрану.
+ */
+export const isBrowserWindowMinimized = (outerHeight: number): boolean =>
+    outerHeight > 0 && outerHeight < MIN_BROWSER_WINDOW_PX;
 
 /**
  * Высота фрейма: окно браузера за вычетом его интерфейса. `outerHeight` во
@@ -69,6 +83,10 @@ const windowTarget: SmallFrameTarget = () =>
  * секунду (смена окна браузера фрейму событий не шлёт). Повторно не дёргает
  * Битрикс, пока высота совпадает. Возвращает отписку.
  *
+ * Свёрнутое окно высоту не меняет: фрейм стал бы низким, документ карточки
+ * укоротился, и браузер сбросил бы её прокрутку. Менеджер развернул бы окно и
+ * увидел карточку с самого верха.
+ *
  * `resolveTarget` подменяет цель: сессия выравнивания отдаёт измеренную
  * высоту видимой области. Без него цель — правило `smallFrameHeight`.
  */
@@ -81,7 +99,7 @@ export const watchSmallFrameHeight = (
     let busy = false;
 
     const sync = async () => {
-        if (busy) return;
+        if (busy || isBrowserWindowMinimized(window.outerHeight)) return;
         const target = resolveTarget();
         if (target === null) return;
         if (target === applied && Math.abs(window.innerHeight - target) <= 1) return;

@@ -14,6 +14,11 @@
  *   cutTop  — сколько пикселей фрейма ушло за верх экрана;
  *   visible — сколько пикселей фрейма видно.
  *
+ * Положение проверяется, когда верх фрейма стоит ровно у верха экрана. Последним
+ * шагом карточка отъезжает назад на `topGap`: над приложением остаётся полоска
+ * карточки (тёмная тема без неё сливается с фоном Битрикса), а фрейм на столько
+ * же ниже видимой области, поэтому его низ остаётся на экране.
+ *
  * Из них выводится всё остальное:
  *   - верх фрейма в документе карточки: `offset = scroll − cutTop`, пока верх
  *     срезан (`cutTop > 0`) и карточка действительно дошла до `scroll`;
@@ -261,38 +266,58 @@ export const isAutoAlignSuspended = (failures: SmallFrameFailures | null, now: n
     now >= failures.at &&
     now - failures.at < ALIGN_SUSPEND_MS;
 
-/** Высота фрейма под видимую область; пол тот же, что у прежнего правила. */
-export const frameHeightForViewport = (viewport: number): number =>
-    Math.max(SMALL_FRAME_MIN_HEIGHT, Math.round(viewport));
+/**
+ * Высота фрейма под видимую область, где над ним оставлена полоска карточки
+ * `topGap`; пол тот же, что у прежнего правила.
+ */
+export const frameHeightForViewport = (viewport: number, topGap = 0): number =>
+    Math.max(SMALL_FRAME_MIN_HEIGHT, Math.round(viewport - topGap));
+
+/** Прокрутка карточки, при которой над фреймом видна полоска `topGap`; выше начала документа не бывает. */
+export const restingScroll = (offset: number, topGap: number): number =>
+    Math.max(0, offset - topGap);
 
 export interface SmallFrameTargetInput {
     outerHeight: number;
     availHeight: number;
     dpr: number;
     calibration: SmallFrameCalibration | null;
+    /** Полоска карточки над приложением: на неё фрейм ниже видимой области. */
+    topGap: number;
 }
 
 /**
  * Цель наблюдателя высоты: с калибровкой — измеренная видимая область
- * (`outerHeight − browserUi`), без неё или при другом масштабе — прежнее
- * правило `smallFrameHeight`.
+ * (`outerHeight − browserUi`) без полоски над приложением, без калибровки или
+ * при другом масштабе — прежнее правило `smallFrameHeight`.
  */
 export const smallFrameTargetHeight = ({
     outerHeight,
     availHeight,
     dpr,
     calibration,
+    topGap,
 }: SmallFrameTargetInput): number => {
     const legacy = smallFrameHeight(outerHeight, availHeight);
     if (!calibration || !(outerHeight > 0) || !isCalibrationFor(calibration, dpr)) return legacy;
     const viewport = outerHeight - calibration.browserUi;
-    return viewport >= ALIGN_MIN_VIEWPORT ? frameHeightForViewport(viewport) : legacy;
+    return viewport >= ALIGN_MIN_VIEWPORT ? frameHeightForViewport(viewport, topGap) : legacy;
 };
 
 /** Фрейм стоит у верха экрана и видно ровно `viewport` пикселей. */
 export const isAlignedTo = (measure: FrameMeasure, viewport: number): boolean =>
     measure.cutTop <= ALIGN_CUT_TOLERANCE &&
     Math.abs(measure.visible - viewport) <= ALIGN_SIZE_TOLERANCE;
+
+/**
+ * Фрейм стоит на своём месте: верх не срезан, а видно его столько, сколько
+ * помещается под полоской `topGap`. Фрейм виден целиком при любой прокрутке в
+ * пределах полоски, и двигать карточку ради неё незачем.
+ */
+export const isRestingAt = (measure: FrameMeasure, viewport: number, topGap: number): boolean =>
+    measure.cutTop <= ALIGN_CUT_TOLERANCE &&
+    Math.abs(measure.visible - Math.min(measure.frameHeight, viewport - topGap)) <=
+        ALIGN_SIZE_TOLERANCE;
 
 /** Верх фрейма в документе карточки: прокрутка минус срезанная часть. */
 export const offsetFromCut = (scroll: number, cutTop: number): number =>
@@ -380,6 +405,8 @@ export interface AlignContext {
     baseHeight: number;
     dpr: number;
     calibration: SmallFrameCalibration | null;
+    /** Сколько пикселей карточки оставить видимыми над приложением; 0 — фрейм вплотную к верху экрана. */
+    topGap: number;
 }
 
 const resizeTo = (height: number): AlignCommand => ({ kind: 'resize', height });
@@ -435,9 +462,35 @@ const giveUp = (ctx: AlignContext, state: AlignState, reason: AlignFailure): Ali
     state.probed ? fail(reason) : probeStep(ctx, true);
 
 /**
+ * Положение проверено замером: верх фрейма у верха экрана при прокрутке
+ * `offset`. Остаётся итог — отъехать назад на полоску над приложением и
+ * поставить высоту под неё. Сам итог не меряем: прокрутка абсолютная, а фрейм,
+ * который виден целиком, своего точного положения замером не показывает.
+ */
+const doneStep = (
+    ctx: AlignContext,
+    offset: number,
+    viewport: number,
+    measure: FrameMeasure,
+): AlignStep => {
+    const height = frameHeightForViewport(viewport, ctx.topGap);
+    const scroll = restingScroll(offset, ctx.topGap);
+    return {
+        kind: 'done',
+        height,
+        calibration: { offset, browserUi: ctx.outerHeight - viewport, dpr: ctx.dpr },
+        commands: [
+            ...(scroll === offset ? [] : [scrollTo(scroll)]),
+            ...(Math.abs(measure.frameHeight - height) > ALIGN_SIZE_TOLERANCE
+                ? [resizeTo(height)]
+                : []),
+        ],
+    };
+};
+
+/**
  * Положение найдено. После пробы высота фрейма меняется на сотни пикселей —
- * итог проверяем замером. В остальных случаях положение уже проверено:
- * остаётся снять запас высоты, если он был.
+ * его проверяем ещё одним замером. В остальных случаях оно уже проверено.
  */
 const settleStep = (
     ctx: AlignContext,
@@ -445,31 +498,19 @@ const settleStep = (
     viewport: number,
     measure: FrameMeasure,
 ): AlignStep => {
+    if (!state.probed) return doneStep(ctx, state.scroll, viewport, measure);
     const height = frameHeightForViewport(viewport);
-    if (state.probed) {
-        return {
-            kind: 'run',
-            state: {
-                ...state,
-                phase: 'confirm',
-                frameHeight: height,
-                viewport,
-                retries: 0,
-                before: null,
-            },
-            commands: [resizeTo(height), scrollTo(state.scroll)],
-        };
-    }
     return {
-        kind: 'done',
-        height,
-        calibration: {
-            offset: state.scroll,
-            browserUi: ctx.outerHeight - viewport,
-            dpr: ctx.dpr,
+        kind: 'run',
+        state: {
+            ...state,
+            phase: 'confirm',
+            frameHeight: height,
+            viewport,
+            retries: 0,
+            before: null,
         },
-        commands:
-            Math.abs(measure.frameHeight - height) > ALIGN_SIZE_TOLERANCE ? [resizeTo(height)] : [],
+        commands: [resizeTo(height), scrollTo(state.scroll)],
     };
 };
 
@@ -626,17 +667,18 @@ export const startAlign = (ctx: AlignContext, current: FrameMeasure): AlignStep 
     if (viewport === null || !calibration) return probeStep(ctx, false);
     if (ctx.mode === 'entry') return checkStep(calibration.offset, viewport, current);
 
-    const height = frameHeightForViewport(viewport);
+    const height = frameHeightForViewport(viewport, ctx.topGap);
     const hasHeight = Math.abs(current.frameHeight - height) <= ALIGN_SIZE_TOLERANCE;
-    if (hasHeight && isAlignedTo(current, viewport)) {
+    if (hasHeight && isRestingAt(current, viewport, ctx.topGap)) {
         return { kind: 'done', height, calibration, commands: [] };
     }
-    const toOffset = scrollTo(calibration.offset);
+    const scroll = restingScroll(calibration.offset, ctx.topGap);
+    const toPlace = scrollTo(scroll);
     return {
         kind: 'run',
         state: {
             phase: 'place',
-            scroll: calibration.offset,
+            scroll,
             frameHeight: height,
             viewport,
             steps: 0,
@@ -646,7 +688,7 @@ export const startAlign = (ctx: AlignContext, current: FrameMeasure): AlignStep 
             probed: false,
             refuted: false,
         },
-        commands: hasHeight ? [toOffset] : [resizeTo(height), toOffset],
+        commands: hasHeight ? [toPlace] : [resizeTo(height), toPlace],
     };
 };
 
@@ -655,13 +697,14 @@ export const startAlign = (ctx: AlignContext, current: FrameMeasure): AlignStep 
  * не трогал. Не сошлось — калибровка устарела: строгая проверка, как на входе.
  */
 const afterPlace = (ctx: AlignContext, state: AlignState, measure: FrameMeasure): AlignStep => {
-    if (state.viewport === null) return giveUp(ctx, state, 'viewport-unknown');
-    if (isAlignedTo(measure, state.viewport)) {
-        return settleStep(ctx, state, state.viewport, measure);
+    const { calibration } = ctx;
+    if (state.viewport === null || !calibration) return giveUp(ctx, state, 'viewport-unknown');
+    if (isRestingAt(measure, state.viewport, ctx.topGap)) {
+        return { kind: 'done', height: state.frameHeight, calibration, commands: [] };
     }
     if (looksStale(state, measure)) return remeasure(state, 'no-measure');
-    // прокрутка та же, меняется только высота: с прежним замером сравнивать нечего
-    return checkStep(state.scroll, state.viewport, null);
+    // проверка ставит карточку иначе: с прежним замером сравнивать нечего
+    return checkStep(calibration.offset, state.viewport, null);
 };
 
 /**
@@ -715,16 +758,7 @@ const afterConfirm = (ctx: AlignContext, state: AlignState, measure: FrameMeasur
     if (state.viewport === null || !isAlignedTo(measure, state.viewport)) {
         return remeasure(state, 'confirm-mismatch');
     }
-    return {
-        kind: 'done',
-        height: state.frameHeight,
-        calibration: {
-            offset: state.scroll,
-            browserUi: ctx.outerHeight - state.viewport,
-            dpr: ctx.dpr,
-        },
-        commands: [],
-    };
+    return doneStep(ctx, state.scroll, state.viewport, measure);
 };
 
 /**
@@ -811,6 +845,7 @@ export const isParkedAtProbe = (trace: AlignTrace): boolean =>
  */
 export const rollbackCommands = (ctx: AlignContext, trace: AlignTrace): AlignCommand[] => {
     const viewport = trace.refuted ? null : calibratedViewport(ctx);
-    const height = viewport === null ? ctx.baseHeight : frameHeightForViewport(viewport);
+    const height =
+        viewport === null ? ctx.baseHeight : frameHeightForViewport(viewport, ctx.topGap);
     return isParkedAtProbe(trace) ? [resizeTo(height), scrollTo(0)] : [resizeTo(height)];
 };

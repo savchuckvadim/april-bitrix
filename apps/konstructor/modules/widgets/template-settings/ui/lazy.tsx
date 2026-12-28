@@ -9,3 +9,9 @@ export const LazyInvoiceTemplatesScreen = dynamic(
         ),
     { loading: () => <TemplateSettingsFallback /> },
 );
+
+/** Строгость предупреждений — тоже по переключателю. */
+export const LazyAlertSettingsScreen = dynamic(
+    () => import('@/modules/widgets/alert-settings').then(module => module.AlertSettingsScreen),
+    { loading: () => <TemplateSettingsFallback /> },
+);

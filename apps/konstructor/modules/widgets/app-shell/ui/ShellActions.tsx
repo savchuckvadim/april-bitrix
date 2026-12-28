@@ -98,7 +98,7 @@ export const ShellActions = ({ slim = false }: ShellActionsProps) => {
             <IconAction
                 icon={Settings}
                 label="Настройки"
-                hint="Шаблоны документов"
+                hint="Шаблоны документов и строгость предупреждений"
                 pressed={shell.isSettings}
                 onClick={shell.toSettings}
                 size={size}

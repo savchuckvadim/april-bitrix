@@ -18,8 +18,11 @@ import {
     type PortalAppSettingValue,
 } from '../../../model';
 import { bitrixFieldEntityOf } from '../../../lib/setting-bitrix-fields';
+import { isBitrixGroupsPick } from '../../../lib/setting-bitrix-groups';
 import { dealStagePickModeOf } from '../../../lib/setting-deal-stages';
+import { isEmployeePick } from '../../../lib/setting-employees';
 import { AppSettingBitrixFieldsField } from './AppSettingBitrixFieldsField';
+import { AppSettingBitrixGroupsField } from './AppSettingBitrixGroupsField';
 import { AppSettingChoiceField } from './AppSettingChoiceField';
 import { AppSettingDealStagesField } from './AppSettingDealStagesField';
 import { AppSettingEmployeeField } from './AppSettingEmployeeField';
@@ -149,18 +152,23 @@ export const AppSettingField = ({
                 />
             ) : stageMode && portalId !== undefined ? (
                 /* Стадии воронки: выбор из живых стадий портала
-                   вместо кода стадии руками. ВЕТКА СТОИТ ВЫШЕ
-                   сотрудников не случайно: та ветка ловит ЛЮБОЙ
-                   незнакомый `pick`, и до этой правки настройки со
-                   стадией молча предлагали выбрать СОТРУДНИКА — в
-                   настройку ушёл бы Bitrix-id вместо кода стадии. */
+                   вместо кода стадии руками. */
                 <AppSettingDealStagesField
                     portalId={portalId}
                     mode={stageMode}
                     value={effective}
                     onChange={onChange}
                 />
-            ) : descriptor.pick && portalId !== undefined ? (
+            ) : isBitrixGroupsPick(descriptor.pick) &&
+              portalId !== undefined ? (
+                /* Рабочие группы портала: выбор по названию вместо
+                   номеров групп руками. */
+                <AppSettingBitrixGroupsField
+                    portalId={portalId}
+                    value={effective}
+                    onChange={onChange}
+                />
+            ) : isEmployeePick(descriptor.pick) && portalId !== undefined ? (
                 /* Сотрудники портала: выбор из списка с должностью и
                    отделом вместо Bitrix-id цифрами. */
                 <AppSettingEmployeeField

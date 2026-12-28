@@ -1,5 +1,7 @@
 'use client';
 
+import { cn } from '@workspace/ui/lib/utils';
+import { ALERT_FILL_CLASS, AlertRadar } from '@/modules/shared/ui';
 import { groupCompositionMessages } from '../lib/composition-messages.util';
 import type { CompositionMessagesData } from '../model/types';
 
@@ -10,12 +12,13 @@ export interface CompositionMessagesProps extends CompositionMessagesData {
 
 /**
  * Что сказать менеджеру о составе: отказ последнего действия и ошибки состава
- * (красным), предупреждения-подсветка (жёлтым), автоправки (синим). Внизу
+ * (красным), нарушения со строгостью «ошибки» и «не пропускать» (сплошным
+ * красным с точкой-локатором), подсветка (жёлтым), автоправки (синим). Внизу
  * прилипает к низу прокрутки: появляясь, не сдвигает чекбоксы, при длинном
  * списке остаётся на виду. Для окон; экран «Комплект» — CompositionNoticeBar.
  */
 export const CompositionMessages = ({ hint = null, ...messages }: CompositionMessagesProps) => {
-    const { errors, warnings, autoFixes, empty } = groupCompositionMessages(messages);
+    const { errors, alerts, warnings, autoFixes, empty } = groupCompositionMessages(messages);
     if (empty && !hint) return null;
 
     return (
@@ -28,6 +31,16 @@ export const CompositionMessages = ({ hint = null, ...messages }: CompositionMes
                     {errors.map(violation => (
                         <div key={violation.code}>{violation.message}</div>
                     ))}
+                </div>
+            ) : null}
+            {alerts.length ? (
+                <div className={cn('flex items-start gap-3 rounded-md px-3 py-2', ALERT_FILL_CLASS)}>
+                    <AlertRadar className="mt-1 ml-1" />
+                    <div>
+                        {alerts.map(violation => (
+                            <div key={violation.code}>{violation.message}</div>
+                        ))}
+                    </div>
                 </div>
             ) : null}
             {warnings.length || hint ? (

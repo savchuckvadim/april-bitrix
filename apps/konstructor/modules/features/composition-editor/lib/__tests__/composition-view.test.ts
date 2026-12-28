@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import oldInit from '../../../../entities/catalog/lib/__fixtures__/oldinit.json';
 import { catalogFromOldInit } from '@/modules/entities/catalog';
-import { defaultComposition } from '@/modules/entities/composition';
+import { defaultComposition, NO_PERSONAL_ALERT_LEVELS } from '@/modules/entities/composition';
 import { DEFAULT_COMPOSITION_VIEW, WEIGHT_MARK_BY_VIEW } from '../../model/types';
 import {
     buildCompositionSections,
@@ -24,6 +24,7 @@ describe('настройка вида', () => {
         expect(parseCompositionView({ mode: 'dense', showWeights: false })).toEqual({
             mode: 'dense',
             showWeights: false,
+            alerts: NO_PERSONAL_ALERT_LEVELS,
         });
         expect(parseCompositionView({ mode: 'plitka', showWeights: 'да' })).toEqual(DEFAULT_COMPOSITION_VIEW);
         expect(parseCompositionView(null)).toBeNull();
@@ -31,6 +32,13 @@ describe('настройка вида', () => {
         expect(isCompositionViewMode('summary')).toBe(true);
         expect(DEFAULT_COMPOSITION_VIEW.mode).toBe('classic');
         expect(isCompositionViewMode('tiles')).toBe(false);
+    });
+
+    it('личная строгость: читается по группам, незнакомая — как на портале', () => {
+        const alertsOf = (alerts: unknown) => parseCompositionView({ mode: 'dense', showWeights: true, alerts })?.alerts;
+        expect(alertsOf({ filling: 'block', lt: null })).toEqual({ filling: 'block', lt: null });
+        expect(alertsOf({ filling: 'строго', lt: 'errors' })).toEqual({ filling: null, lt: 'errors' });
+        expect(alertsOf('errors')).toEqual(NO_PERSONAL_ALERT_LEVELS);
     });
 
     it('у каждого вида своя метка веса', () => {

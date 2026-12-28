@@ -103,7 +103,7 @@ describe('LT: раскладка галочек', () => {
         const removed = toggle(start('buh'), 'ltsemi', false, ctx('buh'));
         expect(removed.composition.lt).toEqual(['ltconstructor']);
         expect(codes(removed.violations)).toContain('lt/free-under-limit');
-        expect(removed.violations.every(item => item.level === 'warning')).toBe(true);
+        expect(removed.violations.some(item => item.level === 'error')).toBe(false);
 
         const replaced = toggle(removed.composition, 'ltdisk', true, ctx('buh'));
         expect(replaced.composition.lt).toEqual(['ltconstructor', 'ltdisk']);
@@ -239,14 +239,14 @@ describe('LT: бесплатная часть без пакета своего �
     const premiumCtx: CompositionCtx = { complect: officeWithPremium, catalog };
     const composition = defaultComposition(officeWithPremium);
 
-    it('вес 6 не совпадает ни с одним пакетом: предупреждение, формирование не закрыто', () => {
+    it('вес 6 не совпадает ни с одним пакетом: совет, формирование не закрыто', () => {
         expect(ltFreeLimit(officeWithPremium, catalog)).toBe(6);
         const [included] = describeLtPackets(composition, { ...premiumCtx, complect: officeWithPremium });
         expect(included?.package).toBeNull();
 
         const violations = validateLt(composition, premiumCtx);
         const nonstandard = violations.find(item => item.code === 'lt/free-nonstandard');
-        expect(nonstandard?.level).toBe('warning');
+        expect(nonstandard?.level).toBe('advice');
         expect(nonstandard?.message).toContain('собран нестандартно: вес 6, пакета такого веса в каталоге нет');
         expect(nonstandard?.message).toContain('(есть 2, 4, 5, 10)');
     });

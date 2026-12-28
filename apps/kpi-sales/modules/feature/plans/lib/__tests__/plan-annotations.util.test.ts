@@ -86,6 +86,31 @@ describe('buildPlanAnnotations', () => {
         });
     });
 
+    describe('сегодняшний день: темпа ещё нет', () => {
+        const today = buildPlanAnnotations('kpi', INDICATORS, ROWS, 0);
+
+        it('план не выполнен — спокойный цвет, а не зелёный', () => {
+            const calls = today.get('1:call_done');
+            expect(calls?.text).toBe('⌖ 10 · 50%');
+            expect(calls?.className).toBe('text-muted-foreground');
+            expect(calls?.tooltip).toContain('темп пока не оцениваем');
+        });
+
+        it('план выполнен — зелёный и сегодня', () => {
+            expect(today.get('1:presentation_done')?.className).toBe(
+                'text-success',
+            );
+        });
+
+        it('прошедший период оценивается как раньше', () => {
+            const past = buildPlanAnnotations('kpi', INDICATORS, ROWS, 1);
+            expect(past.get('1:call_done')?.className).toBe('text-destructive');
+            expect(past.get('1:call_done')?.tooltip).toContain(
+                'Ожидаемый темп к сейчас: 100%.',
+            );
+        });
+    });
+
     it('только показатели своего источника', () => {
         const annotations = buildPlanAnnotations(
             'calling',

@@ -81,13 +81,13 @@ export const OnboardingForm = ({
             </CardHeader>
             <CardContent>
                 <form
-                    onSubmit={(event) => void onSubmit(event)}
+                    onSubmit={event => void onSubmit(event)}
                     className="space-y-4"
                 >
                     <div>
                         <label
                             htmlFor="organizationName"
-                            className="mb-1 block text-sm font-medium text-gray-700"
+                            className="mb-1 block text-sm font-medium text-foreground"
                         >
                             Название организации
                         </label>
@@ -98,18 +98,18 @@ export const OnboardingForm = ({
                             minLength={2}
                             maxLength={255}
                             value={organizationName}
-                            onChange={(event) =>
+                            onChange={event =>
                                 setOrganizationName(event.target.value)
                             }
                             placeholder="ООО «Ромашка»"
-                            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                            className="w-full rounded-md border border-input px-3 py-2 text-sm focus:border-ring focus:outline-none"
                         />
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                         <div>
                             <label
                                 htmlFor="lastName"
-                                className="mb-1 block text-sm font-medium text-gray-700"
+                                className="mb-1 block text-sm font-medium text-foreground"
                             >
                                 Фамилия
                             </label>
@@ -119,17 +119,17 @@ export const OnboardingForm = ({
                                 required
                                 maxLength={255}
                                 value={lastName}
-                                onChange={(event) =>
+                                onChange={event =>
                                     setLastName(event.target.value)
                                 }
                                 placeholder="Иванов"
-                                className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                                className="w-full rounded-md border border-input px-3 py-2 text-sm focus:border-ring focus:outline-none"
                             />
                         </div>
                         <div>
                             <label
                                 htmlFor="firstName"
-                                className="mb-1 block text-sm font-medium text-gray-700"
+                                className="mb-1 block text-sm font-medium text-foreground"
                             >
                                 Имя
                             </label>
@@ -139,18 +139,18 @@ export const OnboardingForm = ({
                                 required
                                 maxLength={255}
                                 value={firstName}
-                                onChange={(event) =>
+                                onChange={event =>
                                     setFirstName(event.target.value)
                                 }
                                 placeholder="Пётр"
-                                className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                                className="w-full rounded-md border border-input px-3 py-2 text-sm focus:border-ring focus:outline-none"
                             />
                         </div>
                     </div>
                     <div>
                         <label
                             htmlFor="contactEmail"
-                            className="mb-1 block text-sm font-medium text-gray-700"
+                            className="mb-1 block text-sm font-medium text-foreground"
                         >
                             Контактный email
                         </label>
@@ -159,14 +159,16 @@ export const OnboardingForm = ({
                             type="email"
                             required
                             value={contactEmail}
-                            onChange={(event) =>
+                            onChange={event =>
                                 setContactEmail(event.target.value)
                             }
                             placeholder="director@romashka.ru"
-                            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                            className="w-full rounded-md border border-input px-3 py-2 text-sm focus:border-ring focus:outline-none"
                         />
                     </div>
-                    {error && <p className="text-sm text-red-600">{error}</p>}
+                    {error && (
+                        <p className="text-sm text-destructive">{error}</p>
+                    )}
                     <Button
                         type="submit"
                         variant="outline"

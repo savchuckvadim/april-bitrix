@@ -65,6 +65,10 @@ describe('группы колонок', () => {
             col('presentation_done'),
             col('ev_offer_act_send'),
             col('ev_contract_act_send'),
+            col('taken_to_work'),
+            col('taken_to_work__ct__state'),
+            col('plan:sent_to_decision', 'План: На решение'),
+            col('sent_to_decision'),
             col('tasks_overdue'),
         ];
         expect(
@@ -78,7 +82,9 @@ describe('группы колонок', () => {
             ['Звонок', 6],
             ['Презентация', 2],
             ['Документы', 2],
-            [null, 1],
+            ['Взято в работу', 2],
+            ['На решение', 2],
+            ['Задачи', 1],
         ]);
     });
 

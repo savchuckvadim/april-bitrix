@@ -99,12 +99,13 @@ describe('mergeRowsByUser', () => {
         ];
         const [merged] = mergeRowsByUser([], kpis, ADAPTER, 'calling');
         // Решение владельца 11.12.2026: подколонки входят в объединённый отчёт.
+        // Порядок — по воронке (28.12.2026): просрочки сразу за звонками.
         expect(merged?.cells.map(c => c.code)).toEqual([
+            'tasks_overdue',
             'presentation_done',
             'presentation_done__tag__law_forum',
             'presentation_done__ct__state',
             'call_done__tag__taken_to_work__ct__state',
-            'tasks_overdue',
         ]);
     });
 

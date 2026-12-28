@@ -4,6 +4,7 @@ import type {
     MergedExcludedKpiCode,
     TASKS_OVERDUE_KPI_CODE,
 } from '@/modules/shared/lib/merged-actions.util';
+import type { MergedOrderedKpiCode } from '@/modules/shared/lib/merged-order.util';
 import type {
     KpiClientTypeSeparator,
     KpiTagSeparator,
@@ -181,6 +182,12 @@ type MergedExcludedKpiCodesMatch = [MergedExcludedKpiCode] extends [StaticFilter
     ? true
     : false;
 export const MERGED_EXCLUDED_KPI_CODES_MATCH: MergedExcludedKpiCodesMatch = true;
+
+/** Та же сверка для порядка колонок объединённого отчёта (shared/lib/merged-order.util). */
+type MergedOrderedKpiCodesMatch = [MergedOrderedKpiCode] extends [StaticFilterInnerCode]
+    ? true
+    : false;
+export const MERGED_ORDERED_KPI_CODES_MATCH: MergedOrderedKpiCodesMatch = true;
 
 export type DISPLAY_VALUES_FORM = {
     [key: string]: string;

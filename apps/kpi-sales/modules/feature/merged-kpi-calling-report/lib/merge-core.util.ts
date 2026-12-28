@@ -1,4 +1,5 @@
 import { isMergedKpiCode } from '@/modules/shared/lib/merged-actions.util';
+import { orderMergedKpis } from '@/modules/shared/lib/merged-order.util';
 
 /**
  * Общее ядро объединённого отчёта (события + звонки). Не зависит от формы
@@ -130,8 +131,8 @@ const alignCells = <TRow, TCell>(
  * Объединяет строки звонков и событий по сотруднику: состав — сотрудники
  * из обоих источников, колонки — показатели звонков, затем показатели
  * событий (только входящие в объединённый отчёт по коду и без названий,
- * уже занятых звонками). Чего у сотрудника нет — ноль. Входные строки
- * не изменяются.
+ * уже занятых звонками) в порядке воронки (merged-order.util). Чего у
+ * сотрудника нет — ноль. Входные строки не изменяются.
  */
 export const mergeRowsByUser = <TRow, TCell>(
     callingRows: readonly TRow[],
@@ -141,12 +142,15 @@ export const mergeRowsByUser = <TRow, TCell>(
 ): MergedUserRow<TRow, TCell>[] => {
     const { cellsOf, nameOf, codeOf } = adapter;
     const callingColumns = collectColumns(callingRows.map(cellsOf), nameOf);
-    const kpiColumns = collectColumns(
-        kpiRows.map(row =>
-            cellsOf(row).filter(cell => isMergedCell(cell, codeOf)),
+    const kpiColumns = orderMergedKpis(
+        collectColumns(
+            kpiRows.map(row =>
+                cellsOf(row).filter(cell => isMergedCell(cell, codeOf)),
+            ),
+            nameOf,
+            new Set(callingColumns.map(nameOf)),
         ),
-        nameOf,
-        new Set(callingColumns.map(nameOf)),
+        codeOf,
     );
 
     return joinUsers(callingRows, kpiRows, adapter.idOf, headerFrom).map(

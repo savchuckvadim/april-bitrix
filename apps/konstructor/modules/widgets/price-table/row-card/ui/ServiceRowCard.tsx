@@ -74,8 +74,8 @@ export const ServiceRowCard = ({ row, collapsed }: ServiceRowCardProps) => {
                         value={service.currentConsalting ?? NONE_OPTION}
                         disabled={selectsDisabled}
                         options={[
-                            { value: NONE_OPTION, label: 'Только Горячая линия' },
-                            ...service.consaltingOptions.map(option => ({
+                            { value: NONE_OPTION, label: service.consaltingChoice.baseLabel },
+                            ...service.consaltingChoice.options.map(option => ({
                                 value: option.code,
                                 label: option.name,
                             })),

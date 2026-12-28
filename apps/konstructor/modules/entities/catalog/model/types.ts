@@ -43,6 +43,8 @@ export interface KComplect {
         freeBlocks: string[];
         /** СТАР встроен в комплект */
         star: boolean;
+        /** Консалтинг, который входит без доплаты: горячая линия, «Советы экспертов» */
+        consalting: string[];
     };
 }
 

@@ -23,6 +23,10 @@ export const mergeRowCompositions = (rows: KRow[]): Composition | null =>
 export const mergedSetComposition = (set: RowSet): Composition | null =>
     mergeRowCompositions(garantRows(set));
 
+/** Комплекты набора с наполнением: по ним каталог говорит, какой консалтинг уже входит */
+export const setComplectCodes = (set: RowSet): string[] =>
+    garantRows(set).flatMap(row => (row.composition ? [row.composition.complectCode] : []));
+
 export interface SetServiceValues {
     /** Платный консалтинг: sovex | pkpremium | null (Горячая линия) */
     consalting: string | null;

@@ -11,6 +11,7 @@ export * from './lib/rules/registry';
 export * from './lib/rules/lt';
 export * from './lib/rules/academy';
 export * from './lib/lt-count';
+export * from './lib/consalting-level.util';
 export * from './lib/rules/consalting';
 export * from './lib/rules/infoblock-links';
 export { clearFilling, isFillingClearable } from './lib/rules/clear-filling';

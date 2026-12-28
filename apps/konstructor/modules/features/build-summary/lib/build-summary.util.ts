@@ -1,9 +1,11 @@
 import { academyPackageLabel, resolveSupply, type Catalog } from '@/modules/entities/catalog';
 import {
     checkComplectWeight,
+    currentConsalting,
     describeLtPackets,
     isLtFreeNonstandard,
     ltNonstandardFreeText,
+    type Composition,
     type LtPacketView,
 } from '@/modules/entities/composition';
 import {
@@ -44,6 +46,13 @@ const ltSummaryValue = (packets: LtPacketView[]): string => {
     }
     if (extras) parts.push(`доп. пакетов: ${extras}`);
     return parts.join(', ') || 'нет';
+};
+
+/** Консалтинг строкой: одна услуга, у входящей в комплект без доплаты — пометка. */
+const consaltingSummaryValue = (catalog: Catalog, composition: Composition): string => {
+    const service = currentConsalting(catalog, [composition.complectCode], composition.consalting);
+    if (!service) return 'Горячая линия';
+    return service.code === composition.consalting ? service.name : `${service.name} (в комплекте)`;
 };
 
 export interface SummaryTotal {
@@ -113,13 +122,7 @@ export const buildSummaryFacts = (
                 ltPackets.some(packet => packet.status === 'incomplete' || packet.status === 'locked'),
             hint: nonstandard ? ltNonstandardFreeText(nonstandard, { catalog, complect }) : null,
         });
-        facts.push({
-            label: 'Консалтинг',
-            value:
-                catalog.services.consalting.find(
-                    service => service.code === composition.consalting,
-                )?.name ?? 'Горячая линия',
-        });
+        facts.push({ label: 'Консалтинг', value: consaltingSummaryValue(catalog, composition) });
         if (composition.star) facts.push({ label: 'СТАР', value: 'включён' });
         const academy = catalog.academy.find(pkg => pkg.code === composition.academy);
         if (academy) {

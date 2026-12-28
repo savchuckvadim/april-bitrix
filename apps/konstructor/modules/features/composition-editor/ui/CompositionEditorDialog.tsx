@@ -39,8 +39,8 @@ export const CompositionEditorDialog = ({
                 <CompositionToolbar editor={draft.editor} />
             </DialogHeader>
             <div className="min-h-0 overflow-y-auto pr-1">
-                {/* доп. пакеты LT на «Ценах» правятся своими окнами (+ Пакет LT, строка пакета) */}
-                <CompositionEditorBody editor={draft.editor} showExtraLt={false} />
+                {/* собранные доп. пакеты LT на «Ценах» правятся своими окнами (+ Пакет LT, строка пакета) */}
+                <CompositionEditorBody editor={draft.editor} showExtraLt={draft.hasLooseLtPacket} />
             </div>
             <DialogFooter className="gap-2 border-t pt-3">
                 <Button variant="outline" onClick={() => onOpenChange(false)}>

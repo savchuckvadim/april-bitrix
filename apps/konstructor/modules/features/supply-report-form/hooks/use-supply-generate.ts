@@ -4,6 +4,7 @@ import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { runDocumentToDeal } from '@/modules/app/model/document-run.thunk';
 import {
     generateSupplyReport,
+    selectIsLightHandover,
     selectSupplyGenerate,
     selectSupplyNeedProcess,
     selectSupplyReportFormat,
@@ -13,11 +14,15 @@ import {
     supplyReportLinkLabel,
     supplyReportValidationErrors,
 } from '@/modules/entities/supply-report-document';
+import { useServiceHandover } from '@/modules/features/service-handover';
+import { supplyProcessNote } from '../lib/supply-process-note';
 
 /**
  * «Сформировать отчёт»: generate-document (+ init-supply, если включён
  * процесс поставки), затем в Битриксе — уход в сделку; вне — ссылка на файл
- * отчёта (Word или PDF по выбору менеджера).
+ * отчёта (Word или PDF по выбору менеджера). При облегчённой передаче вместо
+ * заявки после отчёта открывается окно «Передать в отдел сервиса», в сделку
+ * уводит уже оно.
  */
 export const useSupplyGenerate = () => {
     const dispatch = useAppDispatch();
@@ -27,18 +32,28 @@ export const useSupplyGenerate = () => {
     const needProcess = useAppSelector(selectSupplyNeedProcess);
     const rpaId = useAppSelector(selectSupplyRpaId);
     const format = useAppSelector(selectSupplyReportFormat);
+    const isLightHandover = useAppSelector(selectIsLightHandover);
+    const handover = useServiceHandover();
+    const opensHandover = needProcess && isLightHandover;
 
     // экран загрузки на всё время, повторное нажатие не запускает второй документ
-    const run = () =>
-        dispatch(runDocumentToDeal('Формирую отчёт о поставке…', () => dispatch(generateSupplyReport())));
+    const run = async () => {
+        const isDone = await dispatch(
+            runDocumentToDeal('Формирую отчёт о поставке…', () => dispatch(generateSupplyReport()), {
+                stay: opensHandover,
+            }),
+        );
+        if (isDone && opensHandover) handover.open();
+    };
 
     return {
         blocker,
         missing: errors,
         needProcess,
         setNeedProcess: (value: boolean) => dispatch(supplyReportActions.setNeedProcess(value)),
-        // заявка уже есть — init-supply её обновит, а не заведёт вторую
-        existingRpaId: rpaId,
+        // что будет после отчёта: окно передачи или заявка RPA
+        processNote: supplyProcessNote({ needProcess, isLightHandover, rpaId }),
+        handover,
         isGenerating: generate.status === 'generating',
         isDone: generate.status === 'done',
         error: generate.status === 'error' ? generate.error : null,

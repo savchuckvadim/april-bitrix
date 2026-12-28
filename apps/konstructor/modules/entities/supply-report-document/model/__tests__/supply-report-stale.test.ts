@@ -14,7 +14,14 @@ describe('смена режима вариантов: результат отч�
             supplyReportActions.generateDone({ link: 'https://report', rpaId: 55, printedInvoiceNumber: 'Г1-15' }),
             supplyReportActions.generateStale(),
         );
-        expect(state.generate).toEqual({ status: 'idle', error: null, link: null, rpaId: null, printedInvoiceNumber: '' });
+        expect(state.generate).toEqual({
+            status: 'idle',
+            error: null,
+            link: null,
+            file: null,
+            rpaId: null,
+            printedInvoiceNumber: '',
+        });
         expect(state.rpaId).toBe(55);
     });
 

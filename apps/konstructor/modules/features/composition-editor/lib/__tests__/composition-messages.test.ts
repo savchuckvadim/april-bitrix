@@ -20,6 +20,20 @@ describe('группы сообщений', () => {
         expect(groups.empty).toBe(false);
     });
 
+    it('строгость «ошибки»: нарушение группы уходит из жёлтых в красные с пульсацией, совет остаётся', () => {
+        const advice = violation('lt/free-under-limit', 'можно добавить ещё', 'advice');
+        const groups = groupCompositionMessages({
+            violations: [otherWarning, advice],
+            blocked: [],
+            autoFixes: [],
+            levels: { filling: 'errors', lt: 'errors' },
+        });
+        expect(codes(groups.alerts)).toEqual(['academy/term']);
+        expect(codes(groups.warnings)).toEqual(['lt/free-under-limit']);
+        expect(groups.errors).toEqual([]);
+        expect(groups.empty).toBe(false);
+    });
+
     it('сказать нечего — пусто', () => {
         expect(groupCompositionMessages({ violations: [], blocked: [], autoFixes: [] }).empty).toBe(true);
     });

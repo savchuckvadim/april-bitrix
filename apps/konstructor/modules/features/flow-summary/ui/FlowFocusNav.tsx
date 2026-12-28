@@ -2,12 +2,14 @@
 
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { Button } from '@workspace/ui/components/button';
+import { BlockedHint } from '@/modules/shared/ui';
 import { useFlowStepActions } from '../hooks/use-flow-step-actions';
 
 /**
  * «Назад» и «Далее: …» одной строкой для экрана без шапки и степпера
  * (выбор комплекта на узком экране): выход остаётся рядом с кнопками, а не
- * уезжает вниз колонки итога. «Далее» без собранной главной строки скрыто.
+ * уезжает вниз колонки итога. «Далее» без собранной главной строки скрыто,
+ * закрытое — неактивно, причина в подсказке.
  */
 export const FlowFocusNav = () => {
     const step = useFlowStepActions();
@@ -21,10 +23,14 @@ export const FlowFocusNav = () => {
                 </Button>
             ) : null}
             {step.nextLabel && step.hasMainRow ? (
-                <Button variant="ghost" size="sm" className="ml-auto" onClick={step.goNext}>
-                    Далее: {step.nextLabel}
-                    <ArrowRight aria-hidden />
-                </Button>
+                <div className="ml-auto">
+                    <BlockedHint reason={step.lockReason}>
+                        <Button variant="ghost" size="sm" onClick={step.goNext} disabled={step.isNextLocked}>
+                            Далее: {step.nextLabel}
+                            <ArrowRight aria-hidden />
+                        </Button>
+                    </BlockedHint>
+                </div>
             ) : null}
         </>
     );

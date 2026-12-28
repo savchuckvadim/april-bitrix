@@ -2,13 +2,12 @@
 
 import { Receipt } from 'lucide-react';
 import { ActionTile } from '@workspace/april-ui/actions';
-import { ROUTE_KONSTRUCTOR } from '@/modules/shared/lib/routing';
-import { useInvoiceIssueButton } from '../hooks/use-invoice-issue-button';
+import { useInvoiceIssueTile } from '../hooks/use-invoice-issue-tile';
 
 /** Плитка «Счёт» на экране документов: такая же, как у КП, договора и отчёта; форма вернёт к документам. */
 export const InvoiceIssueTile = () => {
-    const button = useInvoiceIssueButton(ROUTE_KONSTRUCTOR.DOCUMENT);
-    if (!button.isVisible) return null;
+    const tile = useInvoiceIssueTile();
+    if (!tile.isVisible) return null;
 
     return (
         <ActionTile
@@ -16,7 +15,8 @@ export const InvoiceIssueTile = () => {
             tone="complect"
             title="Счёт"
             description="Счёт по собранному комплекту в PDF или Word."
-            onClick={button.open}
+            disabled={tile.isClosed}
+            onClick={tile.open}
         />
     );
 };

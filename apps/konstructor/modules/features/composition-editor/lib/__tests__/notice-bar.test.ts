@@ -26,6 +26,19 @@ describe('строка оповещений экрана', () => {
         expect(bar.more).toBe(2);
     });
 
+    it('ошибка состава стоит первой, отказ последнего действия важнее неё', () => {
+        const data = {
+            violations: [violation('weight/mismatch', 'Неправильный вес комплекта', 'warning')],
+            autoFixes: [],
+            levels: { filling: 'errors', lt: 'warnings' } as const,
+        };
+        const calm = buildNoticeBar(group({ ...data, blocked: [] }), 'подсказка');
+        expect(calm.lead).toMatchObject({ id: 'x:weight/mismatch', tone: 'alert' });
+
+        const refused = buildNoticeBar(group({ ...data, blocked: [violation('lt/pinned', 'Входит всегда')] }), null);
+        expect(refused.lines.map(line => line.tone)).toEqual(['error', 'alert']);
+    });
+
     it('одна подсказка — «ещё» нет', () => {
         const bar = buildNoticeBar(group({ violations: [], blocked: [], autoFixes: [] }), 'подсказка');
         expect(bar.lead?.id).toBe('fit');

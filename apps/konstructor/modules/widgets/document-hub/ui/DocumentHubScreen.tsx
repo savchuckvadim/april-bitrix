@@ -11,11 +11,13 @@ import { ServicePeriodSwitch } from '@/modules/features/service-period';
 import { Screen, ScreenHeader, ScreenSplit } from '@/modules/shared';
 import { useDocumentHub } from '../hooks/use-document-hub';
 import { CompositionDefaultNotice } from './CompositionDefaultNotice';
+import { DocumentsClosedNotice } from './DocumentsClosedNotice';
 
 /**
  * Хаб сделки / шаг 4: выбор документа, справа — сводка сборки. Пока менеджер
  * выбирает тип документа, в итоге нет кнопок: «Далее» на последнем шаге некуда
- * вести, а сохранение сделки живёт на шаге «Цены».
+ * вести, а сохранение сделки живёт на шаге «Цены». При строгости «не
+ * пропускать» с ошибками в составе плитки закрыты: на хаб попадают и мимо шагов.
  */
 export const DocumentHubScreen = () => {
     const hub = useDocumentHub();
@@ -48,6 +50,9 @@ export const DocumentHubScreen = () => {
                 }
             >
                 <div className="flex flex-col gap-4">
+                    {hub.isClosedByErrors ? (
+                        <DocumentsClosedNotice routes={hub.fixRoutes} onOpen={hub.openFix} />
+                    ) : null}
                     {hub.isCompositionDefault ? <CompositionDefaultNotice onOpen={hub.toComplect} /> : null}
                     {hub.compositionWarnings.length ? (
                         <div className="rounded-md bg-warning/10 px-3 py-2 text-xs text-warning" role="status">
@@ -64,6 +69,7 @@ export const DocumentHubScreen = () => {
                                 tone="complect"
                                 title={document.title}
                                 description={document.description}
+                                disabled={hub.isClosedByErrors}
                                 onClick={() => hub.openDocument(document.kind)}
                             />
                         ))}

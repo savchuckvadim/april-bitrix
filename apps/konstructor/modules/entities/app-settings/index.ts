@@ -5,6 +5,7 @@ export {
     appSettingsReducer,
     selectAppConfig,
     selectInvoicesEnabled,
+    selectLightHandoverEnabled,
     selectRequisitesLookupEnabled,
     selectZakupkiEnabled,
     type AppSettingsState,

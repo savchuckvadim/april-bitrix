@@ -6,7 +6,7 @@ import {
     type TemplateSettingsTab,
 } from '../lib/template-settings.util';
 
-/** Раздел настроек шаблонов: открывается витрина КП, счета выбираются переключателем. */
+/** Раздел настроек: открывается витрина КП, остальные выбираются переключателем. */
 export const useTemplateSettings = () => {
     const [tab, setTab] = useState<TemplateSettingsTab>('offer');
 

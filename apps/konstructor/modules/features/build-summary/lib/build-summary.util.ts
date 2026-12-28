@@ -1,9 +1,11 @@
 import { academyPackageLabel, resolveSupply, type Catalog } from '@/modules/entities/catalog';
 import {
+    ACADEMY_TERM_MISMATCH_CODE,
     checkComplectWeight,
     describeLtPackets,
     isLtFreeNonstandard,
     ltNonstandardFreeText,
+    WEIGHT_MISMATCH_CODE,
     type LtPacketView,
 } from '@/modules/entities/composition';
 import {
@@ -11,6 +13,7 @@ import {
     buildTotalRow,
     isTaxedRow,
     taxedRowsSum,
+    type BuildError,
     type KRow,
     type RowSet,
     type RowSetContext,
@@ -22,6 +25,8 @@ export interface SummaryFact {
     value: string;
     /** Значение требует внимания: например, пакет LT не собран */
     isWarning?: boolean;
+    /** Ошибка состава при строгости «ошибки» и «не пропускать»: значение красным */
+    isError?: boolean;
     /** Что не так, полным текстом: подсказка у значения, открывается сама */
     hint?: string | null;
 }
@@ -55,7 +60,8 @@ export interface SummaryTotal {
 
 /**
  * Сводка главной строки (легаси ResultContainer): комплект, вес, доступы,
- * договор, регион, сервисы наполнения, наборы для сравнения.
+ * договор, регион, сервисы наполнения, наборы для сравнения. `errors` — ошибки
+ * сборки: значение, к которому относится ошибка главного товара, красное.
  */
 export const buildSummaryFacts = (
     catalog: Catalog,
@@ -63,7 +69,9 @@ export const buildSummaryFacts = (
     mainRow: KRow,
     comparisonCount: number,
     hasAcademyRow = true,
+    errors: readonly BuildError[] = [],
 ): SummaryFact[] => {
+    const mainErrors = errors.filter(error => error.isMainRow);
     const { complectCode, supplyCode, contractCode } = mainRow.refs;
     const complect = catalog.complects.byCode[complectCode ?? ''] ?? null;
     const composition = mainRow.composition;
@@ -81,6 +89,7 @@ export const buildSummaryFacts = (
             label: 'Вес',
             // у универсальной линейки эталона веса нет (у «Максимума» он 0): виден только набранный
             value: complect.type === 'universal' ? String(weight.weight) : `${weight.weight} из ${weight.expected}`,
+            isError: mainErrors.some(error => error.code === WEIGHT_MISMATCH_CODE),
         });
     }
     facts.push(
@@ -111,6 +120,7 @@ export const buildSummaryFacts = (
             isWarning:
                 Boolean(nonstandard) ||
                 ltPackets.some(packet => packet.status === 'incomplete' || packet.status === 'locked'),
+            isError: mainErrors.some(error => error.group === 'lt'),
             hint: nonstandard ? ltNonstandardFreeText(nonstandard, { catalog, complect }) : null,
         });
         facts.push({
@@ -127,6 +137,7 @@ export const buildSummaryFacts = (
                 label: 'Академия',
                 value: hasAcademyRow ? academyPackageLabel(academy) : `${academyPackageLabel(academy)} — не под срок`,
                 isWarning: !hasAcademyRow,
+                isError: mainErrors.some(error => error.code === ACADEMY_TERM_MISMATCH_CODE),
             });
         }
     }

@@ -24,6 +24,8 @@ export interface SupplyGenerateResult {
     error: string | null;
     /** Ссылка на DOCX отчёта */
     link: string | null;
+    /** Адрес файла отчёта для бэка: по нему файл берут заявка RPA и передача в отдел сервиса */
+    file: string | null;
     /** Заявка RPA «Поставка», если процесс запускали */
     rpaId: number | null;
     /** Номер счёта, напечатанный в готовом отчёте; пусто — номера в нём нет */

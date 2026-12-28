@@ -57,6 +57,7 @@ import {
     isManagerProviderChange,
     isOfferPreviewStale,
 } from '../../lib/stale-actions';
+import { setupAlertLevelsListener } from './alert-levels.listener';
 import { setupClientTypeDetectListener } from './client-type-detect.listener';
 import { setupDealAssigneeListener } from './deal-assignee.listener';
 import { setupInnSyncListener } from './inn-sync.listener';
@@ -93,6 +94,7 @@ export function startStoreListeners(
     setupComplectVariantsListener(listenerMiddleware);
     setupServiceOfferListener(listenerMiddleware);
     setupDepartmentContextListener(listenerMiddleware);
+    setupAlertLevelsListener(listenerMiddleware);
     setupDealProviderListener(listenerMiddleware);
     setupProviderChangeListener(listenerMiddleware);
     setupInvoiceOwnerListener(listenerMiddleware);

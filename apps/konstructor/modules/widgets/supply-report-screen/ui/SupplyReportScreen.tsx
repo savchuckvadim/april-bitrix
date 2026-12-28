@@ -43,7 +43,7 @@ export const SupplyReportScreen = () => {
         <Screen>
             <ScreenHeader
                 title="Отчёт о поставке"
-                description="Передача клиента в отдел сервиса: даты, ответственные, договор и счёт, заявка RPA."
+                description="Передача клиента в отдел сервиса: даты, ответственные, договор и счёт, запуск поставки."
             />
             <ScreenSplit aside={<SupplyReportAside />}>
                 <div className="grid gap-4 xl:grid-cols-2">

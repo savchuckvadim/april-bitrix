@@ -1,5 +1,5 @@
-/** Разделы настроек шаблонов: КП и счета. */
-export type TemplateSettingsTab = 'offer' | 'invoice';
+/** Разделы настроек: шаблоны КП, шаблоны счетов, строгость предупреждений. */
+export type TemplateSettingsTab = 'offer' | 'invoice' | 'alerts';
 
 export const TEMPLATE_SETTINGS_TABS: readonly {
     value: TemplateSettingsTab;
@@ -7,6 +7,7 @@ export const TEMPLATE_SETTINGS_TABS: readonly {
 }[] = [
     { value: 'offer', label: 'Шаблоны КП' },
     { value: 'invoice', label: 'Шаблоны счетов' },
+    { value: 'alerts', label: 'Предупреждения' },
 ];
 
 /** Раздел по значению переключателя; незнакомое значение открывает КП. */

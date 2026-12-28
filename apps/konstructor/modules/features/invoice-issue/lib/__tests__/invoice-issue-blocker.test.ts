@@ -6,6 +6,7 @@ import {
     INVOICE_INN_REQUIRED_BLOCKER,
 } from '@/modules/entities/offer-document/lib/invoice-inn.util';
 import {
+    COMPOSITION_ERRORS_BLOCKER,
     DEAL_SENDING_BLOCKER,
     invoiceIssueBlocker,
     isDealSendBlockingInvoice,
@@ -27,6 +28,7 @@ const ready = (patch: Partial<InvoiceIssueBlockerInput> = {}): InvoiceIssueBlock
     canCreateDeal: false,
     companyId: 501,
     hasMainRow: true,
+    hasCompositionErrors: false,
     regionCode: 'stv',
     hasProvider: true,
     clientType: RQ_TYPE.ORGANIZATION,
@@ -48,6 +50,7 @@ describe('блокеры формы «Выставить счёт»', () => {
         [{ dealId: null }, NO_DEAL_BLOCKER],
         [{ hasDomain: false }, NO_DEAL_BLOCKER],
         [{ hasMainRow: false }, NO_MAIN_ROW_BLOCKER],
+        [{ hasCompositionErrors: true }, COMPOSITION_ERRORS_BLOCKER],
         [{ regionCode: null }, NO_REGION_BLOCKER],
         [{ hasProvider: false }, NO_PROVIDER_BLOCKER],
         [{ isNothingChosen: true }, NO_SETS_BLOCKER],

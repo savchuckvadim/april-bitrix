@@ -16,7 +16,7 @@
 | `offerDocument` | `entities/offer-document` | Шапка КП: получатель (pbx op_inn/op_name/op_position, падежи с бэка), счёт (2 вопроса, оба «Нет» по умолчанию; дата `first_pay_date` и номер `invoice_number` пишутся в сделку по blur; пустой номер перед формированием берётся у нумератора, `takeInvoiceNumber`), статус генерации | `document.current.recipient`, `documentInvoice` |
 | `contractDocument` | `entities/contract-document` | Договор: поля сделки (pbx-коды, запись в Bitrix по blur), спецификация с бэка (`contract/specification-form`), статус генерации | `documentContract`, `documentContractBase`, `documentContractSpecification`, `pbxDeal` |
 | `supplyReport` | `entities/supply-report-document` | Отчёт о поставке: 15 полей формы (`document-supply-report/form`), файлы договора/счёта (base64), формат отчёта (Word или PDF), открытая заявка RPA, статус генерации | `documentContractSupply`, `pbxContact`, `documentContract.isSupplyReport` |
-| `appSettings` | `entities/app-settings` | Портальные настройки приложения (`GET app-settings/konstructor?domain`, swrCache со `staleAfterMs: 0`: старое сразу, свежее в фоне на каждом старте): флаги экранов, сейчас `zakupkiEnabled` | хардкод по домену (`withZoffer`) |
+| `appSettings` | `entities/app-settings` | Портальные настройки приложения (`GET app-settings/konstructor?domain`, swrCache со `staleAfterMs: 0`: старое сразу, свежее в фоне на каждом старте): флаги экранов и строгость предупреждений о составе (`alertLevels`) | хардкод по домену (`withZoffer`) |
 | `zakupki` | `entities/zakupki` | «3 КП для торгов»: настройки двух поставщиков (свои/портала, `zakupki-settings`), черновик правок, генерация `zakupki-offer/create`. Карточка `ZakupkiCard` стоит во вкладке «Настройка» экрана КП при обоих способах сборки (Word и PDF) | `zoffer` |
 | `compositionView` | `features/composition-editor` | Личная настройка: вид наполнения (`cards / flat / dense / summary`) и видимость весов. При старте — копия из localStorage, затем app-cache (Redis + `app_cache`, ключ `composition-view`) как источник истины | — |
 | `serviceOffer` | `entities/service-offer` | Сервисный отдел: период «текущий» (слепок сделки) / «следующий» (слепок со serviceSmartId, смарт service_offer), smartId; отправка в смарт — через deal-send `target` | `serviceOffer`, `service-department/*` |
@@ -341,6 +341,59 @@ s.snapshot
   не выпадает молча: `buildVariantsPayload` возвращает его в `skipped`, `offerRequestBlocker` и `supplyReportBlocker`
   (при включённой заявке) блокируют формирование и называют вариант. Заявка поставки шлёт `variants` участников по
   режиму сделки («Только открытый вариант» даёт открытый, «Все варианты» все незакрытые).
+
+## Передача в отдел сервиса без заявки RPA (28.12.2026)
+
+Облегчённый режим поставки: отчёт → окно → сервисная сделка. Включается настройкой портала
+`supply_light_handover_enabled` (`appSettings.config.lightHandoverEnabled`), работает только у отдела продаж.
+
+- **Кто решает, какой режим:** `selectIsLightHandover` (`entities/supply-report-document/model/light-handover.selectors.ts`).
+  При нём `generateSupplyReport` не зовёт `init-supply`, а `selectHandoverReportFile` отдаёт адрес готового файла отчёта.
+  Нет файла — нет и передачи.
+- **Окно:** `features/service-handover`. Фазы и ответы менеджера ведёт `handoverDialogReducer`
+  (`loading → form → sending → done`, отказ загрузки — `failed`), запросы — `entities/service-handover`
+  (`prepare` и передача). Менеджера ОС выбирает штатное окно Битрикса: `selectUser` в `@workspace/bitrix`.
+- **Повтор без второй сделки:** `operationId` создаётся один раз на открытое окно и уходит с каждой попыткой.
+  Бэк помечает им созданную сделку (`ORIGINATOR_ID` + `ORIGIN_ID`) и при повторе находит её. Сам фронт запрос не
+  повторяет: решает менеджер, введённое в окне остаётся.
+- **Обновить или создать:** `prepare` отдаёт открытую сервисную сделку и причину находки (`matchedBy`). `link` — сделка
+  этой же продажи, по умолчанию «обновить»; `company` — может быть от другой поставки, по умолчанию «создать».
+  С передачей уходит `knownServiceDealId` — сделка, которую видел менеджер. Бэк ищет ещё раз и при другой находке отвечает
+  409 с её номером. Поиск при открытии не удался — `isServiceDealCheckFailed`, окно предупреждает.
+- **Уход в сделку:** `runDocumentToDeal(…, { stay: true })` оставляет на экране, пока окно открыто; «Готово» зовёт
+  `openDealPage`.
+- **Запрос:** `buildHandoverRequest` = `buildInitSupplyRequest` + ответы окна. Типы ответа описаны руками в
+  `entities/service-handover/model/types.ts`, запрос идёт через `customAxios`: после генерации клиента с прода меняются
+  только импорт и вызов в `lib/api`.
+
+## Строгость предупреждений о составе (28.12.2026)
+
+Нарушение состава (`RuleViolation`) получает цвет и право закрыть шаги в одном месте:
+`entities/composition/lib/alert-level.util.ts`.
+
+- **Уровни нарушения:** `error` — действие отклонено, красный всегда; `advice` — совет, жёлтый всегда
+  (`lt/free-under-limit`, `lt/free-nonstandard`); `warning` — по строгости своей группы. Группа берётся из кода:
+  `lt/…` и `lt-other/…` — Legal Tech, остальное — наполнение. Новому правилу достаточно кода с нужным началом.
+- **Строгость:** `warnings | errors | block`. Портальная задана на отдел (`appSettings.config.alertLevels`, ключи
+  `alert_level_{filling,lt}_{sales,service}`), личная лежит в `compositionView.settings.alerts` вместе с видом
+  наполнения (та же запись AppCache, лишнего запроса на старте нет). Личная сильнее; `null` — как на портале.
+- **Почему портальная копируется в `compositionView.portalAlerts`:** редактор наполнения работает и в публичной версии,
+  где слайса `appSettings` нет. Копию кладёт `setupAlertLevelsListener` (слой app): он слушает и настройки, и отдел
+  сделки, порядок прихода не важен. В публичной версии остаются обычные предупреждения.
+- **Список ошибок сборки:** `findBuildErrors` (`entities/row-set/lib/set/build-errors.util.ts`) обходит составы всех
+  Гарантов, селектор `selectBuildErrors` (`features/build-errors`) считает его один раз на «Итог», карточки и шаги. При
+  строгости «предупреждения» в обеих группах обход не запускается. Платный Legal Tech проверяется по общему пакету
+  набора (`paidLtPacket`), ошибка стоит у товара, в чьём наполнении он лежит (`paidLtOwner`).
+- **Где исправляют (`BuildError.fixedOn`):** наполнение главного товара — на «Комплекте»; академия под срок и
+  остальные товары — на «Ценах». К «Ценам» не пускают только ошибки `complect`, иначе исправить остальное было бы негде.
+- **Закрытые шаги:** `stepsLockedByErrors` закрывает только шаги впереди текущего; подключено в `FrameFlowLayout`
+  (`useFrameFlowSteps`) и в узкой полосе `FocusHeader`: она стоит вне рамки шагов. Экспресс-счёт и публичная версия
+  собирают свои рамки шагов и этого замка не получают. «Без правил» (`composition.mode === 'free'`) шаги не закрывает.
+- **Экран документов:** туда попадают и мимо шагов (вход в сделку, вариант, избранное), поэтому плитки закрывает
+  `useClosedDocuments`, а форму счёта — `selectIsInvoiceClosedByErrors`. Быстрый счёт (`compositionReviewed === false`)
+  открыт: наполнение по умолчанию у большинства комплектов ПРОФ до эталона не добирает.
+- **Красный с локатором:** `shared/ui/AlertRadar` — точка с расходящимися кольцами, цвет берёт у текста. При
+  «уменьшить движение» в системе остаётся одна точка.
 
 ## Варианты комплекта: кто идёт в документы (23.11.2026)
 

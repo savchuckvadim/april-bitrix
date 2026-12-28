@@ -8,6 +8,7 @@ import {
     buildInitSupplyRequest,
     buildSupplyFormRequest,
     buildSupplyReportGenerateRequest,
+    supplyFilesOf,
     supplyReportBlocker,
 } from '../lib/build-supply-report-request';
 import { fileToBase64 } from '../lib/supply-contacts.util';
@@ -17,7 +18,7 @@ import { printedInvoiceNumberOf, withSupplyNumberDefaults } from '../lib/supply-
 import { buildSupplyRpaFilter, pickSupplyRpaId } from '../lib/supply-rpa.util';
 import { supplyNumberSourcesOf, supplyStoredSourceOf } from '../lib/supply-sources.util';
 import { withStoredSupplyValues } from '../lib/supply-stored-values.util';
-import type { InitSupplyFile } from './dto';
+import { selectIsLightHandover } from './light-handover.selectors';
 import { resolveSupplyManagerName } from './SupplyManagerThunk';
 import { supplyReportActions } from './SupplyReportSlice';
 import type { SupplyReportFormat } from './types';
@@ -31,7 +32,7 @@ const errorText = (error: unknown, fallback: string): string =>
  * Главную строку не разобрать по каталогу. «Договор» здесь — вид договора
  * строки (Интернет, Абонемент…), а не созданный ранее документ договора.
  */
-const SUPPLY_REPORT_NO_CONTENT =
+export const SUPPLY_REPORT_NO_CONTENT =
     'Главная строка не собрана: проверьте её состав, вид договора и поставку.';
 
 /**
@@ -142,11 +143,22 @@ export const chooseSupplyReportFormat =
 const printedPairOf = (state: RootState): string =>
     JSON.stringify([state.documentProvider.current?.id ?? null, printedInvoiceNumberOf(state.supplyReport.items)]);
 
+/** Процесс поставки заявкой RPA: сама заявка, файлы, таймлайн по участникам. Отдаёт номер заявки. */
+const startSupplyProcess = async (state: RootState, reportFile: string): Promise<number | null> => {
+    const request = buildInitSupplyRequest(state, reportFile, supplyFilesOf(state));
+    // раньше шаг молча пропускался: галка стоит, заявки нет, менеджер не знает
+    if (!request) {
+        throw new Error(`Отчёт сформирован, но процесс поставки не запущен. ${SUPPLY_REPORT_NO_CONTENT}`);
+    }
+    return (await helper.initSupply(request)).id_rpa;
+};
+
 /**
  * «Сформировать отчёт»: блокер → имя «Менеджера ОП» для строки «Менеджер»
  * (поле компании хранит ID; не прочитался — печатается ID, как раньше) →
  * слепок → generate-document → при включённом процессе init-supply (заявка
- * RPA, файлы, таймлайн по участникам).
+ * RPA, файлы, таймлайн по участникам). Облегчённая передача заявку не
+ * создаёт: сервисную сделку делает окно передачи (features/service-handover).
  */
 export const generateSupplyReport = (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
     const state = getState();
@@ -172,22 +184,16 @@ export const generateSupplyReport = (): AppThunk<Promise<boolean>> => async (dis
     try {
         await dispatch(saveSnapshot());
         const { result } = await helper.generate(request);
-        let rpaId: number | null = null;
-        if (state.supplyReport.needProcess) {
-            const files: InitSupplyFile[] = Object.entries(state.supplyReport.files).map(([code, file]) => ({
-                code,
-                filename: file.filename,
-                base64: file.base64,
-            }));
-            const initRequest = buildInitSupplyRequest(getState(), result.file, files);
-            // раньше шаг молча пропускался: галка стоит, заявки нет, менеджер не знает
-            if (!initRequest) {
-                throw new Error(`Отчёт сформирован, но процесс поставки не запущен. ${SUPPLY_REPORT_NO_CONTENT}`);
-            }
-            const response = await helper.initSupply(initRequest);
-            rpaId = response.id_rpa;
-        }
-        dispatch(supplyReportActions.generateDone({ link: result.link, rpaId, printedInvoiceNumber }));
+        const isProcessByRpa = state.supplyReport.needProcess && !selectIsLightHandover(state);
+        const rpaId = isProcessByRpa ? await startSupplyProcess(getState(), result.file) : null;
+        dispatch(
+            supplyReportActions.generateDone({
+                link: result.link,
+                file: result.file,
+                rpaId,
+                printedInvoiceNumber,
+            }),
+        );
         // пока отчёт формировался, сменили поставщика или выдан новый счёт: результат уже прежний
         if (printedPairOf(getState()) !== printedPair) dispatch(supplyReportActions.generateStale());
         return true;

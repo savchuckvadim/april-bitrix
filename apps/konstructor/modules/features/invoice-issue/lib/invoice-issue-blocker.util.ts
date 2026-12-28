@@ -6,6 +6,7 @@ import { invoiceInnBlocker } from '@/modules/entities/offer-document/lib/invoice
 export const NO_DEAL_BLOCKER = 'Сначала сохраните сделку: счёт выставляется в неё';
 export const NO_COMPANY_BLOCKER = 'У сделки нет компании: счёт выставляется на компанию клиента';
 export const NO_MAIN_ROW_BLOCKER = 'Соберите комплект: добавьте главный товар кнопкой «Гарант»';
+export const COMPOSITION_ERRORS_BLOCKER = 'Исправьте ошибки в составе комплекта, чтобы выставить счёт';
 export const NO_REGION_BLOCKER = 'Выберите регион клиента';
 export const NO_PROVIDER_BLOCKER = 'Выберите поставщика в шапке';
 export const NO_SETS_BLOCKER = 'Отметьте набор, по которому выставить счёт';
@@ -26,6 +27,8 @@ export interface InvoiceIssueBlockerInput {
     /** Компания сделки: счёт выставляется на неё */
     companyId: number;
     hasMainRow: boolean;
+    /** Ошибки состава при строгости «не пропускать»: selectIsInvoiceClosedByErrors */
+    hasCompositionErrors: boolean;
     regionCode: string | null;
     hasProvider: boolean;
     clientType: RQ_TYPE | null;
@@ -61,6 +64,7 @@ export const invoiceIssueBlocker = (input: InvoiceIssueBlockerInput): string | n
     if (!input.companyId) return NO_COMPANY_BLOCKER;
     if (input.isSnapshotFailed) return SNAPSHOT_FAILED_BLOCKER;
     if (!input.hasMainRow) return NO_MAIN_ROW_BLOCKER;
+    if (input.hasCompositionErrors) return COMPOSITION_ERRORS_BLOCKER;
     if (!input.regionCode) return NO_REGION_BLOCKER;
     if (!input.hasProvider) return NO_PROVIDER_BLOCKER;
     if (input.isNothingChosen) return NO_SETS_BLOCKER;

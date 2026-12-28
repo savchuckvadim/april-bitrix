@@ -17,6 +17,7 @@ const PREPARED: HandoverPrepared = {
     currentRegistrationList: '61-000-001',
     complectArmIds: ['7001', '7002'],
     existingServiceDeal: null,
+    isServiceDealCheckFailed: false,
 };
 
 const render = (prepared: HandoverPrepared, rpaWarning: string | null = null): string =>
@@ -49,6 +50,12 @@ describe('форма окна передачи', () => {
         });
         expect(html).toContain('Обновить сделку № 300');
         expect(html).toContain('Создать новую сделку');
+    });
+
+    it('Битрикс не ответил на поиск сделки: предупреждение на виду', () => {
+        const note = 'Битрикс не ответил, есть ли уже сервисная сделка';
+        expect(render(PREPARED)).not.toContain(note);
+        expect(render({ ...PREPARED, isServiceDealCheckFailed: true })).toContain(note);
     });
 
     it('открытая заявка RPA: предупреждение на виду', () => {

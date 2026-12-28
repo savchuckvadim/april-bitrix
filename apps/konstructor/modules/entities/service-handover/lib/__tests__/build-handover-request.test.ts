@@ -12,7 +12,7 @@ const input = (over: Partial<HandoverInput> = {}): HandoverInput => ({
     armIds: ['7001', '7002'],
     managerId: 77,
     mode: 'create',
-    targetDealId: null,
+    knownServiceDealId: null,
     ...over,
 });
 
@@ -33,19 +33,23 @@ describe('запрос передачи в отдел сервиса', () => {
             managerOsId: 77,
             operationId: 'op-1',
             mode: 'create',
+            knownServiceDealId: null,
         });
         expect(request).not.toHaveProperty('targetDealId');
     });
 
     it('обновление: номер сервисной сделки едет в запросе', () => {
-        expect(buildHandoverRequest(state(), input({ mode: 'update', targetDealId: 300 }))).toMatchObject({
+        expect(buildHandoverRequest(state(), input({ mode: 'update', knownServiceDealId: 300 }))).toMatchObject({
             mode: 'update',
             targetDealId: 300,
         });
     });
 
-    it('найденная сделка при создании новой в запрос не попадает', () => {
-        expect(buildHandoverRequest(state(), input({ targetDealId: 300 }))).not.toHaveProperty('targetDealId');
+    it('новая сделка при найденной: бэк узнаёт, что менеджер её видел, и обновлять её не просим', () => {
+        const request = buildHandoverRequest(state(), input({ knownServiceDealId: 300 }));
+
+        expect(request).toMatchObject({ mode: 'create', knownServiceDealId: 300 });
+        expect(request).not.toHaveProperty('targetDealId');
     });
 
     it('приложенный договор уходит содержимым', () => {

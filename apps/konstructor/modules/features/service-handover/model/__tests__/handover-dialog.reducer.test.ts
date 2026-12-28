@@ -17,6 +17,7 @@ const prepared = (over: Partial<HandoverPrepared> = {}): HandoverPrepared => ({
     currentRegistrationList: '61-000-001',
     complectArmIds: ['7001'],
     existingServiceDeal: null,
+    isServiceDealCheckFailed: false,
     ...over,
 });
 

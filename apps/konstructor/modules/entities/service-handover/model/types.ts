@@ -35,6 +35,8 @@ export interface HandoverPrepared {
     /** Id комплектов в АРМ из поля сделки */
     complectArmIds: string[];
     existingServiceDeal: ExistingServiceDeal | null;
+    /** Битрикс не ответил на поиск сервисной сделки: есть ли она, неизвестно */
+    isServiceDealCheckFailed: boolean;
 }
 
 /** Тело передачи: всё, что ушло бы в заявку RPA, и поля окна */
@@ -45,6 +47,8 @@ export interface HandoverRequest extends InitSupplyRequest {
     mode: HandoverMode;
     /** Обновляемая сервисная сделка; только при mode = update */
     targetDealId?: number;
+    /** Сервисная сделка, которую окно показало; нашлась другая — бэк откажет, вторую не создаст */
+    knownServiceDealId: number | null;
 }
 
 export interface HandoverResult {
@@ -65,5 +69,6 @@ export interface HandoverInput {
     armIds: string[];
     managerId: number;
     mode: HandoverMode;
-    targetDealId: number | null;
+    /** Сервисная сделка из окна: её обновляют, а при создании новой она остаётся */
+    knownServiceDealId: number | null;
 }

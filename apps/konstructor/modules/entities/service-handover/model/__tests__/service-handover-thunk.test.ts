@@ -31,6 +31,7 @@ const PREPARED: HandoverPrepared = {
     currentRegistrationList: '61-000-001',
     complectArmIds: [],
     existingServiceDeal: null,
+    isServiceDealCheckFailed: false,
 };
 
 const RESULT: HandoverResult = { dealId: 321, action: 'created', variantsCopied: 1, warnings: [] };
@@ -42,7 +43,7 @@ const INPUT: HandoverInput = {
     armIds: [],
     managerId: 77,
     mode: 'create',
-    targetDealId: null,
+    knownServiceDealId: null,
 };
 
 /** Отказ бэка с текстом для менеджера. */
@@ -86,6 +87,13 @@ describe('передача', () => {
 
         expect(await makeStore().dispatch(sendHandover(INPUT))).toEqual({ ok: true, data: RESULT });
         expect(mocks.send).toHaveBeenCalledWith(expect.objectContaining({ managerOsId: 77, operationId: 'op-1' }));
+    });
+
+    it('сервисная сделка появилась, пока окно было открыто: причина с номером', async () => {
+        const reason = 'По этой сделке уже есть открытая сервисная сделка № 300';
+        mocks.send.mockRejectedValue(refusal(409, reason));
+
+        expect(await makeStore().dispatch(sendHandover(INPUT))).toEqual({ ok: false, error: reason });
     });
 
     it('связь оборвалась: русский текст, повтор делает менеджер с тем же ключом', async () => {

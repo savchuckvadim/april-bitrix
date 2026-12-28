@@ -1,4 +1,9 @@
-import type { ExistingServiceDeal, HandoverMode, HandoverResult } from '@/modules/entities/service-handover';
+import type {
+    ExistingServiceDeal,
+    HandoverMode,
+    HandoverPrepared,
+    HandoverResult,
+} from '@/modules/entities/service-handover';
 import type { HandoverForm } from '../model/types';
 
 export interface HandoverTargetOption {
@@ -15,6 +20,14 @@ export const existingDealNote = ({ matchedBy }: ExistingServiceDeal): string =>
     matchedBy === 'link'
         ? 'По этой сделке клиент уже передан в отдел сервиса.'
         : 'У компании есть открытая сервисная сделка. Она может быть от другой поставки: проверьте перед обновлением.';
+
+/** Битрикс не ответил, есть ли уже сервисная сделка; null — проверка прошла. */
+export const serviceDealCheckNote = ({
+    isServiceDealCheckFailed,
+}: Pick<HandoverPrepared, 'isServiceDealCheckFailed'>): string | null =>
+    isServiceDealCheckFailed
+        ? 'Битрикс не ответил, есть ли уже сервисная сделка у этого клиента. При передаче проверим ещё раз.'
+        : null;
 
 /** Обновить найденную сделку или создать новую. */
 export const handoverTargetOptions = (deal: ExistingServiceDeal): HandoverTargetOption[] => [

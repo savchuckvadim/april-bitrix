@@ -4,6 +4,7 @@ import { Input } from '@workspace/ui/components/input';
 import { Label } from '@workspace/ui/components/label';
 import type { HandoverPrepared } from '@/modules/entities/service-handover';
 import { BlockerNote } from '@/modules/shared/ui/BlockerNote/BlockerNote';
+import { serviceDealCheckNote } from '../lib/handover-view.util';
 import type { HandoverForm as HandoverFormValues } from '../model/types';
 import { ArmIdsField } from './ArmIdsField';
 import { HandoverTargetChoice } from './HandoverTargetChoice';
@@ -44,6 +45,7 @@ export const HandoverForm = ({ prepared, form, disabled, rpaWarning, onChange }:
                 onChange={mode => onChange({ mode })}
             />
         ) : null}
+        <BlockerNote reason={serviceDealCheckNote(prepared)} />
         <BlockerNote reason={rpaWarning} />
     </div>
 );

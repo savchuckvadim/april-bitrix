@@ -6,6 +6,7 @@ import {
     handoverResultTitle,
     handoverTargetOptions,
     openRpaWarning,
+    serviceDealCheckNote,
 } from '../handover-view.util';
 
 const deal = (over: Partial<ExistingServiceDeal> = {}): ExistingServiceDeal => ({
@@ -31,6 +32,11 @@ describe('тексты окна передачи', () => {
     it('сделка найдена по компании: просим проверить', () => {
         expect(existingDealNote(deal())).toContain('уже передан');
         expect(existingDealNote(deal({ matchedBy: 'company' }))).toContain('проверьте');
+    });
+
+    it('поиск сервисной сделки не удался: окно говорит об этом', () => {
+        expect(serviceDealCheckNote({ isServiceDealCheckFailed: true })).toContain('проверим ещё раз');
+        expect(serviceDealCheckNote({ isServiceDealCheckFailed: false })).toBeNull();
     });
 
     it('передать нельзя без менеджера ОС и пока сделка сохраняется', () => {

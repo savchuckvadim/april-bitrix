@@ -16,6 +16,7 @@ export const buildHandoverRequest = (state: RootState, input: HandoverInput): Ha
         managerOsId: input.managerId,
         operationId: input.operationId,
         mode: input.mode,
-        ...(input.mode === 'update' && input.targetDealId ? { targetDealId: input.targetDealId } : {}),
+        knownServiceDealId: input.knownServiceDealId,
+        ...(input.mode === 'update' && input.knownServiceDealId ? { targetDealId: input.knownServiceDealId } : {}),
     };
 };

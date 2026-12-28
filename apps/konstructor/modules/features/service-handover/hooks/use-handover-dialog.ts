@@ -11,7 +11,7 @@ import type { HandoverForm } from '../model/types';
 /**
  * Окно передачи: данные грузятся при открытии, отправка идёт по факту ответа.
  * Ключ операции один на открытое окно: после обрыва связи «Передать» можно
- * нажать ещё раз, второй сделки не появится.
+ * нажать ещё раз, даже поправив поля, второй сделки не появится.
  */
 export const useHandoverDialog = (reportFile: string, onDone: (result: HandoverResult) => void) => {
     const dispatch = useAppDispatch();
@@ -48,7 +48,7 @@ export const useHandoverDialog = (reportFile: string, onDone: (result: HandoverR
                 armIds: form.armIds,
                 managerId: state.form.manager.id,
                 mode: form.mode,
-                targetDealId: prepared.existingServiceDeal?.id ?? null,
+                knownServiceDealId: prepared.existingServiceDeal?.id ?? null,
             }),
         );
         if (!outcome.ok) {

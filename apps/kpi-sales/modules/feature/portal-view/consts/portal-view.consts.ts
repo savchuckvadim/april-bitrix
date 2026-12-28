@@ -21,7 +21,8 @@ export const PORTAL_VIEW_LABEL_MAX_LENGTH = 60;
  * Безопасные значения до ответа бэка и при его сбое: ничего не скрыто,
  * графики есть, своих названий нет, колонки планов, «К исполнению»,
  * отдельные звонки по решению и «Просрочено (задачи)» выключены, подколонок нет;
- * вид таблиц по умолчанию — как до 15.12 (групп нет, полные названия).
+ * вид таблиц по умолчанию — как до 15.12 (групп нет, полные названия);
+ * колонки по умолчанию — все.
  */
 export const defaultPortalViewSettings = (): PortalViewSettings => ({
     tabsHidden: [],
@@ -42,6 +43,8 @@ export const defaultPortalViewSettings = (): PortalViewSettings => ({
     sentToDecisionEnabled: false,
     tableGroups: false,
     tableHeaderMode: 'full',
+    defaultColumns: [],
+    columnsForAllAt: null,
     updatedBy: null,
     updatedAt: null,
 });

@@ -91,6 +91,8 @@ const normalizeView = (raw: unknown): PortalViewSettings => {
         tableHeaderMode: isReportTableHeaderMode(raw.tableHeaderMode)
             ? raw.tableHeaderMode
             : defaults.tableHeaderMode,
+        defaultColumns: stringList(raw.defaultColumns),
+        columnsForAllAt: nonEmptyString(raw.columnsForAllAt),
         updatedBy: nonEmptyString(raw.updatedBy),
         updatedAt: nonEmptyString(raw.updatedAt),
     };

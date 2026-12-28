@@ -1,8 +1,6 @@
-import type {
-    ReportFilterSaveRequestDto,
-    SavedReportFilterDto,
-} from '@workspace/nest-kpi-report-sales-api';
+import type { SavedReportFilterDto } from '@workspace/nest-kpi-report-sales-api';
 import type { RootState } from '@/modules/app/model/store';
+import type { SaveReportFilterRequest } from '@/modules/entities/report/lib/api/saved-filter.types';
 import {
     EReportDateMode,
     ReportDateType,
@@ -60,12 +58,14 @@ export const selectFilterValuesToSave = (
  * Запрос сохранения фильтра в формате v2 (structural selection).
  * legacyUserIds заполняется всегда — бэк зеркалирует старые колонки,
  * поэтому legacy online-флоу остаётся рабочим (путь отката).
+ * followsPortalColumns — колонки те же, что у портала (isPortalColumnsSet).
  */
 export const buildSaveFilterDto = (
     owner: { domain: string; userId: number },
     values: ReportFilterValues,
     departments: SalesDepartment[],
-): ReportFilterSaveRequestDto => {
+    followsPortalColumns = false,
+): SaveReportFilterRequest => {
     const selectedIds = new Set(values.userIds);
     return {
         domain: owner.domain,
@@ -76,6 +76,7 @@ export const buildSaveFilterDto = (
             dates: toSavedDates(values.date),
             selection: buildSelectionV2(departments, selectedIds),
             legacyUserIds: [...selectedIds],
+            ...(followsPortalColumns ? { followsPortalColumns } : {}),
         },
     };
 };

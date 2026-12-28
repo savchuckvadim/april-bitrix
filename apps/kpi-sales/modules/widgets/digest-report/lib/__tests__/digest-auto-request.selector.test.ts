@@ -6,7 +6,6 @@ import {
     type ListenerMiddlewareInstance,
 } from '@reduxjs/toolkit';
 import type { BXUser } from '@workspace/bx';
-import type { SavedReportFilterDto } from '@workspace/nest-kpi-report-sales-api';
 import { appActions, appReducer } from '@/modules/app/model/AppSlice';
 import type { AppLayoutKind } from '@/modules/app/lib/layout/app-layout-kind';
 import type {
@@ -14,6 +13,10 @@ import type {
     RootState,
     ThunkExtraArgument,
 } from '@/modules/app/model/store';
+import {
+    NO_SAVED_FILTER,
+    type SavedFilterAnswer,
+} from '@/modules/entities/report/lib/api/saved-filter.types';
 import reportReducer from '@/modules/entities/report/model/report-slice';
 import departmentReducer, {
     departmentActions,
@@ -44,7 +47,7 @@ import { selectDigestAutoRequestKey } from '../digest-auto-request.selector';
  */
 
 const { getSaved, getDigest } = vi.hoisted(() => ({
-    getSaved: vi.fn<() => Promise<SavedReportFilterDto | null>>(),
+    getSaved: vi.fn<() => Promise<SavedFilterAnswer>>(),
     getDigest: vi.fn<(dto: DigestRequest) => Promise<DigestResponse>>(),
 }));
 
@@ -104,12 +107,15 @@ const structure = (defaultSelected: BXUser[] = USERS) =>
     });
 
 /** Сохранённый фильтр с выбором сотрудников (legacy-список id). */
-const saved = (userIds: number[]): SavedReportFilterDto => ({
-    version: 1,
-    actions: [],
-    dates: { mode: 'month' },
-    selection: null,
-    legacyUserIds: userIds,
+const saved = (userIds: number[]): SavedFilterAnswer => ({
+    filter: {
+        version: 1,
+        actions: [],
+        dates: { mode: 'month' },
+        selection: null,
+        legacyUserIds: userIds,
+    },
+    defaultActions: [],
 });
 
 /** Ответ, который отдаём, когда скажет тест. */
@@ -177,7 +183,7 @@ beforeEach(() => {
 
 describe('дайджест ждёт применения сохранённого фильтра', () => {
     it('структура пришла, фильтр грузится — запроса нет; потом один, по сохранённому выбору', async () => {
-        const filter = deferred<SavedReportFilterDto | null>();
+        const filter = deferred<SavedFilterAnswer>();
         getSaved.mockReturnValueOnce(filter.promise);
         const store = makeStore();
 
@@ -196,7 +202,7 @@ describe('дайджест ждёт применения сохранённог�
     });
 
     it('сохранённого фильтра нет — один запрос по выбору по умолчанию', async () => {
-        getSaved.mockResolvedValueOnce(null);
+        getSaved.mockResolvedValueOnce(NO_SAVED_FILTER);
         const store = makeStore();
 
         store.dispatch(structure());
@@ -205,7 +211,7 @@ describe('дайджест ждёт применения сохранённог�
     });
 
     it('фильтр не загрузился — дайджест всё равно грузится по выбору по умолчанию', async () => {
-        const filter = deferred<SavedReportFilterDto | null>();
+        const filter = deferred<SavedFilterAnswer>();
         getSaved.mockReturnValueOnce(filter.promise);
         const store = makeStore();
 
@@ -236,7 +242,7 @@ describe('дайджест ждёт применения сохранённог�
     });
 
     it('смена выборки и дня после применения — новые запросы, та же выборка — нет', async () => {
-        getSaved.mockResolvedValueOnce(null);
+        getSaved.mockResolvedValueOnce(NO_SAVED_FILTER);
         const store = makeStore();
         store.dispatch(structure());
         await flush();
@@ -258,13 +264,13 @@ describe('дайджест ждёт применения сохранённог�
     });
 
     it('новая структура («Смотреть как…») снова ждёт свой фильтр — раннего запроса нет', async () => {
-        getSaved.mockResolvedValueOnce(null);
+        getSaved.mockResolvedValueOnce(NO_SAVED_FILTER);
         const store = makeStore();
         store.dispatch(structure());
         await flush();
         expect(requested()).toEqual(['1_2_3']);
 
-        const viewedFilter = deferred<SavedReportFilterDto | null>();
+        const viewedFilter = deferred<SavedFilterAnswer>();
         getSaved.mockReturnValueOnce(viewedFilter.promise);
         store.dispatch(departmentActions.setLoading());
         store.dispatch(structure([USERS[0]!, USERS[1]!]));
@@ -279,7 +285,7 @@ describe('дайджест ждёт применения сохранённог�
     });
 
     it('публичная страница без domain — ключа нет и после фильтра', async () => {
-        getSaved.mockResolvedValueOnce(null);
+        getSaved.mockResolvedValueOnce(NO_SAVED_FILTER);
         const store = makeStore();
         store.dispatch(appActions.setAppData({ domain: '', user: REAL_USER }));
         store.dispatch(structure());

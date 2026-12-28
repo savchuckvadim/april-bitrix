@@ -59,6 +59,8 @@ export const portalView = (patch: Partial<PortalViewSettings> = {}): PortalViewS
     clientTypeSplit: [],
     tableGroups: false,
     tableHeaderMode: 'full',
+    defaultColumns: [],
+    columnsForAllAt: null,
     updatedBy: null,
     updatedAt: null,
     ...patch,

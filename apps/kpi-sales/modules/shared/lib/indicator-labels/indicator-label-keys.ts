@@ -37,12 +37,18 @@ export const callingLabelKey = (id: string | number): string =>
 export const planLabelKey = (code: string): string =>
     `${INDICATOR_LABEL_PREFIX.plan}${code}`;
 
+const codeAfter = (prefix: string, key: string): string | null =>
+    key.startsWith(prefix) && key.length > prefix.length
+        ? key.slice(prefix.length)
+        : null;
+
 /** Код планового показателя из ключа колонки плана (`plan:<код>`); не ключ плана — null. */
 export const planCodeOfLabelKey = (key: string): string | null =>
-    key.startsWith(INDICATOR_LABEL_PREFIX.plan) &&
-    key.length > INDICATOR_LABEL_PREFIX.plan.length
-        ? key.slice(INDICATOR_LABEL_PREFIX.plan.length)
-        : null;
+    codeAfter(INDICATOR_LABEL_PREFIX.plan, key);
+
+/** innerCode события из ключа `ev:<innerCode>`; не ключ события — null. */
+export const eventCodeOfLabelKey = (key: string): string | null =>
+    codeAfter(INDICATOR_LABEL_PREFIX.event, key);
 
 /**
  * Ключ колонки, у которой код бывает и innerCode события, и id бакета

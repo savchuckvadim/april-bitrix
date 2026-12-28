@@ -54,6 +54,8 @@ const RESPONSE: PortalViewResponse = {
         clientTypeSplit: [],
         tableGroups: false,
         tableHeaderMode: 'full',
+        defaultColumns: [],
+        columnsForAllAt: null,
         updatedBy: 'Иванов Иван',
         updatedAt: '2026-11-20T09:30:00.000Z',
     },

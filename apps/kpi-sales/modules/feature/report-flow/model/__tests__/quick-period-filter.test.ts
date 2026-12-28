@@ -65,11 +65,14 @@ const savedDates = () => {
 
 /** Сохранённый фильтр с сервера: только даты, без выбора сотрудников. */
 const savedFilter = (dates: { mode: string; from?: string; to?: string }) => ({
-    version: 2,
-    actions: [],
-    dates,
-    selection: null,
-    legacyUserIds: null,
+    filter: {
+        version: 2,
+        actions: [],
+        dates,
+        selection: null,
+        legacyUserIds: null,
+    },
+    defaultActions: [],
 });
 
 /** Вид периодов для шапки и панели (портал включил компоненту). */

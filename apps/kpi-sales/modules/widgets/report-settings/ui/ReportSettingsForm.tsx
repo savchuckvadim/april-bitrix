@@ -5,6 +5,7 @@ import { SectionNav } from '@workspace/april-ui';
 import type { PortalViewOptions } from '@/modules/feature/portal-view';
 import { REPORT_SETTINGS_TEXT } from '../consts/report-settings.texts';
 import type { useReportSettingsForm } from '../hooks/use-report-settings-form';
+import { defaultColumnRows } from '../lib/report-settings-default-columns';
 import { lastChangeText } from '../lib/report-settings-format';
 import {
     REPORT_SETTINGS_PERSONAL_SECTION,
@@ -17,6 +18,7 @@ import {
 } from '../lib/report-settings-sections';
 import { ReportSettingsBadgesSection } from './ReportSettingsBadgesSection';
 import { ReportSettingsCallViewSection } from './ReportSettingsCallViewSection';
+import { ReportSettingsDefaultColumnsCard } from './ReportSettingsDefaultColumnsCard';
 import { ReportSettingsFooter } from './ReportSettingsFooter';
 import { ReportSettingsIndicatorsSection } from './ReportSettingsIndicatorsSection';
 import { ReportSettingsMyTableSection } from './ReportSettingsMyTableSection';
@@ -109,7 +111,14 @@ export const ReportSettingsForm = ({
                         form={form}
                         onModeChange={settings.setTableHeaderMode}
                         onGroupsChange={settings.setTableGroups}
-                    />
+                    >
+                        <ReportSettingsDefaultColumnsCard
+                            rows={defaultColumnRows(options.indicators, form)}
+                            actions={settings.defaultColumns}
+                            appliedAt={portal.view.columnsForAllAt}
+                            saving={portal.saving}
+                        />
+                    </ReportSettingsTableViewSection>
                 )}
                 {section === REPORT_SETTINGS_PERSONAL_SECTION && (
                     <ReportSettingsMyTableSection

@@ -19,6 +19,7 @@ import {
     makeStructure,
 } from '@/modules/entities/department/__tests__/department-fixtures';
 import type { DepartmentStructureDto } from '@/modules/entities/department/model';
+import { NO_SAVED_FILTER } from '@/modules/entities/report/lib/api/saved-filter.types';
 import { resetReportFlowMemory } from '../../report-queue.util';
 import { discardSavedFilterRequests } from '../../saved-filter-request';
 import { startDepartmentAppListener } from '../department-app.listener';
@@ -99,7 +100,7 @@ describe('department-app.listener — фильтр вместе со струк�
     it('запрос фильтра уходит одновременно со структурой, а не после неё', async () => {
         const structure = deferred<DepartmentStructureDto>();
         getStructure.mockReturnValue(structure.promise);
-        getSaved.mockResolvedValue(null);
+        getSaved.mockResolvedValue(NO_SAVED_FILTER);
         const store = makeStore();
 
         store.dispatch(appActions.setLayoutKind('report'));
@@ -125,8 +126,11 @@ describe('department-app.listener — фильтр вместе со струк�
         const structure = deferred<DepartmentStructureDto>();
         getStructure.mockReturnValue(structure.promise);
         getSaved.mockResolvedValue({
-            dates: { mode: 'custom', from: '2026-12-01', to: '2026-12-10' },
-            actions: [],
+            filter: {
+                dates: { mode: 'custom', from: '2026-12-01', to: '2026-12-10' },
+                actions: [],
+            },
+            defaultActions: [],
         });
         const store = makeStore();
 
@@ -165,7 +169,7 @@ describe('department-app.listener — фильтр вместе со струк�
         getStructure.mockResolvedValue(
             makeStructure(makeCurrentUser({ userId: 7 })),
         );
-        getSaved.mockResolvedValue(null);
+        getSaved.mockResolvedValue(NO_SAVED_FILTER);
         const store = makeStore();
 
         store.dispatch(appActions.setLayoutKind('bare'));
@@ -184,8 +188,15 @@ describe('department-app.listener — фильтр вместе со струк�
         getSaved
             .mockRejectedValueOnce(new Error('сеть'))
             .mockResolvedValueOnce({
-                dates: { mode: 'custom', from: '2026-12-01', to: '2026-12-10' },
-                actions: [],
+                filter: {
+                    dates: {
+                        mode: 'custom',
+                        from: '2026-12-01',
+                        to: '2026-12-10',
+                    },
+                    actions: [],
+                },
+                defaultActions: [],
             });
         const store = makeStore();
 

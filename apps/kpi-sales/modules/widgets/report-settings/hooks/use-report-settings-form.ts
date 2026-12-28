@@ -9,6 +9,7 @@ import {
     useCanEditPortalTableView,
     useCanEditPortalView,
     usePortalView,
+    type PortalViewSaveBody,
 } from '@/modules/feature/portal-view';
 import type { ReportTableHeaderMode } from '@/modules/feature/report-table-view';
 import type { CallViewSettings } from '@/modules/entities/call-view';
@@ -27,6 +28,11 @@ import {
     setSentToDecisionEnabled,
     setTakenToWorkEnabled,
 } from '../lib/report-settings-tag-indicators';
+import {
+    eventColumnCodes,
+    setDefaultColumnShown,
+    showAllDefaultColumns,
+} from '../lib/report-settings-default-columns';
 import {
     setTableGroups,
     setTableHeaderMode,
@@ -53,6 +59,7 @@ import {
     type PlanColumnsSwitch,
 } from '../lib/report-settings-indicators';
 import type { ReportSettingsBreakdownsActions } from './use-report-settings-breakdowns';
+import type { ReportSettingsDefaultColumnsActions } from './use-report-settings-default-columns';
 
 const NO_CATALOG: ReportSettingsCatalog = { badges: [], indicators: [] };
 
@@ -99,9 +106,25 @@ export const useReportSettingsForm = () => {
         setSentToDecisionEnabled: enabled => change(setSentToDecisionEnabled(form, enabled)),
     };
 
-    const save = async () => {
-        const ok = await dispatch(savePortalView(buildSaveBody(portal.view, form, catalog)));
-        setSaved(ok);
+    const save = async (extra: Pick<PortalViewSaveBody, 'applyColumnsToAll'> = {}) => {
+        const body = { ...buildSaveBody(portal.view, form, catalog), ...extra };
+        setSaved(await dispatch(savePortalView(body)));
+    };
+
+    const defaultColumns: ReportSettingsDefaultColumnsActions = {
+        setShown: (code, shown) =>
+            change(
+                setDefaultColumnShown(
+                    form,
+                    eventColumnCodes(catalog.indicators),
+                    code,
+                    shown,
+                ),
+            ),
+        showAll: () => change(showAllDefaultColumns(form)),
+        // Ответ сервера начинает форму заново, поэтому вместе с колонками
+        // сохраняются и остальные правки — иначе они бы потерялись.
+        applyToAll: () => void save({ applyColumnsToAll: true }),
     };
 
     return {
@@ -127,11 +150,12 @@ export const useReportSettingsForm = () => {
         setPlanColumnShown: (code: string, shown: boolean) =>
             change(setPlanColumnShown(form, code, shown)),
         breakdowns,
+        defaultColumns,
         setCallView: (patch: Partial<CallViewSettings>) => change(setCallView(form, patch)),
         setTableGroups: (groups: boolean) => change(setTableGroups(form, groups)),
         setTableHeaderMode: (mode: ReportTableHeaderMode) =>
             change(setTableHeaderMode(form, mode)),
-        save,
+        save: () => save(),
         retryLoad: () => dispatch(loadPortalView()),
     };
 };

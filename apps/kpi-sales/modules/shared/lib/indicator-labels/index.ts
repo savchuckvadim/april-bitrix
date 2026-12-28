@@ -6,6 +6,7 @@ export {
     INDICATOR_LABEL_PREFIX,
     callingLabelKey,
     columnLabelKey,
+    eventCodeOfLabelKey,
     eventLabelKey,
     isCallingBucketId,
     planCodeOfLabelKey,

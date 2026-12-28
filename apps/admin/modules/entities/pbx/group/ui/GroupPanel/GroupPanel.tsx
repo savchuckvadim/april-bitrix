@@ -41,6 +41,7 @@ import {
     type GroupMonitoringRow,
 } from '../../lib/utils/group-monitoring';
 import type { PbxGroup } from '../../../lib/model/common';
+import { ServiceSignalGroupsHint } from './ServiceSignalGroupsHint';
 
 export function GroupPanel({ portalId }: { portalId: number }) {
     const portal = usePortal(portalId);
@@ -134,6 +135,7 @@ export function GroupPanel({ portalId }: { portalId: number }) {
                             не создавайте новую: привяжите её в таблице «Группы на
                             портале» ниже кнопкой «→ ОП/ОС Звонки».
                         </span>
+                        <ServiceSignalGroupsHint portalId={portalId} />
                     </CardDescription>
                 </CardHeader>
                 <CardContent>

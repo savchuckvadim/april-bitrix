@@ -1,16 +1,14 @@
-import { PortalAppSettingsBlockDtoAppCode } from '@workspace/nest-admin-api';
+import type { PortalAppCode } from '../model';
 
 /** Русские названия приложений для заголовков блоков. */
-export const PORTAL_APP_TITLE: Record<
-    PortalAppSettingsBlockDtoAppCode,
-    string
-> = {
+export const PORTAL_APP_TITLE: Record<PortalAppCode, string> = {
     portal: 'Портал (общие)',
     sales: 'Отдел продаж',
     'kpi-sales': 'KPI продаж',
     'event-sales': 'Звонки (event-sales)',
     konstructor: 'Конструктор',
     skap: 'СКАП (импорт клиентов)',
+    'event-service': 'Отдел сервиса',
 };
 
 /** Тексты панели настроек приложений. */

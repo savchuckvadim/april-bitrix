@@ -1,4 +1,7 @@
-import { getAdminPortalAppSettings } from '@workspace/nest-admin-api';
+import {
+    getAdminPortalAppSettings,
+    type PortalAppSettingsBlockDtoAppCode,
+} from '@workspace/nest-admin-api';
 import type {
     PortalAppCode,
     PortalAppSettingsResponse,
@@ -25,6 +28,12 @@ export class AppSettingsHelper {
         appCode: PortalAppCode,
         values: Record<string, PortalAppSettingValue>,
     ): Promise<unknown> {
-        return this.api.portalAppSettingsSave(portalId, appCode, { values });
+        // Клиент подставляет код в адрес как есть, но в его типе новых
+        // приложений ещё нет.
+        return this.api.portalAppSettingsSave(
+            portalId,
+            appCode as PortalAppSettingsBlockDtoAppCode,
+            { values },
+        );
     }
 }

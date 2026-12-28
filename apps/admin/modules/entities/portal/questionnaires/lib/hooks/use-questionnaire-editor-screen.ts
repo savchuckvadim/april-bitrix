@@ -34,6 +34,7 @@ import {
 } from './use-questionnaire-fields';
 import { defaultPlaceForPurpose } from '../questionnaire-draft';
 import { parseQuestionnairePreset } from '../questionnaire-preset';
+import { questionnaireAppCodes } from '../questionnaire-app-codes';
 import {
     findQuestionnaireCodeConflict,
     questionnaireCodeGuard,
@@ -109,7 +110,7 @@ export const useQuestionnaireEditorScreen = (
 
     /** Коды приложений портала: своего реестра у анкет для них нет. */
     const appCodes = useMemo(
-        () => (appsQuery.data?.apps ?? []).map(block => block.appCode),
+        () => questionnaireAppCodes(appsQuery.data?.apps ?? []),
         [appsQuery.data],
     );
 

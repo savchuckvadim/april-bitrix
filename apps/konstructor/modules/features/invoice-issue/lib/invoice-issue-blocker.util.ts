@@ -47,7 +47,7 @@ export interface InvoiceIssueBlockerInput {
 /**
  * Сохранение сделки держит счёт, пока бэк не принял запрос и не записан слепок
  * (фаза request): тогда же создаётся сделка и пишется сборка. Опрос записи
- * (фаза write) счёт не держит — до 25 с ожидания ни на что не влияют.
+ * (фаза write, DEAL_WRITE_POLL) счёт не держит.
  */
 export const isDealSendBlockingInvoice = (dealSend: { status: string; phase: string | null }): boolean =>
     dealSend.status === 'sending' && dealSend.phase === 'request';

@@ -20,7 +20,6 @@ export const useSupplyReportScreen = () => {
 
     return {
         hasMainRow,
-        toHub: () => nav.to(ROUTE_KONSTRUCTOR.DOCUMENT),
         toCreate: () => nav.to(ROUTE_KONSTRUCTOR.START),
     };
 };

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useAppSelector } from '@/modules/app';
 import type { InvoiceFileFormat } from '@/modules/entities/deal-invoice';
+import { initialPayDate } from '../lib/invoice-date.util';
 import type { DirtyVariantChoice, InvoiceIssuePlan } from '../lib/invoice-issue-plan.util';
 import {
     pinTypedNumber,
@@ -10,7 +11,7 @@ import {
     shownInvoiceNumber,
     type TypedInvoiceNumber,
 } from '../lib/typed-invoice-number.util';
-import { selectInitialInvoiceNumber } from '../model/invoice-issue.selectors';
+import { selectDealPayDate, selectInitialInvoiceNumber } from '../model/invoice-issue.selectors';
 
 export interface UseIssueOptionsParams {
     /** План главной кнопки */
@@ -32,6 +33,9 @@ export interface UseIssueOptionsParams {
 export const useIssueOptions = ({ plan, isCompositionChanged, hasVariantChoice }: UseIssueOptionsParams) => {
     const [format, setFormat] = useState<InvoiceFileFormat>('pdf');
     const [withStamps, setWithStamps] = useState(true);
+    const dealPayDate = useAppSelector(selectDealPayDate);
+    // null: поле не трогали, показываем срок по умолчанию
+    const [typedDate, setInvoiceDate] = useState<string | null>(null);
     const initialNumber = useAppSelector(selectInitialInvoiceNumber);
     const providerId = useAppSelector(state => state.documentProvider.current?.id ?? null);
     // менеджер ничего не вводил: показываем номер сделки, а ввод держим отдельно
@@ -49,6 +53,8 @@ export const useIssueOptions = ({ plan, isCompositionChanged, hasVariantChoice }
         setFormat,
         withStamps,
         setWithStamps,
+        invoiceDate: typedDate ?? initialPayDate(dealPayDate, new Date()),
+        setInvoiceDate,
         invoiceNumber: shownNumber,
         /** Почему поле пустое: состав изменился, номер даст нумератор */
         numberHint: isRenumbered ? RENUMBER_HINT : null,

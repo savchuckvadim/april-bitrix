@@ -116,6 +116,7 @@ const params = (patch: Partial<IssueInvoiceParams> = {}): IssueInvoiceParams => 
     format: 'pdf',
     withStamps: true,
     invoiceNumber: '',
+    invoiceDate: '2027-01-15',
     cancelInvoiceIds: [],
     retry: null,
     makeOperationId: () => `op-${mocks.generateDealInvoice.mock.calls.length + 1}`,
@@ -179,6 +180,21 @@ describe('счёт: подписант — ответственный сделк
         expect(second.ok).toBe(true);
         expect(sent(1)?.manager).toEqual(sent(0)?.manager);
         expect(sent(1)?.operationId).toBe(sent(0)?.operationId);
+    });
+
+    it('срок оплаты из формы уходит в счёт; сменили его после обрыва — это новая отправка', async () => {
+        mocks.getByIds.mockResolvedValue([assignee]);
+        mocks.generateDealInvoice.mockRejectedValueOnce(new Error('Network Error'));
+        const store = makeStore();
+        const failed = await store.dispatch(issueInvoice(params()));
+        expect(sent(0)?.invoice.invoiceDate).toBe('2027-01-15');
+
+        mocks.generateDealInvoice.mockResolvedValueOnce(RESPONSE);
+        const retry = failed.ok ? null : failed.retry;
+        await store.dispatch(issueInvoice(params({ retry, invoiceDate: '2027-02-01' })));
+        expect(sent(1)?.invoice.invoiceDate).toBe('2027-02-01');
+        expect(sent(1)?.operationId).not.toBe(sent(0)?.operationId);
+        expect(store.getState().offerDocument.invoice.invoiceDate).toBe('2027-02-01');
     });
 });
 

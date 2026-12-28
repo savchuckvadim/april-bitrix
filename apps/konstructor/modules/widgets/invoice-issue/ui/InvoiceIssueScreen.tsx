@@ -26,7 +26,7 @@ export const InvoiceIssueScreen = () => {
             isPreparing={!issue.isReady}
             notice={<InvoiceIssueHeader />}
             afterGeneral={<InvoiceIssueFreeLt />}
-            summary={{ showBack: false, showNext: false, actions: <InvoiceIssuePanel /> }}
+            summary={{ showNext: false, actions: <InvoiceIssuePanel /> }}
         />
     );
 };

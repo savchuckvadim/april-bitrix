@@ -6,7 +6,7 @@ import { EmptyState } from '@workspace/april-ui/feedback';
 import { Button } from '@workspace/ui/components/button';
 import { BuildSummary } from '@/modules/features/build-summary';
 import { InvoiceIssueTile } from '@/modules/features/invoice-issue';
-import { FlowBackButton, FlowSummary } from '@/modules/features/flow-summary';
+import { FlowSummary } from '@/modules/features/flow-summary';
 import { ServicePeriodSwitch } from '@/modules/features/service-period';
 import { Screen, ScreenHeader, ScreenSplit } from '@/modules/shared';
 import { useDocumentHub } from '../hooks/use-document-hub';
@@ -15,7 +15,7 @@ import { CompositionDefaultNotice } from './CompositionDefaultNotice';
 /**
  * Хаб сделки / шаг 4: выбор документа, справа — сводка сборки. Пока менеджер
  * выбирает тип документа, в итоге нет кнопок: «Далее» на последнем шаге некуда
- * вести, «Назад» стоит в заголовке, а сохранение сделки живёт на шаге «Цены».
+ * вести, а сохранение сделки живёт на шаге «Цены».
  */
 export const DocumentHubScreen = () => {
     const hub = useDocumentHub();
@@ -38,16 +38,11 @@ export const DocumentHubScreen = () => {
             <ScreenHeader
                 title="Документ"
                 description="Проверьте сборку и выберите, какой документ сделать."
-                actions={
-                    <>
-                        <ServicePeriodSwitch />
-                        <FlowBackButton />
-                    </>
-                }
+                actions={<ServicePeriodSwitch />}
             />
             <ScreenSplit
                 aside={
-                    <FlowSummary title="Сборка" showBack={false} showNext={false}>
+                    <FlowSummary title="Сборка" showNext={false}>
                         <BuildSummary />
                     </FlowSummary>
                 }

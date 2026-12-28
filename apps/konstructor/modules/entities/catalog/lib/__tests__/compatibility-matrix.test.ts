@@ -44,6 +44,7 @@ describe('compatibility-matrix: договоры по поставке', () => {
             'abonHalf',
             'abonYear',
             'abonTwoYears',
+            'lic',
             'licHalf',
             'licYear',
             'licTwoYears',
@@ -59,6 +60,8 @@ describe('compatibility-matrix: договоры по поставке', () => {
         expect(allowed).not.toContain('abonYear');
         expect(allowed).toContain('internet');
         expect(allowed).toContain('licYear');
+        // «Лицензионный» без срока: есть у порталов с такими договорами
+        expect(allowed).toContain('lic');
     });
 
     it('Флэш — только договор услуг «проксима» в обеих линейках', () => {
@@ -71,7 +74,7 @@ describe('compatibility-matrix: договоры по поставке', () => {
 
     it('проксима N ОД — услуги, лицензионные, ключ (без абонентских)', () => {
         const allowed = allowedContractCodes('prof', { type: 'proxima', code: 'proxima_5' });
-        expect(allowed).toEqual(['proxima', 'licHalf', 'licYear', 'licTwoYears', 'key']);
+        expect(allowed).toEqual(['proxima', 'lic', 'licHalf', 'licYear', 'licTwoYears', 'key']);
         // в фикстуре договора key нет — фильтр отдаёт только существующие
         expect(codes(filterContractsForSupply(catalog, 'prof', 'proxima_5'))).toEqual([
             'proxima',

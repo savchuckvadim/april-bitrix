@@ -22,7 +22,7 @@ export interface PriceTableWidgetProps {
     /** Под основным блоком: подсказки к собранному набору (быстрый счёт: «Входит бесплатно: LT …») */
     afterGeneral?: ReactNode;
     /** Карточка «Итог»: блоки под суммой, показ «Далее» и действие перед переходом (по умолчанию — только «Далее») */
-    summary?: Pick<FlowSummaryProps, 'actions' | 'showBack' | 'showNext' | 'onNext'>;
+    summary?: Pick<FlowSummaryProps, 'actions' | 'showNext' | 'onNext'>;
 }
 
 /**

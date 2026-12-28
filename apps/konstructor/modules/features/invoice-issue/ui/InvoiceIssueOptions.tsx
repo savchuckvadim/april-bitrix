@@ -5,7 +5,7 @@ import { Checkbox } from '@workspace/ui/components/checkbox';
 import { Input } from '@workspace/ui/components/input';
 import { useInvoiceIssueContext } from '../model/invoice-issue-context';
 
-/** Формат файла, печати и номер счёта. */
+/** Формат файла, печати, срок оплаты и номер счёта. */
 export const InvoiceIssueOptions = () => {
     const { options } = useInvoiceIssueContext();
     const isPdf = options.format === 'pdf';
@@ -42,6 +42,14 @@ export const InvoiceIssueOptions = () => {
                     С печатями
                 </label>
             ) : null}
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+                Оплатить счёт до
+                <Input
+                    type="date"
+                    value={options.invoiceDate}
+                    onChange={event => options.setInvoiceDate(event.target.value)}
+                />
+            </label>
             <label className="flex flex-col gap-1 text-xs text-muted-foreground">
                 Номер счёта
                 <Input

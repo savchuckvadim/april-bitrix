@@ -3,6 +3,7 @@ import { selectClientType } from '@/modules/entities/deal';
 import { getComplectVariantPbxSmartEntityId } from '@/modules/entities/portal';
 import {
     isNumberOfProvider,
+    selectDealInvoiceDate,
     selectDealInvoiceNumberForProvider,
     selectOfferInvoice,
 } from '@/modules/entities/offer-document';
@@ -46,6 +47,10 @@ export const selectInvoiceIssueBlocker = (state: RootState, choice: SetsChoice):
         isSnapshotFailed: state.snapshot.status === 'error',
         isDealSending: isDealSendBlockingInvoice(state.dealSend),
     });
+
+/** Срок оплаты с экрана КП, а если он пуст — из поля сделки. Запросов нет. */
+export const selectDealPayDate = (state: RootState): string =>
+    selectOfferInvoice(state).invoiceDate.trim() || selectDealInvoiceDate(state);
 
 /**
  * Номер счёта для поля формы, как у КП: из экрана КП, если менеджер его там

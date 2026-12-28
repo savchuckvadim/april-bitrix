@@ -8,6 +8,7 @@ import {
     invoiceIssueBack,
     issuedReturnPoint,
     ROUTE_KONSTRUCTOR,
+    useFlowFrameState,
     useKonstructorNavigation,
 } from '@/modules/shared/lib/routing';
 import { useInvoiceIssueContext } from '../model/invoice-issue-context';
@@ -22,6 +23,9 @@ export const useInvoiceIssueHeader = () => {
     const regionCode = useAppSelector(state => state.rowSet.context.regionCode);
     const hasMainRow = Boolean(useAppSelector(selectMainRow));
 
+    // со строкой шагов «Назад» стоит в ней; у быстрого счёта без шагов — в заголовке
+    const hasOwnBack = !(useFlowFrameState()?.hasNav ?? false);
+
     // у сборки регион уже выбран на шаге «Параметры» (у экспресс-счёта — на его первом шаге);
     // счёт без сборки начинается с него
     const hasNoRegion = issue.isReady && ((!issue.hadBuild && !issue.isExpressBuild) || !regionCode);
@@ -34,6 +38,7 @@ export const useInvoiceIssueHeader = () => {
     const back = invoiceIssueBack({ ...issue.ret, hasMainRow, isExpressStep: issue.isExpressStep });
 
     return {
+        hasOwnBack,
         needsRegion: hasNoRegion || isRegionShown,
         isBackDisabled: issue.isSubmitting,
         backLabel: back.label,

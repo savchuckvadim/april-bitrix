@@ -31,7 +31,7 @@ export const OfferDocumentScreen = () => {
 
     return (
         <OfferPdfDocumentProvider>
-            <OfferDocumentScreenBody zakupkiEnabled={screen.zakupkiEnabled} toHub={screen.toHub} />
+            <OfferDocumentScreenBody zakupkiEnabled={screen.zakupkiEnabled} />
         </OfferPdfDocumentProvider>
     );
 };

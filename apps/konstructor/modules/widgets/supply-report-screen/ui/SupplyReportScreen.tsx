@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, PackageOpen } from 'lucide-react';
+import { PackageOpen } from 'lucide-react';
 import { EmptyState } from '@workspace/april-ui/feedback';
 import { Button } from '@workspace/ui/components/button';
 import { SUPPLY_REPORT_DEAL_FIELDS, SUPPLY_REPORT_DEAL_FIELD_LAYOUT } from '@/modules/entities/contract-document';
@@ -44,12 +44,6 @@ export const SupplyReportScreen = () => {
             <ScreenHeader
                 title="Отчёт о поставке"
                 description="Передача клиента в отдел сервиса: даты, ответственные, договор и счёт, заявка RPA."
-                actions={
-                    <Button variant="ghost" onClick={screen.toHub}>
-                        <ArrowLeft aria-hidden />
-                        К документам
-                    </Button>
-                }
             />
             <ScreenSplit aside={<SupplyReportAside />}>
                 <div className="grid gap-4 xl:grid-cols-2">

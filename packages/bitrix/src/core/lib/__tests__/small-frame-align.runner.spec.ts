@@ -31,6 +31,7 @@ const contextOf = (
     baseHeight: BASE,
     dpr: 1,
     calibration,
+    topGap: 0,
 });
 
 /** Чем тест искажает честную модель карточки. */
@@ -201,6 +202,87 @@ describe('прогон выравнивания', () => {
             expect(scrollsOf(commands)).toEqual(scrolls);
         },
     );
+});
+
+describe('полоска карточки над приложением', () => {
+    const GAP = 20;
+    const withGap = (
+        calibration: SmallFrameCalibration | null = null,
+        mode: AlignMode = 'entry',
+    ): AlignContext => ({ ...contextOf(calibration, mode), topGap: GAP });
+
+    it.each([
+        ['калибровка из кэша', CALIBRATION],
+        ['первый вход, с пробой', null],
+    ])(
+        '%s: над приложением видна полоска, его низ на экране, калибровка хранит точное положение',
+        async (_title, calibration) => {
+            const card = fakeCard();
+            const { deps, commands } = harness(card);
+
+            const outcome = await runAlign(withGap(calibration), deps);
+
+            expect(outcome).toEqual({ ok: true, height: 899, calibration: CALIBRATION });
+            expect(card).toMatchObject({ scroll: 158, frame: 899 });
+            // фрейм виден целиком: верх не срезан, низ за экран не уходит
+            expect(measureCard(card)).toEqual({ cutTop: 0, visible: 899, frameHeight: 899 });
+            expect(commands.slice(-2)).toEqual([
+                { kind: 'scroll', to: 158 },
+                { kind: 'resize', height: 899 },
+            ]);
+        },
+    );
+
+    it.each([
+        ['выше', 214],
+        ['ниже', 150],
+    ])('у другой сделки шапка карточки %s: полоска та же', async (_title, offset) => {
+        const card = fakeCard({ offset });
+        const { deps } = harness(card);
+
+        const outcome = await runAlign(withGap(CALIBRATION), deps);
+
+        expect(outcome).toMatchObject({ ok: true, calibration: { offset, browserUi: 121 } });
+        expect(card).toMatchObject({ scroll: offset - GAP, frame: 899 });
+    });
+
+    it('под фреймом в карточке ничего нет: прокрутка с полоской всё равно достижима', async () => {
+        const card = fakeCard({ below: 0 });
+        const { deps } = harness(card);
+
+        await runAlign(withGap(CALIBRATION), deps);
+
+        expect(card).toMatchObject({ scroll: 158, frame: 899 });
+    });
+
+    it('кнопка: одна прокрутка, высота фрейма прежняя', async () => {
+        const card = fakeCard({ frame: 899 });
+        const { deps, commands } = harness(card);
+
+        const outcome = await runAlign(withGap(CALIBRATION, 'expand'), deps);
+
+        expect(outcome).toEqual({ ok: true, height: 899, calibration: CALIBRATION });
+        expect(commands).toEqual([{ kind: 'scroll', to: 158 }]);
+    });
+
+    it('кнопка при устаревшей калибровке: положение находится заново, с той же полоской', async () => {
+        const card = fakeCard({ offset: 260, frame: 899 });
+        const { deps } = harness(card);
+
+        const outcome = await runAlign(withGap(CALIBRATION, 'expand'), deps);
+
+        expect(outcome).toMatchObject({ ok: true, calibration: { offset: 260, browserUi: 121 } });
+        expect(card).toMatchObject({ scroll: 240, frame: 899 });
+    });
+
+    it('сбой с годной калибровкой: высота возвращается с учётом полоски', async () => {
+        const card = fakeCard({ scroll: 60 });
+        const { deps } = harness(card, { measure: () => null });
+
+        await runAlign(withGap(CALIBRATION), deps);
+
+        expect(card).toMatchObject({ scroll: 60, frame: 899 });
+    });
 });
 
 describe('сбой и откат', () => {

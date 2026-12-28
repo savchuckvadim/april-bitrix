@@ -257,6 +257,59 @@ describe('сессия вкладки карточки', () => {
         expect(warn.mock.calls[0]?.[0]).toContain('command-failed');
     });
 
+    it('полоска над приложением: карточка встаёт с ней, наблюдатель держит ту же высоту', async () => {
+        const card = fakeCard();
+        const { items } = stubWindow(card);
+        const port = portOf(card);
+
+        sessionOf(card).begin(port, { storageKey: KEY, align: true, topGap: 20 });
+        await vi.advanceTimersByTimeAsync(3000);
+        const fits = fitsOf(port).length;
+        await vi.advanceTimersByTimeAsync(5000);
+
+        expect(card).toMatchObject({ scroll: 158, frame: 899 });
+        expect(fitsOf(port)).toHaveLength(fits);
+        // калибровка от полоски не зависит: прежние записи браузеров годятся
+        expect(storedOf(items, KEY)).toEqual(CALIBRATION);
+    });
+
+    it('окно браузера свернули и развернули: высота и прокрутка карточки на месте', async () => {
+        const card = fakeCard();
+        const { fake } = stubWindow(card);
+        const port = portOf(card);
+        sessionOf(card).begin(port, { storageKey: KEY, align: true, topGap: 20 });
+        await vi.advanceTimersByTimeAsync(3000);
+        const fits = fitsOf(port).length;
+        const scrolls = scrollsOf(port).length;
+
+        fake.outerHeight = 39;
+        await vi.advanceTimersByTimeAsync(10_000);
+        fake.outerHeight = OUTER;
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(card).toMatchObject({ scroll: 158, frame: 899 });
+        expect(fitsOf(port)).toHaveLength(fits);
+        expect(scrollsOf(port)).toHaveLength(scrolls);
+    });
+
+    it('вход при свёрнутом окне: карточку не двигаем и калибровку по нему не считаем', async () => {
+        const card = fakeCard();
+        const { fake, items } = stubWindow(card);
+        fake.outerHeight = 39;
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const port = portOf(card);
+        const session = sessionOf(card);
+
+        session.begin(port, { storageKey: KEY, align: true, topGap: 20 });
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(port.fitToHeight).not.toHaveBeenCalled();
+        expect(port.scrollParentTo).not.toHaveBeenCalled();
+        expect(items.has(KEY)).toBe(false);
+        expect(warn.mock.calls[0]?.[0]).toContain('no-measure');
+        expect(session.getSnapshot()).toEqual(IDLE);
+    });
+
     it('align: false — прежнее поведение: высота «окно минус запас», без прокрутки и без кнопки', async () => {
         const card = fakeCard();
         stubWindow(card, { [KEY]: JSON.stringify(CALIBRATION) });

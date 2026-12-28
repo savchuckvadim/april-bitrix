@@ -47,6 +47,8 @@ export interface PortalViewSettings {
     plansMerged: boolean;
     /** Колонки планов на вкладке «Звонки» (только интерфейс, не Excel). */
     plansCallings: boolean;
+    /** Колонка «Эфирное время» в «Объединённом отчёте» — после звонков. */
+    airtimeMerged: boolean;
     /** Коды плановых показателей, чью колонку не выводить; пусто — все. */
     planColumnsHidden: string[];
     /**
@@ -106,6 +108,13 @@ export interface PortalViewSettings {
     tableGroups: boolean;
     /** Вид шапки таблиц по умолчанию; старый сервер — полные названия. */
     tableHeaderMode: ReportTableHeaderMode;
+    /**
+     * Колонки таблицы событий по умолчанию (коды показателей) — у тех, кто
+     * не выбирал их сам в фильтре отчёта; пусто — все колонки.
+     */
+    defaultColumns: string[];
+    /** Когда набор колонок применили всем (ISO); null — не применяли. */
+    columnsForAllAt: string | null;
     /**
      * Вид разбора звонка: раскладка страницы звонка и что сервер скрывает.
      * Нет поля — сервер этих настроек ещё не знает (страница настроек
@@ -201,6 +210,8 @@ export interface PortalViewSaveBody {
     plansEvents?: boolean;
     plansMerged?: boolean;
     plansCallings?: boolean;
+    /** «Эфирное время» в «Объединённом отчёте» у всех на портале. */
+    airtimeMerged?: boolean;
     planColumnsHidden?: string[];
     /** Показатели «К исполнению» у всех на портале. */
     dueEnabled?: boolean;
@@ -224,6 +235,10 @@ export interface PortalViewSaveBody {
     tableGroups?: boolean;
     /** Вид шапки таблиц по умолчанию (только суперпользователь). */
     tableHeaderMode?: ReportTableHeaderMode;
+    /** Колонки по умолчанию целиком; пусто — все (только суперпользователь). */
+    defaultColumns?: string[];
+    /** Применить колонки портала и к тем, кто выбирал свои (только суперпользователь). */
+    applyColumnsToAll?: true;
     /** Вид разбора звонка: меняются только переданные поля. */
     callView?: Partial<CallViewSettings>;
 }

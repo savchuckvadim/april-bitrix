@@ -1,7 +1,4 @@
-import {
-    ReportGetRequestDto,
-    SavedReportFilterDto,
-} from '@workspace/nest-kpi-report-sales-api';
+import { ReportGetRequestDto } from '@workspace/nest-kpi-report-sales-api';
 import { pickCalculationInfo } from '@/modules/shared/lib/calculation-info/calculation-info';
 import type { AppDispatch, RootState } from '@/modules/app/model/store';
 import { logClient } from '@/modules/app/lib/helper/logClient';
@@ -13,13 +10,13 @@ import {
 import { reportActions } from '@/modules/entities/report/model/report-slice';
 import {
     EReportDateMode,
-    FilterInnerCode,
     ReportDateType,
 } from '@/modules/entities/report';
 import { modifyDateToReportRequest } from '@/modules/entities/report';
 import { ReportData } from '@/modules/entities/report/model/types/report/report-type';
 import { ReportHelper } from '@/modules/entities/report/lib/api/report-helper';
 import { ReportFilterHelper } from '@/modules/entities/report/lib/api/filter-helper';
+import { NO_SAVED_FILTER } from '@/modules/entities/report/lib/api/saved-filter.types';
 import { safeSocketId } from '@/modules/entities/airtime';
 // Прямой путь, не барель фичи: нужен один thunk (без UI и хуков планов).
 import { receiveReportPlans } from '@/modules/feature/plans/model/ready-plans.thunks';
@@ -53,6 +50,10 @@ import {
     type ReportFlowFetchOptions,
 } from './report-flow-fetch-options';
 import { takeSavedFilter } from './saved-filter-request';
+import {
+    isPortalColumnsSet,
+    startActionsOf,
+} from '../lib/portal-columns.util';
 import { QUICK_PERIOD_REQUEST_DELAY_MS } from '../lib/quick-period.consts';
 import {
     buildSaveFilterDto,
@@ -82,10 +83,10 @@ export const loadSavedFilter =
         const user = app.viewAs.user ?? app.bitrix.user;
         if (!user) return;
 
-        let saved: SavedReportFilterDto | null = null;
+        let answer = NO_SAVED_FILTER;
         try {
             // Запрос обычно уже ушёл вместе со структурой (saved-filter-request).
-            saved = await takeSavedFilter(app.domain, Number(user.ID), () =>
+            answer = await takeSavedFilter(app.domain, Number(user.ID), () =>
                 filterHelper.getSaved(app.domain, Number(user.ID)),
             );
         } catch (error) {
@@ -102,6 +103,7 @@ export const loadSavedFilter =
             );
         }
 
+        const { filter: saved } = answer;
         if (saved) {
             // Период фильтра при входе: день / неделя / месяц — ТЕКУЩИЙ
             // период режима (пролистанное стрелками не сохраняется и не
@@ -130,11 +132,8 @@ export const loadSavedFilter =
             }
         }
 
-        dispatch(
-            reportActions.setSavedFilter(
-                (saved?.actions as FilterInnerCode[] | undefined) ?? null,
-            ),
-        );
+        dispatch(reportActions.setDefaultActions(answer.defaultActions));
+        dispatch(reportActions.setSavedFilter(startActionsOf(answer)));
     };
 
 // Применение данных отчёта — свой модуль (его зовут и приём промежуточного
@@ -398,10 +397,16 @@ export const saveFilter =
 
         dispatch(reportActions.setFilterLoadingStatus(true));
         try {
+            const values = selectFilterValuesToSave(state);
             const dto = buildSaveFilterDto(
                 { domain: app.domain, userId: Number(user.ID) },
-                selectFilterValuesToSave(state),
+                values,
                 department.departments,
+                isPortalColumnsSet(
+                    values.actionCodes,
+                    report.defaultActions,
+                    report.actions.items,
+                ),
             );
             await filterHelper.save(dto);
             return true;

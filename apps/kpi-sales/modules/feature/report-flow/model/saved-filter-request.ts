@@ -1,5 +1,5 @@
-import type { SavedReportFilterDto } from '@workspace/nest-kpi-report-sales-api';
 import { ReportFilterHelper } from '@/modules/entities/report/lib/api/filter-helper';
+import type { SavedFilterAnswer } from '@/modules/entities/report/lib/api/saved-filter.types';
 
 /**
  * Запрос сохранённого фильтра, ушедший заранее — вместе со структурой
@@ -11,10 +11,10 @@ import { ReportFilterHelper } from '@/modules/entities/report/lib/api/filter-hel
  * применение (переход из «Разборов звонков» в отчёт) спросит фильтр заново,
  * а не возьмёт ответ минутной давности.
  */
-type SavedFilterLoad = () => Promise<SavedReportFilterDto | null>;
+type SavedFilterLoad = () => Promise<SavedFilterAnswer>;
 
 const helper = new ReportFilterHelper();
-const pending = new Map<string, Promise<SavedReportFilterDto | null>>();
+const pending = new Map<string, Promise<SavedFilterAnswer>>();
 
 const keyOf = (domain: string, userId: number): string => `${domain}|${userId}`;
 
@@ -28,9 +28,7 @@ export const startSavedFilterRequest = (
     load: SavedFilterLoad = () => helper.getSaved(domain, userId),
 ): void => {
     // Синхронный сбой загрузчика — тот же отказ промиса, что и сетевой.
-    const request = new Promise<SavedReportFilterDto | null>(resolve =>
-        resolve(load()),
-    );
+    const request = new Promise<SavedFilterAnswer>(resolve => resolve(load()));
     // Ответ могут так и не забрать (структура не загрузилась) — без
     // обработчика отказ всплыл бы как необработанная ошибка.
     request.catch(() => undefined);
@@ -45,7 +43,7 @@ export const takeSavedFilter = (
     domain: string,
     userId: number,
     load: SavedFilterLoad = () => helper.getSaved(domain, userId),
-): Promise<SavedReportFilterDto | null> => {
+): Promise<SavedFilterAnswer> => {
     const key = keyOf(domain, userId);
     const request = pending.get(key);
     if (!request) return load();

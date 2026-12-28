@@ -7,9 +7,11 @@
  * (рядовой — только своя строка). У показателя с колонкой плана на этой
  * вкладке план уже виден колонкой — подстрока только «⌖ %». Факта ещё нет
  * (источник не готов) — подстроки нет: «⌖ 0 %» на месте загрузки врёт.
+ * План меньше единицы (месячная норма за один день, выходной) — без
+ * процента: «⌖ 2000 %» и «⌖ —» ничего не говорят (hasPlanPercent).
  */
 import type { RTableAnnotation } from '@workspace/april-ui';
-import type { PlanFactSource } from '../model';
+import type { PlanFactSource, PlanUnit } from '../model';
 import {
     EnabledPlanIndicator,
     PlanAchievementRow,
@@ -17,6 +19,7 @@ import {
 import {
     formatPlanPercent,
     formatPlanValue,
+    hasPlanPercent,
     PLAN_PERIOD_LABELS,
     planTone,
 } from './plans.data';
@@ -27,6 +30,30 @@ const TONE_TEXT_CLASS: Record<string, string> = {
     warning: 'text-warning',
     destructive: 'text-destructive',
 };
+
+/** Подстрока под фактом; показывать нечего — null. */
+const annotationText = (
+    plan: number,
+    percent: number | null,
+    unit: PlanUnit,
+    withColumn: boolean,
+): string | null => {
+    const parts = [
+        ...(withColumn || plan <= 0 ? [] : [formatPlanValue(plan, unit)]),
+        ...(hasPlanPercent(plan) ? [formatPlanPercent(percent)] : []),
+    ];
+    return parts.length ? `⌖ ${parts.join(' · ')}` : null;
+};
+
+/** Цвет подстроки: без процента судить о выполнении нечего — спокойный. */
+const annotationClass = (
+    plan: number,
+    percent: number | null,
+    expected: number,
+): string =>
+    (hasPlanPercent(plan)
+        ? TONE_TEXT_CLASS[planTone(percent, expected)]
+        : undefined) ?? 'text-muted-foreground';
 
 /**
  * Карта план-аннотаций для источника (kpi → основные таблицы событий/
@@ -48,17 +75,23 @@ export const buildPlanAnnotations = (
         rows.forEach(row => {
             const cell = row.cells[index];
             if (!cell || cell.plan === null || cell.fact === null) return;
+            const text = annotationText(
+                cell.plan,
+                cell.percent,
+                indicator.unit,
+                withColumn,
+            );
+            if (text === null) return;
+            const done = hasPlanPercent(cell.plan)
+                ? ` · выполнение ${formatPlanPercent(cell.percent)}`
+                : '';
             annotations.set(`${row.userId}:${indicator.factKey}`, {
-                text: withColumn
-                    ? `⌖ ${formatPlanPercent(cell.percent)}`
-                    : `⌖ ${formatPlanValue(cell.plan, indicator.unit)} · ${formatPlanPercent(cell.percent)}`,
-                className:
-                    TONE_TEXT_CLASS[planTone(cell.percent, expected)] ??
-                    'text-muted-foreground',
+                text,
+                className: annotationClass(cell.plan, cell.percent, expected),
                 tooltip:
                     `План «${indicator.displayName}» (${PLAN_PERIOD_LABELS[indicator.periodType]}), ` +
                     `пересчитан на выбранный период: ${formatPlanValue(cell.plan, indicator.unit)}.\n` +
-                    `Факт: ${formatPlanValue(cell.fact, indicator.unit)} · выполнение ${formatPlanPercent(cell.percent)}.\n` +
+                    `Факт: ${formatPlanValue(cell.fact, indicator.unit)}${done}.\n` +
                     `Ожидаемый темп к сейчас: ${formatPlanPercent(expected)}.`,
             });
         });

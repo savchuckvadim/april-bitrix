@@ -15,6 +15,7 @@
 import type { ReportData } from '@/modules/entities/report';
 import type { ReportCallingData } from '@/modules/entities/calling-statistics';
 import type { AirtimeReport } from '@/modules/entities/airtime/model';
+import type { TeamAirtimeStatus } from '@/modules/entities/airtime/model/airtime.selectors';
 import type { FinanceClosedEmployee } from '@/modules/entities/finance';
 import type { ReportSourceStatus } from '@/modules/feature/report-flow/lib/report-source-status.util';
 import type { PlanFactSource, PlanIndicatorMeta } from '../model';
@@ -43,14 +44,19 @@ export type PlanFactGaps = Readonly<Partial<Record<PlanFactSource, PlanFactGap>>
 export interface PlanFactStatuses {
     kpi: ReportSourceStatus;
     calling: ReportSourceStatus;
+    airtime?: TeamAirtimeStatus;
 }
 
 /**
- * Источники фактов без данных и причина. Эфирное время и финансы живут
- * своими запросами и здесь не учитываются.
+ * Источники фактов без данных и причина. Эфирное время — своим запросом:
+ * пробел, пока он идёт или упал; не спрашивали (idle) — как раньше. Финансы
+ * здесь не учитываются.
  */
 export const planFactGaps = (statuses: PlanFactStatuses): PlanFactGaps => {
     const gaps: Partial<Record<PlanFactSource, PlanFactGap>> = {};
+    if (statuses.airtime === 'pending' || statuses.airtime === 'failed') {
+        gaps.airtime = statuses.airtime;
+    }
     if (statuses.kpi !== 'ready') gaps.kpi = statuses.kpi;
     if (statuses.calling !== 'ready') gaps.calling = statuses.calling;
     return gaps;

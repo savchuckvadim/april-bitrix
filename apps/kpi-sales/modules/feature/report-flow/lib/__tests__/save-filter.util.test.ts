@@ -226,6 +226,16 @@ describe('buildSaveFilterDto — запрос сохранения фильтр�
         });
     });
 
+    it('колонки как у портала — с отметкой, личный выбор — без неё', () => {
+        const owner = { domain: 'test.bitrix24.ru', userId: 42 };
+        expect(
+            buildSaveFilterDto(owner, values, [], true).filter,
+        ).toMatchObject({ followsPortalColumns: true });
+        expect(
+            buildSaveFilterDto(owner, values, []).filter,
+        ).not.toHaveProperty('followsPortalColumns');
+    });
+
     it('без структуры отделов selection — пустой список отделов', () => {
         const dto = buildSaveFilterDto(
             { domain: 'test.bitrix24.ru', userId: 42 },

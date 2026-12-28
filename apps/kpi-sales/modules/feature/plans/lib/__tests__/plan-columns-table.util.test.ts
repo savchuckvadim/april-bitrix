@@ -18,7 +18,12 @@ import {
     PLAN_COLUMN_CELL_CLASS,
     PLAN_COLUMN_HEADER_CLASS,
 } from '../plan-columns.consts';
-import { INDICATORS, IVANOV, PETROV } from './plan-columns.fixtures';
+import {
+    achievementRow,
+    INDICATORS,
+    IVANOV,
+    PETROV,
+} from './plan-columns.fixtures';
 
 const labelOf = createIndicatorLabeler({ 'ev:presentation_done': 'Встреча' });
 
@@ -168,5 +173,20 @@ describe('withPlanTotalColumns', () => {
             value: 20,
         });
         expect(withPlanTotalColumns(TOTALS, [1, 3], SPECS, OWN, labelOf)[0]?.display).toBe('');
+    });
+});
+
+describe('дробный план (месячная норма за день)', () => {
+    it('в ячейке — с запятой, целый план — просто числом', () => {
+        const planOf = (plan: number) =>
+            withPlanTableColumns(
+                [row(1, 'Иванов')],
+                SPECS,
+                achievementByUser([achievementRow(1, { calls_done: plan })]),
+                labelOf,
+            )[0]?.actions.find(action => action.code === 'plan:calls_done');
+        expect(planOf(0.1)).toMatchObject({ value: 0.1, display: '0,1' });
+        expect(planOf(10)?.value).toBe(10);
+        expect(planOf(10)?.display).toBeUndefined();
     });
 });

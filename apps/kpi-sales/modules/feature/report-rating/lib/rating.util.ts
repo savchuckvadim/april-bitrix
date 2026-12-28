@@ -9,6 +9,7 @@ import {
     isLowerBetterKpiCode,
     isMergedKpiCode,
 } from '@/modules/shared';
+import { orderMergedKpis } from '@/modules/shared/lib/merged-order.util';
 
 export interface RatingAction {
     code: string;
@@ -138,14 +139,17 @@ export const buildMergedRatingDataset = (
     const callingNames = new Set(
         callingDataset.actions.map(action => action.name),
     );
-    const kpiActions = (report[0]?.kpi ?? [])
-        .filter(isMergedKpi)
-        .map(kpi => ({
-            code: kpi.action.innerCode,
-            name: kpi.action.name || kpi.action.innerCode,
-            filterAction: kpi.action,
-        }))
-        .filter(action => !callingNames.has(action.name));
+    const kpiActions = orderMergedKpis(
+        (report[0]?.kpi ?? [])
+            .filter(isMergedKpi)
+            .map(kpi => ({
+                code: kpi.action.innerCode,
+                name: kpi.action.name || kpi.action.innerCode,
+                filterAction: kpi.action,
+            }))
+            .filter(action => !callingNames.has(action.name)),
+        action => action.code,
+    );
     const kpiCodes = new Set(kpiActions.map(action => action.code));
 
     const kpiRowByUser = new Map<number, RatingDatasetRow>();

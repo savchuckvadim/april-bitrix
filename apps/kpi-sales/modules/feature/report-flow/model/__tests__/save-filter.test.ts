@@ -201,6 +201,19 @@ describe('saveFilter', () => {
         expect(after.report.isFilterLoading).toBe(false);
     });
 
+    it('отмечены все колонки, набор портала не задан — «колонки как у портала»', async () => {
+        const store = makeStore();
+        await store.dispatch(saveFilter());
+        expect(sentFilter().followsPortalColumns).toBe(true);
+    });
+
+    it('колонки отличаются от набора портала — личный выбор, без отметки', async () => {
+        const store = makeStore();
+        store.dispatch(reportActions.setDefaultActions(['call_done']));
+        await store.dispatch(saveFilter());
+        expect(sentFilter()).not.toHaveProperty('followsPortalColumns');
+    });
+
     it('в режиме «Смотреть как…» не сохраняет', async () => {
         const store = makeStore();
         store.dispatch(appActions.setViewAsUser(USERS[2]!));

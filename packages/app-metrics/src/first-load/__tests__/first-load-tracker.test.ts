@@ -61,8 +61,10 @@ describe('трекер первой загрузки', () => {
             result: 'shown',
             delivery: 'ws',
             source: 'server',
+            tab: 'visible',
             seconds: 3.46,
             stages: [
+                { stage: 'scripts-loaded', seconds: 0 },
                 { stage: 'app-data', seconds: 1 },
                 { stage: 'filter', seconds: 2 },
                 { stage: 'numbers-shown', seconds: 3.46 },
@@ -99,6 +101,17 @@ describe('трекер первой загрузки', () => {
         );
     });
 
+    it('файлы загрузились: момент начала замера — отдельной стадией', () => {
+        const { tracker, send } = setup();
+        now = 1200;
+        tracker.start();
+        now = 4000;
+        tracker.failed();
+        expect(send.mock.calls[0]?.[0].stages).toStrictEqual([
+            { stage: 'scripts-loaded', seconds: 1.2 },
+        ]);
+    });
+
     it('до start и после cancel ничего не шлётся', () => {
         const idle = setup();
         idle.tracker.shown(DETAILS);
@@ -121,6 +134,7 @@ describe('трекер первой загрузки', () => {
         tracker.failed();
         expect(send.mock.calls[0]?.[0].stages).toStrictEqual([
             { stage: 'document', seconds: 0.8 },
+            { stage: 'scripts-loaded', seconds: 0 },
         ]);
     });
 

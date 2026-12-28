@@ -35,6 +35,8 @@ export interface ReportSettingsIndicatorsForm extends ReportSettingsBreakdownsFo
     plansEvents: boolean;
     plansMerged: boolean;
     plansCallings: boolean;
+    /** Колонка «Эфирное время» в объединённом отчёте включена на портале. */
+    airtimeMerged: boolean;
     /** Коды плановых показателей, чью колонку не выводить. */
     planColumnsHidden: string[];
 }
@@ -58,6 +60,7 @@ export const indicatorsFormFromView = (
     plansEvents: view.plansEvents,
     plansMerged: view.plansMerged,
     plansCallings: view.plansCallings,
+    airtimeMerged: view.airtimeMerged,
     planColumnsHidden: [...view.planColumnsHidden],
     ...breakdownsFormFromView(view),
 });
@@ -73,6 +76,12 @@ export const setDecisionCallsEnabled = <F extends ReportSettingsIndicatorsForm>(
     form: F,
     decisionCallsEnabled: boolean,
 ): F => ({ ...form, decisionCallsEnabled });
+
+/** Включить или выключить колонку «Эфирное время» объединённого отчёта на портале. */
+export const setAirtimeMerged = <F extends ReportSettingsIndicatorsForm>(
+    form: F,
+    airtimeMerged: boolean,
+): F => ({ ...form, airtimeMerged });
 
 const withoutKey = (
     labels: Readonly<Record<string, string>>,
@@ -174,6 +183,9 @@ export const indicatorsChanges = (
     if (view.dueEnabled !== form.dueEnabled) body.dueEnabled = form.dueEnabled;
     if (view.decisionCallsEnabled !== form.decisionCallsEnabled) {
         body.decisionCallsEnabled = form.decisionCallsEnabled;
+    }
+    if (view.airtimeMerged !== form.airtimeMerged) {
+        body.airtimeMerged = form.airtimeMerged;
     }
     PLAN_COLUMNS_SWITCHES.forEach(flag => {
         if (view[flag] !== form[flag]) body[flag] = form[flag];

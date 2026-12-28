@@ -41,6 +41,7 @@ const view = (patch: Partial<PortalViewSettings> = {}): PortalViewSettings => ({
     plansEvents: false,
     plansMerged: false,
     plansCallings: false,
+    airtimeMerged: false,
     planColumnsHidden: [],
     dueEnabled: false,
     decisionCallsEnabled: false,
@@ -52,6 +53,8 @@ const view = (patch: Partial<PortalViewSettings> = {}): PortalViewSettings => ({
     clientTypeSplit: [],
     tableGroups: false,
     tableHeaderMode: 'full',
+    defaultColumns: [],
+    columnsForAllAt: null,
     updatedBy: null,
     updatedAt: null,
     ...patch,
@@ -82,6 +85,7 @@ describe('formFromView — начальное состояние формы', ()
             plansEvents: true,
             plansMerged: false,
             plansCallings: true,
+            airtimeMerged: false,
             planColumnsHidden: ['calls_done'],
             dueEnabled: true,
             decisionCallsEnabled: false,
@@ -97,6 +101,7 @@ describe('formFromView — начальное состояние формы', ()
             // Вид таблиц портала: по умолчанию — как до 15.12.
             tableGroups: false,
             tableHeaderMode: 'full',
+            defaultColumns: [],
         });
         form.hiddenTabs.push('x');
         form.labels['call:30'] = 'Дозвоны';

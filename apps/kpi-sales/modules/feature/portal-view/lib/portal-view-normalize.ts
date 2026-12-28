@@ -77,6 +77,7 @@ const normalizeView = (raw: unknown): PortalViewSettings => {
         plansEvents: booleanOr(raw.plansEvents, defaults.plansEvents),
         plansMerged: booleanOr(raw.plansMerged, defaults.plansMerged),
         plansCallings: booleanOr(raw.plansCallings, defaults.plansCallings),
+        airtimeMerged: booleanOr(raw.airtimeMerged, defaults.airtimeMerged),
         planColumnsHidden: stringList(raw.planColumnsHidden),
         // Старый бэк поля не знает — выключено, как по умолчанию на портале.
         dueEnabled: booleanOr(raw.dueEnabled, defaults.dueEnabled),
@@ -91,6 +92,8 @@ const normalizeView = (raw: unknown): PortalViewSettings => {
         tableHeaderMode: isReportTableHeaderMode(raw.tableHeaderMode)
             ? raw.tableHeaderMode
             : defaults.tableHeaderMode,
+        defaultColumns: stringList(raw.defaultColumns),
+        columnsForAllAt: nonEmptyString(raw.columnsForAllAt),
         updatedBy: nonEmptyString(raw.updatedBy),
         updatedAt: nonEmptyString(raw.updatedAt),
     };

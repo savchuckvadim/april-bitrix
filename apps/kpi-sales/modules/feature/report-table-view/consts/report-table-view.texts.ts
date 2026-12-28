@@ -20,6 +20,10 @@ export const REPORT_COLUMN_GROUP_LABELS: Readonly<
     documents: 'Документы',
     outcomes: 'Итоги сделки',
     calls: 'Звонки по длительности',
+    airtime: 'Эфирное время',
+    taken_to_work: 'Взято в работу',
+    decision: 'На решение',
+    tasks: 'Задачи',
 };
 
 /** Названия иконок в выборе. */

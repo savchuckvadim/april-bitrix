@@ -1,4 +1,5 @@
 import type { RTableAction } from '@workspace/april-ui';
+import { AIRTIME_COLUMN_CODE } from '@/modules/shared/lib/airtime-column.const';
 import {
     INDICATOR_LABEL_PREFIX,
     columnLabelKey,
@@ -11,6 +12,7 @@ import {
     kpiBreakdownTagOf,
 } from '@/modules/shared/lib/kpi-breakdown-codes.util';
 import {
+    REPORT_AIRTIME_COLUMN,
     REPORT_BUCKET_COLUMNS,
     REPORT_CALLING_COLUMNS,
     REPORT_EVENT_COLUMNS,
@@ -101,6 +103,9 @@ export const reportColumnView = (
     if (isCallingBucketId(code)) {
         const { group, short, icon } = REPORT_CALLING_COLUMNS[code];
         return { group, isPlan: false, short, icon, iconWithText: true };
+    }
+    if (code === AIRTIME_COLUMN_CODE) {
+        return { ...REPORT_AIRTIME_COLUMN, isPlan: false, iconWithText: false };
     }
     return isKpiBreakdownCode(code) ? breakdownView(code) : eventView(code);
 };

@@ -12,6 +12,7 @@ import type {
 import { ReportSettingsBreakdownsCards } from './ReportSettingsBreakdownsCards';
 import { ReportSettingsDecisionCallsCard } from './ReportSettingsDecisionCallsCard';
 import { ReportSettingsDueCard } from './ReportSettingsDueCard';
+import { ReportSettingsFlagCard } from './ReportSettingsFlagCard';
 import { ReportSettingsLabelsCard } from './ReportSettingsLabelsCard';
 import { ReportSettingsPlanColumnsCard } from './ReportSettingsPlanColumnsCard';
 import { ReportSettingsSectionHead } from './ReportSettingsSectionHead';
@@ -30,6 +31,7 @@ interface ReportSettingsIndicatorsSectionProps {
     onLabelReset: (key: string) => void;
     onDueChange: (enabled: boolean) => void;
     onDecisionCallsChange: (enabled: boolean) => void;
+    onAirtimeChange: (enabled: boolean) => void;
     onSwitchChange: (flag: PlanColumnsSwitch, on: boolean) => void;
     onPlanColumnShown: (code: string, shown: boolean) => void;
 }
@@ -37,8 +39,8 @@ interface ReportSettingsIndicatorsSectionProps {
 /**
  * Раздел «Показатели»: свои названия показателей, показатели «К исполнению»,
  * звонки по решению отдельно, «Просрочено по задачам», подколонки по признакам,
- * разрез по типу клиента и колонки планов — карточками друг под другом. Своё
- * название, набранное в первой карточке, сразу видно в подписях следующих.
+ * разрез по типу клиента, эфирное время в объединённом отчёте и колонки
+ * планов — карточками друг под другом. Своё название, набранное в первой карточке, сразу видно в подписях следующих.
  */
 export const ReportSettingsIndicatorsSection = ({
     indicators,
@@ -49,6 +51,7 @@ export const ReportSettingsIndicatorsSection = ({
     onLabelReset,
     onDueChange,
     onDecisionCallsChange,
+    onAirtimeChange,
     onSwitchChange,
     onPlanColumnShown,
 }: ReportSettingsIndicatorsSectionProps) => {
@@ -71,6 +74,12 @@ export const ReportSettingsIndicatorsSection = ({
                 form={form}
                 catalog={breakdownsCatalog}
                 actions={breakdowns}
+            />
+            <ReportSettingsFlagCard
+                id="report-settings-airtime-merged"
+                text={REPORT_SETTINGS_TEXT.airtime}
+                enabled={form.airtimeMerged}
+                onChange={onAirtimeChange}
             />
             <ReportSettingsPlanColumnsCard
                 form={form}

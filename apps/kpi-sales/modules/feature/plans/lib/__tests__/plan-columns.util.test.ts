@@ -16,7 +16,7 @@ import {
     type PlanColumnsGate,
 } from '../plan-columns.util';
 import { planScopeUserIds } from '../plan-achievement.util';
-import { INDICATORS, IVANOV, PETROV } from './plan-columns.fixtures';
+import { achievementRow, INDICATORS, IVANOV, PETROV } from './plan-columns.fixtures';
 
 const GATE_ON: PlanColumnsGate = {
     isPublic: false,
@@ -35,10 +35,11 @@ const specOf = (code: string): PlanColumnSpec => {
 };
 
 describe('planColumnSpecs', () => {
-    it('колонки только у показателей с фактом в событиях и звонках: финансов и эфира нет', () => {
+    it('колонки только у показателей с фактом в событиях, звонках и эфире: финансов нет', () => {
         expect(planColumnSpecs(INDICATORS, []).map(spec => spec.planCode)).toEqual([
             'calls_done',
             'presentations_done',
+            'airtime_minutes',
             'calls_over_30s',
             'offers_sent',
         ]);
@@ -67,7 +68,7 @@ describe('planColumnSpecs', () => {
             planColumnSpecs(INDICATORS, ['calls_done', 'calls_over_30s']).map(
                 spec => spec.planCode,
             ),
-        ).toEqual(['presentations_done', 'offers_sent']);
+        ).toEqual(['presentations_done', 'airtime_minutes', 'offers_sent']);
     });
 });
 
@@ -75,7 +76,7 @@ describe('tablePlanColumnSpecs', () => {
     const codes = (specs: PlanColumnSpec[]): string[] =>
         specs.map(spec => spec.planCode);
 
-    it('события — только показатели событий, звонки — только бакеты, объединённый — оба', () => {
+    it('события — только показатели событий, звонки — только бакеты, объединённый — оба и эфир', () => {
         expect(codes(tablePlanColumnSpecs('events', INDICATORS, GATE_ON))).toEqual([
             'calls_done',
             'presentations_done',
@@ -87,6 +88,7 @@ describe('tablePlanColumnSpecs', () => {
         expect(codes(tablePlanColumnSpecs('merged', INDICATORS, GATE_ON))).toEqual([
             'calls_done',
             'presentations_done',
+            'airtime_minutes',
             'calls_over_30s',
             'offers_sent',
         ]);
@@ -99,7 +101,7 @@ describe('tablePlanColumnSpecs', () => {
         };
         expect(tablePlanColumnSpecs('events', INDICATORS, gate)).toEqual([]);
         expect(tablePlanColumnSpecs('callings', INDICATORS, gate)).toEqual([]);
-        expect(tablePlanColumnSpecs('merged', INDICATORS, gate)).toHaveLength(4);
+        expect(tablePlanColumnSpecs('merged', INDICATORS, gate)).toHaveLength(5);
     });
 
     it('публичная страница — колонок нет', () => {
@@ -242,6 +244,24 @@ describe('значение колонки плана', () => {
     it('план на период округляется до целого', () => {
         expect(planCellValue(specOf('calls_done'), IVANOV)).toBe(10);
         expect(planCellValue(specOf('presentations_done'), IVANOV)).toBe(5);
+    });
+
+    it('план меньше единицы — с одним знаком: 2 продажи в месяц за день не «0»', () => {
+        const day = (plan: number) =>
+            planCellValue(specOf('calls_done'), achievementRow(1, { calls_done: plan }));
+        expect(day(2 / 21)).toBe(0.1);
+        expect(day(0.02)).toBe(0.1);
+        expect(day(0.48)).toBe(0.5);
+        expect(day(0.97)).toBe(1);
+        // Выходной: плана на день нет.
+        expect(day(0)).toBe(0);
+    });
+
+    it('итог дробных планов — сумма показанных чисел без хвоста', () => {
+        const rows = [0.1, 0.2, 1].map((plan, index) =>
+            achievementRow(index + 1, { calls_done: plan }),
+        );
+        expect(planTotalValue(specOf('calls_done'), rows)).toBe(1.3);
     });
 
     it('план не задан — null («—»), сотрудник вне области видимости — undefined (пусто)', () => {

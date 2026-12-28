@@ -53,8 +53,16 @@ const showFilterPeriod = (state: ReportState): void => {
 const initialState = {
     data: null,
     filter: [] as Array<FilterInnerCode>,
-    /** Действия из сохранённого фильтра (null — фильтр не сохранялся). */
+    /**
+     * Действия, с которыми открывается отчёт: из сохранённого фильтра, а без
+     * него — колонки портала по умолчанию. null — нет ни того ни другого.
+     */
     savedFilter: null as Array<FilterInnerCode> | null,
+    /**
+     * Колонки портала по умолчанию («Настройки отчёта»); пусто — все. По ним
+     * «Сохранить фильтр» понимает, выбирал ли сотрудник колонки сам.
+     */
+    defaultActions: [] as Array<FilterInnerCode>,
     /**
      * Сохранённый фильтр для ТЕКУЩЕЙ структуры отделов применён (выбор
      * сотрудников окончательный) — даже если фильтра нет или он не
@@ -230,6 +238,13 @@ const reportSlice = createSlice({
             action: PayloadAction<boolean>,
         ) => {
             state.isFilterLoading = action.payload;
+        },
+        /** Колонки портала по умолчанию — из ответа ручки фильтра. */
+        setDefaultActions: (
+            state: ReportState,
+            action: PayloadAction<Array<FilterInnerCode>>,
+        ) => {
+            state.defaultActions = action.payload;
         },
         /**
          * Сохранённый фильтр применён (даже если null) — триггер для

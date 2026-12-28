@@ -12,6 +12,11 @@ import {
 } from './report-settings-call-view';
 import { sameSet } from './report-settings-compare';
 import {
+    defaultColumnsChanges,
+    defaultColumnsFormFromView,
+    type ReportSettingsDefaultColumnsForm,
+} from './report-settings-default-columns';
+import {
     indicatorsChanges,
     indicatorsFormFromView,
     type ReportSettingsIndicatorsForm,
@@ -27,12 +32,14 @@ import {
  * пуст — действует набор бейджей по умолчанию (`mainByDefault`), непуст —
  * выбор портала. Свои названия и колонки планов — раздел «Показатели»
  * (report-settings-indicators), вид разбора звонка — report-settings-call-view,
- * вид таблиц портала — report-settings-table-view.
+ * вид таблиц портала — report-settings-table-view, колонки по умолчанию —
+ * report-settings-default-columns.
  */
 export interface ReportSettingsForm
     extends ReportSettingsIndicatorsForm,
         ReportSettingsCallViewForm,
-        ReportSettingsTableViewForm {
+        ReportSettingsTableViewForm,
+        ReportSettingsDefaultColumnsForm {
     /** Коды скрытых вкладок (переключатель «виден» = кода в списке нет). */
     hiddenTabs: string[];
     chartsEnabled: boolean;
@@ -63,6 +70,7 @@ export const formFromView = (view: PortalViewSettings): ReportSettingsForm => ({
     ...indicatorsFormFromView(view),
     ...callViewFormFromView(view),
     ...tableViewFormFromView(view),
+    ...defaultColumnsFormFromView(view),
 });
 
 export const isTabVisible = (form: ReportSettingsForm, code: string): boolean =>
@@ -165,6 +173,7 @@ export const buildSaveBody = (
         ...indicatorsChanges(view, form, catalog.indicators),
         ...callViewChanges(view, form),
         ...tableViewChanges(view, form),
+        ...defaultColumnsChanges(view, form),
     };
 };
 

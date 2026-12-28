@@ -27,13 +27,28 @@ export const PLAN_PERIOD_LABELS: Record<PlanPeriodType, string> = {
     year: 'на год',
 };
 
+/**
+ * План для показа — целое. Меньше единицы (2 продажи в месяц — это 0,1 в
+ * день) — с одним знаком: «0» читался бы как «плана нет».
+ */
+export const roundPlan = (plan: number): number =>
+    plan > 0 && plan < 1
+        ? Math.max(Math.round(plan * 10) / 10, 0.1)
+        : Math.round(plan);
+
+/**
+ * Есть ли смысл в проценте выполнения: план хотя бы единица. При плане 0,1
+ * одна продажа за день дала бы «1000 %», при нуле (выходной) процента нет.
+ */
+export const hasPlanPercent = (plan: number): boolean => plan >= 1;
+
 /** Формат значения по единице показателя. */
 export const formatPlanValue = (
     value: number | null,
     unit: PlanUnit,
 ): string => {
     if (value === null) return '—';
-    const rounded = Math.round(value);
+    const rounded = unit === 'count' ? roundPlan(value) : Math.round(value);
     if (unit === 'money') return `${rounded.toLocaleString('ru-RU')} ₽`;
     if (unit === 'minutes') return `${rounded.toLocaleString('ru-RU')} мин`;
     return rounded.toLocaleString('ru-RU');

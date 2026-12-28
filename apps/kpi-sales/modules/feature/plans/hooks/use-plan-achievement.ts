@@ -6,7 +6,8 @@ import {
     financeEmployeeName,
     type FinanceClosedEmployee,
 } from '@/modules/entities/finance';
-// Прямой путь до селекторов, не барель фичи: барель тянет её UI.
+// Прямые пути до селекторов, не барели: те тянут UI.
+import { selectTeamAirtimeStatus } from '@/modules/entities/airtime/model/airtime.selectors';
 import {
     selectCallingsSourceStatus,
     selectEventsSourceStatus,
@@ -81,9 +82,15 @@ export const usePlanAchievement = (
     const departmentItems = useAppSelector(state => state.department.items);
     const eventsStatus = useAppSelector(selectEventsSourceStatus);
     const callingsStatus = useAppSelector(selectCallingsSourceStatus);
+    const airtimeStatus = useAppSelector(selectTeamAirtimeStatus);
     const gaps = useMemo(
-        () => planFactGaps({ kpi: eventsStatus, calling: callingsStatus }),
-        [eventsStatus, callingsStatus],
+        () =>
+            planFactGaps({
+                kpi: eventsStatus,
+                calling: callingsStatus,
+                airtime: airtimeStatus,
+            }),
+        [eventsStatus, callingsStatus, airtimeStatus],
     );
 
     return useMemo(() => {

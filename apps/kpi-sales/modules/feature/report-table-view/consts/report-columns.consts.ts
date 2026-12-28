@@ -24,6 +24,10 @@ export const REPORT_COLUMN_GROUP = {
     documents: 'documents',
     outcomes: 'outcomes',
     calls: 'calls',
+    airtime: 'airtime',
+    takenToWork: 'taken_to_work',
+    decision: 'decision',
+    tasks: 'tasks',
 } as const;
 
 export type ReportColumnGroup =
@@ -105,9 +109,9 @@ export const REPORT_EVENT_COLUMNS = {
     ev_supply_done: spec(G.outcomes, 'Поставка', 'supply'),
     ev_success_done: spec(G.outcomes, 'Продажа', 'sale'),
     ev_fail_done: spec(G.outcomes, 'Отказ', 'fail'),
-    tasks_overdue: spec(null, 'Просрочено задач', 'tasks'),
-    taken_to_work: spec(null, 'Взято в работу', 'tag'),
-    sent_to_decision: spec(null, 'На решение', 'tag'),
+    tasks_overdue: spec(G.tasks, 'Просрочено', 'tasks'),
+    taken_to_work: spec(G.takenToWork, 'Всего', 'tag'),
+    sent_to_decision: spec(G.decision, 'Факт', 'tag'),
 } as const satisfies Record<StaticFilterInnerCode, ReportColumnSpec>;
 
 /** Бакеты статистики звонков по длительности. */
@@ -119,6 +123,13 @@ export const REPORT_CALLING_COLUMNS = {
     '300': spec(G.calls, '> 5 мин', 'duration'),
     '600': spec(G.calls, '> 10 мин', 'duration'),
 } as const satisfies Record<CallingBucketId, ReportColumnSpec>;
+
+/** Колонка «Эфирное время» объединённого отчёта (AIRTIME_COLUMN_CODE). */
+export const REPORT_AIRTIME_COLUMN: ReportColumnSpec = spec(
+    G.airtime,
+    'Факт',
+    'duration',
+);
 
 /** Подколонки разреза по типу клиента: короткое название и иконка корзины. */
 export const REPORT_BUCKET_COLUMNS = {

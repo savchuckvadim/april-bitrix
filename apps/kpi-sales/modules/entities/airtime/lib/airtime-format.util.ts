@@ -23,6 +23,12 @@ export const formatDurationHuman = (totalSeconds: number): string => {
     return m > 0 ? `${h} ч ${m} м` : `${h} ч`;
 };
 
+/** «1:30» — часы и минуты: узкая ячейка таблицы, план и факт рядом. */
+export const formatMinutesClock = (totalMinutes: number): string => {
+    const minutes = Math.max(0, Math.round(totalMinutes));
+    return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`;
+};
+
 /** Минуты (округлённые) — для рейтингов/CSV, где нужна числовая шкала. */
 export const secondsToMinutes = (totalSeconds: number): number =>
     Math.round(totalSeconds / 60);

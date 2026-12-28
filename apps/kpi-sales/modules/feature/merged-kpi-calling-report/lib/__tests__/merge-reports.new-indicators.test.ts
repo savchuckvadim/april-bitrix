@@ -28,13 +28,13 @@ describe('Excel объединённого отчёта — новые пока�
         const [row] = getMergedReportsExcelData(events, [], [], []);
 
         expect(row?.kpi.map(kpi => String(kpi.id))).toEqual([
+            'tasks_overdue',
             'result_communication_due',
             'call_in_progress_plan',
             'call_in_progress_done',
             'presentation_done',
             'presentation_done__tag__law_forum',
             'call_done__tag__taken_to_work__ct__state',
-            'tasks_overdue',
         ]);
     });
 });

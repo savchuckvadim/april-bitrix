@@ -8,6 +8,7 @@ import {
     eventLabelKey,
     isCallingBucketId,
     normalizeIndicatorName,
+    eventCodeOfLabelKey,
     planCodeOfLabelKey,
     planLabelKey,
 } from '..';
@@ -38,6 +39,11 @@ describe('ключи своих названий', () => {
         expect(planCodeOfLabelKey('ev:presentation_done')).toBeNull();
         expect(planCodeOfLabelKey('call:30')).toBeNull();
         expect(planCodeOfLabelKey('plan:')).toBeNull();
+        expect(eventCodeOfLabelKey('ev:presentation_done')).toBe(
+            'presentation_done',
+        );
+        expect(eventCodeOfLabelKey('call:30')).toBeNull();
+        expect(eventCodeOfLabelKey('ev:')).toBeNull();
     });
 
     it('бакеты звонков — шесть длительностей', () => {

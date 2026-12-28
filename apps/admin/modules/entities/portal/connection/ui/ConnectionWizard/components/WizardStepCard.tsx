@@ -2,6 +2,8 @@
 
 import { ToneBadge } from '@workspace/april-ui/badges';
 import { SectionCard } from '@workspace/april-ui/surfaces';
+import { cabinetGuideStepHref } from '@/modules/entities/cabinet-guide/consts/cabinet-guide.const';
+import { GuideLink } from '@/modules/shared/ui/guide';
 import { StepNumber } from '@/modules/shared/ui/step-number';
 import { CONNECTION_TEXT as TEXT } from '../../../consts/connection.const';
 import {
@@ -50,19 +52,23 @@ export const WizardStepCard = ({
             description={stepDescription(step.code) ?? undefined}
             actions={<ToneBadge tone={status.tone}>{status.label}</ToneBadge>}
         >
-            {(step.summary || hint) && (
-                <div className="flex flex-col gap-0.5 text-sm">
-                    {step.summary && (
-                        <p>
-                            <span className="text-muted-foreground">
-                                {TEXT.summaryLabel}
-                            </span>{' '}
-                            {step.summary}
-                        </p>
-                    )}
-                    {hint && <p className="font-medium">{hint}</p>}
-                </div>
-            )}
+            <div className="flex flex-col items-start gap-1 text-sm">
+                {step.summary && (
+                    <p>
+                        <span className="text-muted-foreground">
+                            {TEXT.summaryLabel}
+                        </span>{' '}
+                        {step.summary}
+                    </p>
+                )}
+                {hint && <p className="font-medium">{hint}</p>}
+                <GuideLink
+                    link={{
+                        title: TEXT.stepGuideLink,
+                        href: cabinetGuideStepHref(step.code),
+                    }}
+                />
+            </div>
             <div className="border-t pt-4">
                 <WizardStepBody
                     portalId={portalId}

@@ -18,6 +18,8 @@ interface WebhookKeyFormProps {
     portalId: number;
     /** Домен портала: вебхук обязан вести на него; неизвестен — `null`. */
     domain: string | null;
+    /** Вебхук уже есть — новый его заменит. */
+    replacing?: boolean;
     onSaved?: () => void;
 }
 
@@ -25,6 +27,7 @@ interface WebhookKeyFormProps {
 export const WebhookKeyForm = ({
     portalId,
     domain,
+    replacing = false,
     onSaved,
 }: WebhookKeyFormProps) => {
     const [value, setValue] = useState('');
@@ -73,7 +76,8 @@ export const WebhookKeyForm = ({
                 handleOnFocus={() => undefined}
             />
             <p className="text-xs text-muted-foreground">
-                {TEXT.hint} {TEXT.replaceHint}
+                {TEXT.hint}
+                {replacing && ` ${TEXT.replaceHint}`}
             </p>
             <div className="w-48">
                 <AButton

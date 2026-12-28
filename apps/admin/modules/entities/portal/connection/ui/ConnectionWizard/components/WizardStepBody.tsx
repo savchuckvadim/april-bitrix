@@ -12,6 +12,7 @@ import type { ConnectionOrigin, ConnectionStepStatus } from '../../../model';
 import { CabinetCardGate } from './CabinetCardGate';
 import { ConnectionAppKeysStep } from './ConnectionAppKeysStep';
 import { ConnectionEntitiesStep } from './ConnectionEntitiesStep';
+import { ConnectionInstallStep } from './ConnectionInstallStep';
 import { ConnectionWebhookStep } from './ConnectionWebhookStep';
 import { ConnectionWidgetsStep } from './ConnectionWidgetsStep';
 
@@ -56,10 +57,13 @@ export const WizardStepBody = ({
         case 'employees':
             return <PeoplePanel portalId={portalId} />;
         case 'webhook':
-            return <ConnectionWebhookStep portalId={portalId} />;
+            return (
+                <ConnectionWebhookStep portalId={portalId} status={status} />
+            );
         case 'app_keys':
-        case 'install':
             return <ConnectionAppKeysStep portalId={portalId} />;
+        case 'install':
+            return <ConnectionInstallStep portalId={portalId} />;
         case 'widgets':
             return <ConnectionWidgetsStep portalId={portalId} />;
         case 'entities':

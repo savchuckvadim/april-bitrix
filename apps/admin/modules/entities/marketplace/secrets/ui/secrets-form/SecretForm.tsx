@@ -106,10 +106,10 @@ export function SecretForm({
                         : `Изменить креды «${initialData?.code ?? ''}»`}
                 </CardTitle>
                 <CardDescription>
-                    Локальное приложение портала — ключи из карточки
-                    приложения на портале клиента (Разработчикам → Другое →
-                    Локальное приложение); код строки собирается из домена.
-                    Тиражное приложение — код garant_manager, ключи из
+                    Локальное приложение портала — ключи из карточки приложения
+                    на портале клиента («Разработчикам» → «Готовые сценарии» →
+                    «Другое» → «Локальное приложение»); код строки собирается из
+                    домена. Тиражное приложение — код garant_manager, ключи из
                     кабинета вендора.
                 </CardDescription>
             </CardHeader>
@@ -120,12 +120,12 @@ export function SecretForm({
                             <input
                                 type="checkbox"
                                 checked={isLocalApp}
-                                onChange={(event) =>
+                                onChange={event =>
                                     setIsLocalApp(event.target.checked)
                                 }
                             />
-                            Локальное приложение портала (ключи свои у
-                            каждого портала)
+                            Локальное приложение портала (ключи свои у каждого
+                            портала)
                         </label>
                     )}
 
@@ -140,7 +140,7 @@ export function SecretForm({
                                 className={
                                     mode === 'edit' ? 'bg-muted' : undefined
                                 }
-                                onChange={(event) =>
+                                onChange={event =>
                                     handleDomainChange(event.target.value)
                                 }
                             />
@@ -211,7 +211,7 @@ export function SecretForm({
                                 type="button"
                                 variant="outline"
                                 size="icon"
-                                onClick={() => setShowSecret((v) => !v)}
+                                onClick={() => setShowSecret(v => !v)}
                                 title={showSecret ? 'Скрыть' : 'Показать'}
                             >
                                 {showSecret ? (

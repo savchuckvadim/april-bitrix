@@ -107,6 +107,8 @@ export interface CabinetBitrixAppConnection {
         handlerUrl: string;
         installUrl: string;
         scopes: string[];
+        /** Права, подписанные как в Битрикс24: «Задачи (task)»; прежний бэк не присылает. */
+        scopeLabels?: string[];
     };
     keys: { set: boolean; clientId: string | null; updatedAt: string | null };
     install: {
@@ -116,7 +118,11 @@ export interface CabinetBitrixAppConnection {
         tokenExpiresAt: string | null;
     };
     /** error — ответ Битрикса при неудаче (виден только April). */
-    lastRefresh: { at: string | null; ok: boolean; error: string | null } | null;
+    lastRefresh: {
+        at: string | null;
+        ok: boolean;
+        error: string | null;
+    } | null;
 }
 
 export interface CabinetBitrixAppKeys {

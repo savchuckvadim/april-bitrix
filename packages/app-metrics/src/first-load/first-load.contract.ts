@@ -31,6 +31,8 @@ export const FIRST_LOAD_PAGE = {
 /** Пройденные стадии загрузки. */
 export const FIRST_LOAD_STAGE = {
     document: 'document',
+    /** Файлы приложения загрузились, код начал работать. */
+    scriptsLoaded: 'scripts-loaded',
     bitrixStarted: 'bitrix-started',
     sessionReady: 'session-ready',
     appData: 'app-data',
@@ -67,6 +69,15 @@ export const FIRST_LOAD_SOURCE = {
     none: 'none',
 } as const;
 
+/**
+ * Вкладка за время замера: всё время на экране или хоть раз в фоне. В фоне
+ * браузер тормозит страницу — такие замеры смотрят отдельно от обычных.
+ */
+export const FIRST_LOAD_TAB = {
+    visible: 'visible',
+    hidden: 'hidden',
+} as const;
+
 type ValueOf<T> = T[keyof T];
 
 export type FirstLoadFront = ValueOf<typeof FIRST_LOAD_FRONT>;
@@ -75,6 +86,7 @@ export type FirstLoadStage = ValueOf<typeof FIRST_LOAD_STAGE>;
 export type FirstLoadResult = ValueOf<typeof FIRST_LOAD_RESULT>;
 export type FirstLoadDelivery = ValueOf<typeof FIRST_LOAD_DELIVERY>;
 export type FirstLoadSource = ValueOf<typeof FIRST_LOAD_SOURCE>;
+export type FirstLoadTab = ValueOf<typeof FIRST_LOAD_TAB>;
 
 /** Момент стадии — секунды от открытия страницы. */
 export interface FirstLoadStageMark {
@@ -88,6 +100,7 @@ export interface FirstLoadReport {
     result: FirstLoadResult;
     delivery: FirstLoadDelivery;
     source: FirstLoadSource;
+    tab: FirstLoadTab;
     /** От открытия страницы до результата. */
     seconds: number;
     stages: FirstLoadStageMark[];

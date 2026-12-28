@@ -17,6 +17,7 @@ import {
     readDocumentMs,
     type FirstLoadClock,
 } from './navigation-timing.util';
+import { createTabWatch } from './tab-visibility.util';
 
 /** Дольше цифр не ждём — «не дождались». */
 export const FIRST_LOAD_WATCHDOG_MS = 180_000;
@@ -74,11 +75,13 @@ export const createFirstLoadTracker = ({
     let page: FirstLoadPage = FIRST_LOAD_PAGE.other;
     let watchdog: ReturnType<typeof setTimeout> | null = null;
     const marks = new Map<FirstLoadStage, number>();
+    const tab = createTabWatch();
 
     const release = (): void => {
         state = 'done';
         if (watchdog !== null) clearTimeout(watchdog);
         safely(() => globalThis.removeEventListener?.('pagehide', abandon));
+        safely(tab.stop);
     };
 
     const report = (
@@ -100,6 +103,7 @@ export const createFirstLoadTracker = ({
                 result,
                 delivery,
                 source,
+                tab: tab.current(),
                 seconds: toSeconds(now),
                 stages: stages.map(([stage, ms]) => ({
                     stage,
@@ -131,6 +135,8 @@ export const createFirstLoadTracker = ({
             safely(() => {
                 if (state !== 'idle') return;
                 state = 'running';
+                mark(FIRST_LOAD_STAGE.scriptsLoaded);
+                safely(tab.start);
                 watchdog = setTimeout(abandon, FIRST_LOAD_WATCHDOG_MS);
                 globalThis.addEventListener?.('pagehide', abandon);
             }),

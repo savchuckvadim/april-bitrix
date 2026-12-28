@@ -18,6 +18,7 @@ import {
 import { rowSetActions, setTermMonths, type KRow } from '@/modules/entities/row-set';
 import { toggleSectionItem, type SectionKind } from '../lib/composition-sections.util';
 import { describeLtPacketLines } from '../lib/lt-packet-line.util';
+import { selectAlertLevels } from '../model/CompositionViewSlice';
 import { useClearFilling } from './use-clear-filling';
 import { useCompositionRegions } from './use-composition-regions';
 import { useCompositionSections } from './use-composition-sections';
@@ -57,6 +58,8 @@ export const useCompositionEditor = (
     // автоправки последнего действия — до следующего действия или смены строки/комплекта
     const [autoFixes, setAutoFixes] = useState<string[]>([]);
     const view = useCompositionView();
+    // строгость предупреждений: личная сотрудника или портальная для отдела
+    const levels = useAppSelector(selectAlertLevels);
     const sections = useCompositionSections(
         catalog,
         row?.composition ?? null,
@@ -181,7 +184,7 @@ export const useCompositionEditor = (
         /** «Очистить» наполнение и возврат снятого */
         clearing,
         /** Что сказать менеджеру: живые нарушения + отказ последнего действия + автоправки */
-        messages: { violations, blocked, autoFixes },
+        messages: { violations, blocked, autoFixes, levels },
         weightCheck,
     };
 };

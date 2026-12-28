@@ -10,4 +10,4 @@ export const summaryHeadline = (facts: SummaryFact[]): string =>
         .join(' · ');
 
 /** У свёрнутой сводки остаются только факты, которые требуют внимания. */
-export const collapsedFacts = (facts: SummaryFact[]): SummaryFact[] => facts.filter(fact => fact.isWarning);
+export const collapsedFacts = (facts: SummaryFact[]): SummaryFact[] => facts.filter(fact => fact.isWarning || fact.isError);

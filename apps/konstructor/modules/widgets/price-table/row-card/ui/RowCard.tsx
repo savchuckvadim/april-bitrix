@@ -1,6 +1,7 @@
 'use client';
 
 import { Trash2 } from 'lucide-react';
+import { RowErrorMark } from '@/modules/features/build-errors';
 import { RowCompositionButton } from '@/modules/features/composition-editor';
 import {
     getComplectAttr,
@@ -22,7 +23,8 @@ interface RowCardProps {
 /**
  * Карточка garant-строки: тема комплекта (data-complect), имя с inline-
  * rename, per-row селекты комплект/ОД (договор общий для набора), коммерческие поля, удаление.
- * «Наполнение» — у каждого Гаранта своё, окном (RowCompositionButton).
+ * «Наполнение» — у каждого Гаранта своё, окном (RowCompositionButton); рядом
+ * точка-локатор, если в составе ошибка (RowErrorMark).
  */
 export const RowCard = ({ row, collapsed }: RowCardProps) => {
     const card = useRowCard(row, collapsed);
@@ -55,7 +57,10 @@ export const RowCard = ({ row, collapsed }: RowCardProps) => {
                 ) : null}
                 <div className="ml-auto flex shrink-0 items-center gap-1">
                     {row.composition && !card.isBlurred ? (
-                        <RowCompositionButton row={row} />
+                        <>
+                            <RowErrorMark rowKey={row.key} />
+                            <RowCompositionButton row={row} />
+                        </>
                     ) : null}
                     {card.canDelete ? (
                         <button

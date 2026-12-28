@@ -102,7 +102,8 @@ export const setLtSubtitle = (composition: Composition, code: string, subtitle: 
  * бесплатной части ищется по её весу; не нашёлся (у «Офиса» с ЧекДок Премиум
  * вес 6, пакеты 2/4/5/10) — в документах у неё не будет названия пакета, о
  * чём менеджер узнаёт здесь. Формирование это не закрывает: бывают акции с
- * нестандартными пакетами.
+ * нестандартными пакетами. Оба сообщения — советы: при любой строгости
+ * предупреждений жёлтые и шаги не закрывают.
  */
 const validateIncludedLt = (packet: LtPacketView, ctx: CompositionCtx): RuleViolation[] => [
     ...(packet.limit && packet.weight < packet.limit
@@ -110,12 +111,12 @@ const validateIncludedLt = (packet: LtPacketView, ctx: CompositionCtx): RuleViol
               violation(
                   'lt/free-under-limit',
                   `В комплекте «${ctx.complect.title}» бесплатных Legal Tech ${packet.weight} из ${packet.limit}: можно добавить ещё`,
-                  'warning',
+                  'advice',
               ),
           ]
         : []),
     ...(isLtFreeNonstandard(packet)
-        ? [violation('lt/free-nonstandard', ltNonstandardFreeText(packet, ctx), 'warning')]
+        ? [violation('lt/free-nonstandard', ltNonstandardFreeText(packet, ctx), 'advice')]
         : []),
 ];
 

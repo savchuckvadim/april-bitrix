@@ -11,11 +11,11 @@ export interface TemplateSettingsTabsProps {
     onChange: (value: string) => void;
 }
 
-/** Переключатель разделов: шаблоны КП и шаблоны счетов. */
+/** Переключатель разделов: шаблоны КП, шаблоны счетов, предупреждения. */
 export const TemplateSettingsTabs = ({ value, onChange }: TemplateSettingsTabsProps) => (
     <div>
         <MicroSegmented
-            ariaLabel="Раздел настроек шаблонов"
+            ariaLabel="Раздел настроек"
             value={value}
             options={TEMPLATE_SETTINGS_TABS.map(tab => ({ ...tab }))}
             onChange={onChange}

@@ -27,7 +27,8 @@ export interface FlowSummaryProps {
 /**
  * Саммари шага (легаси ResultContainer): итог сборки и переход на следующий
  * шаг. Стоит в правой колонке ScreenSplit и липнет под степпером. «Назад»
- * стоит в строке шагов.
+ * стоит в строке шагов. Шаг впереди закрыт с пояснением (ошибки в составе) —
+ * причина красным над кнопками.
  */
 export const FlowSummary = ({
     title = 'Итог',
@@ -51,6 +52,11 @@ export const FlowSummary = ({
             footer={
                 <div className="flex w-full flex-col gap-2">
                     {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+                    {step.lockReason ? (
+                        <p role="status" className="text-xs font-medium text-destructive">
+                            {step.lockReason}
+                        </p>
+                    ) : null}
                     {actions}
                     {nextLabel ? (
                         <Button

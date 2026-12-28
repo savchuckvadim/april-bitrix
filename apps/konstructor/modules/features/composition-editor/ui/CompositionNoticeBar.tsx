@@ -4,12 +4,14 @@ import { ChevronDown } from 'lucide-react';
 import { Button } from '@workspace/ui/components/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@workspace/ui/components/popover';
 import { cn } from '@workspace/ui/lib/utils';
+import { ALERT_FILL_CLASS, AlertRadar } from '@/modules/shared/ui';
 import { useNoticeBar } from '../hooks/use-notice-bar';
 import type { CompositionEditorState } from '../hooks/use-composition-editor';
 import type { NoticeTone } from '../lib/notice-bar.util';
 
 const TONE_CLASS: Record<NoticeTone, string> = {
     error: 'bg-destructive/10 text-destructive',
+    alert: ALERT_FILL_CLASS,
     warning: 'bg-warning/10 text-warning',
     info: 'bg-info/10 text-info',
 };
@@ -23,7 +25,8 @@ export interface CompositionNoticeBarProps {
  * высоты: появление и исчезновение текста не двигает чекбоксы и кнопки. В
  * строке — самое важное, одной строкой с обрезкой; по нажатию полный список
  * (и кнопки подсказки комплекта) открывается всплывающим слоем с прокруткой,
- * высота потока не растёт.
+ * высота потока не растёт. Ошибка состава при строгости «ошибки» и «не
+ * пропускать» — сплошной красной строкой с точкой-локатором.
  */
 export const CompositionNoticeBar = ({ editor }: CompositionNoticeBarProps) => {
     const bar = useNoticeBar(editor.messages, editor.complectFit);
@@ -42,6 +45,7 @@ export const CompositionNoticeBar = ({ editor }: CompositionNoticeBarProps) => {
                                 TONE_CLASS[bar.lead.tone],
                             )}
                         >
+                            {bar.lead.tone === 'alert' ? <AlertRadar className="mx-1" /> : null}
                             <span className="line-clamp-2 min-w-0 flex-1 leading-tight">{bar.lead.text}</span>
                             {bar.more ? <span className="shrink-0 font-medium">+{bar.more}</span> : null}
                             <ChevronDown className="size-3.5 shrink-0" />

@@ -3,13 +3,20 @@
 import { useMemo } from 'react';
 import { useAppSelector } from '@/modules/app';
 import { selectCatalog } from '@/modules/entities/catalog';
-import { validateAcademy, validateLt, validateLtOther } from '@/modules/entities/composition';
+import {
+    alertToneOf,
+    validateAcademy,
+    validateLt,
+    validateLtOther,
+} from '@/modules/entities/composition';
 import {
     selectGeneralSet,
     selectMainRow,
     selectRowSetContext,
     setTermMonths,
 } from '@/modules/entities/row-set';
+// прямым путём: баррель редактора тянет весь его UI
+import { selectAlertLevels } from '@/modules/features/composition-editor/model/CompositionViewSlice';
 import {
     DOCUMENT_KINDS,
     ROUTE_KONSTRUCTOR,
@@ -27,10 +34,12 @@ export const useDocumentHub = () => {
     const general = useAppSelector(selectGeneralSet);
     const catalog = useAppSelector(selectCatalog);
     const { serviceDepartment, regionCode, compositionReviewed } = useAppSelector(selectRowSetContext);
+    const levels = useAppSelector(selectAlertLevels);
     const hasMainRow = Boolean(mainRow);
 
     // несобранный пакет LT и академия не под срок сборку не останавливают, но
-    // товара за них нет: сервисы LT в КП идут списком, академии в документах не будет
+    // товара за них нет: сервисы LT в КП идут списком, академии в документах не
+    // будет. При строгости «ошибки» о них говорит красный блок в «Сборке» справа
     const compositionWarnings = useMemo(() => {
         const composition = mainRow?.composition;
         const complect = composition ? catalog.complects.byCode[composition.complectCode] : null;
@@ -46,8 +55,10 @@ export const useDocumentHub = () => {
             ...validateLt(composition, ctx),
             ...validateLtOther(composition, ctx),
             ...validateAcademy(composition, ctx),
-        ].map(item => item.message);
-    }, [mainRow, general, catalog, regionCode, serviceDepartment]);
+        ]
+            .filter(item => alertToneOf(item, levels) === 'warning')
+            .map(item => item.message);
+    }, [mainRow, general, catalog, regionCode, serviceDepartment, levels]);
 
     return {
         hasMainRow,

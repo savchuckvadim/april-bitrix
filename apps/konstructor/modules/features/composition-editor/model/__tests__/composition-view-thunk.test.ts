@@ -24,8 +24,8 @@ vi.mock('../../lib/api/composition-view-helper', () => ({
 }));
 
 const KEY = 'konstructor:composition-view:test.bitrix24.ru:7';
-const dense: CompositionViewSettings = { mode: 'dense', showWeights: true };
-const summary: CompositionViewSettings = { mode: 'summary', showWeights: false };
+const dense: CompositionViewSettings = { mode: 'dense', showWeights: true, alerts: { filling: null, lt: null } };
+const summary: CompositionViewSettings = { mode: 'summary', showWeights: false, alerts: { filling: 'block', lt: null } };
 
 const makeStore = (userId: number | null = 7) => {
     let compositionView = compositionViewReducer(undefined, { type: '@@init' });
@@ -121,6 +121,18 @@ describe('вид наполнения: браузер и сервер', () => {
         expect(store.view()).toEqual(expected);
         expect(JSON.parse(storage.get(KEY)!)).toEqual(expected);
         expect(server.write).toHaveBeenCalledWith('test.bitrix24.ru', 7, expected);
+    });
+
+    it('личная строгость пишется той же записью, вид остаётся прежним', async () => {
+        server.write.mockResolvedValue(undefined);
+        const store = makeStore();
+        await store.run(updateCompositionView({ mode: 'dense' }));
+        await store.run(updateCompositionView({ alerts: { filling: null, lt: 'errors' } }));
+        expect(server.write).toHaveBeenLastCalledWith('test.bitrix24.ru', 7, {
+            mode: 'dense',
+            showWeights: true,
+            alerts: { filling: null, lt: 'errors' },
+        });
     });
 
     it('сбой записи на сервер не откатывает выбор', async () => {

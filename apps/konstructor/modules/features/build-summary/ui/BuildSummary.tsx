@@ -1,5 +1,6 @@
 'use client';
 
+import { BuildErrorsNote } from '@/modules/features/build-errors';
 import { useBuildSummary } from '../hooks/use-build-summary';
 import { SummaryCollapseToggle } from './SummaryCollapseToggle';
 import { SummaryFacts } from './SummaryFacts';
@@ -13,7 +14,7 @@ export interface BuildSummaryProps {
     collapsible?: boolean;
 }
 
-/** Сводка текущей сборки: факты главной строки и итог основного набора. */
+/** Сводка текущей сборки: факты главной строки, ошибки состава и итог основного набора. */
 export const BuildSummary = ({ collapsible = false }: BuildSummaryProps) => {
     const summary = useBuildSummary(collapsible);
 
@@ -29,6 +30,7 @@ export const BuildSummary = ({ collapsible = false }: BuildSummaryProps) => {
                 />
             ) : null}
             <SummaryFacts facts={summary.visibleFacts} />
+            <BuildErrorsNote />
             <SummaryTotal total={summary.total} />
         </div>
     );

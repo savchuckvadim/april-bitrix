@@ -16,6 +16,9 @@ import {
  * памяти экрана, здесь память — само наполнение).
  */
 
+/** Код нарушения «академия не под срок сделки» */
+export const ACADEMY_TERM_MISMATCH_CODE = 'academy/term-mismatch';
+
 const termMismatch = (
     composition: Composition,
     ctx: CompositionCtx,
@@ -25,7 +28,7 @@ const termMismatch = (
     if (!pkg || ctx.termMonths === null || ctx.termMonths === undefined) return null;
     if (academyFits(pkg, ctx.termMonths)) return null;
     return violation(
-        'academy/term-mismatch',
+        ACADEMY_TERM_MISMATCH_CODE,
         `Академия «${academyPackageLabel(pkg)}» не подходит под срок сделки ${ctx.termMonths} мес: строки не будет, пока срок не совпадёт`,
         level,
     );

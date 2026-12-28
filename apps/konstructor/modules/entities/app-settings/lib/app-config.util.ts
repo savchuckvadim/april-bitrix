@@ -1,8 +1,15 @@
+import { toAlertLevel, type AlertLevels } from '@/modules/entities/composition';
 import type { KonstructorAppSettings } from '../model/dto';
 import { DEFAULT_KONSTRUCTOR_APP_CONFIG, type KonstructorAppConfig } from '../model/types';
 
 const asBoolean = (value: unknown, fallback: boolean): boolean =>
     typeof value === 'boolean' ? value : value === 'true' ? true : value === 'false' ? false : fallback;
+
+/** Строгость отдела; нет ключа (старый бэк) или незнакомое значение — дефолт реестра. */
+const asAlertLevels = (filling: unknown, lt: unknown, fallback: AlertLevels): AlertLevels => ({
+    filling: toAlertLevel(filling) ?? fallback.filling,
+    lt: toAlertLevel(lt) ?? fallback.lt,
+});
 
 /** Плоский ответ бэка → типизированный конфиг; незнакомые ключи игнорируются. */
 export const toAppConfig = (settings: KonstructorAppSettings): KonstructorAppConfig => ({
@@ -17,4 +24,17 @@ export const toAppConfig = (settings: KonstructorAppSettings): KonstructorAppCon
         settings.requisitesLookupEnabled,
         DEFAULT_KONSTRUCTOR_APP_CONFIG.requisitesLookupEnabled,
     ),
+    // ключи реестра alert_level_<группа>_<отдел>
+    alertLevels: {
+        sales: asAlertLevels(
+            settings.alertLevelFillingSales,
+            settings.alertLevelLtSales,
+            DEFAULT_KONSTRUCTOR_APP_CONFIG.alertLevels.sales,
+        ),
+        service: asAlertLevels(
+            settings.alertLevelFillingService,
+            settings.alertLevelLtService,
+            DEFAULT_KONSTRUCTOR_APP_CONFIG.alertLevels.service,
+        ),
+    },
 });

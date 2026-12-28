@@ -1,4 +1,9 @@
-import type { RuleViolation } from '@/modules/entities/composition';
+import {
+    NO_PERSONAL_ALERT_LEVELS,
+    type AlertLevels,
+    type PersonalAlertLevels,
+    type RuleViolation,
+} from '@/modules/entities/composition';
 
 /**
  * Как менеджеру удобнее видеть наполнение: один и тот же состав и одни правила,
@@ -20,6 +25,8 @@ export interface CompositionMessagesData {
     blocked: RuleViolation[];
     /** Автоправки последнего действия */
     autoFixes: string[];
+    /** Строгость предупреждений; без неё — жёлтым */
+    levels?: AlertLevels;
 }
 
 /** Как метить вес блока: у каждого вида своя метка */
@@ -29,6 +36,11 @@ export interface CompositionViewSettings {
     mode: CompositionViewMode;
     /** Метки веса у блоков; общий вес комплекта виден всегда */
     showWeights: boolean;
+    /**
+     * Личная строгость предупреждений о составе. Хранится вместе с видом: одна
+     * запись и один запрос на старте.
+     */
+    alerts: PersonalAlertLevels;
 }
 
 /** Чья настройка: без владельца (публичная версия) вид живёт только в браузере. */
@@ -40,6 +52,7 @@ export interface CompositionViewOwner {
 export const DEFAULT_COMPOSITION_VIEW: CompositionViewSettings = {
     mode: 'classic',
     showWeights: true,
+    alerts: NO_PERSONAL_ALERT_LEVELS,
 };
 
 export const COMPOSITION_VIEW_OPTIONS: ReadonlyArray<{

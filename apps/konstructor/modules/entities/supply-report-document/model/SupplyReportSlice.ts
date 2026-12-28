@@ -62,6 +62,7 @@ const initialGenerate: SupplyGenerateResult = {
     status: 'idle',
     error: null,
     link: null,
+    file: null,
     rpaId: null,
     printedInvoiceNumber: '',
 };
@@ -171,7 +172,9 @@ export const supplyReportSlice = createSlice({
         },
         generateDone(
             state: SupplyReportState,
-            action: PayloadAction<Pick<SupplyGenerateResult, 'rpaId' | 'printedInvoiceNumber'> & { link: string }>,
+            action: PayloadAction<
+                Pick<SupplyGenerateResult, 'rpaId' | 'printedInvoiceNumber'> & { link: string; file?: string }
+            >,
         ) {
             state.generate = { ...initialGenerate, status: 'done', ...action.payload };
             if (action.payload.rpaId) state.rpaId = action.payload.rpaId;

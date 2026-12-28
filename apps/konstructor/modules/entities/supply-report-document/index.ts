@@ -2,6 +2,7 @@ export * from './model/dto';
 export * from './model/types';
 export { supplyReportActions, supplyReportReducer, type SupplyReportState } from './model/SupplyReportSlice';
 export * from './model/selectors';
+export { selectHandoverReportFile, selectIsLightHandover } from './model/light-handover.selectors';
 export {
     fetchSupplyForm,
     findSupplyRpa,
@@ -10,6 +11,7 @@ export {
     initSupplyReport,
     pickSupplyFile,
     restoreSupplyReportFormat,
+    SUPPLY_REPORT_NO_CONTENT,
 } from './model/SupplyReportThunk';
 // слушатели оболочки берут их прямым путём из model/SupplyFieldThunk
 export { pickSupplyOption, saveSupplyField, setSupplyValue } from './model/SupplyFieldThunk';
@@ -18,6 +20,7 @@ export {
     buildInitSupplyRequest,
     buildSupplyFormRequest,
     buildSupplyReportGenerateRequest,
+    supplyFilesOf,
     supplyFormScope,
     supplyReportBlocker,
     supplyReportValidationErrors,

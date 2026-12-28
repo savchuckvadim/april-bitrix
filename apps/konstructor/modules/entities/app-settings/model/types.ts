@@ -20,6 +20,12 @@ export interface KonstructorAppConfig {
     requisitesLookupEnabled: boolean;
     /** Строгость предупреждений о наполнении и Legal Tech (ключи реестра alert_level_*) */
     alertLevels: DepartmentAlertLevels;
+    /**
+     * Облегчённая передача в отдел сервиса: после отчёта о поставке окно
+     * передачи создаёт сервисную сделку без заявки RPA (ключ реестра
+     * supply_light_handover_enabled)
+     */
+    lightHandoverEnabled: boolean;
 }
 
 export const DEFAULT_KONSTRUCTOR_APP_CONFIG: KonstructorAppConfig = {
@@ -27,6 +33,7 @@ export const DEFAULT_KONSTRUCTOR_APP_CONFIG: KonstructorAppConfig = {
     invoicesEnabled: false,
     requisitesLookupEnabled: false,
     alertLevels: { sales: DEFAULT_ALERT_LEVELS, service: DEFAULT_ALERT_LEVELS },
+    lightHandoverEnabled: false,
 };
 
 export type AppSettingsStatus = 'idle' | 'loading' | 'ready' | 'error';

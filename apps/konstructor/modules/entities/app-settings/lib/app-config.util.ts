@@ -37,4 +37,9 @@ export const toAppConfig = (settings: KonstructorAppSettings): KonstructorAppCon
             DEFAULT_KONSTRUCTOR_APP_CONFIG.alertLevels.service,
         ),
     },
+    // ключ реестра supply_light_handover_enabled приходит как supplyLightHandoverEnabled
+    lightHandoverEnabled: asBoolean(
+        settings.supplyLightHandoverEnabled,
+        DEFAULT_KONSTRUCTOR_APP_CONFIG.lightHandoverEnabled,
+    ),
 });

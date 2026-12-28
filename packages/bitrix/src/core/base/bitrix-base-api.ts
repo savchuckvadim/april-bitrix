@@ -34,8 +34,10 @@ import { BitrixBatchBackApiHelper } from '../inner-api-helper/bitrix-batch-back-
 import { BXInitializedDto } from '../dto/bx-initialized.dto';
 import type { BitrixInitOptions } from '../dto/bx-init-options';
 import { BxFrameAuth } from '../dto/bx-frame-auth';
+import type { BxSelectedUser } from '../dto/bx-selected-user';
 import { portalHostname, toBxFrameAuth } from '../lib/frame-auth.util';
 import { isFrameMeasurable } from '../lib/frame-size.util';
+import { toBxSelectedUser } from '../lib/selected-user.util';
 export enum BxAuthType {
     TOKEN = 'token',
     HOOK = 'hook',
@@ -280,6 +282,24 @@ export class BitrixBaseApi {
         } catch (error) {
             this.logger.warn(`openSlider(${path}) не выполнен: ${String(error)}`);
             return false;
+        }
+    }
+
+    /**
+     * Сотрудник из штатного окна выбора (`BX24.selectUser`): список, поиск и
+     * отделы рисует сам портал поверх страницы.
+     *
+     * null — никого не выбрали или приложение открыто вне фрейма. Окно
+     * закрыли крестиком — портал может не ответить совсем, поэтому крутилку
+     * на время выбора не ставим.
+     */
+    public async selectUser(): Promise<BxSelectedUser | null> {
+        if (!this.inFrame) return null;
+        try {
+            return toBxSelectedUser(await this.bx.dialog.selectUser());
+        } catch (error) {
+            this.logger.warn(`selectUser не выполнен: ${String(error)}`);
+            return null;
         }
     }
 

@@ -3,11 +3,12 @@
 import { Check, ExternalLink, Truck } from 'lucide-react';
 import { Button } from '@workspace/ui/components/button';
 import { Checkbox } from '@workspace/ui/components/checkbox';
+import { HandoverAction } from '@/modules/features/service-handover';
 import { BlockedHint } from '@/modules/shared/ui/BlockedHint/BlockedHint';
 import { BlockerNote } from '@/modules/shared/ui/BlockerNote/BlockerNote';
 import { useSupplyGenerate } from '../hooks/use-supply-generate';
 
-/** «Сформировать отчёт»: процесс поставки по галке, блокер, незаполненное, результат. */
+/** «Сформировать отчёт»: процесс поставки по галке, блокер, незаполненное, результат, передача в отдел сервиса. */
 export const SupplyReportGenerateButton = () => {
     const generate = useSupplyGenerate();
     // незаполненное не мешает собрать отчёт — на его месте будут пустые строки
@@ -25,8 +26,8 @@ export const SupplyReportGenerateButton = () => {
                 />
                 Запустить процесс поставки
             </label>
-            {generate.needProcess && generate.existingRpaId ? (
-                <p className="text-xs text-muted-foreground">Заявка № {generate.existingRpaId} будет обновлена</p>
+            {generate.processNote ? (
+                <p className="text-xs text-muted-foreground">{generate.processNote}</p>
             ) : null}
             <BlockedHint reason={generate.blocker}>
                 <Button
@@ -55,6 +56,7 @@ export const SupplyReportGenerateButton = () => {
                     {generate.linkLabel}
                 </a>
             ) : null}
+            <HandoverAction handover={generate.handover} />
         </div>
     );
 };

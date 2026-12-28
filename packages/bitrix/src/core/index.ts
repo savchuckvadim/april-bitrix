@@ -23,4 +23,5 @@ export type {
 // export * from './domain/consts/bitrix-entities.enum';
 export * from './dto/bx-frame-auth';
 export * from './dto/bx-init-options';
+export * from './dto/bx-selected-user';
 export * from './lib/frame-auth.util';

@@ -29,6 +29,13 @@ describe('toAppConfig', () => {
         expect(toAppConfig({}).alertLevels.sales).toEqual({ filling: 'warnings', lt: 'warnings' });
     });
 
+    it('передача в сервис без заявки: ключ supplyLightHandoverEnabled; нет ключа — выключено', () => {
+        expect(toAppConfig({ supplyLightHandoverEnabled: true }).lightHandoverEnabled).toBe(true);
+        expect(toAppConfig({ supplyLightHandoverEnabled: 'true' }).lightHandoverEnabled).toBe(true);
+        expect(toAppConfig({ supplyLightHandoverEnabled: false }).lightHandoverEnabled).toBe(false);
+        expect(toAppConfig({}).lightHandoverEnabled).toBe(false);
+    });
+
     it('поиск реквизитов: ключ requisitesLookupEnabled, boolean или строка; нет ключа — выключено', () => {
         expect(toAppConfig({ requisitesLookupEnabled: true }).requisitesLookupEnabled).toBe(true);
         expect(toAppConfig({ requisitesLookupEnabled: 'true' }).requisitesLookupEnabled).toBe(true);

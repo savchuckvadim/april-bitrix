@@ -35,7 +35,7 @@ describe('формат отчёта в состоянии', () => {
             supplyReportActions.generateDone({ link: 'https://report', rpaId: 4, printedInvoiceNumber: 'Г1-15' }),
         );
         const changed = supplyReportReducer(done, supplyReportActions.setFormat('pdf'));
-        expect(changed.generate).toEqual({ status: 'idle', error: null, link: null, rpaId: null, printedInvoiceNumber: '' });
+        expect(changed.generate).toEqual({ status: 'idle', error: null, link: null, file: null, rpaId: null, printedInvoiceNumber: '' });
         expect(changed.rpaId).toBe(4);
     });
 

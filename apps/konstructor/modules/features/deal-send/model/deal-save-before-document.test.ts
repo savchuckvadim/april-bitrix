@@ -9,7 +9,13 @@ import type { DealSendRequest } from '../lib/build-deal-send.util';
 import type { DealWriteOutcome } from '../lib/deal-write-status.util';
 import { dealSendActions, dealSendReducer } from './DealSendSlice';
 import { dealSendProgress } from './deal-send-progress';
-import { DOCUMENT_DEAL_SAVE_WAIT_MS, saveDealBeforeDocument, saveDealInBackground } from './deal-send-thunk';
+import {
+    DOCUMENT_DEAL_SAVE_WAIT_MS,
+    hasUnsentEdits,
+    saveDealBeforeDocument,
+    saveDealInBackground,
+    sendDeal,
+} from './deal-send-thunk';
 import { isDealSaveNeeded, isDealWriteNeeded, takeSavedBuild } from './saved-build';
 
 /**
@@ -142,6 +148,32 @@ afterEach(() => {
     vi.useRealTimers();
     // ход отправок живёт в модуле: тест не наследует номера и ожидания соседа
     dealSendProgress.reset();
+});
+
+describe('hasUnsentEdits — уводить ли к документам после сохранения', () => {
+    it('сборку поправили, пока шла отправка — правки в сделку не ушли', async () => {
+        const store = makeStore();
+        mocks.send.mockImplementation(async () => {
+            store.dispatch({ type: EDIT.quantity });
+            return OK_RESPONSE;
+        });
+
+        expect(await store.dispatch(sendDeal())).toBe(true);
+
+        expect(store.dispatch(hasUnsentEdits())).toBe(true);
+    });
+
+    it('правок не было либо запись не подтвердилась — «нет»', async () => {
+        const store = makeStore();
+        await store.dispatch(sendDeal());
+        expect(store.dispatch(hasUnsentEdits())).toBe(false);
+
+        mocks.send.mockResolvedValue(QUEUED_RESPONSE);
+        mocks.waitForDealWrite.mockResolvedValue({ kind: 'pending' });
+        await store.dispatch(sendDeal());
+        store.dispatch({ type: EDIT.quantity });
+        expect(store.dispatch(hasUnsentEdits())).toBe(false);
+    });
 });
 
 describe('saveDealBeforeDocument — когда сохранять', () => {

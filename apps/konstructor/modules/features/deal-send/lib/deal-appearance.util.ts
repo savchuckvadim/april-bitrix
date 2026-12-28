@@ -30,10 +30,10 @@ const appearancePauseMs = (attempt: number): number => {
     return attempt < 40 ? 1000 : 3000;
 };
 
-/** «Медленно» через 8 с; всего около десяти минут: бэк успевает сделать все попытки. */
+/** «Медленно» через 8 с; всего около пятнадцати минут: бэк успевает сделать все попытки. */
 export const DEAL_APPEARANCE_POLL: DealAppearancePollOptions = {
     pauseMs: appearancePauseMs,
-    maxAttempts: 230,
+    maxAttempts: 330,
     slowAfterAttempts: 13,
     wait: ms => new Promise(resolve => setTimeout(resolve, ms)),
 };

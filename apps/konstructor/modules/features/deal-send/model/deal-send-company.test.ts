@@ -11,7 +11,7 @@ import type { DealAppearanceStatus } from '../lib/deal-appearance.util';
 import { dealSendActions, dealSendReducer } from './DealSendSlice';
 import { DEAL_CREATE_NO_ANSWER_TEXT } from './create-new-deal';
 import type { DealCreateAccepted, DealCreateRequest } from './deal-create.types';
-import { sendDeal } from './deal-send-thunk';
+import { hasUnsentEdits, sendDeal } from './deal-send-thunk';
 import { dealSendProgress } from './deal-send-progress';
 
 type CreationStatus = DealSendStatusResponseDto & DealAppearanceStatus;
@@ -30,7 +30,7 @@ const mocks = vi.hoisted(() => ({
     readDeal: vi.fn<(dealId: number) => Promise<IBXDeal | null>>(),
 }));
 
-// перед созданием сделки отправка ищет открытую сделку компании: её нет
+// прежний запрос (бэк без фоновой ручки) перед созданием ищет открытую сделку компании: её нет
 vi.mock('@/modules/app/lib/initialize/app-init/company-entry.util', async importOriginal => ({
     ...(await importOriginal<typeof import('@/modules/app/lib/initialize/app-init/company-entry.util')>()),
     findOpenCompanyDeal: async () => ({ kind: 'none' as const }),
@@ -290,6 +290,14 @@ describe('«Создать сделку» из компании без сдел�
         expect(app.bitrix.deal).toEqual(NEW_DEAL);
         expect(dealSend.status).toBe('done');
         expect(dealSend.lastCreated).toBe(true);
+    });
+
+    it('сборку, пока ждали, не правили — неотправленных правок нет, кнопка ведёт к документам', async () => {
+        const store = makeStore(companyState());
+
+        await store.dispatch(sendDeal());
+
+        expect(store.dispatch(hasUnsentEdits())).toBe(false);
     });
 
     it('setDeal уходит в стор: приложение получает сделку тем же действием, что запускает перезапуск инициализации', async () => {

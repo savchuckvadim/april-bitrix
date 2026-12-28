@@ -52,13 +52,10 @@ const mocks = vi.hoisted(() => ({
     getByIds: vi.fn<(ids: number[], select: string[]) => Promise<IBXUser[]>>(),
     hasVariantSmart: vi.fn<() => boolean>(),
     waitVariantsLoading: vi.fn<() => Promise<void>>(),
+    toastError: vi.fn<(title: string, options?: { description?: string }) => void>(),
 }));
 
-// перед созданием сделки отправка ищет открытую сделку компании: её нет
-vi.mock('@/modules/app/lib/initialize/app-init/company-entry.util', async importOriginal => ({
-    ...(await importOriginal<typeof import('@/modules/app/lib/initialize/app-init/company-entry.util')>()),
-    findOpenCompanyDeal: async () => ({ kind: 'none' as const }),
-}));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: mocks.toastError, warning: vi.fn() } }));
 vi.mock('@bitrix/bitrix', () => ({
     Bitrix: { getService: () => ({ user: { getByIds: mocks.getByIds } }) },
 }));
@@ -368,6 +365,33 @@ describe('«Создать сделку и выставить счёт»: отк
         expect(store.getState().app.expressInvoice).toBe(true);
     });
 
+    // форма ответила «ещё идёт» через минуту, а сделка появилась потом
+    it('сделка появилась позже, поля в неё не легли — об этом говорит тост', async () => {
+        vi.useFakeTimers();
+        let accept: (value: DealCreateAccepted) => void = () => undefined;
+        mocks.createDeal.mockImplementation(
+            () =>
+                new Promise(resolve => {
+                    accept = resolve;
+                }),
+        );
+        mocks.status.mockResolvedValue({ ...written(), state: 'failed', ok: false, error: 'Bitrix 500' });
+        const store = makeStore();
+
+        const running = store.dispatch(issueInvoice(params()));
+        await vi.advanceTimersByTimeAsync(INVOICE_DEAL_CREATE_WAIT_MS);
+        expect(errorOf(await running)).toBe(DEAL_CREATE_PENDING_TEXT);
+        expect(mocks.toastError).not.toHaveBeenCalled();
+
+        accept(accepted());
+        await vi.advanceTimersByTimeAsync(10);
+
+        expect(store.getState().app.dealId).toBe(newDealId);
+        expect(mocks.toastError).toHaveBeenCalledTimes(1);
+        expect(mocks.toastError.mock.lastCall?.[1]?.description).toContain('Bitrix 500');
+        expect(mocks.events).not.toContain('invoice');
+    });
+
     it('нет связи — русский текст, английского текста библиотеки нет', async () => {
         mocks.createDeal.mockRejectedValue(networkFailure());
         const store = makeStore();
@@ -455,7 +479,7 @@ describe('createDealForInvoice', () => {
         await vi.advanceTimersByTimeAsync(INVOICE_DEAL_CREATE_WAIT_MS);
         const outcome = await running;
 
-        expect(outcome).toEqual({ ok: false, error: DEAL_CREATE_PENDING_TEXT, isPending: true });
+        expect(outcome).toMatchObject({ ok: false, error: DEAL_CREATE_PENDING_TEXT, isPending: true });
         expect(store.getState().app.dealId).toBeNull();
 
         accept(accepted());
@@ -469,7 +493,7 @@ describe('createDealForInvoice', () => {
 
         const outcome = await store.dispatch(createDealForInvoice());
 
-        expect(outcome).toEqual({ ok: false, error: DEAL_CREATE_PENDING_TEXT, isPending: true });
+        expect(outcome).toMatchObject({ ok: false, error: DEAL_CREATE_PENDING_TEXT, isPending: true });
         expect(mocks.createDeal).not.toHaveBeenCalled();
     });
 

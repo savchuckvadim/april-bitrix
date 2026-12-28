@@ -9,17 +9,18 @@ import { rootStateWithVariants } from '@/modules/entities/offer-document/lib/__f
 import type { DealSendRequest } from '../lib/build-deal-send.util';
 import { COMPANY_DEAL_CHECK_FAILED, companyDealExistsText } from '../lib/company-deal-check.util';
 import type { DealAppearanceStatus } from '../lib/deal-appearance.util';
+import { DEAL_CREATE_FAILED_TEXT } from './create-new-deal';
 import { dealSendReducer } from './DealSendSlice';
 import type { DealCreateAccepted, DealCreateRequest } from './deal-create.types';
 import { createDealForInvoice, sendDeal } from './deal-send-thunk';
 import { dealSendProgress } from './deal-send-progress';
 
 /**
- * Перед созданием сделки (dealId нет) отправка ещё раз ищет открытую сделку
- * компании: found и unknown — отказ без запроса deal-send, none — создаём.
- * Сделка этой же попытки препятствием не считается. Одна проверка на обе кнопки:
- * «Создать сделку» (sendDeal) и «Создать сделку и выставить счёт»
- * (createDealForInvoice). Поиск, сеть, слепок и Bitrix подменены.
+ * Вторую открытую сделку компании конструктор не заводит. Ищет её бэк, прямо
+ * перед созданием; браузер — только когда у бэка нет фоновой ручки (404) и
+ * сделку создаёт прежний запрос. Правило одно на обе кнопки: «Создать сделку»
+ * (sendDeal) и «Создать сделку и выставить счёт» (createDealForInvoice).
+ * Поиск, сеть, слепок и Bitrix подменены.
  */
 const mocks = vi.hoisted(() => ({
     lookup: vi.fn<(companyId: number) => Promise<CompanyDealLookup>>(),
@@ -73,6 +74,18 @@ vi.mock('../lib/deal-write-status.util', async importOriginal => {
 });
 
 const NEW_DEAL_ID = 700;
+
+/** Задание закончилось отказом: сделки нет. */
+const refused = (error: string): DealSendStatusResponseDto & DealAppearanceStatus => ({
+    operationId: 'op-1',
+    dealId: null,
+    state: 'failed',
+    done: true,
+    ok: false,
+    attemptsMade: 1,
+    error,
+    result: null,
+});
 
 /** Компания без сделки: пользователь и компания есть, dealId нет. */
 const companyState = (): RootState => {
@@ -138,59 +151,92 @@ const buttons = {
     },
 };
 
-describe.each(Object.entries(buttons))('%s: проверка открытой сделки компании перед созданием', (_, press) => {
-    it('у компании уже есть открытая сделка — отказ с её номером, deal-send не уходит', async () => {
-        mocks.lookup.mockResolvedValue({ kind: 'found', dealId: 812 });
-        const store = makeStore(companyState());
-
-        const refusal = await press(store);
-
-        expect(refusal).toBe(companyDealExistsText(812));
-        expect(refusal).toBe('У компании уже есть открытая сделка № 812: нажмите ⟳, чтобы открыть её');
-        expect(mocks.lookup).toHaveBeenCalledWith(9);
-        expect(mocks.createInBackground).not.toHaveBeenCalled();
-        expect(store.getState().app.dealId).toBeNull();
-        expect(store.getState().dealSend.status).toBe('error');
-    });
-
-    it('сделки компании проверить не удалось — отказ, deal-send не уходит', async () => {
-        mocks.lookup.mockResolvedValue({ kind: 'unknown' });
-        const store = makeStore(companyState());
-
-        const refusal = await press(store);
-
-        expect(refusal).toBe(COMPANY_DEAL_CHECK_FAILED);
-        expect(refusal).toBe('Не удалось проверить сделки компании: нажмите ⟳ и повторите');
-        expect(mocks.createInBackground).not.toHaveBeenCalled();
-    });
-
-    it('открытой сделки нет — сделка создаётся, проверка одна', async () => {
-        mocks.lookup.mockResolvedValue({ kind: 'none' });
+describe.each(Object.entries(buttons))('%s: открытая сделка компании', (_, press) => {
+    it('сделку создаёт очередь бэка — браузер сделок компании не ищет', async () => {
         const store = makeStore(companyState());
 
         const refusal = await press(store);
 
         expect(refusal).toBeNull();
-        expect(mocks.lookup).toHaveBeenCalledTimes(1);
+        expect(mocks.lookup).not.toHaveBeenCalled();
         expect(mocks.createInBackground).toHaveBeenCalledTimes(1);
         expect(store.getState().app.dealId).toBe(NEW_DEAL_ID);
         // у компании теперь есть сделка: признак «сделки нет» снят
         expect(store.getState().app.companyDealAbsent).toBe(false);
     });
 
-    it('открыта сделка прошлой попытки (ответ о ней не дошёл) — повтор идёт с тем же ключом и подхватывает её', async () => {
-        mocks.lookup.mockResolvedValueOnce({ kind: 'none' });
-        mocks.createInBackground.mockRejectedValueOnce(new Error('сеть оборвалась'));
+    it('бэк нашёл открытую сделку — менеджер видит отказ с её номером', async () => {
+        mocks.status.mockResolvedValue(refused(companyDealExistsText(812)));
         const store = makeStore(companyState());
-        await press(store);
-        const originId = store.getState().dealSend.requestKey ?? '';
-        mocks.lookup.mockResolvedValueOnce({ kind: 'found', dealId: NEW_DEAL_ID, originId });
 
         const refusal = await press(store);
 
-        expect(refusal).toBeNull();
-        expect(mocks.createInBackground.mock.lastCall?.[0].requestKey).toBe(originId);
-        expect(store.getState().app.dealId).toBe(NEW_DEAL_ID);
+        expect(refusal).toBe('У компании уже есть открытая сделка № 812: нажмите ⟳, чтобы открыть её');
+        expect(store.getState().app.dealId).toBeNull();
+        expect(store.getState().dealSend.status).toBe('error');
+    });
+
+    it('служебный текст очереди менеджеру не показываем', async () => {
+        mocks.status.mockResolvedValue(refused('job stalled more than allowable limit'));
+
+        expect(await press(makeStore(companyState()))).toBe(DEAL_CREATE_FAILED_TEXT);
+    });
+
+    describe('у бэка нет фоновой ручки: перед прежним запросом ищет браузер', () => {
+        beforeEach(() => {
+            mocks.createInBackground.mockRejectedValue(
+                Object.assign(new Error('Request failed with status code 404'), { response: { status: 404 } }),
+            );
+            mocks.send.mockResolvedValue({
+                dealId: NEW_DEAL_ID,
+                created: true,
+                skipped: [],
+                operationId: 'op-1',
+                warnings: [],
+            });
+        });
+
+        it('открытая сделка есть — отказ с её номером, deal-send не уходит', async () => {
+            mocks.lookup.mockResolvedValue({ kind: 'found', dealId: 812 });
+            const store = makeStore(companyState());
+
+            expect(await press(store)).toBe(companyDealExistsText(812));
+            expect(mocks.lookup).toHaveBeenCalledWith(9);
+            expect(mocks.send).not.toHaveBeenCalled();
+            expect(store.getState().app.dealId).toBeNull();
+        });
+
+        it('проверить не удалось — отказ, deal-send не уходит', async () => {
+            mocks.lookup.mockResolvedValue({ kind: 'unknown' });
+
+            const refusal = await press(makeStore(companyState()));
+
+            expect(refusal).toBe(COMPANY_DEAL_CHECK_FAILED);
+            expect(refusal).toBe('Не удалось проверить сделки компании: нажмите ⟳ и повторите');
+            expect(mocks.send).not.toHaveBeenCalled();
+        });
+
+        it('открытой сделки нет — сделка создаётся, проверка одна', async () => {
+            mocks.lookup.mockResolvedValue({ kind: 'none' });
+            const store = makeStore(companyState());
+
+            expect(await press(store)).toBeNull();
+            expect(mocks.lookup).toHaveBeenCalledTimes(1);
+            expect(store.getState().app.dealId).toBe(NEW_DEAL_ID);
+        });
+
+        it('открыта сделка прошлой попытки (ответ о ней не дошёл) — повтор идёт с тем же ключом и подхватывает её', async () => {
+            mocks.lookup.mockResolvedValueOnce({ kind: 'none' });
+            mocks.send.mockRejectedValueOnce(new Error('сеть оборвалась'));
+            const store = makeStore(companyState());
+            await press(store);
+            const originId = store.getState().dealSend.requestKey ?? '';
+            mocks.lookup.mockResolvedValueOnce({ kind: 'found', dealId: NEW_DEAL_ID, originId });
+
+            expect(await press(store)).toBeNull();
+            expect(mocks.send.mock.lastCall?.[0].requestKey).toBe(originId);
+            expect(store.getState().app.dealId).toBe(NEW_DEAL_ID);
+        });
     });
 });
 

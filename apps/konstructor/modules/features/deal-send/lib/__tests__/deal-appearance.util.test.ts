@@ -94,9 +94,9 @@ describe('темп опроса', () => {
             0,
         );
 
-    it('первый вопрос через полсекунды, «медленно» через 8 с, всего около десяти минут', () => {
+    it('первый вопрос через полсекунды, «медленно» через 8 с, всего около пятнадцати минут', () => {
         expect(waitedBefore(1)).toBe(500);
         expect(waitedBefore(DEAL_APPEARANCE_POLL.slowAfterAttempts)).toBe(8_000);
-        expect(waitedBefore(DEAL_APPEARANCE_POLL.maxAttempts)).toBe(605_000);
+        expect(waitedBefore(DEAL_APPEARANCE_POLL.maxAttempts)).toBe(905_000);
     });
 });

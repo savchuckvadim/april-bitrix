@@ -11,7 +11,7 @@ import type { DealAppearanceStatus } from '../lib/deal-appearance.util';
 import { dealSendActions, dealSendReducer } from './DealSendSlice';
 import { DEAL_CREATE_NO_ANSWER_TEXT } from './create-new-deal';
 import type { DealCreateAccepted, DealCreateRequest } from './deal-create.types';
-import { isBuildInDeal, sendDeal } from './deal-send-thunk';
+import { isSentBuildCurrent, sendDeal } from './deal-send-thunk';
 import { dealSendProgress } from './deal-send-progress';
 
 type CreationStatus = DealSendStatusResponseDto & DealAppearanceStatus;
@@ -292,12 +292,12 @@ describe('«Создать сделку» из компании без сдел�
         expect(dealSend.lastCreated).toBe(true);
     });
 
-    it('сборку, пока ждали, не правили — она вся в сделке, кнопка ведёт к документам', async () => {
+    it('сборку, пока ждали, не правили — в сделку ушло то, что на экране, кнопка ведёт к документам', async () => {
         const store = makeStore(companyState());
 
         await store.dispatch(sendDeal());
 
-        expect(store.dispatch(isBuildInDeal())).toBe(true);
+        expect(store.dispatch(isSentBuildCurrent())).toBe(true);
     });
 
     it('сделку уже сохранили из другой вкладки: свою сборку поверх не кладём, предупреждаем', async () => {

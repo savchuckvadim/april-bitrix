@@ -170,6 +170,7 @@ const confirmDealSend =
                         ...toDealSendWarnings(response.skipped),
                         ...writeWarning,
                     ],
+                    sent: write.kind === 'superseded' ? null : dealWritePrintOf(state, response.dealId),
                 }),
             );
             return true;
@@ -253,10 +254,14 @@ export const saveDealInBackground = (): AppThunk<void> => (dispatch, getState) =
 };
 
 /**
- * В сделке подтверждённо лежит то, что на экране. «Нет» — сборку правили, пока
- * шла отправка, или итог записи неизвестен.
+ * На экране то же, что последняя отправка унесла в сделку. «Нет» — сборку правили,
+ * пока она шла, или в сделке более позднее сохранение. Битрикс медлит с записью —
+ * «да»: она закончится сама, а неподтверждённую повторит шаг перед документом.
  */
-export const isBuildInDeal = (): AppThunk<boolean> => (_dispatch, getState) => !isDealWriteNeeded(getState());
+export const isSentBuildCurrent = (): AppThunk<boolean> => (_dispatch, getState) => {
+    const state = getState();
+    return isSameDealWrite(state, state.dealSend.sent);
+};
 
 /** Создание сделки ещё не закончилось: отправка идёт (до неё или после предела ожидания). */
 export const DEAL_CREATE_PENDING_TEXT = 'Создание сделки ещё идёт, подождите: когда сделка появится, кнопка станет «Выставить счёт»';

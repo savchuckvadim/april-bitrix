@@ -8,6 +8,7 @@ import {
     type CabinetPortalSummary,
 } from '@workspace/bitrix';
 import { useCabinetLoad } from '../../lib/cabinet-hooks';
+import { ChangePasswordBlock } from './ChangePasswordBlock';
 
 const approvalText = (portal: CabinetPortalSummary): string =>
     portal.approvalStatus === 'blocked'
@@ -59,6 +60,7 @@ export const AccountHome = () => {
                     ))}
                 </div>
             </SectionCard>
+            <ChangePasswordBlock />
         </div>
     );
 };

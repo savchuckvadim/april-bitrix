@@ -16,13 +16,21 @@ import {
     CABINET_GUIDE_COUNTER_LABELS,
     CABINET_GUIDE_TEXT as TEXT,
 } from '../../consts/cabinet-guide.const';
-import { resolveGuideSectionKey } from '../../lib/guide-section';
+import {
+    guideAnchorPrefix,
+    resolveGuideSectionKey,
+} from '../../lib/guide-section';
+import { useScrollToAnchor } from '../../lib/hooks/use-scroll-to-anchor';
 import { useCabinetGuide } from '../../lib/hooks/use-cabinet-guide';
 import type { CabinetGuideCounters } from '../../model';
 
 function Counters({ counters }: { counters: CabinetGuideCounters | null }) {
     if (!counters) {
-        return <p className="text-sm text-muted-foreground">{TEXT.countersMissing}</p>;
+        return (
+            <p className="text-sm text-muted-foreground">
+                {TEXT.countersMissing}
+            </p>
+        );
     }
     return (
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -41,11 +49,13 @@ function Counters({ counters }: { counters: CabinetGuideCounters | null }) {
  * счётчики подключений и разделы (как устроено, подключить портал,
  * доступы, пароли, Telegram, приложение, окружение, что не сделано).
  * Тексты и чек-лист — с бэка admin. Открытый раздел — в якоре адреса
- * (`#local-app`): на него можно сослаться, перезагрузку он переживает.
+ * (`#local-app`), заголовок внутри него — через дробь (`#local-app/webhook`):
+ * на них можно сослаться, перезагрузку они переживают.
  */
 export const CabinetGuidePage = () => {
     const guide = useCabinetGuide();
     const [hash, setHash] = useLocationHash();
+    useScrollToAnchor(hash, guide.isSuccess);
 
     if (guide.isLoading) {
         return <p className="text-sm text-muted-foreground">{TEXT.loading}</p>;
@@ -90,9 +100,16 @@ export const CabinetGuidePage = () => {
                     ))}
                 </TabsList>
                 {data.sections.map(section => (
-                    <TabsContent key={section.key} value={section.key} className="mt-4">
+                    <TabsContent
+                        key={section.key}
+                        value={section.key}
+                        className="mt-4"
+                    >
                         <SectionCard>
-                            <MarkdownView text={section.markdown} />
+                            <MarkdownView
+                                text={section.markdown}
+                                anchorPrefix={guideAnchorPrefix(section.key)}
+                            />
                         </SectionCard>
                     </TabsContent>
                 ))}

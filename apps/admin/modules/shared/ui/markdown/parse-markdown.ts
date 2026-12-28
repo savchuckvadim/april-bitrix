@@ -5,9 +5,12 @@
  * (каталог хуков, теория категорий настроек приложений): заголовки
  * `#`…`######`, абзацы, списки `-`/`*`/`+` и `1.`, GFM-таблицы со строкой-
  * разделителем, цитаты `>`, огороженные блоки ```; инлайн — `код`,
- * **жирный**, *курсив*, [ссылка](url). Всё незнакомое остаётся обычным
- * текстом: `<script>` в исходнике так и выводится буквами, а ссылка с
- * небезопасным адресом (`javascript:`) ссылкой не становится.
+ * **жирный**, *курсив*, [ссылка](url). Для инструкций — ещё два: якорь
+ * заголовка `### Вебхук {#webhook}` и картинка отдельной строкой
+ * `![подпись](/guide/…)`. Всё незнакомое остаётся обычным текстом:
+ * `<script>` в исходнике так и выводится буквами, ссылка с небезопасным
+ * адресом (`javascript:`) ссылкой не становится, а картинка — только свой
+ * файл админки: чужой адрес узнал бы, кто и когда открыл страницу.
  *
  * Курсив — только одиночной звёздочкой: в текстах много идентификаторов с
  * подчёркиванием (`op_lead_status`), и правило `_…_` склеивало бы их.
@@ -27,9 +30,18 @@ export type MarkdownBlock =
           type: 'heading';
           level: MarkdownHeadingLevel;
           children: MarkdownInline[];
+          /** Якорь `{#id}` — на раздел можно сослаться. */
+          id?: string;
       }
     | { type: 'paragraph'; children: MarkdownInline[] }
-    | { type: 'list'; ordered: boolean; items: MarkdownInline[][] }
+    | { type: 'image'; src: string; alt: string }
+    | {
+          type: 'list';
+          ordered: boolean;
+          items: MarkdownInline[][];
+          /** Номер первого пункта, если не 1: список прервала картинка. */
+          start?: number;
+      }
     | {
           type: 'table';
           header: MarkdownInline[][];
@@ -45,20 +57,25 @@ type ListKind = 'ordered' | 'unordered';
 const ESCAPABLE = '\\`*_{}[]()#+-.!|>';
 
 const HEADING = /^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/;
+const HEADING_ANCHOR = /^(.*\S)\s+\{#([a-z][\w-]*)\}$/i;
+/** Картинка — отдельной строкой и только со своего сайта (`/guide/…`). */
+const IMAGE = /^!\[([^\]]*)\]\((\/(?!\/)[^\s)]+)\)$/;
 const FENCE_OPEN = /^```\s*([^\s`]*)\s*$/;
 const FENCE_CLOSE = /^```\s*$/;
 const UNORDERED_ITEM = /^[-*+]\s+(.*)$/;
 const ORDERED_ITEM = /^\d{1,9}[.)]\s+(.*)$/;
+const ORDERED_NUMBER = /^(\d{1,9})[.)]/;
 const BLOCKQUOTE_LINE = /^>\s?(.*)$/;
 const TABLE_SEPARATOR = /^\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?$/;
 const THEMATIC_BREAK = /^(?:-{3,}|\*{3,}|_{3,})$/;
 /** Адреса, которые можно отдать в href: относительные, якоря, http(s), почта. */
 const SAFE_HREF = /^(?:https?:\/\/|mailto:|\/|#|\.{1,2}\/)/i;
 
-export const isSafeMarkdownHref = (href: string): boolean => SAFE_HREF.test(href);
+export const isSafeMarkdownHref = (href: string): boolean =>
+    SAFE_HREF.test(href);
 
 const clampLevel = (level: number): MarkdownHeadingLevel =>
-    (Math.min(6, Math.max(1, level)) as MarkdownHeadingLevel);
+    Math.min(6, Math.max(1, level)) as MarkdownHeadingLevel;
 
 const isTableSeparator = (line: string): boolean =>
     line.includes('|') && TABLE_SEPARATOR.test(line);
@@ -152,7 +169,11 @@ const matchLink = (text: string, start: number): LinkMatch | null => {
     if (label.includes('[') || label.includes('\n')) return null;
     const hrefEnd = text.indexOf(')', labelEnd + 2);
     if (hrefEnd === -1) return null;
-    const href = text.slice(labelEnd + 2, hrefEnd).trim().split(/\s+/)[0] ?? '';
+    const href =
+        text
+            .slice(labelEnd + 2, hrefEnd)
+            .trim()
+            .split(/\s+/)[0] ?? '';
     if (!href) return null;
     return { label, href, end: hrefEnd + 1 };
 };
@@ -172,7 +193,11 @@ export const parseMarkdownInline = (text: string): MarkdownInline[] => {
     while (i < text.length) {
         const ch = text.charAt(i);
 
-        if (ch === '\\' && ESCAPABLE.includes(text.charAt(i + 1)) && i + 1 < text.length) {
+        if (
+            ch === '\\' &&
+            ESCAPABLE.includes(text.charAt(i + 1)) &&
+            i + 1 < text.length
+        ) {
             buffer += text.charAt(i + 1);
             i += 2;
             continue;
@@ -253,6 +278,7 @@ const parseBlocks = (lines: string[]): MarkdownBlock[] => {
         return (
             FENCE_OPEN.test(line) ||
             HEADING.test(line) ||
+            IMAGE.test(line) ||
             THEMATIC_BREAK.test(line) ||
             BLOCKQUOTE_LINE.test(line) ||
             isTableStart(i) ||
@@ -291,10 +317,24 @@ const parseBlocks = (lines: string[]): MarkdownBlock[] => {
 
         const heading = HEADING.exec(line);
         if (heading) {
+            const text = heading[2] ?? '';
+            const anchor = HEADING_ANCHOR.exec(text);
             blocks.push({
                 type: 'heading',
                 level: clampLevel((heading[1] ?? '#').length),
-                children: parseMarkdownInline(heading[2] ?? ''),
+                children: parseMarkdownInline(anchor?.[1] ?? text),
+                ...(anchor?.[2] ? { id: anchor[2] } : {}),
+            });
+            index += 1;
+            continue;
+        }
+
+        const image = IMAGE.exec(line);
+        if (image) {
+            blocks.push({
+                type: 'image',
+                src: image[2] ?? '',
+                alt: image[1] ?? '',
             });
             index += 1;
             continue;
@@ -325,7 +365,9 @@ const parseBlocks = (lines: string[]): MarkdownBlock[] => {
             while (index < lines.length) {
                 const current = lineAt(index).trim();
                 if (current === '' || !current.includes('|')) break;
-                rows.push(normalizeRow(splitTableCells(current), header.length));
+                rows.push(
+                    normalizeRow(splitTableCells(current), header.length),
+                );
                 index += 1;
             }
             blocks.push({
@@ -338,6 +380,7 @@ const parseBlocks = (lines: string[]): MarkdownBlock[] => {
 
         const listKind = listItemKind(line);
         if (listKind) {
+            const start = Number(ORDERED_NUMBER.exec(line)?.[1] ?? 1);
             const items: string[] = [];
             while (index < lines.length) {
                 const current = lineAt(index).trim();
@@ -373,6 +416,7 @@ const parseBlocks = (lines: string[]): MarkdownBlock[] => {
                 type: 'list',
                 ordered: listKind === 'ordered',
                 items: items.map(parseMarkdownInline),
+                ...(start === 1 ? {} : { start }),
             });
             continue;
         }
@@ -380,7 +424,10 @@ const parseBlocks = (lines: string[]): MarkdownBlock[] => {
         const paragraph: string[] = [];
         while (index < lines.length) {
             const current = lineAt(index).trim();
-            if (current === '' || (paragraph.length > 0 && startsBlock(index))) {
+            if (
+                current === '' ||
+                (paragraph.length > 0 && startsBlock(index))
+            ) {
                 break;
             }
             paragraph.push(current);

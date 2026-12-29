@@ -1,20 +1,17 @@
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
-import { EventTask } from '@/modules/entities/EventTask/types/event-task-type';
 import { SkapImportControls } from '@workspace/skap';
 import { getResultMenu } from '@/modules/widgets/EventItem';
 import { EventItemResultType } from '@/modules/widgets/EventItem/model/EventItemSlice';
 import { AButton } from '@workspace/april-ui';
 import { RefreshCcw } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { reloadApp } from '@/modules/app/model/AppThunk';
+import { reloadApp } from '@/modules/app/model/thunk/AppThunk';
 
 const EventListHeader = () => {
     const dispatch = useAppDispatch();
     const domain = useAppSelector(state => state.app.domain);
 
-    const setResultMenuStatus = (status: EventItemResultType, task: EventTask) => {
-        dispatch(getResultMenu(status, task));
-    };
+    const create = () => dispatch(getResultMenu(EventItemResultType.NEW, null));
 
     const reload = () => dispatch(reloadApp());
 
@@ -39,7 +36,7 @@ const EventListHeader = () => {
                         align="center"
                         color="blue"
                         size="medium"
-                        clickHendler={() => setResultMenuStatus(EventItemResultType.NEW, null as any)}
+                        clickHendler={create}
                         isActive={true}
                     />
                 </div>

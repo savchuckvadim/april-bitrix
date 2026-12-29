@@ -1,5 +1,5 @@
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
-import { Portal } from '@/modules/app/types/portal/portal-type';
+import type { Portal } from '@workspace/pbx';
 import { Bitrix } from '@workspace/bitrix';
 import { eventDealActions } from './EventDealSlice';
 import { EV_DEAL_PROP, EV_DEAL_FIELD_CODES } from '../type/event-deal-type';
@@ -48,7 +48,6 @@ export const setInitEventDeal =
                 try {
                     const response = await Bitrix.getService().deal.getList(
                         {
-                            //@ts-ignore фильтр с префиксом равенства
                             '=CATEGORY_ID': baseCategory.bitrixId,
                             COMPANY_ID: String(company.ID),
                         },

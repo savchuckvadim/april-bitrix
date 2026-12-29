@@ -1,5 +1,3 @@
-
-import { BXLead } from "@workspace/bx";
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { EV_SS_BXCHECKBOX, EV_SS_CheckList } from "../type/event-ss-type";
 

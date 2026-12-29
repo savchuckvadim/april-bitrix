@@ -7,8 +7,6 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@workspace/ui/components/tooltip';
-import { useAppSelector } from '@/modules/app/lib/hooks/redux';
-import { APP_DEP } from '@/modules/app/model/AppSlice';
 import { EV_DEAL_PROP } from '../type/event-deal-type';
 import { useEventDeal } from '../hook/useEventDeal';
 import {
@@ -25,7 +23,6 @@ import {
  * месяцы (7/13/25/26) — жёлтым с тултипом. Скрыт, если сделка не найдена.
  */
 export const DealMiniHeader: FC = () => {
-    const department = useAppSelector(state => state.app.department);
     const {
         isActive,
         contractStart,
@@ -51,7 +48,7 @@ export const DealMiniHeader: FC = () => {
         return () => clearTimeout(timer);
     }, [errors]);
 
-    if (department !== APP_DEP.SERVICE || !isActive) return null;
+    if (!isActive) return null;
 
     const hasEmpty = !contractStart || !contractEnd;
     const months = countContractMonths(contractStart, contractEnd);
@@ -76,7 +73,9 @@ export const DealMiniHeader: FC = () => {
                         · {months} мес.
                     </span>
                 </TooltipTrigger>
-                {isGift && <TooltipContent>{GIFT_MONTHS_TOOLTIP}</TooltipContent>}
+                {isGift && (
+                    <TooltipContent>{GIFT_MONTHS_TOOLTIP}</TooltipContent>
+                )}
             </Tooltip>
         ) : null;
 
@@ -142,7 +141,9 @@ export const DealMiniHeader: FC = () => {
                                         : ''
                                 }
                             >
-                                {contractStart ? formatRuDate(contractStart) : '—'}
+                                {contractStart
+                                    ? formatRuDate(contractStart)
+                                    : '—'}
                                 {' — '}
                                 {contractEnd ? formatRuDate(contractEnd) : '—'}
                             </span>

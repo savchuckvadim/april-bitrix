@@ -1,9 +1,11 @@
-import { BXCompany, BXDeal, BXLead, BXTask, Placement, PlacementCallCard } from '@workspace/bx';
+import { BXCompany, BXDeal, Placement, PlacementCallCard } from '@workspace/bx';
 import { APP_DISPLAY_MODE } from '../../types/app/app-type';
 import { IBXTask } from '@workspace/bitrix/src/domain/interfaces/bitrix.interface';
 import { Bitrix } from '@workspace/bitrix';
 
-export const getDisplayMode = (placement: Placement | PlacementCallCard): APP_DISPLAY_MODE => {
+export const getDisplayMode = (
+    placement: Placement | PlacementCallCard,
+): APP_DISPLAY_MODE => {
     let result = APP_DISPLAY_MODE.PUBLIC;
     if (placement.placement) {
         const type = placement.placement;
@@ -20,13 +22,26 @@ export type EntitiesFromPlacement = {
     currentCompany: BXCompany | null;
     currentDeal: BXDeal | null;
     currentTask: IBXTask | null;
-    currentLead: BXLead | null;
 };
 
 const TASK_SELECT = [
-    'ID', 'UF_CRM_TASK', 'TITLE', 'DATE_START', 'CREATED_DATE', 'CHANGED_DATE',
-    'CLOSED_DATE', 'DEADLINE', 'PRIORITY', 'MARK', 'GROUP_ID', 'CREATED_BY',
-    'STATUS_CHANGED_BY', 'REAL_STATUS', 'STATUS', 'STAGE_ID', 'RESPONSIBLE_ID',
+    'ID',
+    'UF_CRM_TASK',
+    'TITLE',
+    'DATE_START',
+    'CREATED_DATE',
+    'CHANGED_DATE',
+    'CLOSED_DATE',
+    'DEADLINE',
+    'PRIORITY',
+    'MARK',
+    'GROUP_ID',
+    'CREATED_BY',
+    'STATUS_CHANGED_BY',
+    'REAL_STATUS',
+    'STATUS',
+    'STAGE_ID',
+    'RESPONSIBLE_ID',
 ];
 
 const getCompanyIdFromTask = (task: any): number | undefined => {
@@ -42,7 +57,7 @@ const getCompanyIdFromTask = (task: any): number | undefined => {
 };
 
 /**
- * Resolve the CRM entities (company / deal / task / lead) for the current Bitrix
+ * Resolve the CRM entities (company / deal / task) for the current Bitrix
  * placement using the @workspace/bitrix domain services.
  */
 export const getEntitiesFromPlacement = async (
@@ -59,7 +74,6 @@ export const getEntitiesFromPlacement = async (
         currentCompany: null,
         currentDeal: null,
         currentTask: null,
-        currentLead: null,
     };
 
     try {
@@ -73,11 +87,16 @@ export const getEntitiesFromPlacement = async (
             result.currentDeal = deal as unknown as BXDeal;
             const companyId = deal?.COMPANY_ID;
             if (companyId) {
-                result.currentCompany = (await bitrix.company.get(Number(companyId))) as unknown as BXCompany;
+                result.currentCompany = (await bitrix.company.get(
+                    Number(companyId),
+                )) as unknown as BXCompany;
             }
         } else if (type.includes('COMPANY')) {
-            companyPlacement.placement = type as typeof companyPlacement.placement;
-            result.currentCompany = (await bitrix.company.get(Number(options.ID))) as unknown as BXCompany;
+            companyPlacement.placement =
+                type as typeof companyPlacement.placement;
+            result.currentCompany = (await bitrix.company.get(
+                Number(options.ID),
+            )) as unknown as BXCompany;
         } else if (type.includes('TASK')) {
             const taskId = options.taskId ?? options.TASK_ID;
             const taskData: any = await bitrix.api.call('tasks.task.get', {
@@ -88,23 +107,30 @@ export const getEntitiesFromPlacement = async (
             result.currentTask = currentTask;
             const companyId = getCompanyIdFromTask(currentTask);
             if (companyId) {
-                result.currentCompany = (await bitrix.company.get(companyId)) as unknown as BXCompany;
+                result.currentCompany = (await bitrix.company.get(
+                    companyId,
+                )) as unknown as BXCompany;
             }
         } else if (type.includes('CALL_CARD')) {
             const callOptions = options;
             let companyId: number | undefined;
-            if (callOptions.CRM_ENTITY_TYPE === 'COMPANY' && callOptions.CRM_ENTITY_ID) {
+            if (
+                callOptions.CRM_ENTITY_TYPE === 'COMPANY' &&
+                callOptions.CRM_ENTITY_ID
+            ) {
                 companyId = Number(callOptions.CRM_ENTITY_ID);
             }
             if (!companyId && Array.isArray(callOptions.CRM_BINDINGS)) {
-                const bind = callOptions.CRM_BINDINGS.find((b: any) => b.ENTITY_TYPE === 'COMPANY');
+                const bind = callOptions.CRM_BINDINGS.find(
+                    (b: any) => b.ENTITY_TYPE === 'COMPANY',
+                );
                 if (bind?.ENTITY_ID) companyId = Number(bind.ENTITY_ID);
             }
             if (companyId) {
-                result.currentCompany = (await bitrix.company.get(companyId)) as unknown as BXCompany;
+                result.currentCompany = (await bitrix.company.get(
+                    companyId,
+                )) as unknown as BXCompany;
             }
-        } else if (type.includes('LEAD')) {
-            result.currentLead = (await bitrix.api.call('crm.lead.get', { id: options.ID })) as unknown as BXLead;
         }
 
         if (result.currentCompany) {

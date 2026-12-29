@@ -18,34 +18,6 @@ export function isDifferenceMoreThanFourMonths(inputDate: string): boolean {
   return Math.abs(monthsDifference) > 4;
 }
 
-export const changeWorkStatusFromDeadline =
-  () => (dispatch: AppDispatch, getState: AppGetState) => {
-    //   const state = getState();
-    //   const workStatus = state.eventReport.report[EV_REPORT_PROP.WORK_STATUS]
-    //     .current as EventReportSelectItem;
-    //   const date = state.eventPlan[EV_PLAN_SERVICE_PROP.DATE];
-    //   if (workStatus) {
-    //     const isExpired = isDifferenceMoreThanFourMonths(date);
-
-    //     if (workStatus.code === "inJob" && isExpired) {
-    //       dispatch(
-    //         eventReportActions.setReportProp({
-    //           propName: EV_REPORT_PROP.WORK_STATUS,
-    //           value: "setAside",
-    //         })
-    //       );
-    //     } else if (workStatus.code === "setAside" && !isExpired) {
-    //       dispatch(
-    //         eventReportActions.setReportProp({
-    //           propName: EV_REPORT_PROP.WORK_STATUS,
-    //           value: "inJob",
-    //         })
-    //       );
-    //     }
-    //   }
-  };
-
-
 export const changePlanEventType =
   (type: EV_PLAN_SERVICE_PROP, value: string) => (dispatch: AppDispatch, getState: AppGetState) => {
 

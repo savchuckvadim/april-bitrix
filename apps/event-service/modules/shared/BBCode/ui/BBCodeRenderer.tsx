@@ -275,12 +275,8 @@ export const BBCodeRenderer: React.FC<BBCodeRendererProps> = ({ text, className 
   
   // Основная обработка
   const preprocessedText = preprocessText(text);
-  console.log('Original text:', text);
-  console.log('Preprocessed text:', preprocessedText);
-  
   const processedText = processQuotes(processSmileys(preprocessedText));
   const parsedTags = parseBBCode(processedText);
-  console.log('Parsed tags:', parsedTags);
   
   return (
     <div className={className}>

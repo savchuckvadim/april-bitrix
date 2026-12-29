@@ -8,9 +8,6 @@ export const runtime = 'nodejs'; // <-- Добавить обязательно!
 export async function POST(req: NextRequest) {
     try {
         const body = await req.json();
-        console.log('BODY');
-
-        console.log(body);
         logServer(
             body.level || 'info',
             'KPI REPORT SALES api/bitrix/app',

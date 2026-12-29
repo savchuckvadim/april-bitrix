@@ -117,13 +117,6 @@ export const parseTaskTitle = (
 };
 
 
-// Проверяем наличие цифр в скобках в начале и конце строки
-// const isSS = /^\(\d+\)/.test(title) && /\(\d+\)$/.test(title);
-
-// if (isSS) {
-//   eventType = "ss";
-//   type = EV_TYPE.SS;
-// }
 
 const extractName = (title: string, phrases: string[]) => {
   // Разделяем строку по двоеточию (если есть)
@@ -183,10 +176,6 @@ export const parseTaskDescription = (task: BXTask, isSignal: boolean) => {
         communicationType = COMMUNICATION_TYPE.CALL;
       }
     }
-    
-    console.log(initiativeRow); // "исходящий"
-    console.log(communicationTypeRow); // "Телефон"
-
   }
   return {
     initiative,

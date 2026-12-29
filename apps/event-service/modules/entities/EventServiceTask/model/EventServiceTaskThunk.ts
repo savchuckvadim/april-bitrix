@@ -33,8 +33,6 @@ export const initialServiceTasksFromCurrentTask =
                 const currentTask = evntTasks[0];
                 dispatch(eventServiceTaskActions.setFetchedTasks({ tasks: evntTasks }));
 
-                dispatch(eventServiceTaskActions.setCurrentTask({ task: currentTask }));
-
                 dispatch(setCurrentReportContact(currentTask));
                 //    if (!data || !data.length) {
 
@@ -162,7 +160,6 @@ export const updateTaskMark =
                 mark = BX_TASK_MARK.GOOD
             } else if (currentMark === BX_TASK_MARK.GOOD) {
                 mark = BX_TASK_MARK.BAD
-                console.log('newValue', mark)
             }
 
 

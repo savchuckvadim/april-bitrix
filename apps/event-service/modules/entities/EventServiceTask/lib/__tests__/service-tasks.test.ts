@@ -51,9 +51,10 @@ describe('toEventTasks', () => {
         });
     });
 
-    it('без срока подпись пустая', () => {
+    it('без срока подпись пустая, и задача не просрочена', () => {
         const [result] = toEventTasks([task({ deadline: null })], [], []);
         expect(result.deadline).toBe('');
+        expect(result.isExpired).toBe('no');
     });
 });
 

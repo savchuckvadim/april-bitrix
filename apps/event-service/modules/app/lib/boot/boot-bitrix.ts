@@ -6,7 +6,6 @@ import {
     TESTING_USER,
 } from '../../consts/app-global';
 import type { OpenedPlacement } from '../placement/placement-target';
-import { fitFrame } from '../utills/fit-frame';
 
 export interface BitrixSession {
     domain: string;
@@ -15,9 +14,6 @@ export interface BitrixSession {
     placement: OpenedPlacement;
     isDetailTab: boolean;
 }
-
-/** Настраиваемое дело открывается в слайдере: его размер не трогаем. */
-const PLACEMENT_WITHOUT_FIT = 'DEFAULT';
 
 /**
  * Поднять связь с Битриксом. Тестовые портал и сотрудник остаются только вне
@@ -29,8 +25,6 @@ export const bootBitrix = async (): Promise<BitrixSession> => {
     });
     const { domain, user } = api.getInitializedData();
     const placement = api.getPlacement() ?? TESTING_PLACEMENT;
-
-    if (placement.placement !== PLACEMENT_WITHOUT_FIT) await fitFrame();
 
     return {
         domain,

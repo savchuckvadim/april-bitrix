@@ -1,9 +1,8 @@
-import { FC, useEffect } from 'react';
+import { FC } from 'react';
 import { EVCard } from '@workspace/april-ui';
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { serviceSignalActions } from '../../model/ServiceSignalSlice';
 import CheckList from './CheckList/CheckList';
-import { fitFrame } from '@/modules/app/lib/utills/fit-frame';
 import { BBCodeRenderer } from '@/modules/shared/BBCode';
 
 export interface ServiceSignalReportProps {
@@ -15,9 +14,6 @@ const ServiceSignalReport: FC<ServiceSignalReportProps> = ({
     type = 'info',
     withClose = true,
 }) => {
-    useEffect(() => {
-        fitFrame();
-    }, []);
     const dispatch = useAppDispatch();
     const task = useAppSelector(state => state.eventTask.current);
 

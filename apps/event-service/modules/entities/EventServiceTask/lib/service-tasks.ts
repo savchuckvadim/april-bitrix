@@ -7,11 +7,12 @@ import { isSignalGroup } from './task-groups';
 import { parseTaskDescription } from './task-description';
 import { parseTaskTitle } from './task-title';
 
-/** Просрочена ли задача; срок сегодня — «скоро». */
+/** Просрочена ли задача; срок сегодня — «скоро», без срока не горит. */
 export const getOverdueStatus = (
-    deadline: string,
+    deadline: string | null,
     now: Date = new Date(),
 ): EventTask['isExpired'] => {
+    if (!deadline) return 'no';
     const date = new Date(deadline);
     if (date < now) return 'yes';
     return date.toDateString() === now.toDateString() ? 'almost' : 'no';

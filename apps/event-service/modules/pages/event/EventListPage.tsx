@@ -1,13 +1,11 @@
 import { FC } from 'react';
-import { Page } from '@workspace/april-ui';
 import { EventList } from '@/modules/widgets/EventList';
+import { PageShell } from './ui/PageShell';
 
-const EventListPage: FC = () => {
-    return (
-        <Page color="white">
-            <EventList />
-        </Page>
-    );
-};
+const EventListPage: FC = () => (
+    <PageShell>
+        <EventList />
+    </PageShell>
+);
 
 export default EventListPage;

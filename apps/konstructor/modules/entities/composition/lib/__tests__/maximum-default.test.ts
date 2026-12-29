@@ -63,6 +63,7 @@ const complect = (code: string, type: KComplect['type'], weight: number, default
         ltInPacket: [],
         freeBlocks: [],
         star: false,
+        consalting: [],
         ...defaults,
     },
 });

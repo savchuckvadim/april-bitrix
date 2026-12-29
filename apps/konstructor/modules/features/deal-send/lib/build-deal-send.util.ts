@@ -9,13 +9,20 @@ import {
     type ContractKind,
     type KInfoblock,
 } from '@/modules/entities/catalog';
-import { buildProductRows, type BitrixProductRow, type KRow, type RowSet } from '@/modules/entities/row-set';
+import {
+    buildProductRows,
+    setComplectCodes,
+    type BitrixProductRow,
+    type KRow,
+    type RowSet,
+} from '@/modules/entities/row-set';
 import {
     ALL_REGIONS_LEGISLATION,
     compositionRegionCodes,
     describeLtPackets,
     hasAllRegions,
     ltPackageName,
+    printedConsalting,
     REGION_ROOT_CODE,
     type Composition,
 } from '@/modules/entities/composition';
@@ -129,6 +136,8 @@ export const buildInfoblockFields = (
     composition: Composition,
     serviceDepartment = false,
     regions: DealRegionOptions = NO_REGION_OPTIONS,
+    /** Комплекты, чьё наполнение объединено в составе */
+    complectCodes: readonly string[] = [composition.complectCode],
 ): DealSendField[] => {
     const groups: Record<'npa' | 'la' | 'c' | 'sp', string[]> = { npa: [], la: [], c: [], sp: [] };
     for (const code of composition.infoblocks) {
@@ -166,7 +175,10 @@ export const buildInfoblockFields = (
         ),
     ];
 
-    const consalting = consaltingNames(catalog, composition);
+    // как в документах: горячая линия и одна услуга набора
+    const consalting = printedConsalting(catalog, complectCodes, composition.consalting).map(
+        service => service.name,
+    );
 
     const fields: DealSendField[] = [
         { code: 'npa', appType: 'update', value: groups.npa },
@@ -188,17 +200,6 @@ export const buildInfoblockFields = (
 
 const ltName = (catalog: Catalog, code: string): string =>
     catalog.services.lt.find(service => service.code === code)?.name ?? code;
-
-/** Консалтинг сделки: горячая линия у комплектов с консалтингом + выбранный платный. */
-const consaltingNames = (catalog: Catalog, composition: Composition): string[] => {
-    const complect = catalog.complects.byCode[composition.complectCode];
-    const names: string[] = [];
-    const hotline = catalog.services.consalting.find(service => service.code === 'hotline');
-    if (complect?.withConsalting && hotline) names.push(hotline.name);
-    const paid = catalog.services.consalting.find(service => service.code === composition.consalting);
-    if (paid) names.push(paid.name);
-    return names;
-};
 
 const starNames = (catalog: Catalog): string[] =>
     catalog.services.star.length ? catalog.services.star.map(service => service.name) : ['СТАР'];
@@ -254,10 +255,16 @@ export const buildDealSendRequest = (input: DealSendInput): DealSendRequest => {
         contractKind,
         fields: [
             ...(composition && input.target?.kind === 'smart'
-                ? buildInfoblockFields(catalog, composition, input.serviceDepartment, {
-                      clientRegionCode: input.clientRegionCode ?? null,
-                      npaMultiple: input.npaMultiple ?? false,
-                  })
+                ? buildInfoblockFields(
+                      catalog,
+                      composition,
+                      input.serviceDepartment,
+                      {
+                          clientRegionCode: input.clientRegionCode ?? null,
+                          npaMultiple: input.npaMultiple ?? false,
+                      },
+                      setComplectCodes(input.general),
+                  )
                 : []),
             ...buildProductFields(catalog, mainRow),
             ...(input.providerName

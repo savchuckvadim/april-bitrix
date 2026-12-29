@@ -8,6 +8,7 @@ import {
     hasAllRegions,
     ltServiceCount,
     ltServiceSubtitle,
+    printedConsalting,
     REGION_ROOT_CODE,
 } from '../../composition';
 import type { DocComplectGroup, DocGroupType, DocInfoblock } from '../model/dto';
@@ -20,7 +21,8 @@ import type { DocComplectGroup, DocGroupType, DocInfoblock } from '../model/dto'
  * LT — сервисы наполнения и собранных пакетов LT-other без повторов и без
  * самих пакетов (легаси handleLtByLtOther: пакет виден строкой цены), Искра с
  * подписью «(N×20 запросов в день)» или своей; СТАР — пакет и его подсервисы
- * (легаси star.items).
+ * (легаси star.items). Консалтинг — горячая линия и одна услуга: старшая из
+ * той, что входит в комплекты, и платной (printedConsalting).
  */
 
 /** Группа каталога (init v2 / фикстура) → легаси-группа документа */
@@ -149,6 +151,8 @@ const buildRegionBlocks = (
 export const buildComplectGroups = (
     catalog: Catalog,
     composition: Composition,
+    /** Комплекты, чьё наполнение объединено в составе: у набора из нескольких комплектов — все */
+    complectCodes: readonly string[] = [composition.complectCode],
 ): DocComplectGroup[] => {
     const groups = new Map<DocGroupType, DocInfoblock[]>();
     const push = (type: DocGroupType, item: DocInfoblock) => {
@@ -193,19 +197,12 @@ export const buildComplectGroups = (
         });
     }
 
-    const complect = catalog.complects.byCode[composition.complectCode];
-    const consaltingCodes = [
-        ...(complect?.withConsalting ? ['hotline'] : []),
-        ...(composition.consalting ? [composition.consalting] : []),
-    ];
-    for (const code of consaltingCodes) {
-        const service = catalog.services.consalting.find(item => item.code === code);
-        if (!service) continue;
+    for (const service of printedConsalting(catalog, complectCodes, composition.consalting)) {
         push('consulting', {
             name: service.name,
             title: service.fullName || service.name,
             number: 0,
-            code,
+            code: service.code,
             checked: true,
             weight: service.weight,
             description: null,

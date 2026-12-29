@@ -1,4 +1,5 @@
 import type { Composition } from '../model/types';
+import { consaltingLevel } from './consalting-level.util';
 import { union } from './utils';
 
 /**
@@ -17,14 +18,10 @@ export const mergeCompositions = (
     if (!first) return null;
     if (compositions.length === 1) return first;
 
-    // Приоритет консалтинга: pkpremium > sovex > null
-    const consaltingPriority = (code: string | null): number =>
-        code === 'pkpremium' ? 2 : code === 'sovex' ? 1 : 0;
+    // консалтинг в наборе один: старший из выбранных (pkpremium > sovex > null)
     const consalting = compositions
         .map(composition => composition.consalting)
-        .reduce((best, code) =>
-            consaltingPriority(code) > consaltingPriority(best) ? code : best,
-        );
+        .reduce((best, code) => (consaltingLevel(code) > consaltingLevel(best) ? code : best));
 
     // регион, считающий вес хотя бы в одной строке, считает его и в общем составе
     const regions = union(...compositions.map(c => c.regions));

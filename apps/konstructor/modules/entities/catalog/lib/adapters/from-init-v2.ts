@@ -86,6 +86,7 @@ const toComplect = (dto: InitV2ComplectDto): KComplect => ({
         ...toLtDefaults(dto),
         freeBlocks: dto.codes?.freeBlocks ?? [],
         star: Boolean(dto.codes?.star?.length),
+        consalting: dto.codes?.consalting ?? [],
     },
 });
 

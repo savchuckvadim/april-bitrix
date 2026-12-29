@@ -66,8 +66,8 @@ describe('buildInfoblockFields', () => {
         expect(field(fields, 'plt')).toEqual([
             catalog.services.ltPackages.find(pkg => pkg.weight === 2)!.fullName,
         ]);
-        expect(field(fields, 'consalting')).toContain(
-            catalog.services.consalting.find(s => s.code === 'sovex')!.name,
+        expect(field(fields, 'consalting')).toEqual(
+            ['hotline', 'sovex'].map(code => catalog.services.consalting.find(s => s.code === code)!.name),
         );
         expect(field(fields, 'star')).toHaveLength(1);
         // пустые списки не шлём

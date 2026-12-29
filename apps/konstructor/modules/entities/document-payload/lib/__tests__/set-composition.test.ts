@@ -162,9 +162,9 @@ describe('документ по общему набору с дополните�
         expect(docComposition(findMainRow(synced)!, synced)?.ltOther).toHaveLength(1);
     });
 
-    it('консалтинг только у дополнительной строки попадает в группу консалтинга', () => {
+    it('консалтинг только у дополнительной строки попадает в группу консалтинга рядом с горячей линией', () => {
         const body = bodyOf([mainOf(), additionalOf(compositionOf('ur', { consalting: 'sovex' }))]);
-        expect(codesOf(body.complect, 'consulting')).toEqual(['sovex']);
+        expect(codesOf(body.complect, 'consulting')).toEqual(['hotline', 'sovex']);
     });
 
     it('СТАР и академия дополнительной строки идут в документ, если у них есть строки набора', () => {

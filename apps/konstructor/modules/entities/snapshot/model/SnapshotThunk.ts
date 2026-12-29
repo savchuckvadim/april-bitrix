@@ -201,15 +201,17 @@ const documentDraftsOf = (state: RootState): SnapshotDocumentDrafts | null => {
  * оба пишут одно и то же, разница только в адресе (variantSmartId).
  * Черновики документов (`withDocuments`) пишет только слепок самой сделки:
  * вариант, открытый позже, не должен приносить их старую копию.
+ * Без сделки слепка нет; `isNewDeal` — сделка как раз создаётся: её номер
+ * проставит бэк, когда сохранит слепок.
  */
 export const buildCurrentSnapshotV2 = (
     state: RootState,
-    { withDocuments = false }: { withDocuments?: boolean } = {},
+    { withDocuments = false, isNewDeal = false }: { withDocuments?: boolean; isNewDeal?: boolean } = {},
 ): SnapshotV2 | null => {
     const { dealId, domain } = state.app;
     const user = state.app.bitrix.user;
     const { general, alternative, context } = state.rowSet;
-    if (!dealId || !domain || !general.rows.length) {
+    if ((!dealId && !isNewDeal) || !domain || !general.rows.length) {
         return null;
     }
     const main = findMainRow(general);

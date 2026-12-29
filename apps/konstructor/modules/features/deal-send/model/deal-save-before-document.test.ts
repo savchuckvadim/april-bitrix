@@ -9,7 +9,13 @@ import type { DealSendRequest } from '../lib/build-deal-send.util';
 import type { DealWriteOutcome } from '../lib/deal-write-status.util';
 import { dealSendActions, dealSendReducer } from './DealSendSlice';
 import { dealSendProgress } from './deal-send-progress';
-import { DOCUMENT_DEAL_SAVE_WAIT_MS, saveDealBeforeDocument, saveDealInBackground } from './deal-send-thunk';
+import {
+    DOCUMENT_DEAL_SAVE_WAIT_MS,
+    isSentBuildCurrent,
+    saveDealBeforeDocument,
+    saveDealInBackground,
+    sendDeal,
+} from './deal-send-thunk';
 import { isDealSaveNeeded, isDealWriteNeeded, takeSavedBuild } from './saved-build';
 
 /**
@@ -142,6 +148,58 @@ afterEach(() => {
     vi.useRealTimers();
     // ход отправок живёт в модуле: тест не наследует номера и ожидания соседа
     dealSendProgress.reset();
+});
+
+describe('isSentBuildCurrent — вести ли к документам после сохранения', () => {
+    beforeEach(() => {
+        mocks.send.mockResolvedValue(QUEUED_RESPONSE);
+    });
+
+    // медленный Битрикс менеджера не держит: запись закончится сама
+    it.each(['written', 'pending', 'unknown'] as const)('сборку не правили, итог записи %s — «да»', async kind => {
+        const store = makeStore();
+        mocks.waitForDealWrite.mockResolvedValue({ kind });
+
+        expect(await store.dispatch(sendDeal())).toBe(true);
+
+        expect(store.dispatch(isSentBuildCurrent())).toBe(true);
+    });
+
+    it.each(['written', 'pending', 'unknown'] as const)(
+        'сборку поправили, пока шла отправка, итог записи %s — «нет»',
+        async kind => {
+            const store = makeStore();
+            mocks.waitForDealWrite.mockImplementation(async () => {
+                store.dispatch({ type: EDIT.quantity });
+                return { kind };
+            });
+
+            expect(await store.dispatch(sendDeal())).toBe(true);
+
+            expect(store.dispatch(isSentBuildCurrent())).toBe(false);
+        },
+    );
+
+    // предупреждение висит у кнопки сохранения: на «Документе» его не видно
+    it('в сделке более позднее сохранение — «нет», менеджер видит предупреждение', async () => {
+        const store = makeStore();
+        mocks.waitForDealWrite.mockResolvedValue({ kind: 'superseded' });
+
+        expect(await store.dispatch(sendDeal())).toBe(true);
+
+        expect(store.dispatch(isSentBuildCurrent())).toBe(false);
+        expect(store.getState().dealSend.warnings).toHaveLength(1);
+    });
+
+    it('неподтверждённую запись повторит шаг перед документом', async () => {
+        const store = makeStore();
+        mocks.waitForDealWrite.mockResolvedValue({ kind: 'pending' });
+
+        await store.dispatch(sendDeal());
+        await store.dispatch(saveDealBeforeDocument());
+
+        expect(mocks.send).toHaveBeenCalledTimes(2);
+    });
 });
 
 describe('saveDealBeforeDocument — когда сохранять', () => {

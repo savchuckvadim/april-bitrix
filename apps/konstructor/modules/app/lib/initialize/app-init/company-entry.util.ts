@@ -32,7 +32,11 @@ export const loadSalesFunnel = async (
  *    прочитался: работаем на компании, но сделку экспресс-счёт не создаёт, иначе
  *    рядом с существующей появилась бы вторая открытая.
  */
-export type CompanyDealLookup = { kind: 'found'; dealId: number } | { kind: 'none' } | { kind: 'unknown' };
+export type CompanyDealLookup =
+    /** originId — метка источника: у сделки конструктора это ключ нажатия «Создать сделку» */
+    | { kind: 'found'; dealId: number; originId?: string }
+    | { kind: 'none' }
+    | { kind: 'unknown' };
 
 /**
  * Открытая сделка компании в воронке «ОП Основная» (самая свежая из
@@ -47,7 +51,9 @@ export const findOpenCompanyDeal = async (
     const deals = await listOpenCompanyDeals(companyId, funnel.categoryId);
     if (!deals) return { kind: 'unknown' };
     const deal = pickCompanyDeal(deals, funnel);
-    return deal ? { kind: 'found', dealId: Number(deal.ID) } : { kind: 'none' };
+    return deal
+        ? { kind: 'found', dealId: Number(deal.ID), originId: String(deal.ORIGIN_ID ?? '') || undefined }
+        : { kind: 'none' };
 };
 
 /**

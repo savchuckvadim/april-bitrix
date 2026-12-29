@@ -340,13 +340,16 @@ export const issueInvoice =
             // блокер пропускает без сделки только экспресс-счёт из компании: сделку создаёт эта кнопка.
             // Подписант снят выше, пока сделки нет: это сам менеджер, он же ответственный новой сделки
             const created = await dispatch(createDealForInvoice());
+            // запись в новую сделку заканчивается в фоне: незаписанное менеджер увидит тостом,
+            // в том числе когда сделка появилась позже, чем её ждала форма
+            void created.confirmed.then(() => {
+                if (getState().app.dealId !== null) notifyCreatedDeal(getState().dealSend);
+            });
             if (!created.ok) {
                 // создание ещё идёт — так и сказано; не создалась — с причиной
                 return { ok: false, error: created.isPending ? created.error : dealNotCreatedError(created.error), retry: null };
             }
             isDealCreatedNow = true;
-            // запись в новую сделку заканчивается в фоне: незаписанное менеджер увидит тостом
-            void created.confirmed.then(() => notifyCreatedDeal(getState().dealSend));
         }
 
         if (!retry) {

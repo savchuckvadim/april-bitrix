@@ -79,6 +79,7 @@ import {
     selectWillCreateDealForInvoice,
 } from '../model/invoice-issue.selectors';
 import { issueInvoice } from '../model/issue-invoice.thunk';
+import { useDealCreationError } from './use-deal-creation-error';
 import { useIssueBaseline } from './use-issue-baseline';
 import { useHeldWhile } from './use-held-while';
 import { useIssueOptions } from './use-issue-options';
@@ -131,6 +132,7 @@ export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
     // пока счёт выставляется, степпер никуда не уводит: уход откатил бы правки, сделанные уже не здесь
     useFlowBusy(isSubmitting);
     const [error, setError] = useState<string | null>(null);
+    const shownError = useDealCreationError(error);
     const [result, setResult] = useState<InvoiceGenerateResponse | null>(null);
     const retryRef = useRef<IssueRetry | null>(null);
     const busyRef = useRef(false);
@@ -369,7 +371,7 @@ export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
         plan,
         revert: baseline.revert,
         isSubmitting,
-        error,
+        error: shownError,
         submit: () => submit('update-current'),
         options,
         result: result

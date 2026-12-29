@@ -9,9 +9,12 @@ export const companyDealExistsText = (dealId: number): string =>
 
 /**
  * Итог проверки перед созданием сделки: текст отказа или null — создаём.
- * Создавать можно, только когда поиск прошёл и открытой сделки нет.
+ * Создавать можно, только когда поиск прошёл и открытой сделки нет. Сделку этой
+ * же попытки (Битрикс создал её, а ответ не дошёл) препятствием не считаем: бэк
+ * узнает её по ключу и вернёт, вторую не заведёт.
  */
-export const companyDealRefusal = (lookup: CompanyDealLookup): string | null => {
-    if (lookup.kind === 'found') return companyDealExistsText(lookup.dealId);
-    return lookup.kind === 'unknown' ? COMPANY_DEAL_CHECK_FAILED : null;
+export const companyDealRefusal = (lookup: CompanyDealLookup, requestKey: string): string | null => {
+    if (lookup.kind === 'unknown') return COMPANY_DEAL_CHECK_FAILED;
+    if (lookup.kind === 'none' || lookup.originId === requestKey) return null;
+    return companyDealExistsText(lookup.dealId);
 };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Catalog } from '@/modules/entities/catalog';
 import type { KRow } from '@/modules/entities/row-set';
-import { contractTypeWarning, toDealSendWarnings } from '../deal-send-warnings.util';
+import { contractTypeWarning, dealWriteWarning, toDealSendWarnings } from '../deal-send-warnings.util';
 
 describe('toDealSendWarnings', () => {
     it('название с бэка, причина и адрес правки', () => {
@@ -23,6 +23,16 @@ describe('toDealSendWarnings', () => {
         const warning = toDealSendWarnings([{ code: 'new_field', reason: 'something' }])[0]!;
         expect(warning.field).toBe('new_field');
         expect(warning.problem).toBe('something');
+    });
+});
+
+describe('dealWriteWarning', () => {
+    it('в сделке чужое сохранение — как увидеть его и как записать своё', () => {
+        const warning = dealWriteWarning('superseded');
+        expect(warning.field).toBe('Запись в сделку');
+        expect(warning.problem).toContain('более позднее сохранение');
+        expect(warning.fix).toContain('⟳');
+        expect(warning.fix).toContain('«Сохранить сделку»');
     });
 });
 

@@ -23,6 +23,7 @@ export const DealMiniHeader: FC = () => {
         isActive,
         contractStart,
         contractEnd,
+        failedProp,
         errors,
         handleChange,
         handleOnFocus,
@@ -47,7 +48,8 @@ export const DealMiniHeader: FC = () => {
             <TooltipTrigger asChild>
                 <div
                     className={cn(
-                        'mx-2 mt-2 flex min-h-9 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-border bg-card px-3 py-1 text-sm sm:mx-3 sm:mt-3',
+                        // Свой слой: иначе страница ниже срезает пульсацию.
+                        'relative z-10 mx-2 mt-2 flex min-h-9 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-border bg-card px-3 py-1 text-sm sm:mx-3 sm:mt-3',
                         isAlarming && 'deal-pulse-red',
                     )}
                 >
@@ -59,6 +61,7 @@ export const DealMiniHeader: FC = () => {
                             contractStart={contractStart}
                             contractEnd={contractEnd}
                             errors={errors}
+                            failedProp={failedProp}
                             onChange={handleChange}
                             onFocus={handleOnFocus}
                             onDone={closeEdit}
@@ -70,6 +73,11 @@ export const DealMiniHeader: FC = () => {
                             editButtonRef={editButtonRef}
                             onEdit={() => setIsEdit(true)}
                         />
+                    )}
+                    {failedProp && (
+                        <p role="alert" className="text-destructive">
+                            Дата не сохранилась. Выберите её ещё раз.
+                        </p>
                     )}
                 </div>
             </TooltipTrigger>

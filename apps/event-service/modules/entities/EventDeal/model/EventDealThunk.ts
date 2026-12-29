@@ -90,6 +90,7 @@ export const setInitEventDeal =
  * при успехе фиксируем в сторе. Пишем 'yyyy-MM-dd' — валидно и для Date, и для
  * DateTime поля (станет 00:00 портального времени). Пустое значение в Bitrix
  * не пишем — только локально (отправку заблокирует валидация send()).
+ * Не сохранилось — в сторе остаётся прежняя дата, а полоса просит повторить.
  */
 export const updateDealContractDate =
     (prop: EV_DEAL_PROP, value: string) =>
@@ -99,15 +100,23 @@ export const updateDealContractDate =
         const fieldState = state.eventDeal[prop];
         if (!dealId || !fieldState.bitrixId) return;
 
+        dispatch(eventDealActions.clearFailed(prop));
         if (!value) {
             dispatch(eventDealActions.setCurrentProp({ prop, value: '' }));
             return;
         }
 
-        const result = await Bitrix.getService().deal.update(dealId, {
-            [fieldState.bitrixId]: value,
-        });
-        if (result) {
-            dispatch(eventDealActions.setCurrentProp({ prop, value }));
+        try {
+            const isSaved = await Bitrix.getService().deal.update(dealId, {
+                [fieldState.bitrixId]: value,
+            });
+            dispatch(
+                isSaved
+                    ? eventDealActions.setCurrentProp({ prop, value })
+                    : eventDealActions.setFailed(prop),
+            );
+        } catch (error) {
+            console.error('Дата договора не сохранилась', error);
+            dispatch(eventDealActions.setFailed(prop));
         }
     };

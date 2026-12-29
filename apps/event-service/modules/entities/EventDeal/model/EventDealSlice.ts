@@ -15,6 +15,8 @@ export type EventDealState = {
     dealId: number | null;
     [EV_DEAL_PROP.CONTRACT_START]: EventDealFieldState;
     [EV_DEAL_PROP.CONTRACT_END]: EventDealFieldState;
+    /** Дата, которую сделка не приняла; null — всё сохранено. */
+    failedProp: EV_DEAL_PROP | null;
 };
 
 const initialState: EventDealState = {
@@ -22,6 +24,7 @@ const initialState: EventDealState = {
     dealId: null,
     [EV_DEAL_PROP.CONTRACT_START]: { bitrixId: '', current: '' },
     [EV_DEAL_PROP.CONTRACT_END]: { bitrixId: '', current: '' },
+    failedProp: null,
 };
 
 const eventDealSlice = createSlice({
@@ -40,6 +43,7 @@ const eventDealSlice = createSlice({
             state.dealId = action.payload.dealId;
             state[EV_DEAL_PROP.CONTRACT_START] = action.payload.contractStart;
             state[EV_DEAL_PROP.CONTRACT_END] = action.payload.contractEnd;
+            state.failedProp = null;
         },
 
         setCurrentProp: (
@@ -49,12 +53,22 @@ const eventDealSlice = createSlice({
             state[action.payload.prop].current = action.payload.value;
         },
 
-        clean: (state: EventDealState) => {
-            state.isActive = false;
-            state.dealId = null;
-            state[EV_DEAL_PROP.CONTRACT_START] = { bitrixId: '', current: '' };
-            state[EV_DEAL_PROP.CONTRACT_END] = { bitrixId: '', current: '' };
+        setFailed: (
+            state: EventDealState,
+            action: PayloadAction<EV_DEAL_PROP>,
+        ) => {
+            state.failedProp = action.payload;
         },
+
+        /** Дату меняют снова: прежний отказ по ней больше не показываем. */
+        clearFailed: (
+            state: EventDealState,
+            action: PayloadAction<EV_DEAL_PROP>,
+        ) => {
+            if (state.failedProp === action.payload) state.failedProp = null;
+        },
+
+        clean: () => initialState,
     },
 });
 

@@ -14,6 +14,7 @@ interface ContractDatesFormProps
     contractStart: string;
     contractEnd: string;
     errors: EventErrors;
+    failedProp: EV_DEAL_PROP | null;
     onDone: () => void;
 }
 
@@ -25,6 +26,7 @@ export const ContractDatesForm: FC<ContractDatesFormProps> = ({
     contractStart,
     contractEnd,
     errors,
+    failedProp,
     onChange,
     onFocus,
     onDone,
@@ -39,6 +41,7 @@ export const ContractDatesForm: FC<ContractDatesFormProps> = ({
                 label="с"
                 value={contractStart}
                 error={errors[EV_DEAL_PROP.CONTRACT_START]}
+                isFailed={failedProp === EV_DEAL_PROP.CONTRACT_START}
                 autoFocus={!isOnlyEndMissing}
                 onChange={onChange}
                 onFocus={onFocus}
@@ -48,6 +51,7 @@ export const ContractDatesForm: FC<ContractDatesFormProps> = ({
                 label="по"
                 value={contractEnd}
                 error={errors[EV_DEAL_PROP.CONTRACT_END]}
+                isFailed={failedProp === EV_DEAL_PROP.CONTRACT_END}
                 autoFocus={isOnlyEndMissing}
                 onChange={onChange}
                 onFocus={onFocus}

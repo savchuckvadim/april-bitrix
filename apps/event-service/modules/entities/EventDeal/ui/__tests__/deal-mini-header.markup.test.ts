@@ -4,9 +4,13 @@ import { Provider } from 'react-redux';
 import { describe, expect, it } from 'vitest';
 import { setupStore } from '@/modules/app/model/store';
 import { eventDealActions } from '../../model/EventDealSlice';
+import { EV_DEAL_PROP } from '../../type/event-deal-type';
 import { DealMiniHeader } from '../DealMiniHeader';
 
-const render = (dates: { start: string; end: string } | null): string => {
+const render = (
+    dates: { start: string; end: string } | null,
+    failedProp?: EV_DEAL_PROP,
+): string => {
     const store = setupStore();
     if (dates) {
         store.dispatch(
@@ -17,6 +21,7 @@ const render = (dates: { start: string; end: string } | null): string => {
             }),
         );
     }
+    if (failedProp) store.dispatch(eventDealActions.setFailed(failedProp));
     return renderToStaticMarkup(
         createElement(Provider, {
             store,
@@ -43,6 +48,13 @@ describe('полоса «Договор»', () => {
         expect(html).toContain('01.01.2026 — —');
         expect(html).toContain('deal-pulse-red');
         expect(html).not.toContain('мес.');
+    });
+
+    it('дата не сохранилась — об этом сказано в полосе', () => {
+        const dates = { start: '2026-01-01', end: '2026-12-31' };
+        expect(render(dates)).not.toContain('role="alert"');
+        const html = render(dates, EV_DEAL_PROP.CONTRACT_END);
+        expect(html).toMatch(/role="alert"[^>]*>Дата не сохранилась/);
     });
 
     it('подарочный месяц — жёлтым, подсказка доступна с клавиатуры', () => {

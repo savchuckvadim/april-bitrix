@@ -1,24 +1,4 @@
-import { ClientDto, ClientRegistrationRequestDto, LoginDto, UserResponseDto } from "@workspace/nest-api";
-
-
-export interface IRegisterForm extends ClientRegistrationRequestDto {
-    domain: string;
-    name: string;
-    email: string;
-    password: string;
-    confirmPassword: string;
-    userName: string;
-    userSurname: string;
-    userEmail: string;
-
-}
-
-export interface ILoginForm extends LoginDto {
-    domain: string;
-    email: string;
-    password: string;
-
-}
+import { ClientDto, UserResponseDto } from "@workspace/nest-api";
 
 export interface AuthState {
     isAuthenticated: boolean;

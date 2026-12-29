@@ -14,7 +14,6 @@ const nextConfig: NextConfig = {
         'https://*.bitrix24.ru',
     ],
     env: {
-        // ONLINE_API_KEY: process.env.ONLINE_API_KEY,
         // LOG_FILE_PATH: process.env.LOG_FILE_PATH,
         // IN_BITRIX: process.env.IN_BITRIX,
         YANDEX_ID: process.env.YANDEX_ID,
@@ -27,7 +26,6 @@ const nextConfig: NextConfig = {
     },
     // Настройки для монорепозитория
     transpilePackages: [
-        '@workspace/api',
         '@workspace/ui',
         '@workspace/april-ui',
         '@workspace/theme',

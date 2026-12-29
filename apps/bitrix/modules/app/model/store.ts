@@ -7,7 +7,6 @@ import {
     ThunkAction,
 } from '@reduxjs/toolkit';
 
-import { WSClient } from '@workspace/ws';
 import { appReducer } from './slice/AppSlice';
 import { errorHandler } from '../lib/error-handler';
 import { authReducer } from '@/modules/processes/auth';
@@ -18,12 +17,6 @@ import { bxAppReducer } from '@/modules/entities/bx-app/model/slice/BxAppSlice';
 
 
 const listenerMiddleware = createListenerMiddleware();
-let wsClient: WSClient;
-
-// const socketMiddleware: Middleware = (storeAPI: MiddlewareAPI) => (next: Dispatch<AnyAction>) => (action: AnyAction) => {
-//   // Место для обработки действий или взаимодействия с сокетом
-//   return next(action);
-// };
 
 // Middleware для обработки ошибок
 const errorMiddleware: Middleware = storeAPI => next => action => {
@@ -37,16 +30,6 @@ const errorMiddleware: Middleware = storeAPI => next => action => {
     }
 };
 
-
-export const initWSClient = (userId: number, domain: string) => {
-    wsClient = new WSClient(userId, domain);
-    return wsClient;
-};
-
-export const getWSClient = () => {
-    if (!wsClient) throw new Error('WSClient not initialized');
-    return wsClient;
-};
 
 const rootReducer = combineReducers({
     app: appReducer,
@@ -64,11 +47,7 @@ export const setupStore = () => {
     return configureStore({
         reducer: rootReducer,
         middleware: getDefaultMiddleware =>
-            getDefaultMiddleware({
-                thunk: {
-                    extraArgument: { getWSClient },
-                },
-            })
+            getDefaultMiddleware()
                 .concat(errorMiddleware)
                 .concat(listenerMiddleware.middleware),
         // .concat(portalAPI.middleware)
@@ -81,16 +60,11 @@ export const setupStore = () => {
 //listeners
 // portalListener();
 
-// Тип для extraArgument
-export type ThunkExtraArgument = {
-    getWSClient: typeof getWSClient;
-};
-
 // Тип для thunk
 export type AppThunk<ReturnType = void> = ThunkAction<
     ReturnType,
     RootState,
-    ThunkExtraArgument,
+    undefined,
     Action<string>
 >;
 

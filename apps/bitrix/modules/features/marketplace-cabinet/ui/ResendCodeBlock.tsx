@@ -58,7 +58,7 @@ export const ResendCodeBlock = ({
 
     if (sentTo) {
         return (
-            <p className="mt-3 flex items-start gap-2 text-sm text-green-700">
+            <p className="mt-3 flex items-start gap-2 text-sm text-success">
                 <Check className="mt-0.5 h-4 w-4 shrink-0" />
                 Запрос принят — вышлем код на {sentTo}. Если письмо не придёт в
                 течение рабочего дня, напишите нам.
@@ -97,7 +97,7 @@ export const ResendCodeBlock = ({
                 <form onSubmit={onSubmitAnother} className="mt-3 space-y-2">
                     <label
                         htmlFor="deliveryEmail"
-                        className="block text-sm font-medium text-gray-700"
+                        className="block text-sm font-medium text-foreground"
                     >
                         Адрес для этого письма
                     </label>
@@ -106,13 +106,11 @@ export const ResendCodeBlock = ({
                         type="email"
                         required
                         value={anotherEmail}
-                        onChange={(event) =>
-                            setAnotherEmail(event.target.value)
-                        }
+                        onChange={event => setAnotherEmail(event.target.value)}
                         placeholder="new-director@romashka.ru"
-                        className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                        className="w-full rounded-md border border-input px-3 py-2 text-sm focus:border-ring focus:outline-none"
                     />
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-muted-foreground">
                         Контактный email организации останется прежним — адрес
                         относится только к этому письму.
                     </p>
@@ -132,7 +130,7 @@ export const ResendCodeBlock = ({
                 </form>
             )}
 
-            {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+            {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
         </div>
     );
 };

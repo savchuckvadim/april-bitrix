@@ -5,12 +5,10 @@ import { Badge } from '@workspace/ui/components/badge';
 import { Button } from '@workspace/ui/components/button';
 import { Clock } from 'lucide-react';
 import type { PortalSessionUser } from '@workspace/bitrix';
+import { SUPPORT_EMAIL } from '../consts/support.const';
 import { InviteCodeForm } from './InviteCodeForm';
 import { OnboardingForm } from './OnboardingForm';
 import { ResendCodeBlock } from './ResendCodeBlock';
-
-/** Единая почта поддержки (совпадает с карточкой Маркета и юр-страницами) */
-const SUPPORT_EMAIL = 'april-app@mail.ru';
 
 /**
  * Экран подключения портала к внешнему сервису April — состояния
@@ -45,24 +43,24 @@ export const ConnectScreen = ({
     const [editOpen, setEditOpen] = useState(false);
 
     return (
-        <div className="flex min-h-screen justify-center bg-gray-50 p-6">
+        <div className="flex min-h-screen justify-center bg-background p-6">
             <div className="w-full max-w-lg space-y-4">
                 <div>
-                    <h1 className="text-xl font-semibold text-gray-900">
+                    <h1 className="text-xl font-semibold text-foreground">
                         Подключение портала к сервису April
                     </h1>
                     {domain && (
                         <Badge variant="outline" className="mt-2">
-                            <span className="mr-2 inline-block h-2 w-2 rounded-full bg-green-500" />
+                            <span className="mr-2 inline-block h-2 w-2 rounded-full bg-success" />
                             {domain}
                         </Badge>
                     )}
-                    <p className="mt-3 text-sm text-gray-600">
-                        «Менеджер Гарант» — клиентский интерфейс внешнего
-                        сервиса April. Обмен данными между вашим порталом и
-                        сервисом начинается после подключения портала к
-                        серверной инфраструктуре April в рамках договора на
-                        настройку и сопровождение.
+                    <p className="mt-3 text-sm text-muted-foreground">
+                        Приложение April — клиентский интерфейс внешнего сервиса
+                        April. Обмен данными между вашим порталом и сервисом
+                        начинается после подключения портала к серверной
+                        инфраструктуре April в рамках договора на настройку и
+                        сопровождение.
                     </p>
                 </div>
 
@@ -71,18 +69,18 @@ export const ConnectScreen = ({
                 {state === 'onboarding' ? (
                     <OnboardingForm user={user} />
                 ) : (
-                    <div className="rounded-lg border border-gray-200 bg-white p-4">
-                        <p className="flex items-center gap-2 text-sm font-medium text-gray-900">
-                            <Clock className="h-4 w-4 text-amber-500" />
+                    <div className="rounded-lg border bg-card p-4">
+                        <p className="flex items-center gap-2 text-sm font-medium text-foreground">
+                            <Clock className="h-4 w-4 text-warning" />
                             Код запрошен
                         </p>
-                        <p className="mt-2 text-sm text-gray-600">
+                        <p className="mt-2 text-sm text-muted-foreground">
                             {organizationName
                                 ? `Организация «${organizationName}»: заявка принята. `
                                 : 'Заявка принята. '}
                             Код подключения придёт на{' '}
                             {contactEmailMasked ? (
-                                <span className="font-medium text-gray-900">
+                                <span className="font-medium text-foreground">
                                     {contactEmailMasked}
                                 </span>
                             ) : (

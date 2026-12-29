@@ -40,6 +40,67 @@ describe('parseMarkdown: заголовки и абзацы', () => {
     });
 });
 
+describe('parseMarkdown: якоря и картинки для инструкций', () => {
+    it('якорь заголовка снимается с текста и становится id', () => {
+        expect(parseMarkdown('### 3. Вебхук {#webhook}')).toEqual<
+            MarkdownBlock[]
+        >([
+            {
+                type: 'heading',
+                level: 3,
+                children: [text('3. Вебхук')],
+                id: 'webhook',
+            },
+        ]);
+    });
+
+    it('фигурные скобки без якоря — обычный текст', () => {
+        expect(parseMarkdown('## Код {id}')[0]).toEqual({
+            type: 'heading',
+            level: 2,
+            children: [text('Код {id}')],
+        });
+    });
+
+    it('картинка отдельной строкой — свой блок, абзац до неё закончился', () => {
+        const blocks = parseMarkdown(
+            'Форма в Битрикс24:\n![Поля формы](/guide/local-app/form.webp)',
+        );
+        expect(blocks).toEqual<MarkdownBlock[]>([
+            { type: 'paragraph', children: [text('Форма в Битрикс24:')] },
+            {
+                type: 'image',
+                src: '/guide/local-app/form.webp',
+                alt: 'Поля формы',
+            },
+        ]);
+    });
+
+    it.each([
+        '![x](https://evil.test/pixel.png)',
+        '![x](//evil.test/pixel.png)',
+        '![x](javascript:alert(1))',
+        '![x](guide/form.png)',
+    ])('чужой адрес картинки картинкой не становится: %s', source => {
+        expect(parseMarkdown(source).map(block => block.type)).toEqual([
+            'paragraph',
+        ]);
+    });
+
+    it('список после картинки продолжает нумерацию', () => {
+        const blocks = parseMarkdown(
+            '1. Один\n2. Два\n\n![Снимок](/guide/a.png)\n\n3. Три\n4. Четыре',
+        );
+        expect(blocks.map(block => block.type)).toEqual([
+            'list',
+            'image',
+            'list',
+        ]);
+        expect(blocks[0]).not.toHaveProperty('start');
+        expect(blocks[2]).toMatchObject({ ordered: true, start: 3 });
+    });
+});
+
 describe('parseMarkdown: списки', () => {
     it('маркированный список из «-» и «*»', () => {
         const blocks = parseMarkdown('- один\n- два\n* три');
@@ -153,11 +214,9 @@ describe('parseMarkdown: цитаты, код, разделители', () => {
     });
 
     it('горизонтальная линия', () => {
-        expect(parseMarkdown('a\n\n---\n\nb').map(block => block.type)).toEqual([
-            'paragraph',
-            'rule',
-            'paragraph',
-        ]);
+        expect(parseMarkdown('a\n\n---\n\nb').map(block => block.type)).toEqual(
+            ['paragraph', 'rule', 'paragraph'],
+        );
     });
 });
 
@@ -185,10 +244,15 @@ describe('parseMarkdownInline: смесь разметки', () => {
     });
 
     it('жирный внутри может содержать код, ссылка — жирный', () => {
-        expect(parseMarkdownInline('**поле `to_base_sales`** [**x**](/a)')).toEqual([
+        expect(
+            parseMarkdownInline('**поле `to_base_sales`** [**x**](/a)'),
+        ).toEqual([
             {
                 type: 'bold',
-                children: [text('поле '), { type: 'code', value: 'to_base_sales' }],
+                children: [
+                    text('поле '),
+                    { type: 'code', value: 'to_base_sales' },
+                ],
             },
             text(' '),
             {
@@ -203,7 +267,9 @@ describe('parseMarkdownInline: смесь разметки', () => {
         expect(parseMarkdownInline('op_lead_status и 2 * 3 * 4')).toEqual([
             text('op_lead_status и 2 * 3 * 4'),
         ]);
-        expect(parseMarkdownInline('**не закрыто')).toEqual([text('**не закрыто')]);
+        expect(parseMarkdownInline('**не закрыто')).toEqual([
+            text('**не закрыто'),
+        ]);
     });
 
     it('внутри кода разметка не действует, двойные кавычки — для кода с кавычкой', () => {
@@ -223,7 +289,9 @@ describe('parseMarkdownInline: смесь разметки', () => {
 
 describe('parseMarkdown: безопасность', () => {
     it('HTML остаётся буквами: <script> — обычный текст абзаца', () => {
-        const blocks = parseMarkdown('<script>alert(1)</script> и <b>жирный</b>');
+        const blocks = parseMarkdown(
+            '<script>alert(1)</script> и <b>жирный</b>',
+        );
         expect(blocks).toEqual<MarkdownBlock[]>([
             {
                 type: 'paragraph',

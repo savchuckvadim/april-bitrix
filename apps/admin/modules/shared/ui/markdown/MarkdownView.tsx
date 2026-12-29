@@ -9,11 +9,14 @@ import {
     type MarkdownHeadingLevel,
     type MarkdownInline,
 } from './parse-markdown';
+import { MarkdownImage } from './MarkdownImage';
 
 interface MarkdownViewProps {
     /** Markdown-текст; разбирается чистой `parseMarkdown`. */
     text: string;
     className?: string;
+    /** Приставка к якорям заголовков: `#раздел/якорь` вместо `#якорь`. */
+    anchorPrefix?: string;
 }
 
 const HEADING_CLASS: Record<MarkdownHeadingLevel, string> = {
@@ -25,10 +28,19 @@ const HEADING_CLASS: Record<MarkdownHeadingLevel, string> = {
     6: 'text-xs font-medium text-muted-foreground',
 };
 
+/**
+ * Заголовок с якорем начинает раздел, на который ссылаются: крупнее и с чертой
+ * сверху, иначе на длинной странице он теряется среди жирных строк.
+ */
+const ANCHOR_HEADING_CLASS =
+    'mt-8 scroll-mt-16 border-t pt-5 text-base font-semibold';
+
 const LINK_CLASS = 'text-primary underline underline-offset-2 hover:opacity-80';
 const CODE_CLASS = 'rounded bg-muted px-1 py-0.5 font-mono text-[0.85em]';
 
 const isExternalHref = (href: string): boolean => /^https?:\/\//i.test(href);
+/** Якорь этой же страницы: `next/link` не вызвал бы `hashchange`. */
+const isSamePageHref = (href: string): boolean => href.startsWith('#');
 
 const renderInline = (nodes: MarkdownInline[]): ReactNode =>
     nodes.map((node, index) => {
@@ -43,7 +55,10 @@ const renderInline = (nodes: MarkdownInline[]): ReactNode =>
                 );
             case 'bold':
                 return (
-                    <strong key={index} className="font-semibold text-foreground">
+                    <strong
+                        key={index}
+                        className="font-semibold text-foreground"
+                    >
                         {renderInline(node.children)}
                     </strong>
                 );
@@ -60,6 +75,10 @@ const renderInline = (nodes: MarkdownInline[]): ReactNode =>
                     >
                         {renderInline(node.children)}
                     </a>
+                ) : isSamePageHref(node.href) ? (
+                    <a key={index} href={node.href} className={LINK_CLASS}>
+                        {renderInline(node.children)}
+                    </a>
                 ) : (
                     <Link key={index} href={node.href} className={LINK_CLASS}>
                         {renderInline(node.children)}
@@ -70,13 +89,28 @@ const renderInline = (nodes: MarkdownInline[]): ReactNode =>
         }
     });
 
-const renderBlock = (block: MarkdownBlock, index: number): ReactNode => {
+const renderBlock = (
+    block: MarkdownBlock,
+    index: number,
+    anchorPrefix: string,
+): ReactNode => {
     switch (block.type) {
         case 'heading':
             return createElement(
                 `h${block.level}`,
-                { key: index, className: HEADING_CLASS[block.level] },
+                {
+                    key: index,
+                    id: block.id && `${anchorPrefix}${block.id}`,
+                    className: cn(
+                        HEADING_CLASS[block.level],
+                        block.id && ANCHOR_HEADING_CLASS,
+                    ),
+                },
                 renderInline(block.children),
+            );
+        case 'image':
+            return (
+                <MarkdownImage key={index} src={block.src} alt={block.alt} />
             );
         case 'paragraph':
             return (
@@ -89,6 +123,7 @@ const renderBlock = (block: MarkdownBlock, index: number): ReactNode => {
                 block.ordered ? 'ol' : 'ul',
                 {
                     key: index,
+                    start: block.start,
                     className: cn(
                         'space-y-1 pl-5',
                         block.ordered ? 'list-decimal' : 'list-disc',
@@ -139,7 +174,9 @@ const renderBlock = (block: MarkdownBlock, index: number): ReactNode => {
                     key={index}
                     className="space-y-2 border-l-4 border-muted pl-3 text-muted-foreground"
                 >
-                    {block.children.map(renderBlock)}
+                    {block.children.map((child, childIndex) =>
+                        renderBlock(child, childIndex, anchorPrefix),
+                    )}
                 </blockquote>
             );
         case 'code':
@@ -164,11 +201,17 @@ const renderBlock = (block: MarkdownBlock, index: number): ReactNode => {
  * сторонних библиотек. Внешние ссылки открываются в новой вкладке с
  * `rel="noopener noreferrer"`, внутренние — через `next/link`.
  */
-export const MarkdownView = ({ text, className }: MarkdownViewProps) => {
+export const MarkdownView = ({
+    text,
+    className,
+    anchorPrefix = '',
+}: MarkdownViewProps) => {
     const blocks = useMemo(() => parseMarkdown(text), [text]);
     return (
         <div className={cn('space-y-3 text-sm', className)}>
-            {blocks.map(renderBlock)}
+            {blocks.map((block, index) =>
+                renderBlock(block, index, anchorPrefix),
+            )}
         </div>
     );
 };

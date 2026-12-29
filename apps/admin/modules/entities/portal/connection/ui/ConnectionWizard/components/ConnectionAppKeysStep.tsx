@@ -1,12 +1,23 @@
 'use client';
 
-import { CabinetBitrixAppBlock } from '@/modules/entities/portal/cabinet';
+import {
+    BitrixAppGate,
+    BitrixAppKeys,
+    BitrixAppSetup,
+} from '@/modules/entities/portal/cabinet';
 import { CONNECTION_TEXT as TEXT } from '../../../consts/connection.const';
 
-/** Шаги «Ключи» и «Установка»: один блок, ключи — только этого портала. */
+/** Шаг «Ключи»: что ввести в Битрикс24 и ключи — только этого портала. */
 export const ConnectionAppKeysStep = ({ portalId }: { portalId: number }) => (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
         <p className="text-sm">{TEXT.appKeysNote}</p>
-        <CabinetBitrixAppBlock portalId={portalId} />
+        <BitrixAppGate portalId={portalId}>
+            {data => (
+                <>
+                    <BitrixAppSetup data={data} />
+                    <BitrixAppKeys portalId={portalId} keys={data.keys} />
+                </>
+            )}
+        </BitrixAppGate>
     </div>
 );

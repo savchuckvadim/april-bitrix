@@ -10,6 +10,7 @@ import {
     PbxActionResultDto,
     PortalProductDto,
 } from '@workspace/nest-admin-api';
+import { widgetsOutcome } from '@/modules/entities/portal/cabinet/lib/view/widgets-outcome.view';
 import { getErrorMessage } from '../../../shared';
 import { ApplicationsHelper } from '../api/applications-helper';
 import type { LivePlacements } from '../../model/live-placements';
@@ -40,7 +41,9 @@ export const useApplication = (portalId: string) => {
         queryKey: ['marketplace-application', portalId],
         queryFn: async () => {
             const items = await helper.list();
-            return items.find((item) => String(item.portalId) === String(portalId));
+            return items.find(
+                item => String(item.portalId) === String(portalId),
+            );
         },
         enabled: !!portalId,
     });
@@ -69,9 +72,15 @@ const invalidatePortal = (
     portalId: string,
 ) => {
     queryClient.invalidateQueries({ queryKey: applicationsKeys.all });
-    queryClient.invalidateQueries({ queryKey: ['marketplace-application', portalId] });
-    queryClient.invalidateQueries({ queryKey: applicationsKeys.components(portalId) });
-    queryClient.invalidateQueries({ queryKey: applicationsKeys.products(portalId) });
+    queryClient.invalidateQueries({
+        queryKey: ['marketplace-application', portalId],
+    });
+    queryClient.invalidateQueries({
+        queryKey: applicationsKeys.components(portalId),
+    });
+    queryClient.invalidateQueries({
+        queryKey: applicationsKeys.products(portalId),
+    });
 };
 
 /** Решение модератора по заявке (approve | block). */
@@ -91,11 +100,13 @@ export const useDecideApplication = () => {
                     ? 'Портал одобрен, установка сущностей запущена'
                     : 'Портал заблокирован',
                 result.provisionJobId
-                    ? { description: `Задача provisioning: ${result.provisionJobId}` }
+                    ? {
+                          description: `Задача provisioning: ${result.provisionJobId}`,
+                      }
                     : undefined,
             );
         },
-        onError: (error) => {
+        onError: error => {
             toast.error('Не удалось применить решение', {
                 description: getErrorMessage(error),
             });
@@ -108,14 +119,14 @@ export const useProvisionRefresh = () => {
     const queryClient = useQueryClient();
 
     return useMutation<PbxActionResultDto, Error, string>({
-        mutationFn: (portalId) => helper.provisionRefresh(Number(portalId)),
+        mutationFn: portalId => helper.provisionRefresh(Number(portalId)),
         onSuccess: (result, portalId) => {
             invalidatePortal(queryClient, portalId);
             toast.success('Переустановка сущностей запущена', {
                 description: result.details,
             });
         },
-        onError: (error) => {
+        onError: error => {
             toast.error('Не удалось запустить переустановку сущностей', {
                 description: getErrorMessage(error),
             });
@@ -128,14 +139,16 @@ export const usePlacementsRefresh = () => {
     const queryClient = useQueryClient();
 
     return useMutation<PbxActionResultDto, Error, string>({
-        mutationFn: (portalId) => helper.placementsRefresh(Number(portalId)),
+        mutationFn: portalId => helper.placementsRefresh(Number(portalId)),
         onSuccess: (result, portalId) => {
             invalidatePortal(queryClient, portalId);
-            toast.success('Виджеты обновлены', {
-                description: result.details,
-            });
+            const { tone, title, description } = widgetsOutcome(
+                result.details,
+                false,
+            );
+            toast[tone](title, { description });
         },
-        onError: (error) => {
+        onError: error => {
             toast.error('Не удалось обновить виджеты', {
                 description: getErrorMessage(error),
             });
@@ -150,5 +163,5 @@ export const usePlacementsRefresh = () => {
  */
 export const useLivePlacementsCheck = () =>
     useMutation<LivePlacements, Error, number>({
-        mutationFn: (portalId) => helper.livePlacements(portalId),
+        mutationFn: portalId => helper.livePlacements(portalId),
     });

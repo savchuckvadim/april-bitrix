@@ -1,4 +1,4 @@
 export * from './model';
 export * from './lib/hooks';
 export * from './ui/PortalKeysPanel';
-export { WebhookKeyForm } from './ui/WebhookKeyForm/WebhookKeyForm';
+export { WebhookKeyBlock } from './ui/WebhookKeyForm/WebhookKeyBlock';

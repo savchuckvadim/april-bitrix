@@ -61,13 +61,13 @@ export const InviteCodeForm = () => {
             </CardHeader>
             <CardContent>
                 <form
-                    onSubmit={(event) => void onSubmit(event)}
+                    onSubmit={event => void onSubmit(event)}
                     className="space-y-4"
                 >
                     <div>
                         <label
                             htmlFor="inviteCode"
-                            className="mb-1 block text-sm font-medium text-gray-700"
+                            className="mb-1 block text-sm font-medium text-foreground"
                         >
                             Код подключения
                         </label>
@@ -80,16 +80,18 @@ export const InviteCodeForm = () => {
                             autoComplete="off"
                             spellCheck={false}
                             value={code}
-                            onChange={(event) => setCode(event.target.value)}
+                            onChange={event => setCode(event.target.value)}
                             placeholder="GRNT-AB12-CD34"
-                            className="w-full rounded-md border border-gray-300 px-3 py-2 font-mono text-sm tracking-wider uppercase focus:border-blue-500 focus:outline-none"
+                            className="w-full rounded-md border border-input px-3 py-2 font-mono text-sm tracking-wider uppercase focus:border-ring focus:outline-none"
                         />
-                        <p className="mt-1 text-xs text-gray-500">
+                        <p className="mt-1 text-xs text-muted-foreground">
                             Регистр и дефисы не важны — можно вставить код как
                             есть.
                         </p>
                     </div>
-                    {error && <p className="text-sm text-red-600">{error}</p>}
+                    {error && (
+                        <p className="text-sm text-destructive">{error}</p>
+                    )}
                     <Button
                         type="submit"
                         className="w-full"

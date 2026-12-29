@@ -1,7 +1,7 @@
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
 import { Bitrix } from '@workspace/bitrix';
 import type { BXTask } from '@workspace/bx';
-import type { Portal } from '@workspace/pbx';
+import type { ServicePortal } from '@/modules/entities/April/Portal/type/service-portal';
 import { DUSER_ROLE } from '@/modules/features/Departament/type/department-type';
 import {
     getEmptyErrors,
@@ -51,7 +51,7 @@ const fetchCompanyContacts = async (
 };
 
 export const getCompanyContacts =
-    (portal: Portal) =>
+    (portal: ServicePortal) =>
     async (dispatch: AppDispatch, getState: AppGetState) => {
         dispatch(eventContactActions.setContactsLoading());
         try {

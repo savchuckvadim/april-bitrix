@@ -1,5 +1,5 @@
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
-import type { Portal } from '@workspace/pbx';
+import type { ServicePortal } from '@/modules/entities/April/Portal/type/service-portal';
 import { Bitrix } from '@workspace/bitrix';
 import { eventDealActions } from './EventDealSlice';
 import { EV_DEAL_PROP, EV_DEAL_FIELD_CODES } from '../type/event-deal-type';
@@ -12,7 +12,7 @@ import { normalizeToDateOnly } from '../lib/contract-months.util';
  * отправка не блокируется.
  */
 export const setInitEventDeal =
-    (portal: Portal) =>
+    (portal: ServicePortal) =>
     async (dispatch: AppDispatch, getState: AppGetState) => {
         const state = getState();
 

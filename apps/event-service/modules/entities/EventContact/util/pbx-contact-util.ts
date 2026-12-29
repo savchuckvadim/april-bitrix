@@ -1,4 +1,5 @@
-import type { PBXField, Portal } from '@workspace/pbx';
+import type { PBXField } from '@workspace/pbx';
+import type { ServicePortal } from '@/modules/entities/April/Portal/type/service-portal';
 import {
     EV_BASE_CONTACT_ITEM_PROP,
     EV_CONTACT_ITEM_PROP,
@@ -49,7 +50,7 @@ export const getContactsRequestSelect = (): string[] => [
 ];
 
 export const getPbxContactByContact = (
-    portal: Portal,
+    portal: ServicePortal,
     contact: BitrixContact,
 ): PBXContactStateItem => ({
     ...contact,

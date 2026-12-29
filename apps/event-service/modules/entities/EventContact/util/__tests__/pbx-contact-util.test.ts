@@ -1,6 +1,6 @@
-import type { BXContact } from '@workspace/bx';
 import type { Portal } from '@workspace/pbx';
 import { describe, expect, it } from 'vitest';
+import type { BitrixContact } from '../../type/pbx-contact-type';
 import { getPbxContactByContact } from '../pbx-contact-util';
 
 const LPR_ITEM = { bitrixId: 3539, code: 'oil_no', name: 'Не решает' };
@@ -29,7 +29,7 @@ const contact = {
     UF_CRM_ORK_IS_LPR: '3539',
     UF_CRM_ORK_NEEDS: null,
     UF_CRM_OTHER: 'лишнее',
-} as unknown as BXContact;
+} as unknown as BitrixContact;
 
 describe('getPbxContactByContact', () => {
     it('на портале нет полей контакта — сам контакт остаётся', () => {
@@ -61,7 +61,7 @@ describe('getPbxContactByContact', () => {
     it('поле, которого Битрикс не вернул, пропускается', () => {
         const { fields } = getPbxContactByContact(getPortal([LPR]), {
             ID: '501',
-        } as unknown as BXContact);
+        } as unknown as BitrixContact);
         expect(fields).toEqual([]);
     });
 });

@@ -1,6 +1,6 @@
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
 import { Bitrix } from '@workspace/bitrix';
-import type { BXContact, BXTask } from '@workspace/bx';
+import type { BXTask } from '@workspace/bx';
 import type { Portal } from '@workspace/pbx';
 import { DUSER_ROLE } from '@/modules/features/Departament/type/department-type';
 import {
@@ -9,6 +9,7 @@ import {
 } from '@/modules/processes/event/lib/event-errors';
 import { eventActions } from '@/modules/processes/event/model/EventSlice';
 import { EV_CONTACT_PROP, EV_CONTACT_TYPE } from '../type/event-contact-type';
+import type { BitrixContact } from '../type/pbx-contact-type';
 import { chunkArray, validateInput } from '../util/contact-util';
 import {
     getContactsRequestSelect,
@@ -32,13 +33,13 @@ export const getCompanyContacts =
         );
         const ids = links.map(link => Number(link.CONTACT_ID));
 
-        const contacts: BXContact[] = [];
+        const contacts: BitrixContact[] = [];
         for (const chunk of chunkArray(ids, CONTACTS_PAGE_SIZE)) {
             const page = await bitrix.contact.getList(
                 { ID: chunk },
                 getContactsRequestSelect(),
             );
-            contacts.push(...((page?.result ?? []) as unknown as BXContact[]));
+            contacts.push(...((page?.result ?? []) as BitrixContact[]));
         }
         if (!contacts.length) return;
 
@@ -85,11 +86,21 @@ const validateNewContact = (contact: Record<EV_CONTACT_PROP, string>) => {
     return errors;
 };
 
+/** Контакт целиком, каким его сейчас знает портал. */
+export const readContact =
+    (contactId: number) =>
+    async (_dispatch: AppDispatch, getState: AppGetState) => {
+        const saved = (await Bitrix.getService().contact.get(contactId))
+            ?.result as BitrixContact;
+        if (!saved) throw new Error('Портал не вернул контакт');
+
+        return getPbxContactByContact(getState().portal.portal, saved);
+    };
+
 const createContact =
-    () => async (_dispatch: AppDispatch, getState: AppGetState) => {
-        const { app, contact, department, portal } = getState();
+    () => async (dispatch: AppDispatch, getState: AppGetState) => {
+        const { app, contact, department } = getState();
         const { contact: created } = contact.creating;
-        const bitrix = Bitrix.getService();
 
         const fields = {
             ...created,
@@ -99,13 +110,12 @@ const createContact =
             COMPANY_ID: app.bitrix.company.ID,
         };
         const contactId = (
-            await bitrix.contact.set(fields as unknown as ContactFields)
+            await Bitrix.getService().contact.set(
+                fields as unknown as ContactFields,
+            )
         )?.result;
-        const saved = (await bitrix.contact.get(Number(contactId)))
-            ?.result as unknown as BXContact;
-        if (!saved) throw new Error('Портал не вернул новый контакт');
 
-        return getPbxContactByContact(portal.portal, saved);
+        return dispatch(readContact(Number(contactId)));
     };
 
 export const saveCreatedContact =

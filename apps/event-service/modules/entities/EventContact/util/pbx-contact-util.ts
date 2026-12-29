@@ -1,4 +1,3 @@
-import type { BXContact } from '@workspace/bx';
 import type { PBXField, Portal } from '@workspace/pbx';
 import {
     EV_BASE_CONTACT_ITEM_PROP,
@@ -7,6 +6,7 @@ import {
     PBXContactField,
     PBXContactFieldData,
     PBXContactStateItem,
+    BitrixContact,
 } from '../type/pbx-contact-type';
 
 /** Порядок кодов — он же порядок полей в карточке контакта. */
@@ -22,7 +22,7 @@ const getCurrentValue = (field: PBXContactField, value: unknown) =>
 
 const getPBXContactsSetupData = (
     portalFields: PBXField[],
-    contact: BXContact,
+    contact: BitrixContact,
 ): PBXContactFieldData[] => {
     const values = new Map(Object.entries(contact));
 
@@ -50,7 +50,7 @@ export const getContactsRequestSelect = (): string[] => [
 
 export const getPbxContactByContact = (
     portal: Portal,
-    contact: BXContact,
+    contact: BitrixContact,
 ): PBXContactStateItem => ({
     ...contact,
     // Наших полей контакта на портале может не быть, а сам контакт нужен.

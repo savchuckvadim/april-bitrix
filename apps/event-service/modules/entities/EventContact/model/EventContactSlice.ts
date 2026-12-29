@@ -148,6 +148,20 @@ const eventContactSlice = createSlice({
 
             state.current[crtdContactType] = crtdContact
         },
+
+        /** Один контакт стоит и в списке, и в отчёте, и в плане: меняется везде. */
+        setUpdatedContact: (
+            state: EventContactState,
+            action: PayloadAction<PBXContactStateItem>
+        ) => {
+            const updated = action.payload
+            const refresh = (contact: PBXContactStateItem) =>
+                contact?.ID == updated.ID ? updated : contact
+
+            state.contacts = state.contacts.map(refresh)
+            state.current.plan = refresh(state.current.plan)
+            state.current.report = refresh(state.current.report)
+        },
     },
 
 });

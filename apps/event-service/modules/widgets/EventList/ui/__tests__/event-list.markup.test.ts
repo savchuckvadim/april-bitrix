@@ -7,6 +7,7 @@ import {
     type EventTask,
 } from '@/modules/entities/EventTask/types/event-task-type';
 import { EventCard } from '../components/EventCard';
+import { EventListHeader } from '../components/EventListHeader';
 import { EventListRow } from '../components/EventListRow';
 
 const DEADLINE = '26 декабря 2026 14:00';
@@ -44,6 +45,20 @@ const renderCard = (task: EventTask): string =>
 
 const count = (html: string, text: string): number =>
     html.split(text).length - 1;
+
+describe('шапка списка', () => {
+    it('две кнопки: загрузка СКАП по порталу — только в отчёте KPI', () => {
+        const html = renderToStaticMarkup(
+            createElement(EventListHeader, {
+                onReload: vi.fn(),
+                onCreate: vi.fn(),
+            }),
+        );
+        expect(html).toContain('aria-label="Обновить список"');
+        expect(html).toContain('Создать');
+        expect(count(html, '<button')).toBe(2);
+    });
+});
 
 describe('строка таблицы', () => {
     it('номер, название, тип, срок и статус', () => {

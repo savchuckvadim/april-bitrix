@@ -9,7 +9,6 @@ export default defineConfig({
     resolve: {
         alias: {
             '@workspace/ui': path.resolve(__dirname, '../../packages/ui/src'),
-            '@bitrix': path.resolve(__dirname, '../../packages/bitrix/src'),
             '@': path.resolve(__dirname, '.'),
         },
     },

@@ -127,7 +127,9 @@ function generateAllEntities(summary: EntitySummaryItem[]): string {
     }`;
     });
     
-    return `import { API_METHOD } from "@workspace/api"
+    return `enum API_METHOD {
+    GET = 'GET',
+}
 
 export type ALL_ENTITIES = Entity[]
 enum ENTITY_QUANTITY {

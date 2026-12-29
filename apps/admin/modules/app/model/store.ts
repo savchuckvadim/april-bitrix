@@ -8,7 +8,6 @@ import {
     ThunkAction,
 } from '@reduxjs/toolkit';
 
-import { WSClient } from '@workspace/ws';
 import { appReducer } from './slice/AppSlice';
 import { errorHandler } from '../lib/error-handler';
 import { startStoreListeners } from './listeners/start-store-listeners';
@@ -18,12 +17,6 @@ import { startStoreListeners } from './listeners/start-store-listeners';
 import { portalReducer } from '@/modules/entities/portal/model/slice/PortalSlice';
 
 const listenerMiddleware = createListenerMiddleware();
-let wsClient: WSClient;
-
-// const socketMiddleware: Middleware = (storeAPI: MiddlewareAPI) => (next: Dispatch<AnyAction>) => (action: AnyAction) => {
-//   // Место для обработки действий или взаимодействия с сокетом
-//   return next(action);
-// };
 
 // Middleware для обработки ошибок
 const errorMiddleware: Middleware = storeAPI => next => action => {
@@ -38,16 +31,6 @@ const errorMiddleware: Middleware = storeAPI => next => action => {
 };
 
 
-export const initWSClient = (userId: number, domain: string) => {
-    wsClient = new WSClient(userId, domain);
-    return wsClient;
-};
-
-export const getWSClient = () => {
-    if (!wsClient) throw new Error('WSClient not initialized');
-    return wsClient;
-};
-
 const rootReducer = combineReducers({
     app: appReducer,
 
@@ -61,11 +44,7 @@ export const setupStore = () => {
     return configureStore({
         reducer: rootReducer,
         middleware: getDefaultMiddleware =>
-            getDefaultMiddleware({
-                thunk: {
-                    extraArgument: { getWSClient },
-                },
-            })
+            getDefaultMiddleware()
                 .concat(errorMiddleware)
                 .concat(listenerMiddleware.middleware),
         // .concat(portalAPI.middleware)
@@ -78,16 +57,11 @@ export const setupStore = () => {
 //listeners
 // portalListener();
 
-// Тип для extraArgument
-export type ThunkExtraArgument = {
-    getWSClient: typeof getWSClient;
-};
-
 // Тип для thunk
 export type AppThunk<ReturnType = void> = ThunkAction<
     ReturnType,
     RootState,
-    ThunkExtraArgument,
+    undefined,
     Action<string>
 >;
 
@@ -101,9 +75,5 @@ export const store = setupStore();
 // Регистрация листенеров после setupStore: они типизированы стором, и до его
 // создания подписываться не на что.
 startStoreListeners(
-    listenerMiddleware as ListenerMiddlewareInstance<
-        RootState,
-        AppDispatch,
-        ThunkExtraArgument
-    >,
+    listenerMiddleware as ListenerMiddlewareInstance<RootState, AppDispatch>,
 );

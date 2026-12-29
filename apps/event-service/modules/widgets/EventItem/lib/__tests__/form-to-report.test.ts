@@ -7,7 +7,7 @@ import {
     toPlanDate,
     withDay,
 } from '@/modules/entities/EventPlan/lib/plan-date';
-import { changePlanEventType } from '@/modules/entities/EventPlan/model/EventPlanServiceThunk';
+import { changePlanProp } from '@/modules/entities/EventPlan/model/EventPlanServiceThunk';
 import { EV_PLAN_SERVICE_PROP } from '@/modules/entities/EventPlan/type/event-plan-service-type';
 import { toEventTasks } from '@/modules/entities/EventServiceTask/lib/service-tasks';
 import { eventCommunicationActions } from '@/modules/features/Communication';
@@ -23,8 +23,8 @@ import { EventItemResultType } from '../../model/EventItemSlice';
 import { getResultMenu } from '../../model/EventItemThunk';
 
 const { TYPE, INITIATIVE } = EV_COMMUNICATION_STATE_PARTS;
-const { setCurrent, setValue } = eventCommunicationActions;
-const { DATE } = EV_PLAN_SERVICE_PROP;
+const { setValue } = eventCommunicationActions;
+const { DATE, TYPE: PLAN_TYPE } = EV_PLAN_SERVICE_PROP;
 const NOW = new Date(2026, 11, 29, 12, 0);
 const ME = { ID: 7, NAME: 'Анна', LAST_NAME: 'Белова' } as BXUser;
 
@@ -66,54 +66,60 @@ const openForm = async (): Promise<AppStore> => {
     return store;
 };
 
-describe('поля формы новые, тело отчёта прежнее', () => {
-    it('те же действия прежними и новыми полями дают один отчёт', async () => {
-        // Прежние поля: значения по кругу и дата сразу через «T».
-        const before = await openForm();
-        before.dispatch(
-            setCurrent({ type: TYPE, target: EV_TARGET.PLAN, index: 4 }),
-        );
-        before.dispatch(
-            setCurrent({
-                type: INITIATIVE,
-                target: EV_TARGET.REPORT,
-                index: 1,
-            }),
-        );
-        before.dispatch(changePlanEventType(DATE, '2027-01-15T10:30'));
-
-        // Новые: значение из списка, потом день, потом время.
-        const after = await openForm();
-        after.dispatch(
+describe('поля формы → отчёт', () => {
+    it('выбранные связь, день и время уходят как есть', async () => {
+        const form = await openForm();
+        form.dispatch(
             setValue({
                 type: TYPE,
                 target: EV_TARGET.PLAN,
                 code: COMMUNICATION_TYPE.FACE,
             }),
         );
-        after.dispatch(
+        form.dispatch(
             setValue({
                 type: INITIATIVE,
                 target: EV_TARGET.REPORT,
                 code: COMMUNICATION_INITIATIVE.CLIENT,
             }),
         );
-        const { date } = after.getState().eventPlanService;
-        after.dispatch(changePlanEventType(DATE, withDay(date, '2027-01-15')));
-        after.dispatch(
-            changePlanEventType(DATE, toPlanDate('2027-01-15 10:30')),
-        );
+        const { date } = form.getState().eventPlanService;
+        form.dispatch(changePlanProp(DATE, withDay(date, '2027-01-15')));
+        form.dispatch(changePlanProp(DATE, toPlanDate('2027-01-15 10:30')));
 
-        const body = buildReportBody(after.getState(), NOW);
-        expect(body).toEqual(buildReportBody(before.getState(), NOW));
-        expect(body.plan.deadline).toBe('15.01.2027 10:30:00');
-        expect(body.plan.communication.type).toEqual({
-            id: 0,
-            code: 'face',
-            name: 'Выезд',
+        const { plan, report } = buildReportBody(form.getState(), NOW);
+        expect(plan.deadline).toBe('15.01.2027 10:30:00');
+        expect(plan.communication).toEqual({
+            type: { id: 0, code: 'face', name: 'Выезд' },
+            initiative: { id: 1, code: 'outgoing', name: 'исходящий' },
         });
-        expect(body.report.communication.initiative.code).toBe('incoming');
+        expect(report.communication).toEqual({
+            type: { id: 4, code: 'call', name: 'Телефон' },
+            initiative: { id: 0, code: 'incoming', name: 'входящий' },
+        });
         // Руководитель по умолчанию уходит одним номером, без карточки.
-        expect(body.plan.createdBy).toEqual({ ID: 1 });
+        expect(plan.createdBy).toEqual({ ID: 1 });
+    });
+
+    it('с видом события меняется и обычная для него связь', async () => {
+        const form = await openForm();
+        const pickType = (code: string) => {
+            const { items } = form.getState().eventPlanService.type;
+            const { id } = items.find(item => item.code === code);
+            form.dispatch(changePlanProp(PLAN_TYPE, String(id)));
+            return buildReportBody(form.getState(), NOW).plan;
+        };
+
+        const answer = pickType('commer');
+        expect(answer.type.current).toEqual({
+            id: 3,
+            code: 'commer',
+            name: 'Ответ на обращение',
+        });
+        expect(answer.communication.initiative.code).toBe('incoming');
+        expect(answer.communication.type.code).toBe('call');
+
+        const learning = pickType('edu');
+        expect(learning.communication.initiative.code).toBe('outgoing');
     });
 });

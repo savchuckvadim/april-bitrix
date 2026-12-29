@@ -75,4 +75,4 @@ export const SERVICE_EVENT_CATALOG: ReadonlyArray<ServiceEventCatalogItem> = [
 ];
 
 export const getServiceEventTone = (code: EV_SERVICE_PLAN_CODE): Tone =>
-    SERVICE_EVENT_CATALOG.find((item) => item.code === code)?.tone ?? 'neutral';
+    SERVICE_EVENT_CATALOG.find(item => item.code === code)?.tone ?? 'neutral';

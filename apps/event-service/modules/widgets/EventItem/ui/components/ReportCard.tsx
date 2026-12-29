@@ -5,7 +5,7 @@ import { EventContact } from '@/modules/entities/EventContact';
 import { EV_CONTACT_TYPE } from '@/modules/entities/EventContact/type/event-contact-type';
 import { useTask } from '@/modules/entities/EventServiceTask';
 import { ServiceResults } from '@/modules/entities/ServiceResults/ui/ServiceResults';
-import Communication from '@/modules/features/Communication';
+import { Communication } from '@/modules/features/Communication';
 import { ServiceSignalReport } from '@/modules/features/ServiceSiganal';
 import { EV_TARGET } from '@/modules/processes/event/types/ev-process-type';
 import { TaskSummary } from './TaskSummary';

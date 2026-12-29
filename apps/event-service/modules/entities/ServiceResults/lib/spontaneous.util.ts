@@ -15,13 +15,13 @@ const CODE_KEYS = Object.keys(EV_SERVICE_PLAN_CODE) as Array<
 
 // код -> имя через общий ключ двух enum'ов (не по индексу — безопасно при реордере)
 export const getServiceResultName = (code: EV_SERVICE_PLAN_CODE): string => {
-    const key = CODE_KEYS.find((k) => EV_SERVICE_PLAN_CODE[k] === code);
+    const key = CODE_KEYS.find(k => EV_SERVICE_PLAN_CODE[k] === code);
     return key ? EV_SERVICE_PLAN_NAME[key] : code;
 };
 
 // все включённые тумблеры -> payload report.spontaneous: [{code, name}]
 export const getSpontaneousItems = (
-    results: ServiceResultsState
+    results: ServiceResultsState,
 ): SpontaneousResultItem[] =>
     (Object.entries(results) as Array<[EV_SERVICE_PLAN_CODE, boolean]>)
         .filter(([, isDone]) => isDone)

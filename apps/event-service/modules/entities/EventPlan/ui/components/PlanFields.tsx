@@ -1,7 +1,7 @@
 import { FC } from 'react';
 import { EventContact } from '@/modules/entities/EventContact';
 import { EV_CONTACT_TYPE } from '@/modules/entities/EventContact/type/event-contact-type';
-import Communication from '@/modules/features/Communication';
+import { Communication } from '@/modules/features/Communication';
 import { Department } from '@/modules/features/Departament';
 import { EV_TARGET } from '@/modules/processes/event/types/ev-process-type';
 import { PlanDate } from './PlanDate';

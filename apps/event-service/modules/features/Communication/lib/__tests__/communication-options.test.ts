@@ -4,7 +4,6 @@ import {
     COMMUNICATION_INITIATIVE_NAMES,
     COMMUNICATION_TYPE,
     COMMUNICATION_TYPE_NAME,
-    EV_COMMUNICATION_STATE_PARTS,
 } from '../../type/communications-type';
 import {
     toCommunicationOptions,
@@ -14,8 +13,7 @@ import { fillCommunicationItems } from '../communication-util';
 
 describe('варианты инициативы и средства', () => {
     it('«Исходящий» первым, с большой буквы; сами значения целы', () => {
-        const items = fillCommunicationItems<COMMUNICATION_INITIATIVE>(
-            EV_COMMUNICATION_STATE_PARTS.INITIATIVE,
+        const items = fillCommunicationItems(
             COMMUNICATION_INITIATIVE,
             COMMUNICATION_INITIATIVE_NAMES,
         );
@@ -28,8 +26,7 @@ describe('варианты инициативы и средства', () => {
     });
 
     it('средства — все пять в прежнем порядке', () => {
-        const items = fillCommunicationItems<COMMUNICATION_TYPE>(
-            EV_COMMUNICATION_STATE_PARTS.TYPE,
+        const items = fillCommunicationItems(
             COMMUNICATION_TYPE,
             COMMUNICATION_TYPE_NAME,
         );

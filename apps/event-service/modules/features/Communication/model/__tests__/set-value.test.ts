@@ -12,7 +12,7 @@ import {
 } from '../EventCommunicationSlice';
 
 const { TYPE, INITIATIVE } = EV_COMMUNICATION_STATE_PARTS;
-const { setCurrent, setValue } = eventCommunicationActions;
+const { setValue } = eventCommunicationActions;
 
 const apply = (
     ...actions: Parameters<typeof eventCommunicationReducer>[1][]
@@ -23,7 +23,7 @@ const apply = (
     );
 
 describe('setValue: значение ставится сразу', () => {
-    it('в отчёт уходит то же значение, что и при переборе по кругу', () => {
+    it('в отчёт уходит выбранное значение целиком', () => {
         const picked = apply(
             setValue({
                 type: TYPE,
@@ -31,11 +31,7 @@ describe('setValue: значение ставится сразу', () => {
                 code: COMMUNICATION_TYPE.EDO,
             }),
         );
-        const cycled = apply(
-            setCurrent({ type: TYPE, target: EV_TARGET.REPORT, index: 0 }),
-        );
 
-        expect(picked).toEqual(cycled);
         expect(picked[TYPE].current.report).toEqual({
             id: 1,
             code: 'edo',

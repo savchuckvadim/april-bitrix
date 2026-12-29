@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BXTask } from '@workspace/bx';
-import { createInitialStatePlanItems } from '@/modules/entities/EventPlan/lib/sevice/plan-service-util';
+import { createPlanItems } from '@/modules/entities/EventPlan/lib/plan-items';
 import { getOverdueStatus, toEventTasks } from '../service-tasks';
 
 const task = (fields: Record<string, unknown>) =>
@@ -17,7 +17,7 @@ describe('toEventTasks', () => {
     it('обычная задача: тип, название и связь из заголовка и описания', () => {
         const [result] = toEventTasks(
             [task({})],
-            createInitialStatePlanItems(),
+            createPlanItems(),
             [201, 202],
         );
 
@@ -39,7 +39,7 @@ describe('toEventTasks', () => {
     it('задача из второй группы сигналов — тоже сигнал', () => {
         const [result] = toEventTasks(
             [task({ groupId: '202' })],
-            createInitialStatePlanItems(),
+            createPlanItems(),
             [201, 202],
         );
 

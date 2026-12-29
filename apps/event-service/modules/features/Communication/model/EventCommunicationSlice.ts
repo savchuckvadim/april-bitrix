@@ -1,123 +1,93 @@
-import { PayloadAction, createSlice } from "@reduxjs/toolkit";
-import { COMMUNICATION_INITIATIVE, COMMUNICATION_INITIATIVE_NAMES, COMMUNICATION_TYPE, COMMUNICATION_TYPE_NAME, CommunicationItem, EV_COMMUNICATION_STATE_PARTS } from "../type/communications-type";
-import { fillCommunicationItems } from "../lib/communication-util";
-import { CommunicationActionFromPlan, CommunicationInitAction, SetCommunicationValue, SetCurrentCommunication } from "../type/action-type";
-import { EV_TARGET } from "@/modules/processes/event/types/ev-process-type";
+import { PayloadAction, createSlice } from '@reduxjs/toolkit';
+import { EV_TARGET } from '@/modules/processes/event/types/ev-process-type';
+import { fillCommunicationItems } from '../lib/communication-util';
+import {
+    COMMUNICATION_INITIATIVE,
+    COMMUNICATION_INITIATIVE_NAMES,
+    COMMUNICATION_TYPE,
+    COMMUNICATION_TYPE_NAME,
+    EV_COMMUNICATION_STATE_PARTS,
+    type CommunicationCode,
+    type CommunicationCodes,
+    type CommunicationItem,
+} from '../type/communications-type';
 
-//TYPES
-export type EventCommunicationState = typeof initialState;
+interface CommunicationPart<T extends CommunicationCode> {
+    items: CommunicationItem<T>[];
+    /** Событие не состоялось — здесь пусто: спрашивать не о чем. */
+    current: Record<EV_TARGET, CommunicationItem<T> | null>;
+}
 
+export interface EventCommunicationState {
+    [EV_COMMUNICATION_STATE_PARTS.TYPE]: CommunicationPart<COMMUNICATION_TYPE>;
+    [EV_COMMUNICATION_STATE_PARTS.INITIATIVE]: CommunicationPart<COMMUNICATION_INITIATIVE>;
+}
 
-const initialState = {
-  [EV_COMMUNICATION_STATE_PARTS.TYPE]: {
-    items: fillCommunicationItems<COMMUNICATION_TYPE>(
-      EV_COMMUNICATION_STATE_PARTS.TYPE,
-      COMMUNICATION_TYPE,
-      COMMUNICATION_TYPE_NAME
-    ) as CommunicationItem<COMMUNICATION_TYPE>[],
-    current: {
-      [EV_TARGET.PLAN]: null as null | undefined | CommunicationItem<COMMUNICATION_TYPE>,
-      [EV_TARGET.REPORT]: null as null | undefined | CommunicationItem<COMMUNICATION_TYPE>,
-    },
-
-    isFetched: false as boolean,
-
-  },
-  [EV_COMMUNICATION_STATE_PARTS.INITIATIVE]: {
-    items: fillCommunicationItems<COMMUNICATION_INITIATIVE>(
-      EV_COMMUNICATION_STATE_PARTS.INITIATIVE,
-      COMMUNICATION_INITIATIVE,
-      COMMUNICATION_INITIATIVE_NAMES
-    ) as CommunicationItem<COMMUNICATION_INITIATIVE>[],
-    current: {
-      [EV_TARGET.PLAN]: null as null | undefined | CommunicationItem<COMMUNICATION_INITIATIVE>,
-      [EV_TARGET.REPORT]: null as null | undefined | CommunicationItem<COMMUNICATION_INITIATIVE>,
-    },
-
-    isFetched: false as boolean,
-
-  },
-};
-
-const eventCommunicationSlice = createSlice({
-  name: "eventCommunicationSlice",
-  initialState,
-  reducers: {
-    setInit: (
-      state: EventCommunicationState,
-      action: PayloadAction<CommunicationInitAction>
-    ) => {
-      const pay = action.payload;
-
-      state[EV_COMMUNICATION_STATE_PARTS.TYPE].current[EV_TARGET.PLAN] = pay[EV_COMMUNICATION_STATE_PARTS.TYPE][EV_TARGET.PLAN]
-      state[EV_COMMUNICATION_STATE_PARTS.TYPE].current[EV_TARGET.REPORT] = pay[EV_COMMUNICATION_STATE_PARTS.TYPE][EV_TARGET.REPORT]
-      state[EV_COMMUNICATION_STATE_PARTS.TYPE].isFetched = true
-
-      state[EV_COMMUNICATION_STATE_PARTS.INITIATIVE].current[EV_TARGET.PLAN] = pay[EV_COMMUNICATION_STATE_PARTS.INITIATIVE][EV_TARGET.PLAN]
-      state[EV_COMMUNICATION_STATE_PARTS.INITIATIVE].current[EV_TARGET.REPORT] = pay[EV_COMMUNICATION_STATE_PARTS.INITIATIVE][EV_TARGET.REPORT]
-      state[EV_COMMUNICATION_STATE_PARTS.INITIATIVE].isFetched = true
-
-    },
-    setFromPlan: (
-      state: EventCommunicationState,
-      action: PayloadAction<CommunicationActionFromPlan>
-    ) => {
-      const pay = action.payload;
-
-      state[EV_COMMUNICATION_STATE_PARTS.TYPE].current[EV_TARGET.PLAN] = pay[EV_COMMUNICATION_STATE_PARTS.TYPE][EV_TARGET.PLAN]
-      state[EV_COMMUNICATION_STATE_PARTS.TYPE].isFetched = true
-
-      state[EV_COMMUNICATION_STATE_PARTS.INITIATIVE].current[EV_TARGET.PLAN] = pay[EV_COMMUNICATION_STATE_PARTS.INITIATIVE][EV_TARGET.PLAN]
-      state[EV_COMMUNICATION_STATE_PARTS.INITIATIVE].isFetched = true
-
-    },
-    setCurrent: (
-      state: EventCommunicationState,
-      action: PayloadAction<SetCurrentCommunication>
-    ) => {
-      const pay = action.payload;
-      const result = state[pay.type].items.find((item, index) => {
-        let searchedIndex = pay.index + 1
-        if (pay.index + 1 >= state[pay.type].items.length) {
-          searchedIndex = 0
-        }
-        return index == searchedIndex
-      });
-
- 
-      state[pay.type].current[pay.target] = result;
-    },
-
-    setValue: (
-      state: EventCommunicationState,
-      action: PayloadAction<SetCommunicationValue>
-    ) => {
-      const { type, target, code } = action.payload;
-      const item = state[type].items.find((item) => item.code === code);
-
-      if (item) state[type].current[target] = item;
-    },
-
-    clean: (
-      state: EventCommunicationState,
-      action: PayloadAction
-    ) => {
-      const pay = action.payload;
-      state[EV_COMMUNICATION_STATE_PARTS.TYPE].current[EV_TARGET.PLAN] = null
-      state[EV_COMMUNICATION_STATE_PARTS.TYPE].current[EV_TARGET.REPORT] = null
-      state[EV_COMMUNICATION_STATE_PARTS.TYPE].isFetched = false
-
-      state[EV_COMMUNICATION_STATE_PARTS.INITIATIVE].current[EV_TARGET.PLAN] = null
-      state[EV_COMMUNICATION_STATE_PARTS.INITIATIVE].current[EV_TARGET.REPORT] = null
-      state[EV_COMMUNICATION_STATE_PARTS.INITIATIVE].isFetched = false
-    },
-
-  },
+const nothingChosen = (): Record<EV_TARGET, null> => ({
+    [EV_TARGET.PLAN]: null,
+    [EV_TARGET.REPORT]: null,
 });
 
-//utils
+const initialState: EventCommunicationState = {
+    type: {
+        items: fillCommunicationItems(
+            COMMUNICATION_TYPE,
+            COMMUNICATION_TYPE_NAME,
+        ),
+        current: nothingChosen(),
+    },
+    initiative: {
+        items: fillCommunicationItems(
+            COMMUNICATION_INITIATIVE,
+            COMMUNICATION_INITIATIVE_NAMES,
+        ),
+        current: nothingChosen(),
+    },
+};
+
+const findItem = <T extends CommunicationCode>(
+    { items }: CommunicationPart<T>,
+    code: T,
+): CommunicationItem<T> | null =>
+    items.find(item => item.code === code) ?? null;
+
+const eventCommunicationSlice = createSlice({
+    name: 'eventCommunicationSlice',
+    initialState,
+    reducers: {
+        /** Поставить средство и инициативу сразу: для отчёта или для плана. */
+        setCommunication: (
+            state: EventCommunicationState,
+            action: PayloadAction<CommunicationCodes & { target: EV_TARGET }>,
+        ) => {
+            const { target, type, initiative } = action.payload;
+            state.type.current[target] = findItem(state.type, type);
+            state.initiative.current[target] = findItem(
+                state.initiative,
+                initiative,
+            );
+        },
+
+        /** Выбрали одно значение в поле; незнакомый код ничего не меняет. */
+        setValue: (
+            state: EventCommunicationState,
+            action: PayloadAction<{
+                type: EV_COMMUNICATION_STATE_PARTS;
+                target: EV_TARGET;
+                code: string;
+            }>,
+        ) => {
+            const { type, target, code } = action.payload;
+            const item = state[type].items.find(item => item.code === code);
+            if (item) state[type].current[target] = item;
+        },
+
+        clean: (state: EventCommunicationState) => {
+            state.type.current = nothingChosen();
+            state.initiative.current = nothingChosen();
+        },
+    },
+});
 
 export const eventCommunicationReducer = eventCommunicationSlice.reducer;
-
-// Экспорт actions
 export const eventCommunicationActions = eventCommunicationSlice.actions;

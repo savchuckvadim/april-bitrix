@@ -1,9 +1,12 @@
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { eventActions } from '@/modules/processes/event';
 import { EventItemResultType } from '@/modules/widgets/EventItem/model/EventItemSlice';
-import { EV_PLAN_SERVICE_PROP } from '../../type/event-plan-service-type';
+import {
+    EV_PLAN_SERVICE_PROP,
+    type EditablePlanProp,
+} from '../../type/event-plan-service-type';
 import { eventPlanServiceActions } from '../../model/EventPlanServiceSlice';
-import { changePlanEventType } from '../../model/EventPlanServiceThunk';
+import { changePlanProp } from '../../model/EventPlanServiceThunk';
 
 type RequiredPlanProp = EV_PLAN_SERVICE_PROP.NAME | EV_PLAN_SERVICE_PROP.DATE;
 
@@ -14,8 +17,8 @@ export const usePlanService = () => {
     const menuType = useAppSelector(state => state.eventItemMenu.type);
     const errors = useAppSelector(state => state.event.errors.current);
 
-    const changePlan = (prop: EV_PLAN_SERVICE_PROP, value: string): void => {
-        dispatch(changePlanEventType(prop, value));
+    const changePlan = (prop: EditablePlanProp, value: string): void => {
+        dispatch(changePlanProp(prop, value));
     };
 
     const clearError = (code: RequiredPlanProp) => {

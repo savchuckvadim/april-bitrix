@@ -1,6 +1,5 @@
-import Communication from "./ui/Communication";
-export default Communication;
-
-
-//reducer
-export { eventCommunicationReducer, eventCommunicationActions } from "./model/EventCommunicationSlice";
+export { default as Communication } from './ui/Communication';
+export {
+    eventCommunicationActions,
+    eventCommunicationReducer,
+} from './model/EventCommunicationSlice';

@@ -1,56 +1,32 @@
-import { EV_SERVICE_PLAN_CODE } from "@/modules/entities/EventPlan/type/event-plan-service-type";
-import { PayloadAction, createSlice } from "@reduxjs/toolkit";
+import { PayloadAction, createSlice } from '@reduxjs/toolkit';
+import { EV_SERVICE_PLAN_CODE } from '@/modules/entities/EventPlan/type/event-plan-service-type';
 
-
-// любой доступный тип события можно отметить как спонтанный результат
+/** Что сделали за событие: отметить можно любой его вид. */
 export type ServiceResultsState = Record<EV_SERVICE_PLAN_CODE, boolean>;
 
-const initialState = Object.values(EV_SERVICE_PLAN_CODE).reduce((acc, code) => {
-  acc[code] = false;
-  return acc;
-}, {} as ServiceResultsState);
+type ResultAction = PayloadAction<{ prop: EV_SERVICE_PLAN_CODE }>;
+
+/** Отмечен один вид события или ни одного. */
+const markOnly = (done?: EV_SERVICE_PLAN_CODE): ServiceResultsState =>
+    Object.fromEntries(
+        Object.values(EV_SERVICE_PLAN_CODE).map(code => [code, code === done]),
+    ) as ServiceResultsState;
 
 const serviceResultsSlice = createSlice({
-  name: "serviceResults",
-  initialState,
-  reducers: {
-    setInit: (
-      state: ServiceResultsState,
-      action: PayloadAction<{
-        prop: keyof ServiceResultsState;
-      }>
-    ) => {
-      const prop = action.payload.prop;
+    name: 'serviceResults',
+    initialState: markOnly(),
+    reducers: {
+        setInit: (_state: ServiceResultsState, action: ResultAction) =>
+            markOnly(action.payload.prop),
 
-      Object.keys(state).forEach((key) => {
-        state[key as keyof ServiceResultsState] = key === prop ? true : false;
-      });
+        setProp: (state: ServiceResultsState, action: ResultAction) => {
+            const { prop } = action.payload;
+            state[prop] = !state[prop];
+        },
+
+        clean: () => markOnly(),
     },
-
-    setProp: (
-      state: ServiceResultsState,
-      action: PayloadAction<{
-        prop: keyof ServiceResultsState;
-      }>
-    ) => {
-      const payload = action.payload;
-      state[payload.prop] = !state[payload.prop];
-    },
-
-    clean: (
-      state: ServiceResultsState,
-      action: PayloadAction
-    ) => {
-
-      Object.keys(state).forEach((key) => {
-        state[key as keyof ServiceResultsState] = false;
-      });
-
-    },
-  },
 });
 
 export const serviceResultsReducer = serviceResultsSlice.reducer;
-
-// Экспорт actions
 export const serviceResultsActions = serviceResultsSlice.actions;

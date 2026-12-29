@@ -1,22 +1,13 @@
-import type { AppDispatch, AppGetState } from "@/modules/app/model/store";
-import { serviceResultsActions, ServiceResultsState } from "./ServiceResultsSlice";
-import { EventItemResultType } from "@/modules/widgets/EventItem/model/EventItemSlice";
+import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
+import {
+    serviceResultsActions,
+    type ServiceResultsState,
+} from './ServiceResultsSlice';
 
+/** Отметить или снять результат; вид открытой задачи снять нельзя. */
 export const setCurrentServiceResult =
     (name: keyof ServiceResultsState) =>
-        async (dispatch: AppDispatch, getState: AppGetState) => {
-            const state = getState()
-
-            const currentTaskEventType = state.eventTask.current?.eventType
-            const isResult = state.eventItemMenu.type === EventItemResultType.RESULT
-
-            if (currentTaskEventType !== name) {
-                dispatch(
-                    serviceResultsActions.setProp({
-                        prop: name,
-                    })
-                )
-            }
-
-
-        }
+    (dispatch: AppDispatch, getState: AppGetState) => {
+        if (getState().eventTask.current?.eventType === name) return;
+        dispatch(serviceResultsActions.setProp({ prop: name }));
+    };

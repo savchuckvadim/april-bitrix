@@ -1,10 +1,10 @@
 import type { RootState } from '@/modules/app/model/store';
-import { createInitialStatePlanItems } from '@/modules/entities/EventPlan/lib/sevice/plan-service-util';
+import { createPlanItems } from '@/modules/entities/EventPlan/lib/plan-items';
 import { EV_SERVICE_PLAN_CODE } from '@/modules/entities/EventPlan/type/event-plan-service-type';
 import { getInitialNoresultReason } from '@/modules/entities/EventReport/lib/noresult-reason';
 import { EventItemResultType } from '@/modules/widgets/EventItem/model/EventItemSlice';
 
-const PLAN_TYPES = createInitialStatePlanItems();
+const PLAN_TYPES = createPlanItems();
 const NOTHING_DONE = Object.fromEntries(
     Object.values(EV_SERVICE_PLAN_CODE).map(code => [code, false]),
 );
@@ -54,7 +54,6 @@ const getFilledState = () => ({
         },
         name: 'Показать новое',
         date: '2027-01-15T10:30',
-        time: null,
         isActive: true,
         isExpired: false,
     },

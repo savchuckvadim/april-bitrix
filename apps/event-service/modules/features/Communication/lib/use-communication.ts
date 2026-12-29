@@ -33,7 +33,7 @@ export const useCommunication = (target: EV_TARGET) => {
 
     return {
         /** Событие не состоялось — значения очищены, спрашивать не о чем. */
-        isShown: initiative.isFetched && channel.isFetched,
+        isShown: Boolean(initiative.current[target] && channel.current[target]),
         initiative: initiative.current[target]?.code,
         initiativeOptions,
         setInitiative: setValue(EV_COMMUNICATION_STATE_PARTS.INITIATIVE),

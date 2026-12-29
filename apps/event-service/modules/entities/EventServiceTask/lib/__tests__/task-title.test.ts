@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createInitialStatePlanItems } from '@/modules/entities/EventPlan/lib/sevice/plan-service-util';
+import { createPlanItems } from '@/modules/entities/EventPlan/lib/plan-items';
 import { parseTaskTitle } from '../task-title';
 
-const EVENT_TYPES = createInitialStatePlanItems();
+const EVENT_TYPES = createPlanItems();
 const parse = (title: string, isSignal = false) =>
     parseTaskTitle(title, EVENT_TYPES, isSignal);
 

@@ -5,37 +5,30 @@ import { useTask } from '@/modules/entities/EventServiceTask';
 import { ServiceResults } from '@/modules/entities/ServiceResults/ui/ServiceResults';
 import { ServiceSignalReport } from '@/modules/features/ServiceSiganal';
 
-interface ServiceMenuProps {
-    isSmallDisplay: boolean;
-}
-
 const AREA = 'w-full md:flex-1 md:min-w-[280px]';
 
-const ServiceMenu: FC<ServiceMenuProps> = ({ isSmallDisplay }) => {
+const ServiceMenu: FC = () => {
     const { isSS } = useTask();
 
     return (
         <>
             <div className={AREA}>
                 <ServiceResults />
-                {isSS && (
-                    <div className="mt-2">
+                <div className="mt-2">
+                    {isSS ? (
                         <ServiceSignalReport
                             type="checkList"
                             withClose={false}
                         />
-                    </div>
-                )}
-                {!isSS && (
-                    <div className="mt-2">
+                    ) : (
                         <Comment />
-                    </div>
-                )}
+                    )}
+                </div>
             </div>
 
             <div className={AREA}>
                 <PlanService />
-                {isSS && !isSmallDisplay && (
+                {isSS && (
                     <div className="mt-2">
                         <Comment />
                     </div>

@@ -1,13 +1,19 @@
 import { PayloadAction, createSlice } from "@reduxjs/toolkit";
 import { EV_CONTACT_PROP, EV_CONTACT_TYPE } from "../type/event-contact-type";
 import { ContactEventType, SetCreatingContactProp, SetCreatingContact, SetCurrentEventContact, SetFetchedEventContact } from "../type/state-contact-type";
-import { EV_BASE_CONTACT_ITEM_PROP, PBXContactStateItem } from "../type/pbx-contact-type";
-import { BXContact } from "@workspace/bx";
+import { PBXContactStateItem } from "../type/pbx-contact-type";
 
 //TYPES
 export type EventContactState = typeof initialState
 
 
+
+const getEmptyContact = () => ({
+    [EV_CONTACT_PROP.NAME]: '',
+    [EV_CONTACT_PROP.PHONE]: '',
+    [EV_CONTACT_PROP.EMAIL]: '',
+    [EV_CONTACT_PROP.POST]: '',
+} as { [key in EV_CONTACT_PROP]: string })
 
 const initialState = {
 
@@ -21,13 +27,9 @@ const initialState = {
     },
     creating: {
         type: null as null | ContactEventType,
-        contact: {
-            [EV_CONTACT_PROP.NAME]: '',
-            [EV_CONTACT_PROP.PHONE]: '',
-            [EV_CONTACT_PROP.EMAIL]: '',
-            [EV_CONTACT_PROP.POST]: '',
-        } as { [key in EV_CONTACT_PROP]: string },
-        errors: [''],
+        contact: getEmptyContact(),
+        /** Почему контакт не сохранился; пустая строка — ошибки нет. */
+        error: '',
         isFetched: false,
 
 
@@ -119,6 +121,14 @@ const eventContactSlice = createSlice({
             const isCreating = action.payload.isCreating
             state.isCreating = isCreating
             state.creating.type = isCreating ? action.payload.type : null
+            state.creating.contact = getEmptyContact()
+            state.creating.error = ''
+        },
+        setCreatingError: (
+            state: EventContactState,
+            action: PayloadAction<string>
+        ) => {
+            state.creating.error = action.payload
         },
         setContactProp: (
             state: EventContactState,
@@ -138,6 +148,7 @@ const eventContactSlice = createSlice({
             action: PayloadAction<{ status: boolean }>
         ) => {
             state.creating.isFetched = action.payload.status
+            if (action.payload.status) state.creating.error = ''
         },
         setCreatedContact: (
             state: EventContactState,
@@ -147,7 +158,7 @@ const eventContactSlice = createSlice({
             const crtdContactType = action.payload.type
 
             const isHave = state.contacts.find(contact => contact.ID == crtdContact.ID)
-            !isHave && state.contacts.push(crtdContact)
+            if (!isHave) state.contacts.push(crtdContact)
 
             state.current[crtdContactType] = crtdContact
         },

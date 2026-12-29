@@ -1,104 +1,61 @@
-import { PBXField, Portal } from "@workspace/pbx";
+import type { BXContact } from '@workspace/bx';
+import type { PBXField, Portal } from '@workspace/pbx';
 import {
-  EV_BASE_CONTACT_ITEM_PROP,
-  EV_CONTACT_ITEM_PROP,
-  PBX_FIELD_TYPE,
-  PBXContactField,
-  PBXContactFieldData,
-  PBXContactStateItem,
+    EV_BASE_CONTACT_ITEM_PROP,
+    EV_CONTACT_ITEM_PROP,
+    PBX_FIELD_TYPE,
+    PBXContactField,
+    PBXContactFieldData,
+    PBXContactStateItem,
+} from '../type/pbx-contact-type';
 
-} from "../type/pbx-contact-type";
-import { BXContact } from "@workspace/bx";
+/** Порядок кодов — он же порядок полей в карточке контакта. */
+const FIELD_CODES = Object.values(EV_CONTACT_ITEM_PROP);
 
-export const getPBXContactsSetupData = (
-  pFields: PBXField[],
-  contact: BXContact
+const isContactField = (field: PBXField): field is PBXContactField =>
+    FIELD_CODES.includes(field.code as EV_CONTACT_ITEM_PROP);
+
+const getCurrentValue = (field: PBXContactField, value: unknown) =>
+    field.type === PBX_FIELD_TYPE.ENUM
+        ? field.items.find(item => String(item.bitrixId) === String(value))
+        : (value as string | number | null);
+
+const getPBXContactsSetupData = (
+    portalFields: PBXField[],
+    contact: BXContact,
 ): PBXContactFieldData[] => {
-  const stateItems: PBXContactFieldData[] = [];
+    const values = new Map(Object.entries(contact));
 
-  for (const pfield of pFields) {
-    const isTarget = isContactProp(pfield.code);
-
-    if (isTarget) {
-      const currentField = pfield as PBXContactField;
-      const fieldBxId = `UF_CRM_${currentField.bitrixId}`;
-
-      if (contact && contact.hasOwnProperty(fieldBxId)) {
-        //@ts-ignore
-        const currentItemId = contact[fieldBxId];
-        let currentItem = currentItemId;
-
-        if (pfield.type == PBX_FIELD_TYPE.ENUM) {
-          if (currentItemId) {
-
-
-
-          }
-          currentItem = currentField.items.find((pfi) => pfi.bitrixId == currentItemId);
-
-
-        } else if (pfield.type == PBX_FIELD_TYPE.USER) {
-          const data = { ID: currentItem };
-        }
-
-        const propValue = {
-          bitrixId: fieldBxId,
-          items: currentField.items,
-          current: currentItem || null,
-          field: currentField,
-        } as PBXContactFieldData;
-
-        // const propName = currentField.code as EV_CONTACT_PROP;
-
-        stateItems.push(propValue);
-      }
-    }
-  }
-
-  const filterUniqueByCode = (items: PBXContactFieldData[]) => {
-    const seenCodes = new Set<string>(); // Хранилище для уникальных кодов
-    return items.filter((item) => {
-      if (seenCodes.has(item.field.code)) {
-        return false; // Пропускаем дубликат
-      }
-      seenCodes.add(item.field.code);
-      return true;
-    });
-  };
-
-  // упорядочивание по enum EV_COMPANY_PROP
-  const enumOrder = Object.values(EV_CONTACT_ITEM_PROP);
-
-  // stateItems.sort((f, fi) => fi.field.id - f.field.id);
-
-  // const result = filterUniqueByCode(stateItems);
-  // Сортировка stateItems по порядку в EV_CONTACT_PROP
-  stateItems.sort((a, b) => enumOrder.indexOf(a.field.code) - enumOrder.indexOf(b.field.code));
-
-  return stateItems;
+    return portalFields
+        .filter(isContactField)
+        .map(field => ({ field, bitrixId: `UF_CRM_${field.bitrixId}` }))
+        .filter(({ bitrixId }) => values.has(bitrixId))
+        .map(({ field, bitrixId }) => ({
+            bitrixId,
+            items: field.items,
+            current: getCurrentValue(field, values.get(bitrixId)) || null,
+            field,
+        }))
+        .sort(
+            (a, b) =>
+                FIELD_CODES.indexOf(a.field.code) -
+                FIELD_CODES.indexOf(b.field.code),
+        );
 };
 
-export function isContactProp(value: string): value is EV_CONTACT_ITEM_PROP {
-  return Object.values(EV_CONTACT_ITEM_PROP).includes(value as EV_CONTACT_ITEM_PROP);
-}
-
-
-export const getContactsRequestSelect = (): string[] => {
-  const select: string[] = [
-    ...Object.values(EV_CONTACT_ITEM_PROP).map(key => `UF_CRM_${key.toUpperCase()}`),
+export const getContactsRequestSelect = (): string[] => [
+    ...FIELD_CODES.map(code => `UF_CRM_${code.toUpperCase()}`),
     ...Object.values(EV_BASE_CONTACT_ITEM_PROP),
-  ];
-  return select;
-}
+];
 
-
-export const getPbxContactByContact = (portal: Portal, contact: BXContact): PBXContactStateItem => {
-  // TODO(port): new @workspace/pbx Portal has no `contact` field config; wire real source.
-  const pbxContact = (portal as any).contact
-  const pbxFields = pbxContact?.bitrixfields as PBXField[]
-  const fields = getPBXContactsSetupData(pbxFields, contact) as PBXContactFieldData[]
-  return {
+export const getPbxContactByContact = (
+    portal: Portal,
+    contact: BXContact,
+): PBXContactStateItem => ({
     ...contact,
-    fields,
-  } as PBXContactStateItem
-}
+    // Наших полей контакта на портале может не быть, а сам контакт нужен.
+    fields: getPBXContactsSetupData(
+        portal.contact?.bitrixfields ?? [],
+        contact,
+    ),
+});

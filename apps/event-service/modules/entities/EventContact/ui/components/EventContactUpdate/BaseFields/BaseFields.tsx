@@ -43,7 +43,7 @@ export default function BaseFields({ contact }: { contact: PBXContactStateItem }
         {
             label: "Описание",
             code: EV_BASE_CONTACT_ITEM_PROP.COMMENTS,
-            value: contact.COMMENTS as string,
+            value: contact.COMMENTS || '' as string,
             onChange: (value: string) =>
                 setValue(value, EV_BASE_CONTACT_ITEM_PROP.COMMENTS),
         } as const,

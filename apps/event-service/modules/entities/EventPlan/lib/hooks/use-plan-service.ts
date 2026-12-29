@@ -5,6 +5,8 @@ import { EV_PLAN_SERVICE_PROP } from '../../type/event-plan-service-type';
 import { eventPlanServiceActions } from '../../model/EventPlanServiceSlice';
 import { changePlanEventType } from '../../model/EventPlanServiceThunk';
 
+type RequiredPlanProp = EV_PLAN_SERVICE_PROP.NAME | EV_PLAN_SERVICE_PROP.DATE;
+
 /** План следующего события: данные карточки и действия с ней. */
 export const usePlanService = () => {
     const dispatch = useAppDispatch();
@@ -16,14 +18,9 @@ export const usePlanService = () => {
         dispatch(changePlanEventType(prop, value));
     };
 
-    const clearNameError = () => {
-        if (!errors[EV_PLAN_SERVICE_PROP.NAME]) return;
-        dispatch(
-            eventActions.setError({
-                code: EV_PLAN_SERVICE_PROP.NAME,
-                value: '',
-            }),
-        );
+    const clearError = (code: RequiredPlanProp) => {
+        if (!errors[code]) return;
+        dispatch(eventActions.setError({ code, value: '' }));
     };
 
     return {
@@ -33,8 +30,10 @@ export const usePlanService = () => {
             menuType === EventItemResultType.NORESULT ||
             menuType === EventItemResultType.EXPIRED,
         nameError: errors[EV_PLAN_SERVICE_PROP.NAME],
+        dateError: errors[EV_PLAN_SERVICE_PROP.DATE],
         changePlan,
-        clearNameError,
+        clearNameError: () => clearError(EV_PLAN_SERVICE_PROP.NAME),
+        clearDateError: () => clearError(EV_PLAN_SERVICE_PROP.DATE),
         toggleActive: () => dispatch(eventPlanServiceActions.setIsActive()),
     };
 };

@@ -1,232 +1,156 @@
-import type { AppDispatch, AppGetState } from "@/modules/app/model/store";
-import { eventContactActions, } from "./EventContactSlice";
-import { EV_CONTACT_PROP, EV_CONTACT_TYPE } from "../type/event-contact-type";
-import { eventActions, getEmptyErrors, hasErrors } from "@/modules/processes/event/model/EventSlice";
-import { chunkArray, validateInput } from "../util/contact-util";
-import { DUSER_ROLE } from "@/modules/features/Departament/type/department-type";
+import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
 import { Bitrix } from '@workspace/bitrix';
-import { BXContact, BXTask } from "@workspace/bx";
-import { Portal } from "@workspace/pbx";
+import type { BXContact, BXTask } from '@workspace/bx';
+import type { Portal } from '@workspace/pbx';
+import { DUSER_ROLE } from '@/modules/features/Departament/type/department-type';
+import {
+    getEmptyErrors,
+    hasErrors,
+} from '@/modules/processes/event/lib/event-errors';
+import { eventActions } from '@/modules/processes/event/model/EventSlice';
+import { EV_CONTACT_PROP, EV_CONTACT_TYPE } from '../type/event-contact-type';
+import { chunkArray, validateInput } from '../util/contact-util';
+import {
+    getContactsRequestSelect,
+    getPbxContactByContact,
+} from '../util/pbx-contact-util';
+import { eventContactActions } from './EventContactSlice';
 
-import { getContactsRequestSelect, getPbxContactByContact, getPBXContactsSetupData } from "../util/pbx-contact-util";
-import { PBXContactFieldData, PBXContactStateItem } from "../type/pbx-contact-type";
-// BXEntityContact (legacy bx type) -> use `any` for the raw crm.company.contact.items.get row.
+type ContactFields = Parameters<
+    ReturnType<typeof Bitrix.getService>['contact']['set']
+>[0];
 
-export const getCompanyContacts = (
-    portal: Portal,
-    // companyId: number
-) => async (
-    dispatch: AppDispatch, getState: AppGetState
-) => {
-        const state = getState()
-        const company = state.app.bitrix.company
-        const companyId = company.ID
+/** Столько строк отдаёт одна страница списка контактов. */
+const CONTACTS_PAGE_SIZE = 50;
 
-        const contactsFrom = await Bitrix.getService().api.call(
-            'crm.company.contact.items.get',
-            {
-                id: companyId
-            },
+export const getCompanyContacts =
+    (portal: Portal) =>
+    async (dispatch: AppDispatch, getState: AppGetState) => {
+        const bitrix = Bitrix.getService();
+        const links = await bitrix.company.contactItemsGet(
+            getState().app.bitrix.company.ID,
         );
+        const ids = links.map(link => Number(link.CONTACT_ID));
 
-        const contactIds = contactsFrom && contactsFrom?.map((contact: any) => contact.CONTACT_ID) || []
-        let contacts = [] as BXContact[]
-
-        const select = getContactsRequestSelect()
-        if (contactIds && contactIds.length) {
-            const chunks = chunkArray<number>(contactIds, 50);
-            const allContacts = [];
-            for (const chunk of chunks) {
-                const result = await Bitrix.getService().api.call(
-                    'crm.contact.list',
-                    {
-                        filter: {
-                            'ID': chunk
-                        },
-                        select
-                    },
-                ) as BXContact[];
-                
-                result &&  allContacts.push(...result);
-            }
-            contacts = allContacts;
+        const contacts: BXContact[] = [];
+        for (const chunk of chunkArray(ids, CONTACTS_PAGE_SIZE)) {
+            const page = await bitrix.contact.getList(
+                { ID: chunk },
+                getContactsRequestSelect(),
+            );
+            contacts.push(...((page?.result ?? []) as unknown as BXContact[]));
         }
-
-        
-        if (contacts && contacts.length) {
-            dispatch(
-                setInitPBXContact(portal, contacts)
-            )
-        }
-
-    }
-
-export const setCurrentReportContact = (
-    currentTask: BXTask | null
-) => async (
-    dispatch: AppDispatch, getState: AppGetState
-) => {
-        if (currentTask) {
-
-
-            if (currentTask.ufCrmTask) {
-                const taskContactcrmString = currentTask.ufCrmTask.find(crm => crm.startsWith('C') && !crm.startsWith('CO'));
-
-                if (taskContactcrmString) {
-                    const idString = taskContactcrmString.split('_')[1]; // '678'
-                    const contactId = Number(idString)
-                    if (contactId) {
-                        dispatch(
-                            eventContactActions
-                                .setInitCurrentContact(
-                                    {
-                                        type: 'init',
-                                        contactId
-                                    }
-                                )
-                        )
-                    }
-                }
-            }
-
-        } else {
-            dispatch(
-                eventContactActions
-                    .setInitCurrentContact(
-                        {
-                            type: 'init',
-                            contactId: null
-                        }
-                    )
-            )
-        }
-    }
-
-
-
-
-
-
-export const saveCreatedContact = (
-    // contact: EVContact,
-    type: EV_CONTACT_TYPE
-) => async (
-    dispatch: AppDispatch, getState: AppGetState
-) => {
-        dispatch(
-            eventContactActions
-                .setCreatingFetching({ status: true })
-        )
-
-        const state = getState()
-        const portal = state.portal.portal
-        const contactState = state.contact.creating
-        const creatingContact = contactState.contact
-        const name = creatingContact.NAME
-        const email = creatingContact.EMAIL
-        const phone = creatingContact.PHONE
-
-
-        const errors = getEmptyErrors()
-
-
-        errors.NAME = name ? '' : 'Напишите имя контакта'
-        errors.EMAIL = email
-            ? validateInput(email, EV_CONTACT_PROP.EMAIL)
-            : 'Напишите email контакта'
-        errors.PHONE = phone
-            ? validateInput(phone, EV_CONTACT_PROP.PHONE)
-            : 'Напишите телефон контакта'
-
-        if (hasErrors(errors)) {
-            dispatch(eventActions.setErrors(errors))
-        } else {
-            const currentCompanyId = state.app.bitrix.company.ID
-
-            const currentUserId = state.department[DUSER_ROLE.RESPONSIBLE].ID
-
-            const fields = {
-                ...creatingContact,
-                "PHONE": [{ "VALUE": creatingContact.PHONE }],
-                "EMAIL": [{ "VALUE": creatingContact.EMAIL }],
-                "ASSIGNED_BY_ID": currentUserId,
-                'COMPANY_ID': currentCompanyId
-
-            }
-            const data = { fields }
-
-            const contactId = await Bitrix.getService().api.call(
-                'crm.contact.add',
-                data,
-            )
-            const contact = await Bitrix.getService().api.call(
-                'crm.contact.get',
-                { ID: contactId },
-            )
-            const pbxContact = getPbxContactByContact(portal, contact)
-            if (contactId && pbxContact) {
-
-
-                dispatch(eventContactActions
-                    .setCreatedContact(
-                        {
-                            contact: pbxContact,
-                            type
-                        }
-                    ))
-            }
-
-            dispatch(
-                eventContactActions
-                    .setCreatingContact({
-                        isCreating: false, type: null
-                    })
-            )
-
-        }
-
+        if (!contacts.length) return;
 
         dispatch(
-            eventContactActions
-                .setCreatingFetching({ status: false })
-        )
-    }
+            eventContactActions.setFetchedContacts({
+                contacts: contacts.map(contact =>
+                    getPbxContactByContact(portal, contact),
+                ),
+            }),
+        );
+    };
 
+/** Привязка контакта в задаче: `C_678`; `CO_…` — это компания. */
+const getTaskContactId = (task: BXTask): number | null => {
+    const link = task.ufCrmTask?.find(
+        crm => crm.startsWith('C') && !crm.startsWith('CO'),
+    );
+    return Number(link?.split('_')[1]) || null;
+};
 
+/** Контакт задачи — сразу и в отчёт, и в план; без задачи — оба пустые. */
+export const setCurrentReportContact =
+    (currentTask: BXTask | null) => (dispatch: AppDispatch) => {
+        const contactId = currentTask && getTaskContactId(currentTask);
+        if (currentTask && !contactId) return;
 
+        dispatch(
+            eventContactActions.setInitCurrentContact({
+                type: 'init',
+                contactId,
+            }),
+        );
+    };
 
-export const setInitPBXContact =
-    (portal: Portal, contacts: BXContact[]) =>
-        async (dispatch: AppDispatch, getState: AppGetState) => {
+const validateNewContact = (contact: Record<EV_CONTACT_PROP, string>) => {
+    const errors = getEmptyErrors();
+    errors.NAME = contact.NAME ? '' : 'Напишите имя контакта';
+    errors.EMAIL = contact.EMAIL
+        ? validateInput(contact.EMAIL, EV_CONTACT_PROP.EMAIL)
+        : 'Напишите email контакта';
+    errors.PHONE = contact.PHONE
+        ? validateInput(contact.PHONE, EV_CONTACT_PROP.PHONE)
+        : 'Напишите телефон контакта';
+    return errors;
+};
 
-            const allContacts = [] as PBXContactStateItem[];
+const createContact =
+    () => async (_dispatch: AppDispatch, getState: AppGetState) => {
+        const { app, contact, department, portal } = getState();
+        const { contact: created } = contact.creating;
+        const bitrix = Bitrix.getService();
 
-            contacts.forEach((contact: BXContact) => {
-
-                const resultContact = getPbxContactByContact(portal, contact)
-                allContacts.push(resultContact);
-            });
-
-            dispatch(
-                eventContactActions
-                    .setFetchedContacts({
-                        contacts: allContacts
-                    })
-            )
-
+        const fields = {
+            ...created,
+            PHONE: [{ VALUE: created.PHONE }],
+            EMAIL: [{ VALUE: created.EMAIL }],
+            ASSIGNED_BY_ID: department[DUSER_ROLE.RESPONSIBLE].ID,
+            COMPANY_ID: app.bitrix.company.ID,
         };
+        const contactId = (
+            await bitrix.contact.set(fields as unknown as ContactFields)
+        )?.result;
+        const saved = (await bitrix.contact.get(Number(contactId)))
+            ?.result as unknown as BXContact;
+        if (!saved) throw new Error('Портал не вернул новый контакт');
 
-export const setUpdatingContactStatus = (type: EV_CONTACT_TYPE, status: boolean) => async (dispatch: AppDispatch, getState: AppGetState) => {
+        return getPbxContactByContact(portal.portal, saved);
+    };
 
-    const contactId = getState().contact.current[type]?.ID
-    dispatch(
-        eventContactActions.setUpdatingContactStatus({
-            contactId,
-            status
-        })
+export const saveCreatedContact =
+    (type: EV_CONTACT_TYPE) =>
+    async (dispatch: AppDispatch, getState: AppGetState) => {
+        const errors = validateNewContact(getState().contact.creating.contact);
+        if (hasErrors(errors)) {
+            dispatch(eventActions.setErrors(errors));
+            return;
+        }
 
-    )
+        dispatch(eventContactActions.setCreatingFetching({ status: true }));
+        try {
+            const contact = await dispatch(createContact());
+            dispatch(eventContactActions.setCreatedContact({ contact, type }));
+            dispatch(
+                eventContactActions.setCreatingContact({
+                    isCreating: false,
+                    type: null,
+                }),
+            );
+        } catch (error) {
+            console.error(
+                'Контакт не сохранён',
+                error instanceof Error ? error.message : '',
+            );
+            dispatch(
+                eventContactActions.setCreatingError(
+                    'Контакт не сохранён. Проверьте связь и нажмите «сохранить» ещё раз.',
+                ),
+            );
+        } finally {
+            dispatch(
+                eventContactActions.setCreatingFetching({ status: false }),
+            );
+        }
+    };
 
-
-
-}
+export const setUpdatingContactStatus =
+    (type: EV_CONTACT_TYPE, status: boolean) =>
+    (dispatch: AppDispatch, getState: AppGetState) => {
+        dispatch(
+            eventContactActions.setUpdatingContactStatus({
+                contactId: getState().contact.current[type]?.ID,
+                status,
+            }),
+        );
+    };

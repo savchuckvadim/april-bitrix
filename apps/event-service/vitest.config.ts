@@ -9,6 +9,8 @@ export default defineConfig({
         },
     },
     esbuild: { jsx: 'automatic' },
+    // Стили тестам не нужны, а конфиг PostCSS тянет за собой Tailwind.
+    css: { postcss: { plugins: [] } },
     test: {
         environment: 'node',
         include: ['modules/**/*.test.ts'],

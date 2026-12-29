@@ -20,8 +20,10 @@ const PlanService: FC = () => {
         plan,
         isPostponing,
         nameError,
+        dateError,
         changePlan,
         clearNameError,
+        clearDateError,
         toggleActive,
     } = usePlanService();
     const isSmallDisplay = useIsSmallDisplay();
@@ -54,6 +56,7 @@ const PlanService: FC = () => {
                             <EventContact type={EV_CONTACT_TYPE.PLAN} />
                             <AInput
                                 label="Название - что нужно сделать"
+                                value={plan[EV_PLAN_SERVICE_PROP.NAME]}
                                 errorMessage={nameError}
                                 nameForHandler={EV_PLAN_SERVICE_PROP.NAME}
                                 handleChange={changePlan}
@@ -71,8 +74,10 @@ const PlanService: FC = () => {
                     <ADate
                         label="Дата и время звонка"
                         value={plan[EV_PLAN_SERVICE_PROP.DATE]}
+                        errorMessage={dateError}
                         nameForHandler={EV_PLAN_SERVICE_PROP.DATE}
                         handleChange={changePlan}
+                        handleOnFocus={clearDateError}
                     />
                     <div className="mb-5" />
                 </>

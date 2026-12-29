@@ -1,21 +1,26 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { LoadingScreen } from '@/modules/shared';
-
-import { useApp } from '../lib/hooks/app';
+import { Preloader } from '@/modules/shared/Preloader';
 import { DealMiniHeader } from '@/modules/entities/EventDeal';
+import { useApp } from '../lib/hooks/app';
 import { useSmallFrame } from '../lib/hooks/use-small-frame';
 import { AppFrame } from './AppFrame';
+import { StartErrorScreen } from './StartErrorScreen';
 
-export const App = ({ children }: { children: React.ReactNode }) => {
-    const { initialized, isLoading, isClient } = useApp();
+export const App = ({ children }: { children: ReactNode }) => {
+    const { isStarting, isReady, error } = useApp();
     // вкладка карточки: фрейм с окно браузера, рамка, свой скролл
     const isSmall = useSmallFrame();
 
-    const isReady = isClient && initialized && !isLoading;
+    if (error) return <StartErrorScreen error={error} />;
+
     return (
         <AppFrame framed={isSmall} header={isReady ? <DealMiniHeader /> : null}>
-            {isReady ? children : <LoadingScreen />}
+            {/* заставка сама уходит через секунду, дальше ждём с прелоадером */}
+            {isStarting && <LoadingScreen />}
+            {isReady ? children : <Preloader />}
         </AppFrame>
     );
 };

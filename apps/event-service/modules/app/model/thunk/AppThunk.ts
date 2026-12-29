@@ -1,96 +1,88 @@
-import {
-    DEV_CURRENT_USER_ID,
-    TESTING_DOMAIN,
-    TESTING_PLACEMENT,
-    TESTING_USER,
-} from '../../consts/app-global';
-import { appActions } from '../slice/AppSlice';
-import {
-    getDisplayMode,
-    getEntitiesFromPlacement,
-} from '../../lib/utills/placement-util';
-import { initAppEntities, initAppTask } from '../../lib/utills/app-setup-util';
-import { portalAPI } from '@workspace/pbx';
 import type { AppDispatch, AppGetState } from '../store';
-import { Bitrix, isDetailTabPlacement } from '@workspace/bitrix';
-import { BXTask, BXUser, Placement } from '@workspace/bx';
+import { Bitrix } from '@workspace/bitrix';
+import { portalAPI } from '@workspace/pbx';
 import { getSavedComment } from '@/modules/entities/EventReport/model/EventReportThunk';
-import { getDepartment } from '@/modules/features/Departament/model/DepartmentThunk';
+import {
+    initialEventServiceTasks,
+    initialServiceTasksFromCurrentTask,
+} from '@/modules/entities/EventServiceTask/model/EventServiceTaskThunk';
+import { getDepartment } from '@/modules/features/Departament';
+import { eventActions } from '@/modules/processes/event/model/EventSlice';
+import { ROUTE_EVENT } from '@/modules/processes/routes/types/router-type';
+import { bootBitrix } from '../../lib/boot/boot-bitrix';
+import { getDisplayMode } from '../../lib/placement/display-mode';
+import { getOpenedEntities } from '../../lib/placement/opened-entities';
+import { APP_ERROR } from '../../types/app/app-type';
+import { appActions } from '../slice/AppSlice';
+
+const loadApp =
+    () =>
+    async (dispatch: AppDispatch): Promise<void> => {
+        const { domain, user, placement, isDetailTab } = await bootBitrix();
+        if (!user) {
+            dispatch(appActions.setInitializedError(APP_ERROR.USER));
+            return;
+        }
+
+        const entities = await getOpenedEntities(
+            Bitrix.getService(),
+            placement,
+        );
+        if (!entities) {
+            dispatch(appActions.setInitializedError(APP_ERROR.COMPANY));
+            return;
+        }
+
+        dispatch(
+            appActions.setAppData({
+                domain,
+                user,
+                ...entities,
+                display: {
+                    mode: getDisplayMode(entities.placement.placement),
+                    isDetailTab,
+                },
+            }),
+        );
+
+        dispatch(getDepartment(domain, user));
+        dispatch(portalAPI.endpoints.fetchPortal.initiate({ domain }));
+
+        await Promise.all([
+            dispatch(getSavedComment()),
+            entities.task
+                ? dispatch(initialServiceTasksFromCurrentTask([entities.task]))
+                : dispatch(
+                      initialEventServiceTasks(
+                          null,
+                          Number(user.ID),
+                          Number(entities.placement.options.ID),
+                          domain,
+                      ),
+                  ),
+        ]);
+
+        dispatch(appActions.setInitializedSuccess());
+    };
 
 export const initial =
     () => async (dispatch: AppDispatch, getState: AppGetState) => {
-        const state = getState();
-        if (state.app.isLoading || state.app.initialized) return;
+        const { isLoading, initialized } = getState().app;
+        if (isLoading || initialized) return;
 
         dispatch(appActions.isLoading({ status: true }));
-
         try {
-            // Boot the Bitrix SDK (domain/user/placement) — non-frame envs fall back to testing data.
-            const bitrix = await Bitrix.start(TESTING_DOMAIN, TESTING_USER);
-            // во вкладке карточки высоту держит useSmallFrame (с окно браузера)
-            if (!isDetailTabPlacement(bitrix.api.getPlacement()?.placement)) {
-                await bitrix.api.getFit();
-            }
-
-            const auth = bitrix.api.getInitializedData();
-            const domain = auth.domain || TESTING_DOMAIN;
-            const user = (auth.user ?? TESTING_USER) as unknown as BXUser;
-            const placement = (bitrix.api.getPlacement() ??
-                TESTING_PLACEMENT) as Placement;
-
-            // Resolve the CRM entities for the current placement via @workspace/bitrix services.
-            const entities = await getEntitiesFromPlacement(placement, domain);
-            const display = getDisplayMode(placement);
-
-            if (entities.currentCompany) {
-                initAppEntities(
-                    dispatch,
-                    entities,
-                    domain,
-                    user,
-                    placement,
-                    display,
-                );
-
-                const userId = Number(user?.ID || DEV_CURRENT_USER_ID);
-                const companyId = Number(
-                    entities.currentCompany?.ID ||
-                        entities.companyPlacement.options.ID ||
-                        0,
-                );
-
-                initAppTask(
-                    dispatch,
-                    entities.currentTask as unknown as BXTask | null,
-                    domain,
-                    userId,
-                    companyId,
-                );
-
-                dispatch(getDepartment(domain, user));
-                dispatch(getSavedComment());
-                dispatch(portalAPI.endpoints.fetchPortal.initiate({ domain }));
-                dispatch(appActions.setInitializedSuccess());
-            } else {
-                dispatch(
-                    appActions.setInitializedError({
-                        errorMessage: 'Компания не найдена',
-                    }),
-                );
-            }
+            await dispatch(loadApp());
         } catch (error) {
-            console.error('app init error', error);
-            dispatch(
-                appActions.setInitializedError({
-                    errorMessage: 'Ошибка инициализации приложения',
-                }),
-            );
+            console.error('Приложение не запустилось', error);
+            dispatch(appActions.setInitializedError(APP_ERROR.UNKNOWN));
         } finally {
             dispatch(appActions.isLoading({ status: false }));
         }
     };
 
-export const reloadApp = () => async (dispatch: AppDispatch) => {
-    // Reset the app shell; `useApp` re-runs `initial()` once `initialized` is false.
+/** Перечитать задачи и данные клиента; `useApp` сам запустит `initial()`. */
+export const reloadApp = () => (dispatch: AppDispatch) => {
+    dispatch(eventActions.setCurrentPage({ page: ROUTE_EVENT.LIST }));
     dispatch(appActions.reload());
 };

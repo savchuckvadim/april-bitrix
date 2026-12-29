@@ -3,7 +3,7 @@ import { EVCard } from '@workspace/april-ui';
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { serviceSignalActions } from '../../model/ServiceSignalSlice';
 import CheckList from './CheckList/CheckList';
-import { useApp } from '@/modules/app/lib/hooks/app';
+import { fitFrame } from '@/modules/app/lib/utills/fit-frame';
 import { BBCodeRenderer } from '@/modules/shared/BBCode';
 
 export interface ServiceSignalReportProps {
@@ -11,15 +11,18 @@ export interface ServiceSignalReportProps {
     withClose?: boolean;
 }
 
-const ServiceSignalReport: FC<ServiceSignalReportProps> = ({ type = 'info', withClose = true }) => {
-    const { fitApp } = useApp();
+const ServiceSignalReport: FC<ServiceSignalReportProps> = ({
+    type = 'info',
+    withClose = true,
+}) => {
     useEffect(() => {
-        fitApp();
+        fitFrame();
     }, []);
     const dispatch = useAppDispatch();
     const task = useAppSelector(state => state.eventTask.current);
 
-    const close = () => dispatch(serviceSignalActions.setActiveStatus({ status: false }));
+    const close = () =>
+        dispatch(serviceSignalActions.setActiveStatus({ status: false }));
 
     function escapeRegExp(str: string) {
         return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -33,13 +36,19 @@ const ServiceSignalReport: FC<ServiceSignalReportProps> = ({ type = 'info', with
         task && task.description
             ? cutAfterPhrase(task.description, '[COLOR=#f00000][B]Не забудьте')
             : '';
-    shortDescription = shortDescription ? cutAfterPhrase(shortDescription, 'Не забудьте') : '';
+    shortDescription = shortDescription
+        ? cutAfterPhrase(shortDescription, 'Не забудьте')
+        : '';
 
     return (
         <div className="w-full p-0">
             <EVCard
                 tooltipTitle={<BBCodeRenderer text={shortDescription} />}
-                title={task && task.title ? task.title : 'Отчет Сервисный Сигнал Гарант'}
+                title={
+                    task && task.title
+                        ? task.title
+                        : 'Отчет Сервисный Сигнал Гарант'
+                }
                 width={12}
                 size="large"
                 withClose={withClose}

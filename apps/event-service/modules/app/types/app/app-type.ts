@@ -5,3 +5,10 @@ export enum APP_DISPLAY_MODE {
     TIMELINE = 'timeline',
     TASK = 'task',
 }
+
+/** Что помешало запуску — текст для человека живёт рядом с экраном ошибки. */
+export enum APP_ERROR {
+    USER = 'user',
+    COMPANY = 'company',
+    UNKNOWN = 'unknown',
+}

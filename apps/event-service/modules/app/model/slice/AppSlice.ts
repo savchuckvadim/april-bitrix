@@ -6,7 +6,7 @@ import type {
     BXUser,
     Placement,
 } from '@workspace/bx';
-import { APP_DISPLAY_MODE } from '../../types/app/app-type';
+import { APP_DISPLAY_MODE, APP_ERROR } from '../../types/app/app-type';
 
 export interface AppState {
     domain: string;
@@ -17,10 +17,15 @@ export interface AppState {
         placement: Placement | null;
         task: BXTask | null;
     };
-    display: { mode: APP_DISPLAY_MODE };
+    display: {
+        mode: APP_DISPLAY_MODE;
+        /** Вкладка карточки CRM: приложение живёт в рамке со своим скроллом. */
+        isDetailTab: boolean;
+    };
     initialized: boolean;
     isLoading: boolean;
-    error: { status: boolean; message: string };
+    /** Почему приложение не запустилось; `null` — всё в порядке. */
+    error: APP_ERROR | null;
 }
 
 export interface SetAppDataPayload {
@@ -30,7 +35,7 @@ export interface SetAppDataPayload {
     deal: BXDeal | null;
     company: BXCompany | null;
     task: BXTask | null;
-    display: APP_DISPLAY_MODE;
+    display: AppState['display'];
 }
 
 const initialState: AppState = {
@@ -42,10 +47,10 @@ const initialState: AppState = {
         placement: null,
         task: null,
     },
-    display: { mode: APP_DISPLAY_MODE.PUBLIC },
+    display: { mode: APP_DISPLAY_MODE.PUBLIC, isDetailTab: false },
     initialized: false,
     isLoading: false,
-    error: { status: false, message: '' },
+    error: null,
 };
 
 const appSlice = createSlice({
@@ -59,22 +64,18 @@ const appSlice = createSlice({
             const { domain, display, ...bitrix } = action.payload;
             state.domain = domain;
             state.bitrix = bitrix;
-            state.display.mode = display;
+            state.display = display;
         },
         setInitializedSuccess: state => {
             state.initialized = true;
         },
-        setInitializedError: (
-            state,
-            action: PayloadAction<{ errorMessage: string }>,
-        ) => {
+        setInitializedError: (state, action: PayloadAction<APP_ERROR>) => {
             state.initialized = true;
-            state.error.status = true;
-            state.error.message = action.payload.errorMessage;
+            state.error = action.payload;
         },
         reload: state => {
             state.initialized = false;
-            state.error = { status: false, message: '' };
+            state.error = null;
         },
     },
 });

@@ -1,4 +1,10 @@
-export { portalAPI, portalReducer, portalActions } from './entities/portal';
+export {
+    portalAPI,
+    portalReducer,
+    portalActions,
+    configurePortalSource,
+} from './entities/portal';
+export type { PortalSource } from './entities/portal';
 // Резолвер полей слепка (§7.2 доктрины): единственное место сборки UF_CRM_*.
 export {
     findPortalField,

@@ -19,14 +19,10 @@ const fontMono = Geist_Mono({
 /**
  * Хосты, к которым фрейм пойдёт в первые же секунды: preconnect срезает
  * DNS+TLS-рукопожатие с критического пути (первый запрос настроек/портала
- * стартует уже по тёплому соединению). Значения — те же env, что у
- * api-клиентов; пустой env — дев, preconnect не нужен.
+ * стартует уже по тёплому соединению). Значение — тот же env, что у
+ * api-клиента; пустой env — дев, preconnect не нужен.
  */
-const PRECONNECT_HOSTS = [
-    process.env.NEXT_PUBLIC_EVENT_SALES_API_URL,
-    // Легаси-бэк захардкожен в @workspace/api (back-api.ts), env у него нет.
-    'https://back.april-app.ru/',
-]
+const PRECONNECT_HOSTS = [process.env.NEXT_PUBLIC_EVENT_SALES_API_URL]
     .filter((value): value is string => !!value)
     .map(value => {
         try {

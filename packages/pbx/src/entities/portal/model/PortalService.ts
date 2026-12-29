@@ -16,6 +16,7 @@ import {
     isSamePortalSnapshot,
     sweepLegacyPortalCache,
 } from '../lib/portal-cache';
+import { getPortalSource } from '../lib/portal-source';
 import { Portal } from '../type/portal-type';
 
 /** Ответ бэка `/front/portal`. */
@@ -118,6 +119,10 @@ export const portalAPI = createApi({
                  * ждать ответ.
                  */
                 const loadPortal = async (): Promise<Portal> => {
+                    const source = getPortalSource();
+
+                    if (source) return source(data.domain);
+
                     const response = await fetchWithBQ({
                         url: '/portal',
                         method: API_METHOD.POST,

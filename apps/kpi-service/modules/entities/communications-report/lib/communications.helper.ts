@@ -1,4 +1,4 @@
-import { BXUserDto, getOrkReport } from "@workspace/nest-api"
+import { BXUserDto, getOrkReport } from "@workspace/nest-kpi-report-service-api"
 
 export const getCommunicationsReport = async (
     domain: string,

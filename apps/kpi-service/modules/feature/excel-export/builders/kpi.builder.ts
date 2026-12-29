@@ -1,5 +1,5 @@
 import React from 'react';
-import { OrkReportKpiData, KPIOrk } from '@workspace/nest-api';
+import { OrkReportKpiData, KPIOrk } from '@workspace/nest-kpi-report-service-api';
 import KPIChart from '@/modules/entities/report/ui/charts/KPIChart';
 import { ReportCallingData } from '@/modules/entities/calling-statistics/type/calling-type';
 import {

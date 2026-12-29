@@ -1,7 +1,7 @@
 
 
-import { getOrkReport, GetOrkReportKpiResponseDto, OrkReportKpiData } from '@workspace/nest-api';
-import { ReportRequest } from '../model/report-service';
+import { getOrkReport, GetOrkReportKpiResponseDto, OrkReportKpiData } from '@workspace/nest-kpi-report-service-api';
+import type { ReportRequest } from '../model/types/report/report-request.type';
 
 
 export const getReportDataAPI = async (

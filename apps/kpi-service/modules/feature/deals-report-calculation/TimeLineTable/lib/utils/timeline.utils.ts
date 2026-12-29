@@ -1,4 +1,4 @@
-import { OrkReportDealsByCompaniesDto, OrkReportDealItemDto } from "@workspace/nest-api";
+import { OrkReportDealsByCompaniesDto, OrkReportDealItemDto } from "@workspace/nest-kpi-report-service-api";
 import { getDealDuration } from "../../../../../entities/deals-report/lib/calculation.util";
 import {
     MonthlyPayment,

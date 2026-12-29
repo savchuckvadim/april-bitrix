@@ -1,6 +1,6 @@
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import { fetchCallingStatistics } from '../lib/helper';
-import { ReportRequest } from '../../report/model/report-service';
+import type { ReportRequest } from '../../report/model/types/report/report-request.type';
 import { ReportCallingData } from '../type/calling-type';
 
 export const callingStatisticsApi = createApi({

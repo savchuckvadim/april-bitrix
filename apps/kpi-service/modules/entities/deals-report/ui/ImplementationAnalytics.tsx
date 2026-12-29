@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo } from 'react';
-import { OrkReportDealsByCompaniesDto } from "@workspace/nest-api";
+import { OrkReportDealsByCompaniesDto } from "@workspace/nest-kpi-report-service-api";
 import { Card, CardContent, CardHeader, CardTitle } from "@workspace/ui/components/card";
 import { Badge } from "@workspace/ui/components/badge";
 import { ImplementationLineCharts } from "./charts/ImplementationLineCharts";

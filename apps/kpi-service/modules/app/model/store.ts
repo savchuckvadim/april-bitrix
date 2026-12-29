@@ -13,13 +13,12 @@ import {
 import { appReducer } from './AppSlice';
 // import { departmentAPI } from "@/modules/entities/departament";
 import departmentReducer from '@/modules/entities/departament/model/departament-slice';
-import { reportAPI } from '@/modules/entities/report/model/report-service';
 import reportReducer from '@/modules/entities/report/model/report-slice';
-import { download } from '@/modules/feature/download';
 // import { reportMiddleware } from '@/modules/entities/report/model/report-middleware';
 import { callingStatisticsReducer } from '@/modules/entities/calling-statistics';
 import { callingStatisticsApi } from '@/modules/entities/calling-statistics/model/callingStatisticsService';
 import { WSClient } from '@workspace/ws';
+import { KPI_SERVICE_API_URL } from '@/modules/shared/config/backend-urls';
 
 import { dealsReportReducer, userReportReducer } from '@/modules/entities/';
 import { startStoreListeners } from './listeners/start-store-listeners';
@@ -35,8 +34,9 @@ let wsClient: WSClient;
 export const listenerMiddleware = createListenerMiddleware();
 // startStoreListeners(listenerMiddleware as ListenerMiddlewareInstance<RootState, AppDispatch, ThunkExtraArgument>);
 
+/** Сокет живёт в том же приложении, что и отчёт по сотруднику, — kpi-report-service. */
 export const initWSClient = (userId: number, domain: string) => {
-    wsClient = new WSClient(userId, domain);
+    wsClient = new WSClient(userId, domain, KPI_SERVICE_API_URL);
     return wsClient;
 };
 
@@ -53,14 +53,12 @@ const rootReducer = combineReducers({
     department: departmentReducer,
     // [departmentAPI.reducerPath]: departmentAPI.reducer,
     report: reportReducer,
-    [reportAPI.reducerPath]: reportAPI.reducer,
     callingStatistics: callingStatisticsReducer,
     [callingStatisticsApi.reducerPath]: callingStatisticsApi.reducer,
 
     // feature
     timelineReducer,
 
-    download,
     dealsReport: dealsReportReducer,
     userReport: userReportReducer,
 });
@@ -76,10 +74,7 @@ export const setupStore = () => {
             }).prepend(listenerMiddleware.middleware)
                 // .concat(portalAPI.middleware)
                 // .concat(infoblockAPI.middleware)
-                .concat(callingStatisticsApi.middleware)
-
-                // .concat(departmentAPI.middleware)
-                .concat(reportAPI.middleware),
+                .concat(callingStatisticsApi.middleware),
         // .concat(reportMiddleware)
     });
 };

@@ -11,7 +11,7 @@ import {
     // ReportDetalization,
 } from './types/report/report-type';
 import { getDatesByMode, normalizeToISO } from '../lib/date-util';
-import { OrkKpiFilter, OrkKpiFilterInnerCode, OrkReportKpiData, ReportGetFiltersDto, } from '@workspace/nest-api';
+import { OrkKpiFilter, OrkKpiFilterInnerCode, OrkReportKpiData, ReportGetFiltersDto, } from '@workspace/nest-kpi-report-service-api';
 export type ReportState = typeof initialState;
 
 const getInitialDate = () => {
@@ -29,7 +29,6 @@ const getInitialDate = () => {
 const initialState = {
     data: null,
     filter: [] as Array<OrkKpiFilterInnerCode>,
-    isFilterLoading: false as boolean,
     actions: {
         items: [] as Array<OrkKpiFilter>,
         current: [] as Array<OrkKpiFilter>,
@@ -104,12 +103,6 @@ const reportSlice = createSlice({
                 action.payload.currentFilter.length
                     ? action.payload.currentFilter
                     : action.payload.filter.map(f => f.innerCode);
-        },
-        setFilterLoadingStatus: (
-            state: ReportState,
-            action: PayloadAction<boolean>,
-        ) => {
-            state.isFilterLoading = action.payload;
         },
         setCurrentFilter: (
             state: ReportState,

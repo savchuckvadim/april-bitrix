@@ -1,4 +1,4 @@
-import { OrkReportDealItemDto } from "@workspace/nest-api";
+import { OrkReportDealItemDto } from "@workspace/nest-kpi-report-service-api";
 
 export function getDealDynamics(deals: OrkReportDealItemDto[]): { growth: number | null }[] {
     const result = [];

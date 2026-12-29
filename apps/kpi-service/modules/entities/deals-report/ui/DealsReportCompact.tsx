@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react';
-import { OrkReportDealItemDto, OrkReportDealsByCompaniesDto } from "@workspace/nest-api";
+import { OrkReportDealItemDto, OrkReportDealsByCompaniesDto } from "@workspace/nest-kpi-report-service-api";
 import { useDealsReport } from "../hooks/deals-report.hook";
 import { getDealDuration } from "../lib/calculation.util";
 import {

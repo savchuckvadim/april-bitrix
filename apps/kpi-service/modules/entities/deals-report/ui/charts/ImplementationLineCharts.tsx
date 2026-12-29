@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react';
-import { OrkReportDealsByCompaniesDto } from "@workspace/nest-api";
+import { OrkReportDealsByCompaniesDto } from "@workspace/nest-kpi-report-service-api";
 import LineChart from './linechart';
 
 interface ImplementationLineChartsProps {

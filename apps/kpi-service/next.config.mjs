@@ -19,7 +19,7 @@ const nextConfig = {
   env: {
     NEXT_PUBLIC_BASE_PATH: basePath,
   },
-  transpilePackages: ["@workspace/api", "@workspace/ui", "@workspace/april-ui"],
+  transpilePackages: ["@workspace/ui", "@workspace/april-ui"],
 }
 
 export default nextConfig

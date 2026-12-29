@@ -4,7 +4,7 @@ import GraphicBoard from './charts/GraphicBoard';
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
 import KPITotal from './Dashboards/KPITotalBoard';
 
-import { OrkReportKpiData as ReportData } from '@workspace/nest-api';
+import { OrkReportKpiData as ReportData } from '@workspace/nest-kpi-report-service-api';
 
 interface GraphicsProps {
     report: ReportData[];

@@ -1,4 +1,3 @@
-export { reportAPI } from './model';
 export { useReport } from './model';
 export type { ReportState } from './model';
 export { reportActions } from './model';

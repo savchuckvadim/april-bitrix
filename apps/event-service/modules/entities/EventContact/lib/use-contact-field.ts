@@ -10,9 +10,10 @@ import { focusField, useReturnFocus } from './use-return-focus';
 export const useContactField = (type: EV_CONTACT_TYPE) => {
     const dispatch = useAppDispatch();
     const contacts = useAppSelector(state => state.contact.contacts);
+    const status = useAppSelector(state => state.contact.status);
     const current = useAppSelector(state => state.contact.current[type]);
     const isCreating = useAppSelector(
-        ({ contact }) => contact.isCreating && contact.creating.type === type,
+        state => state.contact.creating.type === type,
     );
     /** Контакт, с которым открыли окно правки; null — окна нет. */
     const [edited, setEdited] = useState<PBXContactStateItem | null>(null);
@@ -27,6 +28,7 @@ export const useContactField = (type: EV_CONTACT_TYPE) => {
     return {
         fieldId,
         options,
+        status,
         current,
         edited,
         isCreating,
@@ -36,13 +38,7 @@ export const useContactField = (type: EV_CONTACT_TYPE) => {
             // Иконка «убрать» исчезает вместе с контактом, а с ней и фокус.
             focusField(fieldId);
         },
-        openCreate: () =>
-            dispatch(
-                eventContactActions.setCreatingContact({
-                    isCreating: true,
-                    type,
-                }),
-            ),
+        openCreate: () => dispatch(eventContactActions.openNewContact(type)),
         openEdit: () => setEdited(current),
         closeEdit: () => setEdited(null),
     };

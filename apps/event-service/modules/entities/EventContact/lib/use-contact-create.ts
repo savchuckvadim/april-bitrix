@@ -3,8 +3,7 @@ import { eventActions } from '@/modules/processes/event';
 import { eventContactActions } from '../model/EventContactSlice';
 import { saveCreatedContact } from '../model/EventContactThunk';
 import { EV_CONTACT_PROP, EV_CONTACT_TYPE } from '../type/event-contact-type';
-
-type NewContactProp = Exclude<EV_CONTACT_PROP, EV_CONTACT_PROP.ID>;
+import type { NewContactProp } from '../type/state-contact-type';
 
 const NEW_CONTACT_PROPS: NewContactProp[] = [
     EV_CONTACT_PROP.NAME,
@@ -16,7 +15,7 @@ const NEW_CONTACT_PROPS: NewContactProp[] = [
 /** Окно нового контакта: введённое, ошибки и действия. */
 export const useContactCreate = (type: EV_CONTACT_TYPE) => {
     const dispatch = useAppDispatch();
-    const { contact, error, isFetched } = useAppSelector(
+    const { contact, error, isSaving } = useAppSelector(
         state => state.contact.creating,
     );
     const errors = useAppSelector(state => state.event.errors.current);
@@ -30,20 +29,16 @@ export const useContactCreate = (type: EV_CONTACT_TYPE) => {
         contact,
         errors,
         saveError: error,
-        isSaving: isFetched,
+        isSaving,
         changeProp: (prop: NewContactProp, value: string) => {
-            dispatch(eventContactActions.setContactProp({ type: prop, value }));
+            clearError(prop);
+            dispatch(eventContactActions.setNewContactProp({ prop, value }));
         },
         clearError,
         save: () => dispatch(saveCreatedContact(type)),
         cancel: () => {
             NEW_CONTACT_PROPS.forEach(clearError);
-            dispatch(
-                eventContactActions.setCreatingContact({
-                    isCreating: false,
-                    type: null,
-                }),
-            );
+            dispatch(eventContactActions.closeNewContact());
         },
     };
 };

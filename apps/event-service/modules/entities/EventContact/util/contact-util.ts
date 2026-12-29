@@ -1,36 +1,21 @@
-import { EV_CONTACT_PROP } from "../type/event-contact-type";
+import { EV_CONTACT_PROP } from '../type/event-contact-type';
 
-// const getEventContactsFromBX = (contacts: BXContact[]) => {
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE = /^\+?[1-9]\d{1,14}$/;
 
-//     const resultContacts = contacts
-//         .map(contact => {
+/** Телефон без пробелов, скобок и дефисов: к самому номеру они не относятся. */
+export const normalizePhone = (value: string): string =>
+    value.replace(/[\s()\-.]/g, '');
 
-//             const resultContact = {
-//                 email: contact.EMAIL
-//             } as EVContact
-//         })
-
-// }
-
-
-export const validateInput = (value: string, nameForHandler: EV_CONTACT_PROP): string => {
-    let isError = false
-    let errorMessage = ''
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    const phoneRegex = /^\+?[1-9]\d{1,14}$/;
-
-    if (nameForHandler === EV_CONTACT_PROP.EMAIL) {
-        if (!emailRegex.test(value)) {
-            isError = true
-            errorMessage = 'Некорректный email';
-        }
-    } else if (nameForHandler === EV_CONTACT_PROP.PHONE) {
-        if (!phoneRegex.test(value)) {
-            isError = true
-            errorMessage = 'Некорректный телефон';
-        }
+/** Текст ошибки; пустая строка — значение годится. */
+export const validateInput = (value: string, prop: EV_CONTACT_PROP): string => {
+    if (prop === EV_CONTACT_PROP.EMAIL && !EMAIL.test(value.trim())) {
+        return 'Некорректный email';
     }
-    return errorMessage;
+    if (prop === EV_CONTACT_PROP.PHONE && !PHONE.test(normalizePhone(value))) {
+        return 'Некорректный телефон';
+    }
+    return '';
 };
 
 export const chunkArray = <T>(arr: T[], chunkSize: number): T[][] => {
@@ -39,4 +24,4 @@ export const chunkArray = <T>(arr: T[], chunkSize: number): T[][] => {
         chunks.push(arr.slice(i, i + chunkSize));
     }
     return chunks;
-}
+};

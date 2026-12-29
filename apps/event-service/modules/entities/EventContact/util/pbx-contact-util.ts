@@ -55,7 +55,7 @@ export const getPbxContactByContact = (
     ...contact,
     // Наших полей контакта на портале может не быть, а сам контакт нужен.
     fields: getPBXContactsSetupData(
-        portal.contact?.bitrixfields ?? [],
+        portal?.contact?.bitrixfields ?? [],
         contact,
     ),
 });

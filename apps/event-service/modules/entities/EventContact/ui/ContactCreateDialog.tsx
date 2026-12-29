@@ -23,8 +23,7 @@ const FIELDS = [
         prop: EV_CONTACT_PROP.PHONE,
         label: 'Телефон',
         type: 'tel',
-        // Без пробелов и скобок: с ними номер не пройдёт проверку.
-        placeholder: '+79001234567',
+        placeholder: '+7 900 000-00-00',
         isRequired: true,
     },
     {
@@ -76,10 +75,7 @@ export const ContactCreateDialog: FC<{ type: EV_CONTACT_TYPE }> = ({
                     error={errors[prop]}
                     readOnly={isSaving}
                     onFocus={() => clearError(prop)}
-                    onChange={value => {
-                        clearError(prop);
-                        changeProp(prop, value);
-                    }}
+                    onChange={value => changeProp(prop, value)}
                 />
             ))}
         </ContactDialog>

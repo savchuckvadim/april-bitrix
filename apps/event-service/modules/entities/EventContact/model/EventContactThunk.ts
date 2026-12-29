@@ -10,7 +10,12 @@ import {
 import { eventActions } from '@/modules/processes/event/model/EventSlice';
 import { EV_CONTACT_PROP, EV_CONTACT_TYPE } from '../type/event-contact-type';
 import type { BitrixContact } from '../type/pbx-contact-type';
-import { chunkArray, validateInput } from '../util/contact-util';
+import type { NewContactFields } from '../type/state-contact-type';
+import {
+    chunkArray,
+    normalizePhone,
+    validateInput,
+} from '../util/contact-util';
 import {
     getContactsRequestSelect,
     getPbxContactByContact,
@@ -24,32 +29,46 @@ type ContactFields = Parameters<
 /** Столько строк отдаёт одна страница списка контактов. */
 const CONTACTS_PAGE_SIZE = 50;
 
+const NOT_CREATED =
+    'Контакт не сохранён. Проверьте связь и нажмите «Сохранить» ещё раз.';
+
+const fetchCompanyContacts = async (
+    companyId: number,
+): Promise<BitrixContact[]> => {
+    const bitrix = Bitrix.getService();
+    const links = await bitrix.company.contactItemsGet(companyId);
+    const ids = links.map(link => Number(link.CONTACT_ID));
+
+    const contacts: BitrixContact[] = [];
+    for (const chunk of chunkArray(ids, CONTACTS_PAGE_SIZE)) {
+        const page = await bitrix.contact.getList(
+            { ID: chunk },
+            getContactsRequestSelect(),
+        );
+        contacts.push(...((page?.result ?? []) as BitrixContact[]));
+    }
+    return contacts;
+};
+
 export const getCompanyContacts =
     (portal: Portal) =>
     async (dispatch: AppDispatch, getState: AppGetState) => {
-        const bitrix = Bitrix.getService();
-        const links = await bitrix.company.contactItemsGet(
-            getState().app.bitrix.company.ID,
-        );
-        const ids = links.map(link => Number(link.CONTACT_ID));
-
-        const contacts: BitrixContact[] = [];
-        for (const chunk of chunkArray(ids, CONTACTS_PAGE_SIZE)) {
-            const page = await bitrix.contact.getList(
-                { ID: chunk },
-                getContactsRequestSelect(),
+        dispatch(eventContactActions.setContactsLoading());
+        try {
+            const contacts = await fetchCompanyContacts(
+                getState().app.bitrix.company.ID,
             );
-            contacts.push(...((page?.result ?? []) as BitrixContact[]));
+            dispatch(
+                eventContactActions.setFetchedContacts({
+                    contacts: contacts.map(contact =>
+                        getPbxContactByContact(portal, contact),
+                    ),
+                }),
+            );
+        } catch (error) {
+            console.error('Контакты компании не загрузились', error);
+            dispatch(eventContactActions.setContactsFailed());
         }
-        if (!contacts.length) return;
-
-        dispatch(
-            eventContactActions.setFetchedContacts({
-                contacts: contacts.map(contact =>
-                    getPbxContactByContact(portal, contact),
-                ),
-            }),
-        );
     };
 
 /** Привязка контакта в задаче: `C_678`; `CO_…` — это компания. */
@@ -67,14 +86,13 @@ const getTaskContactId = (task: BXTask): number | null => {
 export const setCurrentReportContact =
     (currentTask: BXTask | null) => (dispatch: AppDispatch) => {
         dispatch(
-            eventContactActions.setInitCurrentContact({
-                type: 'init',
-                contactId: currentTask && getTaskContactId(currentTask),
-            }),
+            eventContactActions.setTaskContact(
+                currentTask && getTaskContactId(currentTask),
+            ),
         );
     };
 
-const validateNewContact = (contact: Record<EV_CONTACT_PROP, string>) => {
+const validateNewContact = (contact: NewContactFields) => {
     const errors = getEmptyErrors();
     errors.NAME = contact.NAME ? '' : 'Напишите имя контакта';
     errors.EMAIL = contact.EMAIL
@@ -99,23 +117,32 @@ export const readContact =
 
 const createContact =
     () => async (dispatch: AppDispatch, getState: AppGetState) => {
-        const { app, contact, department } = getState();
+        const { app, contact, department, portal } = getState();
         const { contact: created } = contact.creating;
 
         const fields = {
             ...created,
-            PHONE: [{ VALUE: created.PHONE }],
-            EMAIL: [{ VALUE: created.EMAIL }],
+            PHONE: [{ VALUE: normalizePhone(created.PHONE) }],
+            EMAIL: [{ VALUE: created.EMAIL.trim() }],
             ASSIGNED_BY_ID: department[DUSER_ROLE.RESPONSIBLE].ID,
             COMPANY_ID: app.bitrix.company.ID,
         };
-        const contactId = (
-            await Bitrix.getService().contact.set(
-                fields as unknown as ContactFields,
-            )
-        )?.result;
+        const response = await Bitrix.getService().contact.set(
+            fields as unknown as ContactFields,
+        );
+        const contactId = Number(response?.result);
+        if (!contactId) throw new Error('Портал не принял контакт');
 
-        return dispatch(readContact(Number(contactId)));
+        // Контакт уже создан. Не перечитали — берём введённое: просьба
+        // сохранить ещё раз завела бы на портале двойника.
+        return dispatch(readContact(contactId)).catch(() =>
+            getPbxContactByContact(portal.portal, {
+                ...created,
+                ID: contactId,
+                PHONE: fields.PHONE,
+                EMAIL: fields.EMAIL,
+            }),
+        );
     };
 
 export const saveCreatedContact =
@@ -127,29 +154,15 @@ export const saveCreatedContact =
             return;
         }
 
-        dispatch(eventContactActions.setCreatingFetching({ status: true }));
+        dispatch(eventContactActions.startSaving());
         try {
             const contact = await dispatch(createContact());
             dispatch(eventContactActions.setCreatedContact({ contact, type }));
-            dispatch(
-                eventContactActions.setCreatingContact({
-                    isCreating: false,
-                    type: null,
-                }),
-            );
         } catch (error) {
             console.error(
                 'Контакт не сохранён',
                 error instanceof Error ? error.message : '',
             );
-            dispatch(
-                eventContactActions.setCreatingError(
-                    'Контакт не сохранён. Проверьте связь и нажмите «сохранить» ещё раз.',
-                ),
-            );
-        } finally {
-            dispatch(
-                eventContactActions.setCreatingFetching({ status: false }),
-            );
+            dispatch(eventContactActions.failSaving(NOT_CREATED));
         }
     };

@@ -2,6 +2,7 @@ import { FC } from 'react';
 import { FieldCombobox } from '@workspace/april-ui/fields';
 import { useContactField } from '../lib/use-contact-field';
 import { EV_CONTACT_TYPE } from '../type/event-contact-type';
+import type { ContactsStatus } from '../type/state-contact-type';
 import { ContactActions } from './ContactActions';
 import { ContactCreateDialog } from './ContactCreateDialog';
 import { ContactEditDialog } from './ContactEditDialog';
@@ -15,13 +16,19 @@ const LABEL: Record<EV_CONTACT_TYPE, string> = {
     [EV_CONTACT_TYPE.PLAN]: 'Контакт',
 };
 
-const NO_CONTACTS = 'Контактов пока нет';
+/** Почему выбирать пока не из чего. */
+const NO_CONTACTS: Record<ContactsStatus, string> = {
+    loading: 'Загружаем контакты…',
+    ready: 'Контактов пока нет',
+    failed: 'Контакты не загрузились',
+};
 
 /** Контакт отчёта или плана: выбор с поиском, новый контакт и правка. */
 export const EventContact: FC<EventContactProps> = ({ type }) => {
     const {
         fieldId,
         options,
+        status,
         current,
         edited,
         isCreating,
@@ -43,11 +50,15 @@ export const EventContact: FC<EventContactProps> = ({ type }) => {
                     value={current ? String(current.ID) : undefined}
                     onChange={select}
                     placeholder={
-                        options.length ? 'Выберите контакт' : NO_CONTACTS
+                        options.length
+                            ? 'Выберите контакт'
+                            : NO_CONTACTS[status]
                     }
                     searchPlaceholder="Имя, должность или телефон…"
                     emptyText={
-                        options.length ? 'Контакт не найден' : NO_CONTACTS
+                        options.length
+                            ? 'Контакт не найден'
+                            : NO_CONTACTS[status]
                     }
                     createLabel="Создать контакт"
                     onCreate={openCreate}

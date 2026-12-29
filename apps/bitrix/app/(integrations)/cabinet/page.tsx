@@ -3,7 +3,7 @@
 import dynamic from 'next/dynamic';
 
 /**
- * Кабинет «Менеджер Гарант» — страница, на которую бэкенд-роутер
+ * Кабинет приложения April — страница, на которую бэкенд-роутер
  * (POST api.pbx/api/bitrix-marketplace/app → 302) отправляет пользователя
  * при открытии основного приложения из левого меню Битрикс24.
  *
@@ -26,13 +26,13 @@ import dynamic from 'next/dynamic';
 const CabinetRoot = dynamic(
     () =>
         import('@/modules/features/marketplace-cabinet').then(
-            (mod) => mod.CabinetRoot,
+            mod => mod.CabinetRoot,
         ),
     {
         ssr: false,
         loading: () => (
-            <div className="flex min-h-screen items-center justify-center bg-gray-50">
-                <p className="text-gray-500">⏳ Загрузка кабинета…</p>
+            <div className="flex min-h-screen items-center justify-center bg-background">
+                <p className="text-muted-foreground">Загружаем кабинет…</p>
             </div>
         ),
     },

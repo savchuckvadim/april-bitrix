@@ -6,6 +6,10 @@ export const CABINET_GUIDE_PATH = '/marketplace/cabinet-guide';
 /** Раздел путеводителя «локальное приложение»: подключение портала по шагам. */
 export const CABINET_GUIDE_LOCAL_APP_HREF = `${CABINET_GUIDE_PATH}#local-app`;
 
+/** Подробная инструкция к одному шагу подключения. */
+export const cabinetGuideStepHref = (stepCode: string): string =>
+    `${CABINET_GUIDE_LOCAL_APP_HREF}/${stepCode}`;
+
 export const CABINET_GUIDE_TEXT = {
     title: 'Кабинет клиента — путеводитель',
     loading: 'Загрузка…',

@@ -11,12 +11,14 @@ import {
     planServiceFieldWrite,
     planStarRemoval,
     rowSetActions,
+    setComplectCodes,
     setServiceValues,
     setTermMonths,
     type KRow,
     type RowCompositionWrite,
 } from '@/modules/entities/row-set';
 import {
+    consaltingChoice,
     describeLtPackets,
     removeLtOtherPacket,
     renameLtOtherPacket,
@@ -93,9 +95,8 @@ export const useServiceRow = (row: KRow) => {
     return {
         catalog,
         canChangeService: Boolean(lead?.composition),
-        consaltingOptions: catalog.services.consalting.filter(
-            service => service.code !== 'hotline',
-        ),
+        /** Что входит в комплекты набора без доплаты и какие платные услуги предложить */
+        consaltingChoice: consaltingChoice(catalog, set ? setComplectCodes(set) : [], values?.consalting ?? null),
         academyOptions: academyPackagesFor(catalog, set ? setTermMonths(set, catalog) : null),
         currentConsalting: values?.consalting ?? null,
         currentAcademy: values?.academy ?? null,

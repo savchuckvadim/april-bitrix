@@ -29,6 +29,14 @@ describe('ожидание записи полей и строк в сделку
         expect(fetchStatus).toHaveBeenCalledWith('op-1');
     });
 
+    it('своё не записано: в сделке более позднее сохранение', async () => {
+        const fetchStatus = vi
+            .fn()
+            .mockResolvedValue(status({ state: 'completed', done: true, ok: true, result: { superseded: true } }));
+
+        expect(await waitForDealWrite('op-1', fetchStatus, options())).toEqual({ kind: 'superseded' });
+    });
+
     it('задание идёт и повторяется, затем записано: опрос продолжается между ответами', async () => {
         const fetchStatus = vi
             .fn()

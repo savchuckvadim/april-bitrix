@@ -1,6 +1,7 @@
 import { customAxios, getKonstructorDeal } from '@workspace/nest-konstructor-api';
 import type { SnapshotRecordDto, SnapshotUpsertDto } from '../../model/dto';
 import type { SnapshotV2 } from '../../model/types';
+import { toSnapshotBody } from '../v2/snapshot-body.util';
 import type { V1Record } from '../v1/types';
 import { findInnerDeal } from './inner-deal-find-helper';
 
@@ -30,10 +31,8 @@ const toUpsertDto = (snapshot: SnapshotV2): SnapshotUpsertDto => {
     return {
         domain: snapshot.domain,
         dealId: snapshot.dealId,
-        userId: snapshot.userId,
         serviceSmartId: snapshot.serviceSmartId,
-        templateId: snapshot.templateId,
-        rows: JSON.stringify(snapshot),
+        ...toSnapshotBody(snapshot),
     };
 };
 

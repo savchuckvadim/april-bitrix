@@ -63,9 +63,9 @@ describe('deal-send: общий набор с дополнительным ко�
         expect(fieldValue(request.fields, 'lt')).toEqual(
             ['ltsut', 'ltconstructor'].map(code => lt.find(service => service.code === code)!.name),
         );
-        expect(fieldValue(request.fields, 'consalting', 'update')).toEqual([
-            catalog.services.consalting.find(service => service.code === 'sovex')!.name,
-        ]);
+        expect(fieldValue(request.fields, 'consalting', 'update')).toEqual(
+            ['hotline', 'sovex'].map(code => catalog.services.consalting.find(service => service.code === code)!.name),
+        );
     });
 
     it('продуктовые поля остаются от главной строки', () => {

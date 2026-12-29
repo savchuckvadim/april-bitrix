@@ -140,7 +140,7 @@ describe('галочка на «Сохранить сделку»', () => {
     /** Отправка прошла, запись дошла до сделки: сохранённая сборка равна текущей. */
     const sentState = (): RootState => {
         const state = withSaved(baseState());
-        return { ...state, dealSend: dealSendReducer(state.dealSend, dealSendActions.done({ dealId: 1, created: false, warnings: [] })) };
+        return { ...state, dealSend: dealSendReducer(state.dealSend, dealSendActions.done({ dealId: 1, created: false, warnings: [], sent: null })) };
     };
 
     it('сделка сохранена, сборка та же: горит', () => {

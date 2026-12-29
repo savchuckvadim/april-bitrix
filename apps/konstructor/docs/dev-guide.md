@@ -125,12 +125,21 @@ listeners (app/model/listeners/start-store-listeners.ts):
   клиента (selectClientTypeOrDefault: компания → сделка → организация) и rqId слепка;
   bxrq.setCurrentRqItems | setCurrentItem | saveBaseCreating → snapshot.setRqId
   dealId × каталог готов → restoreSnapshot → rowSet.restore
-  «Создать сделку» в компании без сделки (features/deal-send): deal-send с requestKey → setDealId → saveSnapshot →
-  опрос status/{operationId} → deal.get → setDeal → initPortal со сделкой (отдел, поставщик, варианты);
-  saveDone без восстановления → snapshot.adopted (вход `/` не ждёт слепка)
+  «Создать сделку» в компании без сделки (features/deal-send, model/create-new-deal.ts): POST deal-send/background
+  (requestKey и сборка: бэк положит её под сделку, даже если вкладку закрыли) → опрос status/{operationId}, пока в нём
+  нет dealId → setDealId → saveSnapshot → опрос того же задания до конца записи → deal.get → setDeal → initPortal со
+  сделкой (отдел, поставщик, варианты); saveDone без восстановления → snapshot.adopted (вход `/` не ждёт слепка).
+  Битрикса ждёт очередь бэка: номер не пришёл за 8 с — подсказка «Битрикс отвечает медленно» (creationSlowed), ждём до
+  пятнадцати минут. Повтор с тем же requestKey второй сделки не заводит: у сделки есть метка ORIGIN_ID. Открытую сделку
+  компании ищет бэк прямо перед созданием, отказ приходит причиной в статусе. Бэк без фоновой ручки (404) — прежний
+  POST deal-send, и перед ним ищет браузер (companyDealRefusal). К документам кнопка ведёт, когда в сделку ушло то, что
+  на экране (isSentBuildCurrent): правки за время ожидания оставляют менеджера на «Ценах», медленный Битрикс не держит.
+  Сделку сохранили позже из другой вкладки (result.superseded в статусе) — свою сборку поверх не кладём, остаёмся на
+  «Ценах» и говорим об этом
   Сделку создают только явные кнопки: «Создать сделку» и «Создать сделку и выставить счёт» (экспресс-счёт из
   компании, issueInvoice → createDealForInvoice). Вторая — та же отправка sendDeal, но счёт ждёт только фазу
-  «принята» (dealId), не дольше INVOICE_DEAL_CREATE_WAIT_MS; подтверждение идёт в фоне. Дальше план first:
+  «принята» (dealId), не дольше INVOICE_DEAL_CREATE_WAIT_MS; подтверждение идёт в фоне. Не дождался — «создание ещё
+  идёт», и этот текст сам сменяется итогом (useDealCreationError). Дальше план first:
   слепок → fetchComplectVariants новой сделки (смарт есть, список idle) → ensureFirstVariant → счёт. Отказ после
   создания — «Сделка создана, счёт не выставлен: …», повтор идёт в созданную сделку. Фоновые сохранения
   (saveDealIfChanged, saveDealBeforeDocument) без сделки ничего не делают
@@ -259,6 +268,7 @@ save: DealSendButton → sendDeal (deal-send) → saveSnapshot thunk → seriali
 | Смена комплекта/ОД/договора строки | `row-set/lib/set/set-row-change.util.ts` — правка товара в наборе (договор товара — договор набора); вид доступа набора — `row-set/lib/set/set-access-kind.util.ts` (`alignSetToLead`; «Параметры» — `widgets/build-params/lib/build-params-apply.util.ts`) + `supplyForAccessKind`; пересборка строки — `row-set/lib/row/rebuild-row-refs.util.ts` (+ `catalog/lib/compatibility-matrix.ts` — цепочки сброса, `resolveRefsForBuildParams` для шага «Параметры»); количество при смене договора — `row-set/lib/row/contract-quantity.util.ts`; договор набора — `row-set/lib/set/set-contract.util.ts` |
 | Состав комплекта по умолчанию, набор «Максимума» | `composition/lib/default-composition.util.ts`: `defaultCompositionFor(complect, catalog, regionCode)` — единственная точка нового состава (экран «Комплект», мастер строки и карточка на «Ценах», шапка таблицы, шаг «Параметры», быстрый счёт); `keptCompositionFor` — переход с сохранённым составом. У «Максимума» к умолчаниям БД добавляется весь набор `maximumSet` (`composition/lib/maximum-set.util.ts`: платные блоки без библиотек внутри bbb, без `sprom`/`buildspec` и будущей «Беларуси» — список `MAXIMUM_EXCLUDED_BLOCKS`; каждая ЭР отдельно; без бесплатных, пакетов ЭР, LT, СТАР, консалтинга). Добавленные блоки практики ставят свои онлайн-архивы (`courtArchivesFor` в `rules/infoblock-links.ts`), как ручная отметка. Переход на «Максимум» с собранным составом и повторное нажатие на выбранный «Максимум» (`reselectedComplectComposition`, экран «Комплект») — объединение. Тем же набором пользуется подсказка «набор = Максимум» (`universal-fit.ts`) и сравнение «менеджер менял» (`isCompositionCustomized`). Слепки сделок восстанавливаются как сохранены |
 | «Максимум. Вся Россия» (код `maximumRussia`) | Флаги по коду — `catalog/lib/complect-rule-flags.ts`: `isMaximumFamilyComplect` (оба «Максимума»), `isMaximumComplect` (обычный), `isMaximumRussiaComplect` (флаг `allRegions`). Все регионы каталога — `composition/lib/all-regions.util.ts`: `withAllRegions` (объединение, регион клиента первым), `hasAllRegions` (признак считается по составу, код комплекта в нём не участвует) и строка `ALL_REGIONS_LEGISLATION`. По `hasAllRegions` одну строку вместо перечня ставят `document-payload/lib/build-complect-groups.ts` (КП, счёт), `contract-document/lib/doc-regions.util.ts` (договор, отчёт о поставке), `deal-send/lib/build-deal-send.util.ts` (поле НПА) и сводка `regions-summary.util.ts`. Номер комплекта для документов и 1С — `complectNumberOf(catalog, code)`: легаси-таблица, для новых кодов `number` из админки |
+| Консалтинг: что входит, что печатать | `composition/lib/consalting-level.util.ts`. В наборе одна услуга: `sovex` или `pkpremium` (старшинство `consaltingLevel`), горячая линия есть у всех. Входящее без доплаты — `KComplect.defaults.consalting` (init `codes.consalting`, связь комплекта с инфоблоком группы `consalting` в админке), платный выбор — `Composition.consalting`; строку с ценой даёт только он (`sync-set`). Документы и поле смарта печатают `printedConsalting`, «Итог» — `currentConsalting`, оба селекта — `consaltingChoice`. У набора из нескольких комплектов передаются все их коды (`setComplectCodes`) |
 | Кнопка «Очистить» / «Вернуть» | Действие `clearFilling` — `composition/lib/rules/clear-filling.ts` (что остаётся: `noChanged`, обязательное комплекта, LT, СТАР, консалтинг, академия; у ПРОФ действие состав не меняет). Кнопка и возврат — `features/composition-editor`: `hooks/use-clear-filling.ts`, `lib/clear-filling.util.ts` (возврат доступен, пока в строке лежит тот же объект состава, который записала очистка) |
 | Новый экран / маршрут | `processes/konstructor/lib/routes.ts` (путь) → виджет-экран в `widgets/<name>` → тонкий `app/(shell)/…/page.tsx`; карта — `docs/routing.md` |
 | Работа со слепками | `entities/snapshot` (parse-v1/map-v1/serialize-v2; API — только `lib/api/snapshot-helper.ts`) |

@@ -166,7 +166,7 @@ describe('стор → решение: компания без сделки', ()
         store.dispatch(appActions.setDealId(700));
         // у новой сделки слепка нет; отправка закончилась
         store.dispatch(snapshotActions.none());
-        store.dispatch(dealSendActions.done({ dealId: 700, created: true, warnings: [] }));
+        store.dispatch(dealSendActions.done({ dealId: 700, created: true, warnings: [], sent: null }));
         // до записи сборки сделка выглядит пустой: плитка была бы
         expect(inputOf(store as unknown as Store).hasDeal).toBe(true);
         expect(canStart(store as unknown as Store)).toBe(true);

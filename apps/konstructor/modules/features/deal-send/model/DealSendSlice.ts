@@ -11,6 +11,8 @@ export type DealSendPhase = 'request' | 'write';
 export interface DealSendState {
     status: DealSendStatus;
     phase: DealSendPhase | null;
+    /** Новая сделка создаётся дольше обычного: менеджеру об этом сказано */
+    isCreationSlow: boolean;
     error: string | null;
     /**
      * Ключ незавершённой попытки создать сделку. Остаётся после сбоя, чтобы
@@ -40,11 +42,18 @@ export interface DealSendState {
     warnings: DealSendWarning[];
     /** Что подтверждённо лежит в сделке; null — неизвестно, сохранять нужно */
     saved: SavedBuild | null;
+    /**
+     * Отпечаток последней отправки (dealWritePrintOf): что она унесла в сделку, даже
+     * если итог записи неизвестен. null — отправки не было, она идёт, либо в сделке
+     * более позднее сохранение.
+     */
+    sent: string | null;
 }
 
 const initialState: DealSendState = {
     status: 'idle',
     phase: null,
+    isCreationSlow: false,
     error: null,
     requestKey: null,
     failure: null,
@@ -54,6 +63,7 @@ const initialState: DealSendState = {
     lastCreated: false,
     warnings: [],
     saved: null,
+    sent: null,
 };
 
 const dealSendSlice = createSlice({
@@ -63,14 +73,21 @@ const dealSendSlice = createSlice({
         started(state: DealSendState, action: PayloadAction<{ requestKey: string | null }>) {
             state.status = 'sending';
             state.phase = 'request';
+            state.isCreationSlow = false;
             state.error = null;
             state.isBuildNotSaved = false;
             state.warnings = [];
+            state.sent = null;
             state.requestKey = action.payload.requestKey;
+        },
+        /** Битрикс отвечает медленно: сделка создаётся очередью бэка */
+        creationSlowed(state: DealSendState) {
+            state.isCreationSlow = true;
         },
         /** Сделка создана: ключ попытки отработал */
         dealCreated(state: DealSendState) {
             state.requestKey = null;
+            state.isCreationSlow = false;
         },
         /** Бэк принял запись, ждём, когда поля и строки лягут в сделку */
         writing(state: DealSendState) {
@@ -78,7 +95,12 @@ const dealSendSlice = createSlice({
         },
         done(
             state: DealSendState,
-            action: PayloadAction<{ dealId: number; created: boolean; warnings: DealSendWarning[] }>,
+            action: PayloadAction<{
+                dealId: number;
+                created: boolean;
+                warnings: DealSendWarning[];
+                sent: string | null;
+            }>,
         ) {
             state.status = 'done';
             state.phase = null;
@@ -86,6 +108,7 @@ const dealSendSlice = createSlice({
             state.lastDealId = action.payload.dealId;
             state.lastCreated = action.payload.created;
             state.warnings = action.payload.warnings;
+            state.sent = action.payload.sent;
         },
         failed(state: DealSendState, action: PayloadAction<string>) {
             state.status = 'error';

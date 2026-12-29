@@ -1,17 +1,14 @@
 import type { AppThunk, RootState } from '@/modules/app/model/store';
 import { appActions } from '@/modules/app/model/AppSlice';
-// поиск открытой сделки компании — тот же, что на входе из карточки компании
-import { findOpenCompanyDeal } from '@/modules/app/lib/initialize/app-init/company-entry.util';
 import { selectCatalog } from '@/modules/entities/catalog';
 import { readDeal } from '@/modules/entities/deal';
 import { dealProductRowsBlocker } from '@/modules/entities/offer-document';
-import { getSalesFunnelScope } from '@/modules/entities/portal';
 import { findMainRow } from '@/modules/entities/row-set';
 import { serviceOfferActions } from '@/modules/entities/service-offer';
 import { requestErrorText } from '@/modules/shared/lib/request-error.util';
-import { saveSnapshot, selectSnapshotSaveError } from '@/modules/entities/snapshot';
+import { saveSnapshot, selectSnapshotSaveError, snapshotActions } from '@/modules/entities/snapshot';
 import { DealSendHelper } from '../lib/api/deal-send-helper';
-import { companyDealRefusal } from '../lib/company-deal-check.util';
+import type { DealSendResponse } from '../lib/build-deal-send.util';
 import {
     contractTypeWarning,
     dealWriteError,
@@ -21,14 +18,14 @@ import {
 } from '../lib/deal-send-warnings.util';
 import { waitForDealWrite, type DealWriteOutcome } from '../lib/deal-write-status.util';
 import { resolveRequestKey } from '../lib/request-key.util';
+import { createNewDeal } from './create-new-deal';
+import type { DealSendAccepted } from './deal-create.types';
 import { dealSendActions } from './DealSendSlice';
 import { dealSendProgress as progress } from './deal-send-progress';
 import { dealSendRequestOf, dealWritePrintOf } from './deal-send-request';
 import { isDealSaveNeeded, isDealWriteNeeded, isSameDealWrite, takeSavedBuild } from './saved-build';
 
 const helper = new DealSendHelper();
-
-type DealSendResponse = Awaited<ReturnType<DealSendHelper['send']>>;
 
 /**
  * Сколько документ ждёт, пока бэк примет сохранение сделки. Дольше — документ
@@ -71,29 +68,14 @@ interface AcceptedSend {
     /** Состояние на начало отправки: именно оно ушло в сделку */
     state: RootState;
     mainRow: NonNullable<ReturnType<typeof findMainRow>>;
-    response: DealSendResponse;
+    response: DealSendAccepted;
 }
 
 /**
- * Перед созданием сделки компании ещё раз ищем её открытую сделку: признак
- * «сделки нет» со входа мог устареть (вкладка открыта давно, сделку завели
- * рядом) или поиск на входе не прошёл. Один запрос crm.deal.list, только в
- * момент создания; воронка — из портала в сторе. Отказ — текст, null — создаём.
- * Без компании искать нечего: проверка не делается.
- */
-const companyDealCheck = async (state: RootState): Promise<string | null> => {
-    const companyId = Number(state.app.bitrix.company?.ID) || 0;
-    if (!companyId) return null;
-    // портал ещё не загрузился — воронки нет, поиск скажет «неизвестно»
-    return companyDealRefusal(await findOpenCompanyDeal(companyId, getSalesFunnelScope(state.portal?.current ?? null)));
-};
-
-/**
- * Фаза «принята»: проверки и POST deal-send (бэк ставит запись в очередь и
- * создаёт сделку, если её нет), созданная сделка — в приложение. Сделки нет —
- * сначала проверка, что у компании нет открытой (companyDealCheck): это
- * защищает и «Создать сделку», и экспресс-счёт. null — отправка не удалась,
- * причина уже в слайсе.
+ * Фаза «принята»: проверки и POST deal-send (бэк ставит запись в очередь),
+ * созданная сделка — в приложение. Сделки нет — её создаёт очередь бэка, а фаза
+ * ждёт её номер (createNewDeal); у компании уже есть открытая — бэк откажет с её
+ * номером. null — отправка не удалась, причина уже в слайсе.
  */
 const acceptDealSend = (): AppThunk<Promise<AcceptedSend | null>> => async (dispatch, getState) => {
     const state = getState();
@@ -114,13 +96,17 @@ const acceptDealSend = (): AppThunk<Promise<AcceptedSend | null>> => async (disp
     const requestKey = resolveRequestKey(dealId, state.dealSend.requestKey);
     dispatch(dealSendActions.started({ requestKey }));
     try {
-        // статус уже «отправляется»: второе нажатие во время проверки ничего не начнёт
-        const refusal = dealId === null ? await companyDealCheck(state) : null;
-        if (refusal) {
-            dispatch(dealSendActions.failed(refusal));
-            return null;
-        }
-        const response = await helper.send(dealSendRequestOf(state, mainRow, { dealId, requestKey }));
+        const request = dealSendRequestOf(state, mainRow, { dealId, requestKey });
+        // элемент смарта пишется только в готовую сделку: без неё откажет сам бэк
+        const isNewDeal = requestKey !== null && !request.target;
+        const response: DealSendAccepted = isNewDeal
+            ? await createNewDeal(helper, {
+                  state,
+                  request,
+                  requestKey,
+                  onSlow: () => dispatch(dealSendActions.creationSlowed()),
+              })
+            : await helper.send(request);
         if (response.created) {
             // слепок дальше пишется уже с новым dealId; ключ попытки отработал
             dispatch(appActions.setDealId(response.dealId));
@@ -143,8 +129,11 @@ const confirmDealSend =
     ({ state, mainRow, response }: AcceptedSend): AppThunk<Promise<boolean>> =>
     async (dispatch, getState) => {
         try {
-            // слепок сделки — после отправки: сделка уже есть, dealId известен
-            const isSnapshotSaved = await dispatch(saveSnapshot());
+            // слепок сделки — после отправки: сделка уже есть, dealId известен. В новой
+            // сделке уже лежит более поздняя сборка — свою поверх неё не кладём; отметка
+            // нужна, чтобы вход, счёт и поставщик её слепка не ждали
+            if (response.isSuperseded) dispatch(snapshotActions.adopted());
+            const isSnapshotSaved = response.isSuperseded || (await dispatch(saveSnapshot()));
             const write = await awaitWrite(response, () => dispatch(dealSendActions.writing()));
             // созданную сделку читаем после записи полей: в ней уже лежит всё, что ушло.
             // Не прочиталась — приложение работает по одному dealId, как раньше.
@@ -165,13 +154,13 @@ const confirmDealSend =
                 return false;
             }
             // снимок на начало отправки: правки, сделанные за время записи, ещё не в сделке.
-            // Запись не подтвердилась (опрос истёк, статуса нет) — следующий переход её повторит
+            // Запись не подтвердилась (опрос истёк, статуса нет, в сделке более позднее
+            // сохранение) — следующий переход к документам её повторит
             dispatch(
                 dealSendActions.saved(write.kind === 'written' ? takeSavedBuild(state, response.dealId) : null),
             );
             const contractWarning = contractTypeWarning(selectCatalog(state), mainRow);
-            const writeWarning: DealSendWarning[] =
-                write.kind === 'pending' || write.kind === 'unknown' ? [dealWriteWarning(write.kind)] : [];
+            const writeWarning: DealSendWarning[] = write.kind === 'written' ? [] : [dealWriteWarning(write.kind)];
             dispatch(
                 dealSendActions.done({
                     dealId: response.dealId,
@@ -181,6 +170,7 @@ const confirmDealSend =
                         ...toDealSendWarnings(response.skipped),
                         ...writeWarning,
                     ],
+                    sent: write.kind === 'superseded' ? null : dealWritePrintOf(state, response.dealId),
                 }),
             );
             return true;
@@ -263,17 +253,29 @@ export const saveDealInBackground = (): AppThunk<void> => (dispatch, getState) =
     });
 };
 
+/**
+ * На экране то же, что последняя отправка унесла в сделку. «Нет» — сборку правили,
+ * пока она шла, или в сделке более позднее сохранение. Битрикс медлит с записью —
+ * «да»: она закончится сама, а неподтверждённую повторит шаг перед документом.
+ */
+export const isSentBuildCurrent = (): AppThunk<boolean> => (_dispatch, getState) => {
+    const state = getState();
+    return isSameDealWrite(state, state.dealSend.sent);
+};
+
 /** Создание сделки ещё не закончилось: отправка идёт (до неё или после предела ожидания). */
 export const DEAL_CREATE_PENDING_TEXT = 'Создание сделки ещё идёт, подождите: когда сделка появится, кнопка станет «Выставить счёт»';
 
 /**
  * Итог создания сделки для счёта. Создана — её ID и подтверждение (слепок, опрос
  * записи, чтение сделки), которое идёт в фоне: по нему видно, что не записалось.
- * Не создана — причина; `isPending` — создание ещё идёт, сделки пока нет.
+ * Не создана — причина; `isPending` — создание ещё идёт, сделки пока нет, и
+ * подтверждение закончится, когда она появится.
  */
-export type DealCreationOutcome =
-    | { ok: true; dealId: number; confirmed: Promise<void> }
-    | { ok: false; error: string; isPending: boolean };
+export type DealCreationOutcome = { confirmed: Promise<void> } & (
+    | { ok: true; dealId: number }
+    | { ok: false; error: string; isPending: boolean }
+);
 
 const NOTHING_TO_CONFIRM: Promise<void> = Promise.resolve();
 
@@ -291,7 +293,10 @@ const NOTHING_TO_CONFIRM: Promise<void> = Promise.resolve();
 export const createDealForInvoice = (): AppThunk<Promise<DealCreationOutcome>> => async (dispatch, getState) => {
     const existing = getState().app.dealId;
     if (existing) return { ok: true, dealId: existing, confirmed: NOTHING_TO_CONFIRM };
-    if (getState().dealSend.status === 'sending') return { ok: false, error: DEAL_CREATE_PENDING_TEXT, isPending: true };
+    if (getState().dealSend.status === 'sending') {
+        // чужая отправка сама покажет, чем кончилась
+        return { ok: false, error: DEAL_CREATE_PENDING_TEXT, isPending: true, confirmed: NOTHING_TO_CONFIRM };
+    }
 
     const target = progress.next;
     const confirmed = dispatch(sendDeal()).then(
@@ -303,8 +308,8 @@ export const createDealForInvoice = (): AppThunk<Promise<DealCreationOutcome>> =
     await progress.wait(target, INVOICE_DEAL_CREATE_WAIT_MS);
     const { app, dealSend } = getState();
     if (app.dealId) return { ok: true, dealId: app.dealId, confirmed };
-    if (dealSend.status === 'sending') return { ok: false, error: DEAL_CREATE_PENDING_TEXT, isPending: true };
-    return { ok: false, error: dealSend.error ?? 'причина неизвестна', isPending: false };
+    if (dealSend.status === 'sending') return { ok: false, error: DEAL_CREATE_PENDING_TEXT, isPending: true, confirmed };
+    return { ok: false, error: dealSend.error ?? 'причина неизвестна', isPending: false, confirmed };
 };
 
 /**

@@ -8,7 +8,7 @@ import {
 } from '@workspace/bitrix';
 import { usePortalSession } from '../lib/use-portal-session.hook';
 import { ConnectScreen } from './ConnectScreen';
-import { ActiveCabinet } from './ActiveCabinet';
+import { ActiveCabinet } from './ActiveCabinet/ActiveCabinet';
 import {
     BlockedScreen,
     LoadingScreen,
@@ -38,7 +38,7 @@ export const CabinetRoot = () => {
         }
         getOnboardingState()
             .then(setPendingDetails)
-            .catch((error) => {
+            .catch(error => {
                 if (!(error instanceof SessionExpiredError)) {
                     setPendingDetails(null);
                 }

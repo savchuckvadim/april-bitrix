@@ -175,6 +175,7 @@ export const catalogFromOldInit = (raw: unknown): Catalog => {
                     : [],
                 freeBlocks: [],
                 star: false,
+                consalting: [],
             },
         };
         catalog.complects.byCode[code] = complect;

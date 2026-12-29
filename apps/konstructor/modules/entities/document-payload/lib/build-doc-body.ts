@@ -2,7 +2,7 @@ import { resolveSupply, type Catalog } from '../../catalog';
 import type { Composition } from '../../composition';
 // чистый модуль contract-document, не баррель: баррель тянет thunk и договорный стор
 import { buildContractLt, type LtAudience } from '../../contract-document/lib/contract-lt.util';
-import { findMainRow, type RowSet } from '../../row-set';
+import { findMainRow, setComplectCodes, type RowSet } from '../../row-set';
 import type { DocVariant, OfferGenerateRequest } from '../model/dto';
 import { buildComplectGroups } from './build-complect-groups';
 import { buildComplectSections } from './build-complect-sections';
@@ -42,7 +42,7 @@ const buildDocBodyParts = ({ catalog, general, alternative }: DocBodyInput): Doc
         composition,
         body: {
             contractType: contractTypeOf(contract),
-            complect: buildComplectGroups(catalog, composition),
+            complect: buildComplectGroups(catalog, composition, setComplectCodes(general)),
             ...(complects ? { complects } : {}),
             supply: toDocSupply(catalog, supply),
             contract: toDocContract(contract),

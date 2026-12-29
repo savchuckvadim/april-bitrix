@@ -4,7 +4,7 @@ import type { EV_SS_CheckList } from '../type/event-ss-type';
 export interface EVServiceSignalState {
     checklists: EV_SS_CheckList[] | null;
     isLoading: boolean;
-    /** Вместо формы открыт текст сигнала. */
+    /** Раскрыт текст сигнала. */
     isActive: boolean;
 }
 

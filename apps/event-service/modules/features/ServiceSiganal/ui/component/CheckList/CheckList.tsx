@@ -1,45 +1,37 @@
-import { useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { FC } from 'react';
-import CheckBox from './CheckBox';
+import type { EV_SS_CheckList } from '../../../type/event-ss-type';
 import CheckListHeader from '../CheckListHeader/CheckListHeader';
-import Mark from '../Mark/Mark';
-import { BBCodeRenderer } from '@/modules/shared/BBCode';
-import { ServiceSignalReportProps } from '../ServiceSignalReport';
+import CheckBox from './CheckBox';
 
-const CheckList: FC<ServiceSignalReportProps> = ({ type = 'info' }) => {
-    const checkLists = useAppSelector(state => state.serviceSignal.checklists);
-    const currentTask = useAppSelector(state => state.eventTask.current);
+interface CheckListProps {
+    checkList: EV_SS_CheckList;
+    onCheck: (checkboxId: string, isDone: boolean) => void;
+    onCheckAll: (checkList: EV_SS_CheckList) => void;
+}
+
+const CheckList: FC<CheckListProps> = ({ checkList, onCheck, onCheckAll }) => {
+    const titleId = `signal-check-list-${checkList.ID}`;
 
     return (
-        <div className="flex w-full flex-col gap-2">
-            {currentTask &&
-                currentTask.description &&
-                (type === 'info' || type === 'all') && (
-                    <div className="rounded-lg bg-muted/50 p-3 text-sm text-foreground">
-                        <BBCodeRenderer text={currentTask.description} />
-                    </div>
-                )}
-            {(type === 'checkList' || type === 'all') && (
-                <div className="flex flex-col gap-3">
-                    <Mark />
-                    {checkLists &&
-                        checkLists.length > 0 &&
-                        checkLists.map(list => (
-                            <div
-                                key={`ss-checklist-${list.ID}`}
-                                className="rounded-lg border border-border p-2"
-                            >
-                                <CheckListHeader checkList={list} />
-                                {list.checkboxes.map(checkbox => (
-                                    <CheckBox
-                                        key={`ss-checkbox-${list.ID}--${checkbox.ID}`}
-                                        checkbox={checkbox}
-                                    />
-                                ))}
-                            </div>
-                        ))}
-                </div>
-            )}
+        <div
+            role="group"
+            aria-labelledby={titleId}
+            className="flex flex-col gap-2 rounded-lg border border-border p-3"
+        >
+            <CheckListHeader
+                checkList={checkList}
+                titleId={titleId}
+                onCheckAll={() => onCheckAll(checkList)}
+            />
+            <div>
+                {checkList.checkboxes.map(checkbox => (
+                    <CheckBox
+                        key={checkbox.ID}
+                        checkbox={checkbox}
+                        onCheck={onCheck}
+                    />
+                ))}
+            </div>
         </div>
     );
 };

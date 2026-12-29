@@ -13,7 +13,6 @@ export const useComment = () => {
     const error = useAppSelector(
         state => state.event.errors.current[EV_REPORT_PROP.COMMENT],
     );
-    const currentTask = useAppSelector(state => state.eventTask.current);
 
     const changeText = (value: string) => {
         if (error) {
@@ -30,7 +29,6 @@ export const useComment = () => {
     return {
         text,
         error,
-        currentTask,
         changeText,
         saveDraft: () => dispatch(saveComment()),
     };

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { EV_SS_BXCHECKBOX } from '../../type/event-ss-type';
-import { getCompletedCount, toCheckLists } from '../check-list';
+import {
+    getCheckListTitle,
+    getCompletedCount,
+    getProgress,
+    toCheckLists,
+} from '../check-list';
 
 const item = (
     ID: string,
@@ -38,5 +43,39 @@ describe('toCheckLists', () => {
 
     it('чек-листов нет', () => {
         expect(toCheckLists([])).toEqual([]);
+    });
+});
+
+describe('getProgress', () => {
+    it('сколько выполнено и сколько осталось', () => {
+        const [half, done, empty] = toCheckLists([
+            item('1', 0),
+            item('2', 0),
+            item('3', 0),
+            item('11', '1', 'Y'),
+            item('12', '1'),
+            item('21', '2', 'Y'),
+        ]).map(getProgress);
+
+        expect(half).toEqual({
+            total: 2,
+            completed: 1,
+            percent: 50,
+            isAllDone: false,
+        });
+        expect(done).toMatchObject({ percent: 100, isAllDone: true });
+        expect(empty).toMatchObject({ percent: 0, isAllDone: true });
+    });
+});
+
+describe('getCheckListTitle', () => {
+    it.each([
+        ['BX_CHECKLIST_2', 'Чек-лист 2'],
+        ['Чек-лист 1', 'Чек-лист 1'],
+        ['Проверить клиента', 'Чек-лист: Проверить клиента'],
+        ['', 'Чек-лист'],
+        [undefined, 'Чек-лист'],
+    ])('%s → %s', (TITLE, title) => {
+        expect(getCheckListTitle({ TITLE })).toBe(title);
     });
 });

@@ -28,6 +28,7 @@ import { selectEventsSourceStatus } from '@/modules/feature/report-flow/model/re
 import { useCsvDownloadReady } from '@/modules/feature/download/model/use-csv-download-ready';
 import { useReportBlockView } from '../../hooks/use-report-block-view';
 import { REPORT_BLOCKS_TEXT } from '../../lib/report-blocks.texts';
+import { splitTmcRows } from '../../lib/tmc-rows.util';
 import { KpiReportSkeleton } from './KpiReportSkeleton';
 import { RatingFooter } from './RatingFooter';
 import { ReportBlockState } from './ReportBlockState';
@@ -52,6 +53,7 @@ import { ReportBlockState } from './ReportBlockState';
  */
 export const KpiReportBlock = ({ wrapped = false }: { wrapped?: boolean }) => {
     const { report, pendingColumns, pendingCell } = useReport();
+    const departments = useAppSelector(state => state.department.departments);
     const isCsvReady = useCsvDownloadReady('events');
     const eventsStatus = useAppSelector(selectEventsSourceStatus);
     const { view, isLongWait } = useReportBlockView(
@@ -81,6 +83,33 @@ export const KpiReportBlock = ({ wrapped = false }: { wrapped?: boolean }) => {
     // Вид таблиц: закреплённые имя и шапка, группы колонок, личные шапка и заливка
     const tableView = useReportTableView();
 
+    const totalTable = (rows: typeof report) => (
+        <KPIReportTotalTable
+            report={rows}
+            pendingColumns={pendingColumns}
+            pendingCell={pendingCell}
+            labelOf={labelOf}
+            withPlanTotals={planColumns?.applyToTotals}
+            withTableView={tableView}
+        />
+    );
+
+    // Презентация по заявке ТМЦ стоит и у менеджера, и у сотрудника ТМЦ —
+    // итог отдела считаем без ТМЦ, ниже отдельный.
+    const renderTotals = (rows: typeof report) => {
+        const split = splitTmcRows(rows, departments);
+        if (!split) return totalTable(rows);
+        return (
+            <>
+                {totalTable(split.sales)}
+                <p className="mt-2 text-sm text-muted-foreground">
+                    {REPORT_BLOCKS_TEXT.tmcTotal}
+                </p>
+                {totalTable(split.tmc)}
+            </>
+        );
+    };
+
     const renderSummary = () => (
         <>
             <ConversionTableSettings scope="kpi" />
@@ -99,16 +128,12 @@ export const KpiReportBlock = ({ wrapped = false }: { wrapped?: boolean }) => {
                     <Graphics report={report} labelOf={labelOf} />
                 </div>
             </ChartsGate>
-            <KPIReportTotalTable
-                report={report}
-                pendingColumns={pendingColumns}
-                pendingCell={pendingCell}
-                labelOf={labelOf}
-                withPlanTotals={planColumns?.applyToTotals}
-                withTableView={tableView}
-            />
+            {renderTotals(report)}
             <ChartsGate>
-                <KPIReportTotalChart report={report} labelOf={labelOf} />
+                <KPIReportTotalChart
+                    report={splitTmcRows(report, departments)?.sales ?? report}
+                    labelOf={labelOf}
+                />
                 <div className="mt-3">
                     <KPISingleActionChart report={report} labelOf={labelOf} />
                 </div>
@@ -132,14 +157,7 @@ export const KpiReportBlock = ({ wrapped = false }: { wrapped?: boolean }) => {
                     withPlanColumns={planColumns?.applyToRows}
                     withTableView={tableView}
                 />
-                <KPIReportTotalTable
-                    report={sectionReport}
-                    pendingColumns={pendingColumns}
-                    pendingCell={pendingCell}
-                    labelOf={labelOf}
-                    withPlanTotals={planColumns?.applyToTotals}
-                    withTableView={tableView}
-                />
+                {renderTotals(sectionReport)}
             </>
         );
     };

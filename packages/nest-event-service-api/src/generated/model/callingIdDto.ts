@@ -7,6 +7,6 @@
  */
 
 export interface CallingIdDto {
-    /** ID сущности в Bitrix */
+    /** ID сотрудника или контакта в Битрикс24. */
     ID: number;
 }

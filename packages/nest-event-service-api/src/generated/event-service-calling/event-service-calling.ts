@@ -11,8 +11,8 @@ import { customAxios } from '../../lib/event-service-api';
 
 export const getEventServiceCalling = () => {
     /**
-     * Принимает событие звонка от Bitrix, ставит его в очередь обработки (задачи, ОРК-история, смарт-отчёт) и мгновенно отвечает resultCode=0.
-     * @summary Хук события звонка
+     * Принимает отчёт менеджера отдела сервиса из приложения в Битрикс24, ставит его в очередь и сразу отвечает resultCode=0. Обработка идёт следом: задачи, таймлайн, «ОРК История», поля компании и сделки, карточки «Отчёт за месяц».
+     * @summary Отчёт менеджера о звонке
      */
     const callEventHandle = (callingEventDto: CallingEventDto) => {
         return customAxios<CallingEventResponseDto>({

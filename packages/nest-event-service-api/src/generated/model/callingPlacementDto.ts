@@ -8,6 +8,6 @@
 import type { CallingPlacementOptionsDto } from './callingPlacementOptionsDto';
 
 export interface CallingPlacementDto {
-    /** Опции размещения приложения */
+    /** Параметры места, где открыто приложение. */
     options: CallingPlacementOptionsDto;
 }

@@ -7,7 +7,7 @@
  */
 
 /**
- * Итоговый статус звонка
+ * Чем закончилось общение. noresult — не состоялось или перенесено; любое другое значение и пустое поле — состоялось.
  */
 export type CallingReportDtoResultStatus =
     (typeof CallingReportDtoResultStatus)[keyof typeof CallingReportDtoResultStatus];

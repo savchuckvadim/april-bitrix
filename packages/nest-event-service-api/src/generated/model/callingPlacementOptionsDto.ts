@@ -7,6 +7,6 @@
  */
 
 export interface CallingPlacementOptionsDto {
-    /** ID компании (placement.options.ID) */
+    /** ID карточки, из которой открыто приложение, обычно компании. Если в bx нет companyId, сервер берёт компанию отсюда. */
     ID: number;
 }

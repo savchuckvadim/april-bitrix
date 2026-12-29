@@ -8,6 +8,6 @@
 import type { CallingDepartamentUserDto } from './callingDepartamentUserDto';
 
 export interface CallingDepartamentDto {
-    /** Текущий пользователь, инициировавший событие */
+    /** Сотрудник, который отправил отчёт. */
     currentUser: CallingDepartamentUserDto;
 }

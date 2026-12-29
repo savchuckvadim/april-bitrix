@@ -13,18 +13,18 @@ import type { CallingDepartamentDto } from './callingDepartamentDto';
 import type { CallingBxDto } from './callingBxDto';
 
 export interface CallingEventDto {
-    /** Домен портала Bitrix */
+    /** Домен портала Битрикс24, с которого пришёл отчёт. */
     domain: string;
-    /** Отчёт по состоявшейся коммуникации */
+    /** Отчёт об этом общении: итог, комментарий и что успели сделать. */
     report: CallingReportDto;
-    /** Запланированное событие */
+    /** Следующее событие. Форма присылает блок всегда; включён ли план, говорит isActive. */
     plan: CallingPlanDto;
-    /** Привязка приложения (CALL_CARD) */
+    /** Место в Битрикс24, где открыто приложение. Форма подставляет сюда карточку компании, если нашла её. */
     placement: CallingPlacementDto;
-    /** Текущая задача, по которой отчёт */
+    /** Задача, по которой отчитывается менеджер. Может прийти null — отчёт без задачи. */
     currentTask?: CallingCurrentTaskDto;
-    /** Отдел / текущий пользователь */
+    /** Блок с сотрудником, который отправил отчёт. */
     departament: CallingDepartamentDto;
-    /** CRM-идентификаторы события */
+    /** Компания, сделка и группа задач, к которым относится отчёт. */
     bx: CallingBxDto;
 }

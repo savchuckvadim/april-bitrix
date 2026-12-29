@@ -12,7 +12,6 @@ export * from './callingBxDto';
 export * from './callingCommunicationDto';
 export * from './callingCurrentDto';
 export * from './callingCurrentTaskDto';
-export * from './callingCurrentTaskDtoEventType';
 export * from './callingDepartamentDto';
 export * from './callingDepartamentUserDto';
 export * from './callingEventDto';

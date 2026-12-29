@@ -1,7 +1,7 @@
 import { PayloadAction, createSlice } from "@reduxjs/toolkit";
 import { COMMUNICATION_INITIATIVE, COMMUNICATION_INITIATIVE_NAMES, COMMUNICATION_TYPE, COMMUNICATION_TYPE_NAME, CommunicationItem, EV_COMMUNICATION_STATE_PARTS } from "../type/communications-type";
 import { fillCommunicationItems } from "../lib/communication-util";
-import { CommunicationActionFromPlan, CommunicationInitAction, SetCurrentCommunication } from "../type/action-type";
+import { CommunicationActionFromPlan, CommunicationInitAction, SetCommunicationValue, SetCurrentCommunication } from "../type/action-type";
 import { EV_TARGET } from "@/modules/processes/event/types/ev-process-type";
 
 //TYPES
@@ -86,6 +86,16 @@ const eventCommunicationSlice = createSlice({
 
  
       state[pay.type].current[pay.target] = result;
+    },
+
+    setValue: (
+      state: EventCommunicationState,
+      action: PayloadAction<SetCommunicationValue>
+    ) => {
+      const { type, target, code } = action.payload;
+      const item = state[type].items.find((item) => item.code === code);
+
+      if (item) state[type].current[target] = item;
     },
 
     clean: (

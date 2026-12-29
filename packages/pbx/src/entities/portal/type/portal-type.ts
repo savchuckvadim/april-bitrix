@@ -1,3 +1,10 @@
+/**
+ * Слепок портала: части, которые читают «Звонки» и рабочее окно сервиса.
+ *
+ * Ключей здесь ровно столько, сколько читается. По ним event-sales собирает
+ * запрос частей (`portal-parts.ts`), поэтому новый ключ сначала добавляют
+ * сюда: сборка сама укажет, где его ещё не запрашивают.
+ */
 export type Portal = {
     bitrixCallingTasksGroup: PBXTasksGroup;
     bitrixDeal: PBXDeal;
@@ -5,8 +12,6 @@ export type Portal = {
     company: PBXCompany;
     lead: PBXLead;
     contact: PBXContact;
-    departament: PBXDepartament;
-    smarts: Array<PBXSmart>;
 };
 
 export enum PBX_GROUP {
@@ -124,13 +129,4 @@ export type PBXStage = {
     isActive: boolean;
     name: string;
     title: string;
-};
-
-export type PBXSmart = {
-    bitrixfields: Array<PBXField>;
-    code: string;
-    id: number;
-    name: string;
-    title: string;
-    crm: number;
 };

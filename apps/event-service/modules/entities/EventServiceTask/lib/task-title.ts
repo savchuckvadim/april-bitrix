@@ -55,11 +55,14 @@ export const parseTaskTitle = (
     eventTypes: EventPlanServiceCall[],
     isSignal: boolean,
 ): Pick<EventTask, 'name' | 'type' | 'eventType'> => {
-    const [prefix, subject = ''] = title.split(':').map(part => part.trim());
+    const [prefix, ...rest] = title.split(':');
+    // Второе двоеточие — часть названия: «позвонить в 15:00».
+    const subject = rest.join(':').trim();
     const hasKnownPrefix = TITLE_PREFIXES.some(item => prefix.includes(item));
 
     return {
         ...getEventType(prefix, eventTypes, isSignal),
-        name: hasKnownPrefix ? subject : title.trim(),
+        // Кроме типа в заголовке ничего нет — без него строка была бы пустой.
+        name: (hasKnownPrefix && subject) || title.trim(),
     } as Pick<EventTask, 'name' | 'type' | 'eventType'>;
 };

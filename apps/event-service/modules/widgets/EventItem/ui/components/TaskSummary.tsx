@@ -10,7 +10,7 @@ export const TaskSummary: FC<{ task: EventTask }> = ({ task }) => (
             <TaskDeadline task={task} />
         </div>
         <p className="text-sm font-medium break-words text-foreground">
-            {task.name || task.title}
+            {task.name}
         </p>
     </div>
 );

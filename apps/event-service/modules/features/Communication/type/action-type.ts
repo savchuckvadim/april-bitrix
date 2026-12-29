@@ -26,3 +26,10 @@ export interface SetCurrentCommunication {
     target: EV_TARGET;
     index: number;
   }
+
+/** Поставить значение по его коду, а не перебирать по кругу. */
+export interface SetCommunicationValue {
+    type: EV_COMMUNICATION_STATE_PARTS;
+    target: EV_TARGET;
+    code: string;
+}

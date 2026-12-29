@@ -1,43 +1,39 @@
-import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { FC } from 'react';
 import { Checkbox } from '@workspace/ui/components/checkbox';
 import { cn } from '@workspace/ui/lib/utils';
-import { EV_SS_BXCHECKBOX } from '@/modules/features/ServiceSiganal/type/event-ss-type';
-import { updateSSCheckbox } from '@/modules/features/ServiceSiganal/model/ServiceSignalThunk';
+import { isDone } from '../../../lib/check-list';
+import type { EV_SS_BXCHECKBOX } from '../../../type/event-ss-type';
 
 interface CheckBoxProps {
     checkbox: EV_SS_BXCHECKBOX;
+    onCheck: (checkboxId: string, isDone: boolean) => void;
 }
 
-const CheckBox: FC<CheckBoxProps> = ({ checkbox }) => {
-    const task = useAppSelector(state => state.eventTask.current);
-    const dispatch = useAppDispatch();
-
-    const check = (value: boolean) => {
-        if (task) {
-            dispatch(updateSSCheckbox(task.id, checkbox.ID, value));
-        }
-    };
-
-    const isComplete = checkbox.IS_COMPLETE === 'Y';
+/** Пункт чек-листа: отметить можно и по тексту. */
+const CheckBox: FC<CheckBoxProps> = ({ checkbox, onCheck }) => {
+    const isComplete = isDone(checkbox);
+    const id = `signal-checkbox-${checkbox.ID}`;
 
     return (
-        <div className="flex items-center gap-2 py-1">
+        <label
+            htmlFor={id}
+            className="flex cursor-pointer items-start gap-2 py-1 text-sm"
+        >
             <Checkbox
+                id={id}
                 checked={isComplete}
-                onCheckedChange={value => check(Boolean(value))}
+                onCheckedChange={value => onCheck(checkbox.ID, Boolean(value))}
+                className="mt-0.5"
             />
-            <label
+            <span
                 className={cn(
-                    'text-sm',
-                    isComplete
-                        ? 'text-muted-foreground line-through'
-                        : 'text-foreground',
+                    'min-w-0 break-words',
+                    isComplete && 'text-muted-foreground line-through',
                 )}
             >
                 {checkbox.TITLE}
-            </label>
-        </div>
+            </span>
+        </label>
     );
 };
 

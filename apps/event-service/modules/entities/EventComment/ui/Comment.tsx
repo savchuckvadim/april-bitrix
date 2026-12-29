@@ -1,43 +1,35 @@
 import { FC } from 'react';
-import { AText, EVCard } from '@workspace/april-ui';
-import { useIsSmallDisplay } from '@/modules/app/lib/hooks/use-is-small-display';
-import Communication from '@/modules/features/Communication';
-import { EventContact } from '@/modules/entities/EventContact';
-import { EV_CONTACT_TYPE } from '@/modules/entities/EventContact/type/event-contact-type';
-import { EV_REPORT_PROP } from '@/modules/entities/EventReport/type/event-report-type';
-import { EV_TARGET } from '@/modules/processes/event/types/ev-process-type';
+import { Label } from '@workspace/ui/components/label';
+import { Textarea } from '@workspace/ui/components/textarea';
 import { useComment } from '../lib/use-comment';
 
-export const Comment: FC = () => {
-    const { text, error, currentTask, changeText, saveDraft } = useComment();
-    const isSmallDisplay = useIsSmallDisplay();
+const FIELD_ID = 'report-comment';
+const ERROR_ID = `${FIELD_ID}-error`;
 
-    const title = currentTask?.type
-        ? `Отчетность по событию ${currentTask.type}`
-        : 'Комментарий';
-    const taskHeight = currentTask ? 8 : 10;
+/** Комментарий — главное поле отчёта: занимает всё место, что осталось. */
+export const Comment: FC = () => {
+    const { text, error, changeText, saveDraft } = useComment();
 
     return (
-        <EVCard
-            title={title}
-            width={12}
-            size={isSmallDisplay ? 'small' : 'big'}
-        >
-            {currentTask && (
-                <>
-                    <Communication from={EV_TARGET.REPORT} />
-                    <EventContact type={EV_CONTACT_TYPE.REPORT} />
-                </>
-            )}
-            <AText
-                label="Опишите кратко что было"
-                height={isSmallDisplay ? 4 : taskHeight}
-                handleChange={changeText}
-                nameForHandler={EV_REPORT_PROP.COMMENT}
-                errorMessage={error}
-                handleBlur={saveDraft}
-                current={text}
+        <div className="flex grow flex-col gap-1.5">
+            <Label htmlFor={FIELD_ID}>Опишите кратко, что было</Label>
+            {/* Высоту в 8 строк держит min-h: новые браузеры подгоняют поле
+                под текст и на rows не смотрят. */}
+            <Textarea
+                id={FIELD_ID}
+                rows={8}
+                value={text}
+                onChange={event => changeText(event.target.value)}
+                onBlur={saveDraft}
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? ERROR_ID : undefined}
+                className="min-h-53 grow resize-y md:min-h-45"
             />
-        </EVCard>
+            {error && (
+                <p id={ERROR_ID} className="text-xs text-destructive">
+                    {error}
+                </p>
+            )}
+        </div>
     );
 };

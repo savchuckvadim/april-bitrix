@@ -1,34 +1,30 @@
 import { FC } from 'react';
-import { Page, AButton } from '@workspace/april-ui';
-import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
-import { bxRedirect } from '@/modules/processes/event/model/EventThunk';
-import { Preloader } from '@/modules/shared/Preloader';
+import { CheckCircle2 } from 'lucide-react';
+import { useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { APP_DISPLAY_MODE } from '@/modules/app/types/app/app-type';
-import { reloadApp } from '@/modules/app/';
+import { FinishActions } from './ui/FinishActions';
+import { PageShell } from './ui/PageShell';
 
+/** Отчёт принят. В карточке звонка идти некуда: её закроют вместе со звонком. */
 const FinishPage: FC = () => {
-    const dispatch = useAppDispatch();
-
-    const redirect = (to: 'deal' | 'company' | 'tasks') => dispatch(bxRedirect(to));
-    const display = useAppSelector(state => state.app.display.mode);
-    const isCallCard = display === APP_DISPLAY_MODE.CALL_CARD;
-    const reload = () => dispatch(reloadApp());
+    const mode = useAppSelector(state => state.app.display.mode);
+    const isCallCard = mode === APP_DISPLAY_MODE.CALL_CARD;
 
     return (
-        <Page color="grey">
-            <div className="flex w-full flex-col items-center justify-center p-4">
-                {!isCallCard ? (
-                    <div className="mt-2 flex w-full max-w-md flex-col gap-2">
-                        <AButton title="к сделкам" align="center" color="blue" size="big" clickHendler={() => redirect('deal')} isActive />
-                        <AButton title="к компаниям" align="center" color="blue" size="big" clickHendler={() => redirect('company')} isActive />
-                        <AButton title="к задачам" align="center" color="blue" size="big" clickHendler={() => redirect('tasks')} isActive />
-                        <AButton title="+ создать" align="center" color="blue" size="big" clickHendler={reload} isActive />
-                    </div>
-                ) : (
-                    <Preloader phrase="Исполнено" />
-                )}
+        <PageShell>
+            <div className="mx-auto flex max-w-xs flex-col items-center gap-5 py-10 text-center">
+                <div role="status" className="space-y-3">
+                    <CheckCircle2
+                        aria-hidden
+                        className="mx-auto size-12 text-success"
+                    />
+                    <h1 className="text-lg font-semibold text-foreground">
+                        Отчёт отправлен
+                    </h1>
+                </div>
+                {!isCallCard && <FinishActions />}
             </div>
-        </Page>
+        </PageShell>
     );
 };
 

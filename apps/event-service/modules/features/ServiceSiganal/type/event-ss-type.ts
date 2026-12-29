@@ -1,23 +1,8 @@
-export interface EV_SS_BXCHECKLIST  {
-    ID: number;
-    TITLE: string;
-    IS_COMPLETE: boolean;
-    PARENT_ID: 0;
-    TASK_ID: number;
+import type { IBXChecklistItem } from '@workspace/bitrix';
 
-}
+export type EV_SS_BXCHECKBOX = IBXChecklistItem;
 
-export type EV_SS_BXCHECKBOX = {
-    ID: number;
-    TITLE: string;
-    IS_COMPLETE: 'Y' | 'N';
-    TASK_ID: number;
-    PARENT_ID: number;
-
-}
-
-export interface EV_SS_CheckList extends EV_SS_BXCHECKLIST  {
-
+/** Чек-лист сигнала: заголовок и его пункты. */
+export interface EV_SS_CheckList extends IBXChecklistItem {
     checkboxes: EV_SS_BXCHECKBOX[];
-
 }

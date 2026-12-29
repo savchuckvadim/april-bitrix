@@ -1,32 +1,20 @@
-import { useEffect, useState } from 'react';
-import { useAppSelector } from '@/modules/app/lib/hooks/redux';
-import { EV_REPORT_PROP } from '@/modules/entities/EventReport/type/event-report-type';
+import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
+import { send } from '@/modules/processes/event';
+import { getMissingFieldsText } from '@/modules/processes/event/lib/event-errors';
+import { cancelResultMenu } from '../../model/EventItemThunk';
 
-/** EventItem menu state + readiness gate (replaces EventItemContainer). */
+/** Отправка отчёта: действия и то, чем она закончилась. */
 export const useEventItem = () => {
-    const menuType = useAppSelector(state => state.eventItemMenu.type);
-    const workStatus = useAppSelector(
-        state => state.eventReport.report[EV_REPORT_PROP.WORK_STATUS].current.code,
+    const dispatch = useAppDispatch();
+    const { isSending, sendError, errors } = useAppSelector(
+        state => state.event,
     );
-    const currentTask = useAppSelector(state => state.eventTask.current);
-    const isTasksFetched = useAppSelector(state => state.eventTask.isFetched);
 
-    const [isNeedCreate, setIsNeedCreate] = useState(false);
-
-    const getWithPlan = () => workStatus !== 'fail' && workStatus !== 'success';
-    const [withPlan, setWithPlan] = useState(getWithPlan());
-
-    useEffect(() => {
-        setWithPlan(getWithPlan());
-    }, [workStatus]);
-
-    useEffect(() => {
-        if (!currentTask && isTasksFetched && !isNeedCreate) {
-            setIsNeedCreate(true);
-        }
-    }, [currentTask, isTasksFetched, isNeedCreate]);
-
-    const showPreloader = !currentTask && isTasksFetched && !isNeedCreate;
-
-    return { menuType, withPlan, showPreloader };
+    return {
+        isSending,
+        /** Почему отчёт не ушёл: что заполнить или что случилось. */
+        message: getMissingFieldsText(errors.current) || sendError,
+        send: () => dispatch(send()),
+        cancel: () => dispatch(cancelResultMenu()),
+    };
 };

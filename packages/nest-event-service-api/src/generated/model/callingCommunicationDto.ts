@@ -8,8 +8,8 @@
 import type { CallingNameCodeDto } from './callingNameCodeDto';
 
 export interface CallingCommunicationDto {
-    /** Тип коммуникации (звонок/выезд/письмо/ЭДО/СС) */
+    /** Вид связи: call — телефон, face — выезд, mail — письмо, edo — ЭДО, signal — сервисный сигнал. Не указан — в «ОРК История» пишем звонок. */
     type?: CallingNameCodeDto;
-    /** Инициатива коммуникации (входящая/исходящая) */
+    /** Кто начал общение: incoming — клиент, outgoing — менеджер. Не указано — в «ОРК История» пишем исходящую. */
     initiative?: CallingNameCodeDto;
 }

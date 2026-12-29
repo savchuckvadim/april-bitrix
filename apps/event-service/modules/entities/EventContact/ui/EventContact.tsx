@@ -1,83 +1,80 @@
-import { FC } from "react"
-import { useAppDispatch, useAppSelector } from "@/modules/app/lib/hooks/redux"
-import { eventContactActions } from "../model/EventContactSlice"
-import { EventContactCreate } from "./components/EventContactCreate"
-import { EV_CONTACT_TYPE } from "../type/event-contact-type"
-import { ASelect } from "@workspace/april-ui"
-import { ContactEventType } from "../type/state-contact-type"
-import ContactActions from "./components/ContactAction"
-import EventContactUpdate from "./components/EventContactUpdate/EventContactUpdate"
+import { FC } from 'react';
+import { FieldCombobox } from '@workspace/april-ui/fields';
+import { useContactField } from '../lib/use-contact-field';
+import { EV_CONTACT_TYPE } from '../type/event-contact-type';
+import type { ContactsStatus } from '../type/state-contact-type';
+import { ContactActions } from './ContactActions';
+import { ContactCreateDialog } from './ContactCreateDialog';
+import { ContactEditDialog } from './ContactEditDialog';
 
 interface EventContactProps {
-    type: EV_CONTACT_TYPE
+    type: EV_CONTACT_TYPE;
 }
 
+const LABEL: Record<EV_CONTACT_TYPE, string> = {
+    [EV_CONTACT_TYPE.REPORT]: 'С кем велись переговоры',
+    [EV_CONTACT_TYPE.PLAN]: 'Контакт',
+};
 
+/** Почему выбирать пока не из чего. */
+const NO_CONTACTS: Record<ContactsStatus, string> = {
+    loading: 'Загружаем контакты…',
+    ready: 'Контактов пока нет',
+    failed: 'Контакты не загрузились',
+};
 
-export const EventContact: FC<EventContactProps> = ({
-    type
-}) => {
+/** Контакт отчёта или плана: выбор с поиском, новый контакт и правка. */
+export const EventContact: FC<EventContactProps> = ({ type }) => {
+    const {
+        fieldId,
+        options,
+        status,
+        current,
+        edited,
+        isCreating,
+        select,
+        remove,
+        openCreate,
+        openEdit,
+        closeEdit,
+    } = useContactField(type);
 
-    const contacts = useAppSelector(state => state.contact.contacts)
-    // const current = useAppSelector(state => state.contact.current.contact)
-    const plan = useAppSelector(state => state.contact.current.plan)
-    const report = useAppSelector(state => state.contact.current.report)
-    const isReport = type == 'report'
-    let current = plan
-    if (isReport) {
-        current = report
-    }
-
-    const dispatch = useAppDispatch();
-    const setCurrent = (
-        type: ContactEventType,
-        contactId: string | number
-    ) => {
-        const id = contactId as number
-        dispatch(
-            eventContactActions
-                .setCurrentContact({
-                    type,
-                    contactId: id
-                })
-        )
-    }
-    const contactState = useAppSelector(state => state.contact)
-
-    const isContactCreating = contactState.isCreating
-
-    const creatingType = contactState.creating.type
-
-    const isCurrentCreating = creatingType === type
-    const isUpdating = contactState.isUpdating
-
-    // const setIsCreating = (
-    //     isCreating: boolean) => dispatch(
-    //         eventContactActions
-    //             .setCreatingContact({
-    //                 isCreating,
-    //                 type
-    //             })
-    //     )
-
-    return <>
-        <ASelect
-            current={current}
-            items={contacts}
-            withLabel
-            label={isReport ? 'С кем велись переговоры' : "Контакт"}
-            nameForHandler={type}
-            handleChange={setCurrent}
-            withAction={true}
-            // action={setIsCreating}
-            // actionProps={true}
-            // actionType="add"
-            ActionComponent={ContactActions}
-            actionComponentProps={{ type }}
-
-        />
-        {isCurrentCreating && <EventContactCreate isActive={isContactCreating} type={type} />}
-        {isUpdating && <EventContactUpdate type={type} />}
-    </>
-}
-
+    return (
+        <>
+            <div className="flex w-full min-w-0 items-end gap-1">
+                <FieldCombobox
+                    id={fieldId}
+                    className="min-w-0 flex-1"
+                    label={LABEL[type]}
+                    options={options}
+                    value={current ? String(current.ID) : undefined}
+                    onChange={select}
+                    placeholder={
+                        options.length
+                            ? 'Выберите контакт'
+                            : NO_CONTACTS[status]
+                    }
+                    searchPlaceholder="Имя, должность или телефон…"
+                    emptyText={
+                        options.length
+                            ? 'Контакт не найден'
+                            : NO_CONTACTS[status]
+                    }
+                    createLabel="Создать контакт"
+                    onCreate={openCreate}
+                />
+                {current && (
+                    <ContactActions
+                        type={type}
+                        onEdit={openEdit}
+                        onRemove={remove}
+                    />
+                )}
+            </div>
+            {isCreating && <ContactCreateDialog type={type} />}
+            {edited && (
+                <ContactEditDialog contact={edited} onClose={closeEdit} />
+            )}
+        </>
+    );
+};

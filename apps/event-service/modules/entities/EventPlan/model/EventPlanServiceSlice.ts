@@ -1,102 +1,72 @@
-import { PayloadAction, createSlice } from "@reduxjs/toolkit";
-import { EV_PLAN_SERVICE_PROP, EventPlanServiceCall } from "../type/event-plan-service-type";
-import { createInitialStatePlanItems, getInitialDate } from "../lib/sevice/plan-service-util";
-import { isDifferenceMoreThanFourMonths } from "./EventPlanServiceThunk";
+import { PayloadAction, createSlice } from '@reduxjs/toolkit';
+import { getInitialPlanDate, isFarDate } from '../lib/plan-date';
+import { createPlanItems } from '../lib/plan-items';
+import {
+    EV_PLAN_SERVICE_PROP,
+    type EditablePlanProp,
+    type EventPlanServiceCall,
+} from '../type/event-plan-service-type';
 
-//TYPES
-export type EventPlanServiceState = typeof initialState;
+const { TYPE, NAME, DATE, IS_ACTIVE, IS_EXPIRED } = EV_PLAN_SERVICE_PROP;
 
-export interface EV_PLAN_STATE_SERVICE_ITEM {
-  items: Array<EventPlanServiceCall>;
-  current: EventPlanServiceCall;
-  isChanged: boolean;
+export interface EventPlanServiceState {
+    [EV_PLAN_SERVICE_PROP.TYPE]: {
+        items: EventPlanServiceCall[];
+        current: EventPlanServiceCall;
+        isChanged: boolean;
+    };
+    [EV_PLAN_SERVICE_PROP.NAME]: string;
+    [EV_PLAN_SERVICE_PROP.DATE]: string;
+    [EV_PLAN_SERVICE_PROP.IS_ACTIVE]: boolean;
+    /** Срок дальше четырёх месяцев: в отчёте это отдельный признак. */
+    [EV_PLAN_SERVICE_PROP.IS_EXPIRED]: boolean;
 }
-const servicePlanItem = createInitialStatePlanItems();
-export const initialState = {
-  [EV_PLAN_SERVICE_PROP.TYPE]: {
-    items: servicePlanItem as Array<EventPlanServiceCall>,
-    current: servicePlanItem[0] as EventPlanServiceCall,
-    isChanged: false as boolean,
-  } as EV_PLAN_STATE_SERVICE_ITEM,
-  [EV_PLAN_SERVICE_PROP.NAME]: "",
-  [EV_PLAN_SERVICE_PROP.DATE]: getInitialDate().current as string,
-  [EV_PLAN_SERVICE_PROP.TIME]: null as string | null,
-  [EV_PLAN_SERVICE_PROP.IS_ACTIVE]: true as boolean,
-  [EV_PLAN_SERVICE_PROP.IS_EXPIRED]: false as boolean,
+
+const getInitialState = (): EventPlanServiceState => {
+    const items = createPlanItems();
+    return {
+        [TYPE]: { items, current: items[0], isChanged: false },
+        [NAME]: '',
+        [DATE]: getInitialPlanDate(),
+        [IS_ACTIVE]: true,
+        [IS_EXPIRED]: false,
+    };
 };
 
 const eventPlanServiceSlice = createSlice({
-  name: "eventPlanService",
-  initialState,
-  reducers: {
-    setPlanProp: (
-      state: EventPlanServiceState,
-      action: PayloadAction<{
-        name: EV_PLAN_SERVICE_PROP;
-        value: string;
-      }>
-    ) => {
-      const payload = action.payload;
-      const propKey = payload.name as EV_PLAN_SERVICE_PROP;
+    name: 'eventPlanService',
+    initialState: getInitialState,
+    reducers: {
+        setPlanProp: (
+            state: EventPlanServiceState,
+            action: PayloadAction<{ name: EditablePlanProp; value: string }>,
+        ) => {
+            const { name, value } = action.payload;
 
-      switch (propKey) {
-        case EV_PLAN_SERVICE_PROP.TYPE:
-          const toNumberValue = Number(payload.value)
-          const currentItem = state[propKey].items.find((item) => item.id == toNumberValue);
+            switch (name) {
+                case TYPE: {
+                    const { items, current } = state[TYPE];
+                    state[TYPE].current =
+                        items.find(({ id }) => id === Number(value)) ?? current;
+                    break;
+                }
+                case NAME:
+                    state[NAME] = value;
+                    break;
+                case DATE:
+                    state[DATE] = value;
+                    state[IS_EXPIRED] = isFarDate(value);
+                    break;
+            }
+        },
 
-          if (currentItem) state[propKey].current = currentItem;
+        setIsActive: (state: EventPlanServiceState) => {
+            state[IS_ACTIVE] = !state[IS_ACTIVE];
+        },
 
-          break;
-
-        case EV_PLAN_SERVICE_PROP.NAME:
-          state[EV_PLAN_SERVICE_PROP.NAME] = payload.value;
-          break;
-
-        case EV_PLAN_SERVICE_PROP.DATE:
-          state[EV_PLAN_SERVICE_PROP.DATE] = payload.value;
-          state[EV_PLAN_SERVICE_PROP.IS_EXPIRED] = isDifferenceMoreThanFourMonths(payload.value);
-          break;
-        default:
-          break;
-      }
+        clean: getInitialState,
     },
-    setFinishStatus: (state: EventPlanServiceState, action: PayloadAction) => {
-      state[EV_PLAN_SERVICE_PROP.TYPE] = {
-        items: servicePlanItem as Array<EventPlanServiceCall>,
-        current: servicePlanItem[0] as EventPlanServiceCall,
-        isChanged: false as boolean,
-      };
-      state[EV_PLAN_SERVICE_PROP.NAME] = "";
-      state[EV_PLAN_SERVICE_PROP.DATE] = getInitialDate().current as string;
-    },
-
-    setIsActive: (state: EventPlanServiceState, action: PayloadAction) => {
-
-      state[EV_PLAN_SERVICE_PROP.IS_ACTIVE] = !state[EV_PLAN_SERVICE_PROP.IS_ACTIVE];
-    },
-    clean: (
-      state: EventPlanServiceState, action: PayloadAction
-    ) => {
-      const servicePlanItem = createInitialStatePlanItems();
-      
-      state[EV_PLAN_SERVICE_PROP.TYPE] = {
-        items: servicePlanItem as EventPlanServiceCall[],
-        current: servicePlanItem[0] as EventPlanServiceCall,
-        isChanged: false as boolean,
-      } as EV_PLAN_STATE_SERVICE_ITEM
-
-      state[EV_PLAN_SERVICE_PROP.NAME] = "";
-      state[EV_PLAN_SERVICE_PROP.DATE] = getInitialDate().current as string;
-      state[EV_PLAN_SERVICE_PROP.TIME] = null as string | null;
-      state[EV_PLAN_SERVICE_PROP.IS_ACTIVE] = true as boolean;
-      state[EV_PLAN_SERVICE_PROP.IS_EXPIRED] = false as boolean;
-      
-    }
-
-  },
 });
 
 export const eventPlanServiceReducer = eventPlanServiceSlice.reducer;
-
-// Экспорт actions
 export const eventPlanServiceActions = eventPlanServiceSlice.actions;

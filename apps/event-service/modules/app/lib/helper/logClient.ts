@@ -1,11 +1,9 @@
-// basePath ('/event-service' в проде) Next подставляет сам только в
-// Link/Image/router — голому fetch путь нужно префиксовать вручную, иначе
-// запрос уйдёт в корень домена, где стоит другое приложение.
-const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
+import { withBasePath } from '../utills/base-path';
 
-export async function logClient(title: string, payload: any) {
+/** Сообщение в журнал сервера; не ушло — форме это не мешает. */
+export async function logClient(title: string, payload: unknown) {
     try {
-        await fetch(`${BASE_PATH}/api/admin/logs`, {
+        await fetch(withBasePath('/api/admin/logs'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({

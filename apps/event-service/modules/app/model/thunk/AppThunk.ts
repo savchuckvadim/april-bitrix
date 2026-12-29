@@ -1,77 +1,107 @@
-import {
-    DEV_CURRENT_USER_ID,
-    TESTING_DOMAIN,
-    TESTING_PLACEMENT,
-    TESTING_USER,
-} from '../../consts/app-global';
-import { appActions } from '../slice/AppSlice';
-import { getDisplayMode, getEntitiesFromPlacement } from '../../lib/utills/placement-util';
-import { initAppEntities, initAppTask } from '../../lib/utills/app-setup-util';
-import { portalAPI } from '@workspace/pbx';
 import type { AppDispatch, AppGetState } from '../store';
-import { Bitrix, isDetailTabPlacement } from '@workspace/bitrix';
-import { BXTask, BXUser, Placement } from '@workspace/bx';
-import { setDepartmentMode, getDepartment } from '@/modules/features/Departament/model/DepartmentThunk';
+import { Bitrix } from '@workspace/bitrix';
+import { portalAPI } from '@workspace/pbx';
+import { getSavedComment } from '@/modules/entities/EventReport/model/EventReportThunk';
+import {
+    loadCompanyTasks,
+    loadTaskGroups,
+    openTask,
+} from '@/modules/entities/EventServiceTask/model/EventServiceTaskThunk';
+import { getDepartment } from '@/modules/features/Departament';
+import { eventActions } from '@/modules/processes/event/model/EventSlice';
+import { ROUTE_EVENT } from '@/modules/processes/routes/types/router-type';
+import { EventItemResultType } from '@/modules/widgets/EventItem/model/EventItemSlice';
+import { getResultMenu } from '@/modules/widgets/EventItem/model/EventItemThunk';
+import { bootBitrix } from '../../lib/boot/boot-bitrix';
+import { getDisplayMode } from '../../lib/placement/display-mode';
+import { getOpenedEntities } from '../../lib/placement/opened-entities';
+import { APP_ERROR } from '../../types/app/app-type';
+import { appActions } from '../slice/AppSlice';
 
-export const initial = () => async (dispatch: AppDispatch, getState: AppGetState) => {
-    const state = getState();
-    if (state.app.isLoading || state.app.initialized) return;
+interface InitialOptions {
+    /** Сразу открыть новую форму, даже если у клиента есть задачи. */
+    withNewEvent?: boolean;
+}
 
-    dispatch(appActions.isLoading({ status: true }));
-
-    try {
-        // Boot the Bitrix SDK (domain/user/placement) — non-frame envs fall back to testing data.
-        const bitrix = await Bitrix.start(TESTING_DOMAIN, TESTING_USER);
-        // во вкладке карточки высоту держит useSmallFrame (с окно браузера)
-        if (!isDetailTabPlacement(bitrix.api.getPlacement()?.placement)) {
-            await bitrix.api.getFit();
+const loadApp =
+    ({ withNewEvent }: InitialOptions) =>
+    async (dispatch: AppDispatch): Promise<void> => {
+        const { domain, user, placement, isDetailTab } = await bootBitrix();
+        if (!user) {
+            dispatch(appActions.setInitializedError(APP_ERROR.USER));
+            return;
         }
 
-        const auth = bitrix.api.getInitializedData();
-        const domain = auth.domain || TESTING_DOMAIN;
-        const user = (auth.user ?? TESTING_USER) as unknown as BXUser;
-        const placement = (bitrix.api.getPlacement() ?? TESTING_PLACEMENT) as Placement;
+        // Без групп не понять, какие задачи запрашивать и что из них сигнал.
+        const [entities] = await Promise.all([
+            getOpenedEntities(Bitrix.getService(), placement),
+            dispatch(loadTaskGroups(domain)),
+        ]);
+        if (!entities) {
+            dispatch(appActions.setInitializedError(APP_ERROR.COMPANY));
+            return;
+        }
 
-        // Determine the department mode (sales / service / tmc) from the user.
-        dispatch(setDepartmentMode(user));
-
-        // Resolve the CRM entities for the current placement via @workspace/bitrix services.
-        const entities = await getEntitiesFromPlacement(placement, domain);
-        const display = getDisplayMode(placement);
-
-        if (entities.currentCompany || entities.currentLead) {
-            initAppEntities(dispatch, entities, domain, user, placement, display);
-
-            const dep = getState().app.department;
-            const userId = Number((user as any)?.ID || DEV_CURRENT_USER_ID);
-            const companyId = Number(
-                entities.currentCompany?.ID || entities.companyPlacement.options.ID || 0,
-            );
-
-            initAppTask(
-                dispatch,
-                entities.currentTask as unknown as BXTask | null,
+        dispatch(
+            appActions.setAppData({
                 domain,
-                userId,
-                companyId,
-                dep,
-            );
+                user,
+                ...entities,
+                display: {
+                    // По настоящему месту: в `entities` задача, сделка и
+                    // звонок уже заменены компанией — так ждёт отчёт.
+                    mode: getDisplayMode(placement.placement ?? ''),
+                    isDetailTab,
+                },
+            }),
+        );
 
-            dispatch(getDepartment(domain, user));
-            dispatch(portalAPI.endpoints.fetchPortal.initiate({ domain }));
-            dispatch(appActions.setInitializedSuccess({}));
-        } else {
-            dispatch(appActions.setInitializedError({ errorMessage: 'Компания не найдена' }));
+        dispatch(getDepartment(domain, user));
+        dispatch(portalAPI.endpoints.fetchPortal.initiate({ domain }));
+
+        await Promise.all([
+            dispatch(getSavedComment()),
+            entities.task
+                ? dispatch(openTask(entities.task))
+                : dispatch(
+                      loadCompanyTasks(
+                          Number(entities.placement.options.ID),
+                          Number(user.ID),
+                      ),
+                  ),
+        ]);
+
+        if (withNewEvent) {
+            dispatch(getResultMenu(EventItemResultType.NEW, null));
         }
-    } catch (error) {
-        console.error('app init error', error);
-        dispatch(appActions.setInitializedError({ errorMessage: 'Ошибка инициализации приложения' }));
-    } finally {
-        dispatch(appActions.isLoading({ status: false }));
-    }
+        dispatch(appActions.setInitializedSuccess());
+    };
+
+export const initial =
+    (options: InitialOptions = {}) =>
+    async (dispatch: AppDispatch, getState: AppGetState) => {
+        const { isLoading, initialized } = getState().app;
+        if (isLoading || initialized) return;
+
+        dispatch(appActions.isLoading({ status: true }));
+        try {
+            await dispatch(loadApp(options));
+        } catch (error) {
+            console.error('Приложение не запустилось', error);
+            dispatch(appActions.setInitializedError(APP_ERROR.UNKNOWN));
+        } finally {
+            dispatch(appActions.isLoading({ status: false }));
+        }
+    };
+
+/** Перечитать задачи и данные клиента; `useApp` сам запустит `initial()`. */
+export const reloadApp = () => (dispatch: AppDispatch) => {
+    dispatch(eventActions.setCurrentPage({ page: ROUTE_EVENT.LIST }));
+    dispatch(appActions.reload());
 };
 
-export const reloadApp = () => async (dispatch: AppDispatch) => {
-    // Reset the app shell; `useApp` re-runs `initial()` once `initialized` is false.
-    dispatch(appActions.reload());
+/** «+ создать» после отправки: новая форма по той же компании. */
+export const createNextEvent = () => (dispatch: AppDispatch) => {
+    dispatch(reloadApp());
+    return dispatch(initial({ withNewEvent: true }));
 };

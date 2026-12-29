@@ -14,7 +14,9 @@
  */
 
 /** Типовые сроки 6/12/24 + подарочные месяцы сверху — предупреждаем жёлтым. */
-export const GIFT_WARNING_MONTHS: ReadonlySet<number> = new Set([7, 13, 25, 26]);
+export const GIFT_WARNING_MONTHS: ReadonlySet<number> = new Set([
+    7, 13, 25, 26,
+]);
 
 export const isGiftMonths = (months: number): boolean =>
     GIFT_WARNING_MONTHS.has(months);

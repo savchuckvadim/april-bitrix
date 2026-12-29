@@ -1,32 +1,28 @@
-// apps/kpi-sales/app/api/admin/logs/route.ts
-
 import { NextRequest, NextResponse } from 'next/server';
 import { logServer } from '@/app/lib/logs/logServer';
 
-export const runtime = 'nodejs'; // <-- Добавить обязательно!
+// Журнал пишется в файл — на edge-рантайме его нет.
+export const runtime = 'nodejs';
+
+const CONTEXT = 'Отчёт отдела сервиса';
 
 export async function POST(req: NextRequest) {
     try {
         const body = await req.json();
-        console.log('BODY');
-
-        console.log(body);
         logServer(
             body.level || 'info',
-            'KPI REPORT SALES api/bitrix/app',
-            `Получен запрос с телом: ${JSON.stringify(body)}`,
+            CONTEXT,
+            `Сообщение из браузера: ${JSON.stringify(body)}`,
             body.domain || 'domain',
-            body.useId || 'userId',
+            body.userId || 'userId',
         );
-        // обработка
         return NextResponse.json({ success: true });
     } catch (error) {
-        const err = error as Error;
-
+        const message = error instanceof Error ? error.message : String(error);
         logServer(
-            'info',
-            'KPI REPORT SALES api/bitrix/app',
-            `Ошибка обработки POST /api/route: ${err?.message}`,
+            'error',
+            CONTEXT,
+            `Сообщение из браузера не разобрано: ${message}`,
             'domain',
             'userId',
         );
@@ -36,17 +32,3 @@ export async function POST(req: NextRequest) {
         );
     }
 }
-
-// export async function GET() {
-
-//     try {
-//         const rawLogs = fs.readFileSync(LOG_FILE_PATH, 'utf8');
-//         const logLines = rawLogs.trim().split('\n');
-//         const logs = logLines.map(line => JSON.parse(line));
-//         return NextResponse.json(logs);
-
-//     } catch (error) {
-//         console.error('Ошибка чтения логов', error);
-//         return new NextResponse('Ошибка сервера', { status: 500 });
-//     }
-// }

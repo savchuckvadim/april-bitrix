@@ -34,5 +34,5 @@ export function logServer(
     domain: string,
     userId: string,
 ) {
-    logger[level]({ app: 'konstructor', context, message, domain, userId });
+    logger[level]({ app: 'event-service', context, message, domain, userId });
 }

@@ -1,193 +1,176 @@
-import { PayloadAction, createSlice } from "@reduxjs/toolkit";
-import { EV_CONTACT_PROP, EV_CONTACT_TYPE } from "../type/event-contact-type";
-import { ContactEventType, SetCreatingContactProp, SetCreatingContact, SetCurrentEventContact, SetFetchedEventContact } from "../type/state-contact-type";
-import { EV_BASE_CONTACT_ITEM_PROP, PBXContactStateItem } from "../type/pbx-contact-type";
-import { BXContact } from "@workspace/bx";
+import { PayloadAction, createSlice } from '@reduxjs/toolkit';
+import { EV_CONTACT_PROP, EV_CONTACT_TYPE } from '../type/event-contact-type';
+import type { PBXContactStateItem } from '../type/pbx-contact-type';
+import type {
+    ContactsStatus,
+    NewContactFields,
+    NewContactProp,
+} from '../type/state-contact-type';
 
-//TYPES
-export type EventContactState = typeof initialState
-
-
-
-const initialState = {
-
-    contacts: [] as PBXContactStateItem[],
-    current: {
-        contact: null as null | undefined | PBXContactStateItem,
-        plan: null as null | undefined | PBXContactStateItem,
-        report: null as null | undefined | PBXContactStateItem,
-        // default: null as null | EVContact,
-        // type: null as 'new' | 'updating' | 'existing' | null
-    },
-    creating: {
-        type: null as null | ContactEventType,
-        contact: {
-            [EV_CONTACT_PROP.NAME]: '',
-            [EV_CONTACT_PROP.PHONE]: '',
-            [EV_CONTACT_PROP.EMAIL]: '',
-            [EV_CONTACT_PROP.POST]: '',
-        } as { [key in EV_CONTACT_PROP]: string },
-        errors: [''],
-        isFetched: false,
-
-
-    },
-    isFetched: false as boolean,
-    isLoading: false as boolean,
-    isCreating: false as boolean,
-    isUpdating: false as boolean,
-    // errors: {
-    //     fetching: [] as string[],
-    // }
+interface NewContactState {
+    /** Куда встанет новый контакт; null — окно закрыто. */
+    type: EV_CONTACT_TYPE | null;
+    contact: NewContactFields;
+    isSaving: boolean;
+    /** Почему контакт не сохранился; пустая строка — ошибки нет. */
+    error: string;
 }
 
+export interface EventContactState {
+    /** Контакты компании. */
+    contacts: PBXContactStateItem[];
+    status: ContactsStatus;
+    current: Record<EV_CONTACT_TYPE, PBXContactStateItem | null>;
+    /** Контакт задачи, пока список контактов не пришёл: номер известен из неё. */
+    awaitedId: number | null;
+    creating: NewContactState;
+}
+
+const CLOSED_WINDOW: NewContactState = {
+    type: null,
+    contact: {
+        [EV_CONTACT_PROP.NAME]: '',
+        [EV_CONTACT_PROP.PHONE]: '',
+        [EV_CONTACT_PROP.EMAIL]: '',
+        [EV_CONTACT_PROP.POST]: '',
+    },
+    isSaving: false,
+    error: '',
+};
+
+const initialState: EventContactState = {
+    contacts: [],
+    status: 'loading',
+    current: {
+        [EV_CONTACT_TYPE.REPORT]: null,
+        [EV_CONTACT_TYPE.PLAN]: null,
+    },
+    awaitedId: null,
+    creating: CLOSED_WINDOW,
+};
+
+const findContact = (
+    { contacts }: EventContactState,
+    contactId: number | null,
+): PBXContactStateItem | null =>
+    // Битрикс отдаёт номера то строкой, то числом.
+    contacts.find(({ ID }) => Number(ID) === Number(contactId)) ?? null;
 
 const eventContactSlice = createSlice({
     name: 'eventContactSlice',
     initialState,
     reducers: {
+        setContactsLoading: (state: EventContactState) => {
+            state.status = 'loading';
+        },
+
+        setContactsFailed: (state: EventContactState) => {
+            state.status = 'failed';
+        },
 
         setFetchedContacts: (
             state: EventContactState,
-            action: PayloadAction<SetFetchedEventContact>
-
+            action: PayloadAction<{ contacts: PBXContactStateItem[] }>,
         ) => {
+            state.contacts = action.payload.contacts;
+            state.status = 'ready';
 
-            const pay = action.payload
-            state.contacts = pay.contacts
-            if (pay.contacts.length) {
-                state.current.contact = null
-            } else {
-                state.current.contact = null
-            }
-            state.isFetched = true
-            state.isLoading = false
-
+            const awaited = state.awaitedId
+                ? findContact(state, state.awaitedId)
+                : null;
+            state.awaitedId = null;
+            if (!awaited) return;
+            state.current[EV_CONTACT_TYPE.REPORT] = awaited;
+            state.current[EV_CONTACT_TYPE.PLAN] = awaited;
         },
+
+        /** Контакт открытой задачи: сразу и в отчёт, и в план. */
+        setTaskContact: (
+            state: EventContactState,
+            action: PayloadAction<number | null>,
+        ) => {
+            const contact = findContact(state, action.payload);
+            state.current[EV_CONTACT_TYPE.REPORT] = contact;
+            state.current[EV_CONTACT_TYPE.PLAN] = contact;
+            state.awaitedId =
+                !contact && state.status !== 'ready' ? action.payload : null;
+        },
+
+        /** Контакт выбрали или убрали сами. */
         setCurrentContact: (
             state: EventContactState,
-            action: PayloadAction<SetCurrentEventContact>
-
+            action: PayloadAction<{
+                type: EV_CONTACT_TYPE;
+                contactId: number | null;
+            }>,
         ) => {
-
-            const pay = action.payload
-            // if (pay.contactId) {
-            const currentContact = state.contacts.find((contact) => contact.ID == pay.contactId)
-            // state.current.contact = currentContact
-
-            if (pay.type == 'plan') {
-                state.current.plan = currentContact
-
-            } else if (pay.type == 'report') {
-                state.current.report = currentContact
-
-            }
-            // } else {
-            //     state.current.contact = null
-            // }
-
-
+            const { type, contactId } = action.payload;
+            state.current[type] = findContact(state, contactId);
+            state.awaitedId = null;
         },
 
-        setInitCurrentContact: (
+        openNewContact: (
             state: EventContactState,
-            action: PayloadAction<SetCurrentEventContact>
-
+            action: PayloadAction<EV_CONTACT_TYPE>,
         ) => {
-
-            const pay = action.payload
-            if (pay.contactId) {
-                const currentContact = state.contacts.find((contact) => contact.ID == pay.contactId)
-                state.current.report = currentContact
-                state.current.plan = currentContact
-
-            } else {
-                state.current.report = null
-                state.current.plan = null
-
-            }
-
-
+            state.creating = { ...CLOSED_WINDOW, type: action.payload };
         },
 
+        closeNewContact: (state: EventContactState) => {
+            state.creating = CLOSED_WINDOW;
+        },
 
-        setCreatingContact: (
+        setNewContactProp: (
             state: EventContactState,
-            action: PayloadAction<SetCreatingContact>
-
+            action: PayloadAction<{ prop: NewContactProp; value: string }>,
         ) => {
-            const isCreating = action.payload.isCreating
-            state.isCreating = isCreating
-            state.creating.type = isCreating ? action.payload.type : null
+            state.creating.contact[action.payload.prop] = action.payload.value;
         },
-        setContactProp: (
+
+        startSaving: (state: EventContactState) => {
+            state.creating.isSaving = true;
+            state.creating.error = '';
+        },
+
+        failSaving: (
             state: EventContactState,
-            action: PayloadAction<SetCreatingContactProp>
-
+            action: PayloadAction<string>,
         ) => {
-            const prop = action.payload.type as EV_CONTACT_PROP
-            if (prop) {
-                if (prop != 'ID') {
-                    state.creating.contact[prop] = action.payload.value
+            state.creating.isSaving = false;
+            state.creating.error = action.payload;
+        },
 
-                }
-            }
-        },
-        setCreatingFetching: (
-            state: EventContactState,
-            action: PayloadAction<{ status: boolean }>
-        ) => {
-            state.creating.isFetched = action.payload.status
-        },
+        /** Новый контакт сохранён: он в списке и выбран, окно закрывается. */
         setCreatedContact: (
             state: EventContactState,
-            action: PayloadAction<{ type: EV_CONTACT_TYPE, contact: PBXContactStateItem }>
+            action: PayloadAction<{
+                type: EV_CONTACT_TYPE;
+                contact: PBXContactStateItem;
+            }>,
         ) => {
-            const crtdContact = action.payload.contact
-            const crtdContactType = action.payload.type
-
-            const isHave = state.contacts.find(contact => contact.ID == crtdContact.ID)
-            !isHave && state.contacts.push(crtdContact)
-
-            state.current[crtdContactType] = crtdContact
+            const { type, contact } = action.payload;
+            if (!findContact(state, contact.ID)) state.contacts.push(contact);
+            state.current[type] = contact;
+            state.awaitedId = null;
+            state.creating = CLOSED_WINDOW;
         },
 
-        setUpdatingContactStatus: (
+        /** Один контакт стоит и в списке, и в отчёте, и в плане: меняется везде. */
+        setUpdatedContact: (
             state: EventContactState,
-            action: PayloadAction<{ contactId: number, status: boolean }>
+            action: PayloadAction<PBXContactStateItem>,
         ) => {
-            const pay = action.payload
-            const contactId = pay.contactId
-            const updatingContact = state.contacts.find(contact => contact.ID === contactId)
-            if (updatingContact && pay.status) {
-                state.isUpdating = true
-                state.current.contact = updatingContact
-            } else {
-                state.isUpdating = false
-                state.current.contact = null
-            }
+            const updated = action.payload;
+            const refresh = (contact: PBXContactStateItem | null) =>
+                Number(contact?.ID) === Number(updated.ID) ? updated : contact;
+
+            state.contacts = state.contacts.map(refresh);
+            Object.values(EV_CONTACT_TYPE).forEach(type => {
+                state.current[type] = refresh(state.current[type]);
+            });
         },
-        setBaseProp: (state: EventContactState,
-            action: PayloadAction<{ value: string, propName: string }>) => {
-            const pay = action.payload
-            const propName = pay.propName
-            const value = pay.value
-            
-            if (state.current.contact) {
-                state.current.contact[propName] = value
-            }
-        }
-
-
     },
-
 });
 
-
-//utils
-
-
 export const eventContactReducer = eventContactSlice.reducer;
-
-// Экспорт actions
 export const eventContactActions = eventContactSlice.actions;

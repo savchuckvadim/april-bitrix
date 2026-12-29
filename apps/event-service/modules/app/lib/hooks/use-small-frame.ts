@@ -1,11 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import {
-    Bitrix,
-    isDetailTabPlacement,
-    watchSmallFrameHeight,
-} from '@workspace/bitrix';
+import { Bitrix, watchSmallFrameHeight } from '@workspace/bitrix';
 import { useAppSelector } from './redux';
 
 /**
@@ -14,9 +10,8 @@ import { useAppSelector } from './redux';
  * как в конструкторе и event-sales. Возвращает, включён ли этот режим.
  */
 export const useSmallFrame = (): boolean => {
-    const placement = useAppSelector(state => state.app.bitrix.placement);
+    const isSmall = useAppSelector(state => state.app.display.isDetailTab);
     const initialized = useAppSelector(state => state.app.initialized);
-    const isSmall = isDetailTabPlacement(placement?.placement);
 
     useEffect(() => {
         if (!initialized || !isSmall) return;

@@ -6,9 +6,9 @@
  * Выпадающие списки (Radix Popover + cmdk) меряют себя на открытии и
  * закрытии и вызывают его при выборе значения.
  */
-const RESIZE_OBSERVER_NOISE = /^ResizeObserver loop (completed with undelivered notifications|limit exceeded)/i;
+const RESIZE_OBSERVER_NOISE =
+    /^ResizeObserver loop (completed with undelivered notifications|limit exceeded)/i;
 
 export const isResizeObserverNoise = (
     event: Pick<ErrorEvent, 'error' | 'message'>,
-): boolean =>
-    !event.error && RESIZE_OBSERVER_NOISE.test(event.message ?? '');
+): boolean => !event.error && RESIZE_OBSERVER_NOISE.test(event.message ?? '');

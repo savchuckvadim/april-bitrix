@@ -1,37 +1,36 @@
 import { FC } from 'react';
-import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
-import Action from './components/Action';
-import { ServiceResultsState } from '../model/ServiceResultsSlice';
-import { setCurrentServiceResult } from '../model/ServiceResultsThunk';
-import { SectionCard } from '@workspace/april-ui/surfaces';
-import { useTask } from '@/modules/entities/EventServiceTask';
+import { Label } from '@workspace/ui/components/label';
 import { SERVICE_EVENT_CATALOG } from '../lib/service-event-catalog';
+import { useServiceResults } from '../lib/use-service-results';
+import { ResultChip } from './components/ResultChip';
 
+const LABEL_ID = 'report-results';
+
+/** Результаты звонка: отметить можно несколько. */
 export const ServiceResults: FC = () => {
-    const results = useAppSelector(state => state.serviceResults);
-
-    const dispatch = useAppDispatch();
-    const set = (name: keyof ServiceResultsState) => {
-        dispatch(setCurrentServiceResult(name));
-    };
-
-    const { isSS } = useTask();
+    const { results, taskEventType, toggle } = useServiceResults();
 
     return (
-        <SectionCard title={'Результаты'} density="compact">
-            <div className="w-full p-0" style={isSS ? { height: '20px' } : undefined}>
-                <div className="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1">
-                    {SERVICE_EVENT_CATALOG.map(item => (
-                        <Action
-                            key={item.code}
-                            actionName={item.name}
-                            isDone={results[item.code]}
-                            setIsDone={() => set(item.code)}
-                            type={item.code}
-                        />
-                    ))}
-                </div>
+        <div
+            role="group"
+            aria-labelledby={LABEL_ID}
+            className="flex flex-col gap-2.5"
+        >
+            <Label asChild>
+                <span id={LABEL_ID}>Результаты</span>
+            </Label>
+            <div className="flex flex-wrap gap-2.5">
+                {SERVICE_EVENT_CATALOG.map(({ code, name, tone }) => (
+                    <ResultChip
+                        key={code}
+                        name={name}
+                        tone={tone}
+                        isDone={results[code]}
+                        isLocked={code === taskEventType}
+                        onToggle={() => toggle(code)}
+                    />
+                ))}
             </div>
-        </SectionCard>
+        </div>
     );
 };

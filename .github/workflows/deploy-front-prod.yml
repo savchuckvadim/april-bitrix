@@ -64,7 +64,6 @@ env:
       "event-sales":   { "app_url": "",                            "in_bitrix": "true",  "chromium": "true",  "event_sales_api_url": "https://api.event-sales.april-app.ru/" },
       "event-service": { "app_url": "",                            "in_bitrix": "true",  "chromium": "true"  }
     }
-  WS_HOST: https://back.april-app.ru
   YANDEX_ID: "105777667"
 
 jobs:
@@ -192,7 +191,6 @@ jobs:
             echo 'BUILD_ARGS<<__ARGS_EOF__'
             echo "APP=${{ matrix.app }}"
             echo "NEXT_PUBLIC_APP_URL=$APP_URL"
-            echo "NEXT_PUBLIC_WS_HOST=$WS_HOST"
             echo "NEXT_PUBLIC_IN_BITRIX=$IN_BITRIX"
             echo "IN_BITRIX=$IN_BITRIX"
             echo "YANDEX_ID=$YANDEX_ID"

@@ -44,7 +44,6 @@ RUN pnpm approve-builds
 # должны быть прод-овыми). PDF_PREVIEW_URL и PORT нужны konstructor/event-* только
 # чтобы пройти проверку требуемых переменных; в next.config env они не инлайнятся.
 ARG NEXT_PUBLIC_APP_URL
-ARG NEXT_PUBLIC_WS_HOST
 ARG NEXT_PUBLIC_IN_BITRIX=true
 ARG YANDEX_ID
 ARG ONLINE_API_KEY
@@ -71,7 +70,6 @@ ARG NEXT_PUBLIC_EVENT_SALES_API_URL
 # которые отправляют клиенту. Инлайнится в клиентский бандл на сборке.
 ARG NEXT_PUBLIC_BITRIX_APP_URL
 ENV NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL} \
-    NEXT_PUBLIC_WS_HOST=${NEXT_PUBLIC_WS_HOST} \
     NEXT_PUBLIC_IN_BITRIX=${NEXT_PUBLIC_IN_BITRIX} \
     YANDEX_ID=${YANDEX_ID} \
     ONLINE_API_KEY=${ONLINE_API_KEY} \

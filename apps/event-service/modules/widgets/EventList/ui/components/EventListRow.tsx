@@ -1,64 +1,40 @@
-import { EventItemResultType } from '@/modules/widgets/EventItem/model/EventItemSlice';
-import { EV_TYPE, EventTask } from '@/modules/entities/EventTask/types/event-task-type';
+import type { FC } from 'react';
+import { EventStatusBadge } from '@workspace/april-ui';
 import { TableCell, TableRow } from '@workspace/ui/components/table';
-import { Button } from '@workspace/ui/components/button';
-import { soft } from '@workspace/april-ui';
+import { ServiceTypeBadge } from '@/modules/entities/EventTask';
+import type { EventTask } from '@/modules/entities/EventTask/types/event-task-type';
+import type { OpenReport } from '../../lib/hooks/use-event-list';
+import { EventListActions } from './EventListActions';
+import { TaskName } from './TaskName';
 
 export interface EventListRowProps {
-    i: number;
+    index: number;
     task: EventTask;
-    setResultMenuStatus: (status: EventItemResultType, task: EventTask) => void;
-    isSmallDisplay: boolean;
-    getEvClass: (type: EV_TYPE) => string;
+    onReport: OpenReport;
 }
 
-const STATUS_BADGE = 'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium';
-
-export const EventListRow = ({
+export const EventListRow: FC<EventListRowProps> = ({
+    index,
     task,
-    setResultMenuStatus,
-    isSmallDisplay,
-    getEvClass,
-    i,
-}: EventListRowProps) => {
-    return (
-        <TableRow>
-            <TableCell className="font-medium">{i + 1}.</TableCell>
-            <TableCell>
-                <span className="text-foreground">{task.name}</span>
-            </TableCell>
-            <TableCell>
-                <span className={getEvClass(task.type)}>{task.type.toUpperCase()}</span>
-            </TableCell>
-            <TableCell>{task.deadline}</TableCell>
-            {!isSmallDisplay && (
-                <TableCell>
-                    {task.isExpired === 'no' ? (
-                        <span className={`${STATUS_BADGE} ${soft('success')}`}>запланирован</span>
-                    ) : task.isExpired === 'yes' ? (
-                        <span className={`${STATUS_BADGE} ${soft('danger')}`}>просрочен</span>
-                    ) : (
-                        <span className={`${STATUS_BADGE} ${soft('warning')}`}>скоро</span>
-                    )}
-                </TableCell>
-            )}
-            <TableCell>
-                <div className="flex items-center gap-2">
-                    <Button
-                        size="sm"
-                        onClick={() => setResultMenuStatus(EventItemResultType.RESULT, task)}
-                    >
-                        Результативный
-                    </Button>
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setResultMenuStatus(EventItemResultType.NORESULT, task)}
-                    >
-                        Не очень
-                    </Button>
-                </div>
-            </TableCell>
-        </TableRow>
-    );
-};
+    onReport,
+}) => (
+    <TableRow>
+        <TableCell className="text-muted-foreground">{index + 1}.</TableCell>
+        {/* Переносится только название: остальное читают с одного взгляда. */}
+        <TableCell className="min-w-40 whitespace-normal">
+            <TaskName name={task.name} />
+        </TableCell>
+        <TableCell>
+            <ServiceTypeBadge task={task} />
+        </TableCell>
+        <TableCell className="text-muted-foreground">
+            {task.deadline || 'без срока'}
+        </TableCell>
+        <TableCell>
+            {task.deadline && <EventStatusBadge status={task.isExpired} />}
+        </TableCell>
+        <TableCell>
+            <EventListActions task={task} onReport={onReport} />
+        </TableCell>
+    </TableRow>
+);

@@ -1,48 +1,35 @@
-import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
-import { SkapImportControls } from '@workspace/skap';
-import { getResultMenu } from '@/modules/widgets/EventItem';
-import { EventItemResultType } from '@/modules/widgets/EventItem/model/EventItemSlice';
-import { AButton } from '@workspace/april-ui';
+import type { FC } from 'react';
 import { RefreshCcw } from 'lucide-react';
-import { motion } from 'framer-motion';
-import { reloadApp } from '@/modules/app/model/thunk/AppThunk';
+import { IconAction } from '@workspace/april-ui/actions';
+import { SkapImportControls } from '@workspace/skap';
+import { useAppSelector } from '@/modules/app/lib/hooks/redux';
+import { CreateEventButton } from './CreateEventButton';
 
-const EventListHeader = () => {
-    const dispatch = useAppDispatch();
+interface EventListHeaderProps {
+    onReload: () => void;
+    onCreate: () => void;
+}
+
+export const EventListHeader: FC<EventListHeaderProps> = ({
+    onReload,
+    onCreate,
+}) => {
     const domain = useAppSelector(state => state.app.domain);
 
-    const create = () => dispatch(getResultMenu(EventItemResultType.NEW, null));
-
-    const reload = () => dispatch(reloadApp());
-
     return (
-        <div className="mt-2 flex w-full items-center justify-between">
-            <div className="flex items-center gap-3">
-                <motion.div
-                    whileTap={{ scale: 0.9 }}
-                    onClick={reload}
-                    className="cursor-pointer text-muted-foreground hover:text-foreground"
-                >
-                    <RefreshCcw className="h-4 w-4" />
-                </motion.div>
-
+        <div className="flex items-start justify-between gap-2">
+            <div className="flex min-w-0 items-start gap-2 sm:items-center">
+                <IconAction
+                    icon={RefreshCcw}
+                    label="Обновить список"
+                    size="md"
+                    side="bottom"
+                    align="start"
+                    onClick={onReload}
+                />
                 <SkapImportControls domain={domain} />
             </div>
-
-            <div className="flex items-end justify-end">
-                <div className="ms-2">
-                    <AButton
-                        title="+ создать"
-                        align="center"
-                        color="blue"
-                        size="medium"
-                        clickHendler={create}
-                        isActive={true}
-                    />
-                </div>
-            </div>
+            <CreateEventButton onClick={onCreate} />
         </div>
     );
 };
-
-export default EventListHeader;

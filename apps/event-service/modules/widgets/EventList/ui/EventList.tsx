@@ -1,52 +1,39 @@
 import { FC } from 'react';
-import {
-    Table,
-    TableBody,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@workspace/ui/components/table';
-import { useIsSmallDisplay } from '@/modules/app/lib/hooks/use-is-small-display';
-import EventListHeader from './components/EventListHeader';
-import { EventListRow } from './components/EventListRow';
+import { EmptyState } from '@workspace/april-ui/feedback';
+import useWindowSize from '@/modules/app/lib/hooks/display';
 import { useEventList } from '../lib/hooks/use-event-list';
-import { getEventTypeClass } from '../lib/event-type-color';
+import { getEventListView } from '../lib/list-view';
+import { CreateEventButton } from './components/CreateEventButton';
+import { EventCards } from './components/EventCards';
+import { EventListHeader } from './components/EventListHeader';
+import { EventTable } from './components/EventTable';
 
+/** Открытые события компании: по каждому можно отчитаться, новое — создать. */
 const EventList: FC = () => {
-    const { tasks, setResultMenuStatus } = useEventList();
-    const isSmallDisplay = useIsSmallDisplay();
+    const { tasks, openReport, createEvent, reload } = useEventList();
+    const { width } = useWindowSize();
+
+    const Tasks =
+        getEventListView(tasks.length, width) === 'cards'
+            ? EventCards
+            : EventTable;
 
     return (
-        <div className="p-2 pt-0">
-            <EventListHeader />
-            <div className="w-full overflow-x-auto">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>#</TableHead>
-                            <TableHead>Что надо сделать</TableHead>
-                            <TableHead>Тип</TableHead>
-                            <TableHead>Крайний срок</TableHead>
-                            {!isSmallDisplay && (
-                                <TableHead>Текущий статус</TableHead>
-                            )}
-                            <TableHead>Действие</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {tasks.map((task, i) => (
-                            <EventListRow
-                                key={`table-row-${task.id}`}
-                                task={task}
-                                setResultMenuStatus={setResultMenuStatus}
-                                isSmallDisplay={isSmallDisplay}
-                                getEvClass={getEventTypeClass}
-                                i={i}
-                            />
-                        ))}
-                    </TableBody>
-                </Table>
-            </div>
+        <div className="space-y-3">
+            <EventListHeader onReload={reload} onCreate={createEvent} />
+            {tasks.length > 0 ? (
+                <Tasks tasks={tasks} onReport={openReport} />
+            ) : (
+                <EmptyState
+                    title="Открытых событий нет"
+                    actions={
+                        <CreateEventButton
+                            variant="outline"
+                            onClick={createEvent}
+                        />
+                    }
+                />
+            )}
         </div>
     );
 };

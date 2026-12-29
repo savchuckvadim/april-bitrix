@@ -7,11 +7,12 @@
 export * from './event-service-skap/event-service-skap';
 // Отчёт менеджера отдела сервиса
 export * from './event-service-calling/event-service-calling';
+// Карта портала для формы отдела сервиса (раньше её отдавал Laravel)
+export * from './front-portal/front-portal';
 export * from './model';
 
 // Доступны после generate, подключать по мере необходимости:
 // export * from './event-service/event-service';
 // export * from './event-servicedealact/event-servicedealact';
-// export * from './front-portal/front-portal';
 // export * from './health/health';
 // export * from './metrics/metrics';

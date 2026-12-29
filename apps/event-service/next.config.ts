@@ -1,12 +1,5 @@
 import type { NextConfig } from 'next';
 
-// Без ключа бэк не отдаёт настройки портала: лучше не собраться сразу, чем
-// открыться у менеджера пустым. Остальные переменные приложению не нужны —
-// раньше проверялись и они, и на сервере с пустым .env контейнер падал.
-if (!process.env.ONLINE_API_KEY) {
-    throw new Error('Missing required environment variable: ONLINE_API_KEY');
-}
-
 // В проде приложение живёт под префиксом на next.april-app.ru/service
 // (см. deploy/nginx/next.april-app.ru.conf): в корне того же домена стоит
 // kpi-sales, поэтому отрезать префикс на прокси нельзя — Next должен сам
@@ -22,7 +15,6 @@ const basePath = process.env.NEXT_PUBLIC_BASE_PATH || DEFAULT_BASE_PATH;
 const nextConfig: NextConfig = {
     basePath: basePath || undefined,
     env: {
-        ONLINE_API_KEY: process.env.ONLINE_API_KEY,
         LOG_FILE_PATH: process.env.LOG_FILE_PATH,
         NEXT_PUBLIC_BASE_PATH: basePath,
     },

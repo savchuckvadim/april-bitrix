@@ -39,7 +39,6 @@ const nextConfig: NextConfig = {
         '@workspace/bitrix',
         '@workspace/bx',
         '@workspace/pbx',
-        '@workspace/nest-api',
     ],
 };
 

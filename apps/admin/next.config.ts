@@ -1,7 +1,7 @@
 import type { NextConfig } from 'next';
 
 // Проверяем наличие обязательных переменных окружения
-const requiredEnvVars = ['ONLINE_API_KEY', 'IN_BITRIX', 'LOG_FILE_PATH', 'NEXT_PUBLIC_APP_URL'];
+const requiredEnvVars = ['IN_BITRIX', 'LOG_FILE_PATH'];
 for (const envVar of requiredEnvVars) {
     if (!process.env[envVar]) {
         console.error(`Missing required environment variable: ${envVar}`);
@@ -15,11 +15,9 @@ const nextConfig: NextConfig = {
         'https://*.bitrix24.ru',
     ],
     env: {
-        ONLINE_API_KEY: process.env.ONLINE_API_KEY,
         LOG_FILE_PATH: process.env.LOG_FILE_PATH,
         IN_BITRIX: process.env.IN_BITRIX,
         YANDEX_ID: process.env.YANDEX_ID,
-        NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
     },
     // Добавляем поддержку TypeScript для конфигурации
     typescript: {
@@ -28,7 +26,6 @@ const nextConfig: NextConfig = {
     },
     // Настройки для монорепозитория
     transpilePackages: [
-        '@workspace/api',
         '@workspace/ui',
         '@workspace/nest-admin-api',
         '@workspace/nest-konstructor-api',

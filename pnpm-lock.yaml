@@ -42,18 +42,9 @@ importers:
       '@tanstack/react-query-devtools':
         specifier: ^5.90.2
         version: 5.90.2(@tanstack/react-query@5.90.8(react@19.1.0))(react@19.1.0)
-      '@workspace/api':
-        specifier: workspace:*
-        version: link:../../packages/api
       '@workspace/april-ui':
         specifier: workspace:*
         version: link:../../packages/april-ui
-      '@workspace/bitrix':
-        specifier: workspace:*
-        version: link:../../packages/bitrix
-      '@workspace/bx':
-        specifier: workspace:*
-        version: link:../../packages/bx
       '@workspace/nest-admin-api':
         specifier: workspace:*
         version: link:../../packages/nest-admin-api
@@ -63,9 +54,6 @@ importers:
       '@workspace/nest-pbx-install-api':
         specifier: workspace:*
         version: link:../../packages/nest-pbx-install-api
-      '@workspace/pbx':
-        specifier: workspace:*
-        version: link:../../packages/pbx
       '@workspace/site-media':
         specifier: workspace:*
         version: link:../../packages/site-media
@@ -75,9 +63,6 @@ importers:
       '@workspace/ui':
         specifier: workspace:*
         version: link:../../packages/ui
-      '@workspace/ws':
-        specifier: workspace:*
-        version: link:../../packages/ws
       axios:
         specifier: ^1.10.0
         version: 1.12.2

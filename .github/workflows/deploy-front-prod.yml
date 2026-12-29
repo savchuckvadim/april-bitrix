@@ -56,7 +56,7 @@ env:
   # → в build-args попадут пустыми и игнорируются.
   APP_CFG: |
     {
-      "admin":         { "app_url": "https://back.april-app.ru",  "in_bitrix": "true",  "chromium": "false", "admin_api_url": "https://api.admin.april-app.ru/", "pbx_install_api_url": "https://api.install.april-app.ru/", "konstructor_api_url": "https://api.konstructor.april-app.ru/", "bitrix_app_url": "https://bitrix.april-app.ru" },
+      "admin":         { "app_url": "",                            "in_bitrix": "true",  "chromium": "false", "admin_api_url": "https://api.admin.april-app.ru/", "pbx_install_api_url": "https://api.install.april-app.ru/", "konstructor_api_url": "https://api.konstructor.april-app.ru/", "bitrix_app_url": "https://bitrix.april-app.ru" },
       "bitrix":        { "app_url": "https://bitrix.april-app.ru", "in_bitrix": "true",  "chromium": "false" },
       "kpi-sales":     { "app_url": "",                            "in_bitrix": "false", "chromium": "false", "kpi_sales_api_url": "https://api.kpi-sales.april-app.ru/" },
       "kpi-service":   { "app_url": "",                            "in_bitrix": "true",  "chromium": "false", "kpi_service_api_url": "https://api.kpi-service.april-app.ru/", "kpi_sales_api_url": "https://api.kpi-sales.april-app.ru/", "event_service_api_url": "https://api.event-service.april-app.ru/" },

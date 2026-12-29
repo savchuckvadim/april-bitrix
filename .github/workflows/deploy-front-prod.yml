@@ -10,8 +10,7 @@ name: Deploy front (prod, per-app)
 # пересобирает ВСЕ apps — общий код шарится между ними.
 #
 # Настройки репо (Settings → Secrets and variables → Actions):
-#  - secrets: ONLINE_API_KEY (инлайнится в бандлы при сборке),
-#             GHCR_PAT (read:packages — pull приватных образов на сервере),
+#  - secrets: GHCR_PAT (read:packages — pull приватных образов на сервере),
 #             SERVER_IP / SERVER_USER / SERVER_SSH_KEY.
 # Несекретные build-time значения (урлы и т.п.) заданы в APP_CFG ниже.
 
@@ -215,7 +214,6 @@ jobs:
           file: Dockerfile.prod
           build-args: |
             ${{ env.BUILD_ARGS }}
-            ONLINE_API_KEY=${{ secrets.ONLINE_API_KEY }}
           push: true
           # provenance/sbom не нужны, а их attestation-манифесты + manifest list
           # добавляют лишние push-запросы к GHCR (плюс к rate limit)
@@ -241,7 +239,6 @@ jobs:
           file: Dockerfile.prod
           build-args: |
             ${{ env.BUILD_ARGS }}
-            ONLINE_API_KEY=${{ secrets.ONLINE_API_KEY }}
           push: true
           provenance: false
           sbom: false

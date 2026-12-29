@@ -6,25 +6,6 @@ export { setConfig, getConfig } from './lib/config';
 // api
 export { backAPI, EBACK_ENDPOINT, EResultCode } from './services/back-api';
 export type { IBackResponse } from './services/back-api';
-export { hookAPI as hook } from './services/april-hook-api';
-export { url as hookURL } from './services/april-hook-api';
-
-export { onlineGeneralAPI } from './services/april-online-api';
-export { SETUP_ENDPOINT } from './services/online/type/setup-type';
-export type {
-    BitrixAppToken,
-    BitrixAppPlacement,
-    BitrixAppPayload,
-    BitrixAppPlacementPayload,
-} from './services/online/type/setup-type';
-export type { OnlineResponse } from './services/online/type/response-type';
-
-export { url as onlineURL } from './services/april-online-api';
-export { onlineHeaders } from './services/april-hook-api';
-
-export { eventServiceAPI as evs } from './services/april-service-event-api';
-export { bxAPI } from './services/bx-api';
-export { getBxService } from './services/bx-api';
 
 //loacal storage
 export {
@@ -88,9 +69,6 @@ export {
 } from './services/local-storage-sync';
 
 export { localAPI as local } from './services/local';
-
-//utils
-export { getApiHeaders } from './lib/header';
 
 //type
 export { API_METHOD } from './type/type';

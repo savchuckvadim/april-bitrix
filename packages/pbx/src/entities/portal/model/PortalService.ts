@@ -1,11 +1,6 @@
-import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
-import {
-    API_METHOD,
-    getConfig,
-    onlineHeaders,
-    onlineURL,
-    resolveSwrCache,
-} from '@workspace/api';
+import { createApi, fakeBaseQuery } from '@reduxjs/toolkit/query/react';
+import type { FetchBaseQueryError } from '@reduxjs/toolkit/query/react';
+import { resolveSwrCache } from '@workspace/api';
 import type { SwrResolveResult } from '@workspace/api';
 import { portalActions } from './PortalSlice';
 import {
@@ -18,13 +13,6 @@ import {
 } from '../lib/portal-cache';
 import { getPortalSource } from '../lib/portal-source';
 import { Portal } from '../type/portal-type';
-
-/** Ответ бэка `/front/portal`. */
-type PortalResponse = {
-    resultCode?: number;
-    message?: string;
-    data?: { portal?: Portal };
-};
 
 /**
  * Слепок из стора приложения.
@@ -64,19 +52,8 @@ const logSnapshotAge = (resolved: SwrResolveResult<Portal>): void => {
 
 export const portalAPI = createApi({
     reducerPath: 'portalAPI',
-    baseQuery: fetchBaseQuery({
-        baseUrl: `${onlineURL}/front`,
-        prepareHeaders: (headers, { getState }) => {
-            headers.set('X-Requested-With', onlineHeaders['X-Requested-With']);
-            headers.set('accept', onlineHeaders['accept']);
-            headers.set('content-type', onlineHeaders['content-type']);
-            const apiKey = getConfig().apiKey;
-            if (apiKey) {
-                headers.set('X-API-KEY', apiKey);
-            }
-            return headers;
-        },
-    }),
+    // Своих запросов у пакета нет: слепок приносит источник приложения.
+    baseQuery: fakeBaseQuery<FetchBaseQueryError>(),
 
     endpoints: build => ({
         /**
@@ -100,56 +77,23 @@ export const portalAPI = createApi({
          * CRM, и писать по ней бесконечно нельзя.
          */
         fetchPortal: build.mutation<Portal, { domain: string }>({
-            async queryFn(
-                data,
-                { dispatch, getState },
-                _extraOptions,
-                fetchWithBQ,
-            ) {
+            async queryFn(data, { dispatch, getState }) {
                 const key = getPortalCacheKey(data.domain);
 
                 /**
-                 * Живой запрос слепка. Транспортная ошибка, `resultCode ≠ 0`
-                 * и ответ без слепка — одинаково неудача: кэш не трогаем.
-                 *
-                 * `signal` утилиты сюда не прокидывается намеренно:
-                 * `fetchWithBQ` уже связан с сигналом самого RTK-запроса, а
-                 * второй источник обрыва только запутал бы. Таймаут утилиты
-                 * при этом работает — просто не рвёт сокет, а перестаёт
-                 * ждать ответ.
+                 * Живой запрос слепка. Любая ошибка источника — неудача: кэш
+                 * не трогаем. Источник не задан — та же неудача с подсказкой.
                  */
                 const loadPortal = async (): Promise<Portal> => {
                     const source = getPortalSource();
 
-                    if (source) return source(data.domain);
-
-                    const response = await fetchWithBQ({
-                        url: '/portal',
-                        method: API_METHOD.POST,
-                        body: data,
-                    });
-
-                    if (response.error) {
+                    if (!source) {
                         throw new Error(
-                            `Слепок портала не получен: ${JSON.stringify(response.error)}`,
+                            'Слепок портала: источник не задан, вызовите configurePortalSource при старте приложения',
                         );
                     }
 
-                    const result = response.data as PortalResponse | null;
-
-                    if (result?.resultCode !== 0) {
-                        throw new Error(
-                            result?.message || 'Слепок портала: resultCode ≠ 0',
-                        );
-                    }
-
-                    const portal = result?.data?.portal;
-
-                    if (!portal) {
-                        throw new Error('Слепок портала: пустой ответ');
-                    }
-
-                    return portal;
+                    return source(data.domain);
                 };
 
                 try {

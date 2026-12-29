@@ -9,8 +9,8 @@ let portalSource: PortalSource | null = null;
  * Откуда приложение берёт слепок портала.
  *
  * Пакет не знает про клиентов конкретных бэков, поэтому источник задаёт
- * приложение — там же, где адреса серверов (api-provider). Не задан — запрос
- * уходит в Laravel, как раньше: так пока живёт event-service.
+ * приложение — там же, где адреса серверов (api-provider). Не задан —
+ * `fetchPortal` без сохранённого слепка завершится ошибкой.
  */
 export const configurePortalSource = (source: PortalSource | null): void => {
     portalSource = source;

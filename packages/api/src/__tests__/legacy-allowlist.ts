@@ -5,7 +5,6 @@ export interface LegacyException {
     reason: string;
 }
 
-const EVENT_SERVICE = 'event-service переводится отдельно';
 const OLD_CABINET = 'прежние страницы кабинета: решает владелец';
 const KONSTRUCTOR = 'типы шаблонов КП: уберёт сессия конструктора';
 const DEV_MODE = 'запросы к Битриксу вне фрейма, только разработка';
@@ -15,24 +14,7 @@ const DEV_MODE = 'запросы к Битриксу вне фрейма, тол
  * docs/legacy-removal.tasks.md.
  */
 export const LEGACY_EXCEPTIONS: readonly LegacyException[] = [
-    { path: 'apps/event-service/', reason: EVENT_SERVICE },
-    { path: 'packages/api/src/index.ts', reason: EVENT_SERVICE },
-    {
-        path: 'packages/api/src/services/april-hook-api.ts',
-        reason: EVENT_SERVICE,
-    },
-    {
-        path: 'packages/api/src/services/april-online-api.js',
-        reason: EVENT_SERVICE,
-    },
-    {
-        path: 'packages/api/src/services/april-service-event-api.ts',
-        reason: EVENT_SERVICE,
-    },
-    { path: 'packages/api/src/services/bx-api.ts', reason: EVENT_SERVICE },
-    { path: 'packages/pbx/src/entities/portal/', reason: EVENT_SERVICE },
-    { path: 'packages/ws/src/index.ts', reason: EVENT_SERVICE },
-
+    { path: 'packages/api/src/index.ts', reason: DEV_MODE },
     { path: 'packages/api/src/services/back-api.ts', reason: DEV_MODE },
     { path: 'packages/bitrix/src/core/', reason: DEV_MODE },
 

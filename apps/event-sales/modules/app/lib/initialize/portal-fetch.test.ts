@@ -3,6 +3,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import type { Middleware, UnknownAction } from '@reduxjs/toolkit';
 import { resetSwrCacheRuntime, setConfig, swrCache } from '@workspace/api';
 import {
+    configurePortalSource,
     expirePortalCache,
     getPortalCacheKey,
     portalActions,
@@ -10,7 +11,7 @@ import {
     portalReducer,
     resetPortalCacheRuntime,
 } from '@workspace/pbx';
-import type { Portal } from '@workspace/pbx';
+import type { Portal, PortalSource } from '@workspace/pbx';
 import {
     mountFakeWindow,
     unmountFakeWindow,
@@ -20,7 +21,7 @@ import {
  * Слепок портала на кэше «отдай старое, обнови в фоне».
  *
  * Тест идёт через настоящий `portalAPI` (тот же вызов, что в `app-init`),
- * настоящий `swr-cache` поверх подделки localStorage и подменённый `fetch`.
+ * настоящий `swr-cache` поверх подделки localStorage и подменённый источник.
  *
  * Что здесь защищается — три беды прежней схемы:
  * 1. вчерашняя запись сносилась ДО запроса: сеть легла → фрейм оставался
@@ -43,16 +44,12 @@ const makePortal = (title: string): Portal =>
 const OLD_PORTAL = makePortal('вчерашний');
 const NEW_PORTAL = makePortal('переустановленный');
 
+const sourceMock = vi.fn<PortalSource>();
+/** Сеть напрямую пакет не трогает: слепок приносит только источник. */
 const fetchMock = vi.fn();
 
-/** Ответ бэка `/front/portal`. */
-const respondWith = (portal: Portal) =>
-    fetchMock.mockResolvedValue(
-        new Response(JSON.stringify({ resultCode: 0, data: { portal } }), {
-            status: 200,
-            headers: { 'Content-Type': 'application/json' },
-        }),
-    );
+/** Источник приложения отдал слепок. */
+const respondWith = (portal: Portal) => sourceMock.mockResolvedValue(portal);
 
 const makeStore = () => {
     const actions: UnknownAction[] = [];
@@ -97,6 +94,8 @@ const warmCache = (portal: Portal, domain = DOMAIN) =>
     swrCache.write<Portal>(getPortalCacheKey(domain), portal);
 
 beforeEach(() => {
+    sourceMock.mockReset();
+    configurePortalSource(sourceMock);
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
     vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -109,6 +108,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    configurePortalSource(null);
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -124,7 +124,7 @@ describe('fetchPortal — пустой кэш', () => {
         const app = makeStore();
         await app.fetchPortal();
 
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(sourceMock).toHaveBeenCalledTimes(1);
         expect(app.portal()).toEqual(NEW_PORTAL);
 
         const entry = await swrCache.read<Portal>(getPortalCacheKey(DOMAIN));
@@ -133,13 +133,30 @@ describe('fetchPortal — пустой кэш', () => {
     });
 
     it('сеть упала — честная ошибка, слепка нет', async () => {
-        fetchMock.mockRejectedValue(new TypeError('fetch failed'));
+        sourceMock.mockRejectedValue(new TypeError('fetch failed'));
 
         const app = makeStore();
         const result = await app.fetchPortal();
 
         expect('error' in result).toBe(true);
         expect(app.portal()).toBeNull();
+    });
+});
+
+describe('fetchPortal — источник не задан', () => {
+    it('понятная ошибка, стор не меняется, запроса в сеть нет', async () => {
+        configurePortalSource(null);
+
+        const app = makeStore();
+        const result = await app.fetchPortal();
+
+        expect(result.error).toMatchObject({
+            status: 'CUSTOM_ERROR',
+            error: expect.stringContaining('configurePortalSource'),
+        });
+        expect(app.portal()).toBeNull();
+        expect(app.setPortalCount()).toBe(0);
+        expect(fetchMock).not.toHaveBeenCalled();
     });
 });
 
@@ -152,7 +169,7 @@ describe('fetchPortal — свежий кэш', () => {
         await app.fetchPortal();
         await flush();
 
-        expect(fetchMock).not.toHaveBeenCalled();
+        expect(sourceMock).not.toHaveBeenCalled();
         expect(app.portal()).toEqual(OLD_PORTAL);
     });
 
@@ -163,7 +180,7 @@ describe('fetchPortal — свежий кэш', () => {
         const app = makeStore();
         await app.fetchPortal(DOMAIN);
 
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(sourceMock).toHaveBeenCalledTimes(1);
         expect(app.portal()).toEqual(NEW_PORTAL);
         // запись соседнего домена на месте — её никто не трогал
         expect(
@@ -187,7 +204,7 @@ describe('fetchPortal — кэш помечен протухшим (⟳ / пер
 
         await flush();
 
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(sourceMock).toHaveBeenCalledTimes(1);
         expect(app.portal()).toEqual(NEW_PORTAL);
         expect(
             (await swrCache.read<Portal>(getPortalCacheKey(DOMAIN)))?.value,
@@ -197,7 +214,7 @@ describe('fetchPortal — кэш помечен протухшим (⟳ / пер
     it('сеть упала — прежний слепок остаётся и в сторе, и в кэше', async () => {
         await warmCache(OLD_PORTAL);
         await expirePortalCache(DOMAIN);
-        fetchMock.mockRejectedValue(new TypeError('fetch failed'));
+        sourceMock.mockRejectedValue(new TypeError('fetch failed'));
 
         const app = makeStore();
         const result = await app.fetchPortal();
@@ -211,18 +228,10 @@ describe('fetchPortal — кэш помечен протухшим (⟳ / пер
         ).toEqual(OLD_PORTAL);
     });
 
-    it('resultCode ≠ 0 прежний слепок не затирает', async () => {
+    it('ответ без полей портала прежний слепок не затирает', async () => {
         await warmCache(OLD_PORTAL);
         await expirePortalCache(DOMAIN);
-        fetchMock.mockResolvedValue(
-            new Response(
-                JSON.stringify({ resultCode: 1, message: 'портал не найден' }),
-                {
-                    status: 200,
-                    headers: { 'Content-Type': 'application/json' },
-                },
-            ),
-        );
+        sourceMock.mockResolvedValue({ resultCode: 1 } as unknown as Portal);
 
         const app = makeStore();
         await app.fetchPortal();
@@ -243,7 +252,7 @@ describe('fetchPortal — кэш помечен протухшим (⟳ / пер
         await app.fetchPortal();
         await flush();
 
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(sourceMock).toHaveBeenCalledTimes(1);
         // setPortal ровно один: повтор разбудил бы инициализацию компании,
         // сбор контактов и гвард чужой задачи на ровном месте
         expect(app.setPortalCount()).toBe(1);
@@ -286,13 +295,13 @@ describe('fetchPortal — предельный возраст слепка', () 
         const app = makeStore();
         await app.fetchPortal();
 
-        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(sourceMock).toHaveBeenCalledTimes(1);
         expect(app.portal()).toEqual(NEW_PORTAL);
     });
 
     it('сеть недоступна — работаем без слепка, а не по карте полей 19-дневной давности', async () => {
         await warmAncientCache();
-        fetchMock.mockRejectedValue(new TypeError('fetch failed'));
+        sourceMock.mockRejectedValue(new TypeError('fetch failed'));
 
         const app = makeStore();
         const result = await app.fetchPortal();

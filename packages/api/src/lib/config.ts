@@ -1,5 +1,4 @@
 export interface ApiConfig {
-    apiKey?: string;
     /**
      * Кто мы: `event-sales`, `event-service`, … Нужен ключам браузерного кэша
      * (`swr-cache`): приложения одного портала живут на общем origin и делят
@@ -17,10 +16,3 @@ export const setConfig = (newConfig: ApiConfig) => {
 };
 
 export const getConfig = () => config;
-
-export const getApiHeaders = () => ({
-    'content-type': 'application/json',
-    accept: 'application/json',
-    'X-Requested-With': 'XMLHttpRequest',
-    'X-API-KEY': config.apiKey || '',
-});

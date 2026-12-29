@@ -8,7 +8,9 @@ describe('getDisplayMode', () => {
         ['CRM_COMPANY_DETAIL_ACTIVITY', APP_DISPLAY_MODE.TIMELINE],
         ['TASK_VIEW_TAB', APP_DISPLAY_MODE.TASK],
         ['CALL_CARD', APP_DISPLAY_MODE.CALL_CARD],
-        ['COMPANY', APP_DISPLAY_MODE.PUBLIC],
+        // Настраиваемое дело открывается в слайдере, меню — на всю страницу.
+        ['DEFAULT', APP_DISPLAY_MODE.PUBLIC],
+        ['', APP_DISPLAY_MODE.PUBLIC],
     ])('%s → %s', (placement, mode) => {
         expect(getDisplayMode(placement)).toBe(mode);
     });

@@ -3,8 +3,7 @@
 import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import { Bitrix } from '@workspace/bitrix';
-import { shouldFitFrame } from '../placement/frame-fit';
-import { getOpenedPlace } from '../placement/opened-place';
+import { APP_DISPLAY_MODE } from '../../types/app/app-type';
 import { FRAME_MIN_HEIGHT } from './frame-size';
 import { useAppSelector } from './redux';
 
@@ -18,16 +17,21 @@ const FIT_DEBOUNCE_MS = 120;
  * Вкладка задачи: содержимое течёт, фрейм растёт за ним. Возвращает, включён
  * ли этот режим.
  *
+ * Только она: приложение там стоит внутри чужой страницы, и без подгонки
+ * выходит прокрутка внутри прокрутки. Дело в таймлайне занимает весь экран —
+ * подгонка схлопнула бы окно, а у вкладки карточки CRM высота своя
+ * (`useSmallFrame`).
+ *
  * Следим за высотой документа, а не меряем один раз после перехода: страница
  * растёт и потом — пришли данные, раскрыли секцию, добавили строк в комментарий.
  */
 export const useFitWindow = (): boolean => {
     const pathname = usePathname();
-    const initialized = useAppSelector(state => state.app.initialized);
-    const isSelfSized = shouldFitFrame(getOpenedPlace());
+    const mode = useAppSelector(state => state.app.display.mode);
+    const isSelfSized = mode === APP_DISPLAY_MODE.TASK;
 
     useEffect(() => {
-        if (!initialized || !isSelfSized) return;
+        if (!isSelfSized) return;
 
         let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -55,7 +59,7 @@ export const useFitWindow = (): boolean => {
             clearTimeout(timer);
             observer.disconnect();
         };
-    }, [pathname, initialized, isSelfSized]);
+    }, [pathname, isSelfSized]);
 
     return isSelfSized;
 };

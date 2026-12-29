@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { HostFrame } from '@workspace/april-ui/surfaces';
+import { usePageTop } from '../lib/hooks/use-page-top';
 
 export interface AppFrameProps {
     /** Вкладка задачи: содержимое течёт, фрейм подгоняется под него. */
@@ -21,8 +22,10 @@ export const AppFrame = ({
     framed,
     header,
     children,
-}: AppFrameProps) =>
-    selfSized ? (
+}: AppFrameProps) => {
+    const scrollRef = usePageTop(selfSized);
+
+    return selfSized ? (
         <div>
             {header}
             {children}
@@ -30,8 +33,12 @@ export const AppFrame = ({
     ) : (
         <HostFrame framed={framed} className="flex flex-col">
             {header}
-            <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+            <div
+                ref={scrollRef}
+                className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
+            >
                 {children}
             </div>
         </HostFrame>
     );
+};

@@ -48,7 +48,9 @@ const loadApp =
                 user,
                 ...entities,
                 display: {
-                    mode: getDisplayMode(entities.placement.placement),
+                    // По настоящему месту: в `entities` задача, сделка и
+                    // звонок уже заменены компанией — так ждёт отчёт.
+                    mode: getDisplayMode(placement.placement ?? ''),
                     isDetailTab,
                 },
             }),

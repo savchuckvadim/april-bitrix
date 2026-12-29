@@ -1,11 +1,9 @@
 'use client';
 
 import React from 'react';
-import { logClient } from '../lib/helper/logClient';
 import { ErrorPage } from '@/modules/pages';
-import { errorHandler } from '../lib/error-handler';
+import { logClient } from '../lib/helper/logClient';
 import { isResizeObserverNoise } from '../lib/resize-observer-noise';
-// логгер на клиенте
 
 interface Props {
     children: React.ReactNode;
@@ -15,70 +13,43 @@ interface State {
     hasError: boolean;
 }
 
+/**
+ * Экран поломки — только когда сломался сам показ страницы. Отказ фонового
+ * запроса или ошибка в обработчике форму не закрывают: в ней неотправленный
+ * отчёт. Они уходят в консоль.
+ */
 export class ErrorBoundary extends React.Component<Props, State> {
-    private unsubscribe?: () => void;
-    private unsubscribeCritical?: () => void;
-
-    constructor(props: Props) {
-        super(props);
-        this.state = { hasError: false };
-    }
-
-    componentDidMount() {
-        // Отлавливаем глобальные ошибки
-        window.addEventListener('error', this.handleGlobalError);
-        window.addEventListener(
-            'unhandledrejection',
-            this.handleUnhandledRejection,
-        );
-
-        // Подписываемся на критические ошибки из ErrorHandler
-        this.unsubscribeCritical = errorHandler.subscribeToCriticalErrors(
-            this.handleCriticalError,
-        );
-    }
-
-    componentWillUnmount() {
-        window.removeEventListener('error', this.handleGlobalError);
-        window.removeEventListener(
-            'unhandledrejection',
-            this.handleUnhandledRejection,
-        );
-
-        // Отписываемся от ErrorHandler
-        if (this.unsubscribeCritical) {
-            this.unsubscribeCritical();
-        }
-    }
-
-    handleGlobalError = (event: ErrorEvent) => {
-        // Безвредное сообщение браузера, экран ошибки не нужен.
-        if (isResizeObserverNoise(event)) return;
-
-        console.error('Global error caught:', event.error || event.message);
-        this.setState({ hasError: true });
-    };
-
-    handleUnhandledRejection = (event: PromiseRejectionEvent) => {
-        console.error('Unhandled promise rejection:', event.reason);
-        this.setState({ hasError: true });
-    };
-
-    handleCriticalError = (error: Error) => {
-        console.error('Critical error from ErrorHandler:', error);
-        this.setState({ hasError: true });
-    };
+    state: State = { hasError: false };
 
     static getDerivedStateFromError(): State {
         return { hasError: true };
     }
 
+    componentDidMount() {
+        window.addEventListener('error', this.logGlobalError);
+        window.addEventListener('unhandledrejection', this.logRejection);
+    }
+
+    componentWillUnmount() {
+        window.removeEventListener('error', this.logGlobalError);
+        window.removeEventListener('unhandledrejection', this.logRejection);
+    }
+
     componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-        logClient('React ErrorBoundary', {
+        void logClient('React ErrorBoundary', {
             error: error.toString(),
             stack: errorInfo.componentStack,
         });
     }
+
+    logGlobalError = (event: ErrorEvent) => {
+        if (isResizeObserverNoise(event)) return;
+        console.error('Ошибка вне показа:', event.error || event.message);
+    };
+
+    logRejection = (event: PromiseRejectionEvent) => {
+        console.error('Необработанный отказ:', event.reason);
+    };
 
     render() {
         return this.state.hasError ? <ErrorPage /> : this.props.children;

@@ -3,7 +3,6 @@ import {
     combineReducers,
     configureStore,
     createListenerMiddleware,
-    Middleware,
     ThunkAction,
 } from '@reduxjs/toolkit';
 
@@ -11,7 +10,6 @@ import {
 // этот модуль как side-effect, стор читал из него appReducer обратно — и на
 // холодной загрузке падало `Cannot read properties of undefined`.
 import { appReducer } from './slice/AppSlice';
-import { errorHandler } from '../lib/error-handler';
 
 import { eventTaskReducer } from '@/modules/entities/EventTask';
 import { eventReducer } from '@/modules/processes/event';
@@ -29,16 +27,6 @@ import { portalListener } from '@/modules/entities/April/Portal';
 import { serviceSignalReducer } from '@/modules/features/ServiceSiganal';
 
 export const listenerMiddleware = createListenerMiddleware();
-
-const errorMiddleware: Middleware = () => next => action => {
-    try {
-        return next(action);
-    } catch (error) {
-        console.error('Redux Error:', error);
-        errorHandler.handleAsyncError(error);
-        return next(action);
-    }
-};
 
 const rootReducer = combineReducers({
     app: appReducer,
@@ -74,7 +62,6 @@ export const setupStore = () =>
         middleware: getDefaultMiddleware =>
             getDefaultMiddleware()
                 .prepend(listenerMiddleware.middleware)
-                .concat(errorMiddleware)
                 .concat(portalAPI.middleware),
     });
 

@@ -32,3 +32,5 @@ export * from './event-sales-badges/event-sales-badges';
 // export * from './health/health';
 // export * from './metrics/metrics';
 // export * from './telegram/telegram';
+// Слепок портала (POST /api/front/portal) — раньше его отдавал Laravel
+export * from './front-portal/front-portal';

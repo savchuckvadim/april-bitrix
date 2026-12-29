@@ -305,9 +305,6 @@ importers:
       '@workspace/event-sales-flow':
         specifier: workspace:*
         version: link:../../packages/event-sales-flow
-      '@workspace/nest-api':
-        specifier: workspace:*
-        version: link:../../packages/nest-api
       '@workspace/nest-event-sales-api':
         specifier: workspace:*
         version: link:../../packages/nest-event-sales-api

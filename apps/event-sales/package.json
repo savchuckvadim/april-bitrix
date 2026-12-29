@@ -31,7 +31,6 @@
         "@workspace/theme": "workspace:*",
         "@workspace/ui": "workspace:*",
         "@workspace/ws": "workspace:*",
-        "@workspace/nest-api": "workspace:*",
         "@workspace/nest-event-sales-api": "workspace:*",
         "date-fns": "^4.1.0",
         "framer-motion": "^12.6.4",

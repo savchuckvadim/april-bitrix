@@ -1,4 +1,5 @@
 //PBX
+import type { IBXMultiField } from "@workspace/bitrix";
 import { BXContact } from "@workspace/bx";
 import { PBXField, PBXFieldItem } from "@workspace/pbx";
 
@@ -50,7 +51,14 @@ export interface PBXContactFieldData extends PBXItem {
 }
 
 
-export interface PBXContactStateItem extends BXContact {
+/** Контакт из Битрикса: телефон и почта в нём — списки записей, а не строки. */
+export interface BitrixContact extends Omit<BXContact, "PHONE" | "EMAIL"> {
+    LAST_NAME?: string;
+    COMMENTS?: string;
+    PHONE?: IBXMultiField[];
+    EMAIL?: IBXMultiField[];
+}
+
+export interface PBXContactStateItem extends BitrixContact {
     fields: PBXContactFieldData[];
-    [key: string]: any;
 }

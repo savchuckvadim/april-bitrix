@@ -20,7 +20,10 @@ const eventReportSlice = createSlice({
     name: 'eventReport',
     initialState: getInitialState(),
     reducers: {
-        setComment: (state, action: PayloadAction<string>) => {
+        setComment: (
+            state: EventReportState,
+            action: PayloadAction<string>,
+        ) => {
             state.report[EV_REPORT_PROP.COMMENT] = action.payload;
         },
         clean: getInitialState,

@@ -23,23 +23,26 @@ const eventServiceTaskSlice = createSlice({
     initialState,
     reducers: {
         setFetchedTasks: (
-            state,
+            state: EventServiceTaskState,
             action: PayloadAction<{ tasks: EventTask[] | null }>,
         ) => {
             state.tasks = action.payload.tasks;
             state.isFetched = true;
         },
-        setReportedGroups: (state, action: PayloadAction<TaskGroups>) => {
+        setReportedGroups: (
+            state: EventServiceTaskState,
+            action: PayloadAction<TaskGroups>,
+        ) => {
             state.reportedGroups = action.payload;
         },
         setIsMarkLoading: (
-            state,
+            state: EventServiceTaskState,
             action: PayloadAction<{ isMarkLoading: boolean }>,
         ) => {
             state.isMarkLoading = action.payload.isMarkLoading;
         },
         updateTaskMark: (
-            state,
+            state: EventServiceTaskState,
             action: PayloadAction<{ id: number; mark: BX_TASK_MARK | null }>,
         ) => {
             const { id, mark } = action.payload;
@@ -48,7 +51,7 @@ const eventServiceTaskSlice = createSlice({
             );
             if (task) task.mark = mark;
         },
-        setCleanTasks: state => {
+        setCleanTasks: (state: EventServiceTaskState) => {
             state.tasks = null;
             state.isFetched = false;
         },

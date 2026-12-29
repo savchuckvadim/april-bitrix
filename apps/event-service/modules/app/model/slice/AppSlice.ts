@@ -57,23 +57,32 @@ const appSlice = createSlice({
     name: 'app',
     initialState,
     reducers: {
-        isLoading: (state, action: PayloadAction<{ status: boolean }>) => {
+        isLoading: (
+            state: AppState,
+            action: PayloadAction<{ status: boolean }>,
+        ) => {
             state.isLoading = action.payload.status;
         },
-        setAppData: (state, action: PayloadAction<SetAppDataPayload>) => {
+        setAppData: (
+            state: AppState,
+            action: PayloadAction<SetAppDataPayload>,
+        ) => {
             const { domain, display, ...bitrix } = action.payload;
             state.domain = domain;
             state.bitrix = bitrix;
             state.display = display;
         },
-        setInitializedSuccess: state => {
+        setInitializedSuccess: (state: AppState) => {
             state.initialized = true;
         },
-        setInitializedError: (state, action: PayloadAction<APP_ERROR>) => {
+        setInitializedError: (
+            state: AppState,
+            action: PayloadAction<APP_ERROR>,
+        ) => {
             state.initialized = true;
             state.error = action.payload;
         },
-        reload: state => {
+        reload: (state: AppState) => {
             state.initialized = false;
             state.error = null;
         },

@@ -18,23 +18,26 @@ const serviceSignalSlice = createSlice({
     name: 'serviceSignal',
     initialState,
     reducers: {
-        setCheckLists: (state, action: PayloadAction<EV_SS_CheckList[]>) => {
+        setCheckLists: (
+            state: EVServiceSignalState,
+            action: PayloadAction<EV_SS_CheckList[]>,
+        ) => {
             state.checklists = action.payload;
         },
         setActiveStatus: (
-            state,
+            state: EVServiceSignalState,
             action: PayloadAction<{ status: boolean }>,
         ) => {
             state.isActive = action.payload.status;
         },
         setLoadingStatus: (
-            state,
+            state: EVServiceSignalState,
             action: PayloadAction<{ status: boolean }>,
         ) => {
             state.isLoading = action.payload.status;
         },
         check: (
-            state,
+            state: EVServiceSignalState,
             action: PayloadAction<{ checkboxId: string; isDone: boolean }>,
         ) => {
             const { checkboxId, isDone } = action.payload;

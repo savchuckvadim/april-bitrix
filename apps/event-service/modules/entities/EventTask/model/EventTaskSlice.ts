@@ -14,13 +14,13 @@ const eventTaskSlice = createSlice({
     initialState,
     reducers: {
         setCurrentTask: (
-            state,
+            state: EventTaskState,
             action: PayloadAction<{ task: EventTask | null }>,
         ) => {
             state.current = action.payload.task;
         },
         updateTaskMark: (
-            state,
+            state: EventTaskState,
             action: PayloadAction<{ id: number; mark: BX_TASK_MARK | null }>,
         ) => {
             const { id, mark } = action.payload;

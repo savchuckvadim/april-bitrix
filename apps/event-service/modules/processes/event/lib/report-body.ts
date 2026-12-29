@@ -94,4 +94,5 @@ export const buildReportBody = (state: RootState, now = new Date()) => ({
     currentTask: state.eventTask
         .current as unknown as CallingEventDto['currentTask'],
     departament: { currentUser: state.app.bitrix.user },
+    operationId: state.event.operationId,
 });

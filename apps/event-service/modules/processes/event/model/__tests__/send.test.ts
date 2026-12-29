@@ -106,6 +106,27 @@ describe('send', () => {
         expect(store.getState().event.sendError).toBe('');
     });
 
+    it('повтор после сбоя идёт с тем же номером, новая форма — с новым', async () => {
+        const sentIds = () =>
+            callEventHandle.mock.calls.map(([body]) => body.operationId);
+        callEventHandle.mockRejectedValueOnce(new Error('Network Error'));
+        callEventHandle.mockResolvedValue(undefined);
+        const store = await openFilledForm();
+
+        await store.dispatch(send());
+        await store.dispatch(send());
+
+        const [first, second] = sentIds();
+        expect(first).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+        expect(second).toBe(first);
+        expect(store.getState().event.operationId).toBe('');
+
+        const next = await openFilledForm();
+        await next.dispatch(send());
+        expect(sentIds()[2]).toHaveLength(36);
+        expect(sentIds()[2]).not.toBe(first);
+    });
+
     it('не заполнен комментарий — на бэк ничего не уходит', async () => {
         const store = await openFilledForm();
         store.dispatch(eventReportActions.setComment(''));

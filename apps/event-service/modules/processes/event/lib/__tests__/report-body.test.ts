@@ -25,6 +25,7 @@ describe('buildReportBody', () => {
             'currentTask',
             'departament',
             'domain',
+            'operationId',
             'placement',
             'plan',
             'report',
@@ -33,6 +34,7 @@ describe('buildReportBody', () => {
         expect(body.placement).toEqual(PLACEMENT);
         expect(body.currentTask).toEqual(TASK);
         expect(body.departament).toEqual({ currentUser: USER });
+        expect(body.operationId).toBe('a1b2-c3d4');
         expect(body.plan).toEqual({
             responsibility: USER,
             createdBy: USER,

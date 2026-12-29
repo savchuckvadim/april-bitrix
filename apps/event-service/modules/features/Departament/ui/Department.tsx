@@ -1,12 +1,19 @@
-import { FC } from 'react';
+import { FC, useEffect } from 'react';
 import { ASelect } from '@workspace/april-ui';
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { DUSER_ROLE } from '../type/department-type';
-import { setParticipant } from '../model/DepartmentThunk';
+import {
+    loadOutsideParticipants,
+    setParticipant,
+} from '../model/DepartmentThunk';
 
 export const Department: FC = () => {
     const dispatch = useAppDispatch();
     const department = useAppSelector(state => state.department);
+
+    useEffect(() => {
+        void dispatch(loadOutsideParticipants());
+    }, [dispatch]);
 
     const handleChange = (role: DUSER_ROLE, userId: string) =>
         dispatch(setParticipant(role, userId));
@@ -27,6 +34,11 @@ export const Department: FC = () => {
                 current={department[DUSER_ROLE.RESPONSIBLE]}
                 items={department.users}
             />
+            {department.notice && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                    {department.notice}
+                </p>
+            )}
         </>
     );
 };

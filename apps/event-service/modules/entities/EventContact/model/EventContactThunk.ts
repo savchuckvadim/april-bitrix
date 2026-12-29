@@ -59,16 +59,16 @@ const getTaskContactId = (task: BXTask): number | null => {
     return Number(link?.split('_')[1]) || null;
 };
 
-/** Контакт задачи — сразу и в отчёт, и в план; без задачи — оба пустые. */
+/**
+ * Контакт задачи — сразу и в отчёт, и в план. Нет задачи или контакта в ней —
+ * оба пустые: иначе остался бы контакт задачи, открытой до этой.
+ */
 export const setCurrentReportContact =
     (currentTask: BXTask | null) => (dispatch: AppDispatch) => {
-        const contactId = currentTask && getTaskContactId(currentTask);
-        if (currentTask && !contactId) return;
-
         dispatch(
             eventContactActions.setInitCurrentContact({
                 type: 'init',
-                contactId,
+                contactId: currentTask && getTaskContactId(currentTask),
             }),
         );
     };

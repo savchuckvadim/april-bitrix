@@ -1,4 +1,5 @@
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
+import { v4 as uuid } from 'uuid';
 import { getEventServiceCalling } from '@workspace/nest-event-service-api';
 import { setCurrentReportContact } from '@/modules/entities/EventContact/model/EventContactThunk';
 import { eventPlanServiceActions } from '@/modules/entities/EventPlan';
@@ -24,17 +25,23 @@ const cleanForm = () => (dispatch: AppDispatch) => {
     dispatch(eventPlanServiceActions.clean());
 };
 
-/** Отправить отчёт. Форма закрывается, только когда бэк его принял. */
+/**
+ * Отправить отчёт. Форма закрывается, только когда бэк его принял. Повтор
+ * после сбоя идёт с тем же номером: дошедший отчёт второй раз не проведётся.
+ */
 export const send =
     () =>
     async (dispatch: AppDispatch, getState: AppGetState): Promise<void> => {
-        if (getState().event.isSending) return;
+        const { isSending, operationId } = getState().event;
+        if (isSending) return;
 
         const errors = validateReport(getState());
         dispatch(eventActions.setErrors(errors));
         if (hasErrors(errors)) return;
 
-        dispatch(eventActions.startSending());
+        dispatch(
+            eventActions.startSending({ operationId: operationId || uuid() }),
+        );
         try {
             await getEventServiceCalling().callEventHandle(
                 buildReportBody(getState()),

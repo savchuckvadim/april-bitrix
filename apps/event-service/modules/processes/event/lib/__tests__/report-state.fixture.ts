@@ -31,7 +31,7 @@ const getFilledState = () => ({
             task: null,
         },
     },
-    event: { isSending: false },
+    event: { isSending: true, operationId: 'a1b2-c3d4' },
     eventItemMenu: { isActive: true, type: EventItemResultType.RESULT },
     eventTask: { current: TASK as typeof TASK | null },
     eventServiceTask: {

@@ -14,6 +14,11 @@ export interface EventState {
     isSending: boolean;
     /** Почему отчёт не ушёл; пустая строка — ошибки нет. */
     sendError: string;
+    /**
+     * Номер отправки, один на открытую форму: по нему бэк узнаёт повтор, если
+     * первый отчёт дошёл, а ответ потерялся. Пусто — ещё не отправляли.
+     */
+    operationId: string;
 }
 
 const initialState: EventState = {
@@ -21,39 +26,48 @@ const initialState: EventState = {
     errors: { isError: false, current: getEmptyErrors() },
     isSending: false,
     sendError: '',
+    operationId: '',
 };
 
 const eventSlice = createSlice({
     name: 'event',
     initialState,
     reducers: {
-        /** На новой странице прежние ошибки уже ни к чему не относятся. */
+        /** На новой странице прежние ошибки и номер отправки уже ни к чему. */
         setCurrentPage: (
-            state,
+            state: EventState,
             action: PayloadAction<{ page: ROUTE_EVENT }>,
         ) => {
             state.currentPage = action.payload.page;
             state.errors = { isError: false, current: getEmptyErrors() };
             state.sendError = '';
+            state.operationId = '';
         },
-        setErrors: (state, action: PayloadAction<EventErrors>) => {
+        setErrors: (state: EventState, action: PayloadAction<EventErrors>) => {
             state.errors = {
                 isError: hasErrors(action.payload),
                 current: action.payload,
             };
         },
         setError: (
-            state,
+            state: EventState,
             action: PayloadAction<{ code: ErrorsCode; value: string }>,
         ) => {
             state.errors.current[action.payload.code] = action.payload.value;
             state.errors.isError = hasErrors(state.errors.current);
         },
-        startSending: state => {
+        startSending: (
+            state: EventState,
+            action: PayloadAction<{ operationId: string }>,
+        ) => {
             state.isSending = true;
             state.sendError = '';
+            state.operationId = action.payload.operationId;
         },
-        finishSending: (state, action: PayloadAction<{ error: string }>) => {
+        finishSending: (
+            state: EventState,
+            action: PayloadAction<{ error: string }>,
+        ) => {
             state.isSending = false;
             state.sendError = action.payload.error;
         },

@@ -13,9 +13,7 @@ import { BXApiSchema, EBxNamespace, TBXRequest, TBXResponse } from '../domain';
 import {
     API_METHOD,
     backAPI,
-    bxAPI,
     EBACK_ENDPOINT,
-    getBxService,
 } from '@workspace/api';
 import {
     AuthData,
@@ -450,9 +448,6 @@ export class BitrixBaseApi {
             // //     this.httpService.post(url, data, this.axiosOptions),
             // // ) as AxiosResponse<IBitrixResponse<TBXResponse<NAMESPACE, ENTITY, METHOD>>>;
             // // this.logger.log(`API call successful: ${JSON.stringify(resultMethod)}`);
-            // const response = await bxAPI.getProtectedMethod(resultMethod, data as object, this.domain)
-
-            // return response.data as IBitrixResponse<TBXResponse<NAMESPACE, ENTITY, METHOD>>;
             return (await this.callMethod(
                 resultMethod,
                 data,

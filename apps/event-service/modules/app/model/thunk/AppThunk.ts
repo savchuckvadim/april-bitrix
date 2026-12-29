@@ -10,14 +10,21 @@ import {
 import { getDepartment } from '@/modules/features/Departament';
 import { eventActions } from '@/modules/processes/event/model/EventSlice';
 import { ROUTE_EVENT } from '@/modules/processes/routes/types/router-type';
+import { EventItemResultType } from '@/modules/widgets/EventItem/model/EventItemSlice';
+import { getResultMenu } from '@/modules/widgets/EventItem/model/EventItemThunk';
 import { bootBitrix } from '../../lib/boot/boot-bitrix';
 import { getDisplayMode } from '../../lib/placement/display-mode';
 import { getOpenedEntities } from '../../lib/placement/opened-entities';
 import { APP_ERROR } from '../../types/app/app-type';
 import { appActions } from '../slice/AppSlice';
 
+interface InitialOptions {
+    /** Сразу открыть новую форму, даже если у клиента есть задачи. */
+    withNewEvent?: boolean;
+}
+
 const loadApp =
-    () =>
+    ({ withNewEvent }: InitialOptions) =>
     async (dispatch: AppDispatch): Promise<void> => {
         const { domain, user, placement, isDetailTab } = await bootBitrix();
         if (!user) {
@@ -62,17 +69,21 @@ const loadApp =
                   ),
         ]);
 
+        if (withNewEvent) {
+            dispatch(getResultMenu(EventItemResultType.NEW, null));
+        }
         dispatch(appActions.setInitializedSuccess());
     };
 
 export const initial =
-    () => async (dispatch: AppDispatch, getState: AppGetState) => {
+    (options: InitialOptions = {}) =>
+    async (dispatch: AppDispatch, getState: AppGetState) => {
         const { isLoading, initialized } = getState().app;
         if (isLoading || initialized) return;
 
         dispatch(appActions.isLoading({ status: true }));
         try {
-            await dispatch(loadApp());
+            await dispatch(loadApp(options));
         } catch (error) {
             console.error('Приложение не запустилось', error);
             dispatch(appActions.setInitializedError(APP_ERROR.UNKNOWN));
@@ -85,4 +96,10 @@ export const initial =
 export const reloadApp = () => (dispatch: AppDispatch) => {
     dispatch(eventActions.setCurrentPage({ page: ROUTE_EVENT.LIST }));
     dispatch(appActions.reload());
+};
+
+/** «+ создать» после отправки: новая форма по той же компании. */
+export const createNextEvent = () => (dispatch: AppDispatch) => {
+    dispatch(reloadApp());
+    return dispatch(initial({ withNewEvent: true }));
 };

@@ -4,7 +4,7 @@ import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { bxRedirect } from '@/modules/processes/event/model/redirect-thunk';
 import { Preloader } from '@/modules/shared/Preloader';
 import { APP_DISPLAY_MODE } from '@/modules/app/types/app/app-type';
-import { reloadApp } from '@/modules/app/';
+import { createNextEvent } from '@/modules/app/model/thunk/AppThunk';
 
 const FinishPage: FC = () => {
     const dispatch = useAppDispatch();
@@ -13,7 +13,7 @@ const FinishPage: FC = () => {
         dispatch(bxRedirect(to));
     const display = useAppSelector(state => state.app.display.mode);
     const isCallCard = display === APP_DISPLAY_MODE.CALL_CARD;
-    const reload = () => dispatch(reloadApp());
+    const createNext = () => dispatch(createNextEvent());
 
     return (
         <Page color="grey">
@@ -49,7 +49,7 @@ const FinishPage: FC = () => {
                             align="center"
                             color="blue"
                             size="big"
-                            clickHendler={reload}
+                            clickHendler={createNext}
                             isActive
                         />
                     </div>

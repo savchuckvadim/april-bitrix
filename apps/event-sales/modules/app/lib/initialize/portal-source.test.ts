@@ -14,6 +14,7 @@ import {
     mountFakeWindow,
     unmountFakeWindow,
 } from '../cache/browser-storage.fake';
+import { EVENT_SALES_PORTAL_PARTS } from '../api/portal-parts';
 
 /**
  * Слепок портала «Звонки» берут со своего бэка: `api-provider` задаёт
@@ -21,12 +22,12 @@ import {
  * прежние (они проверены в portal-fetch.test.ts).
  */
 
-const getPortalMock = vi.hoisted(() => vi.fn());
+const getPartsMock = vi.hoisted(() => vi.fn());
 vi.mock('@workspace/nest-event-sales-api', async importOriginal => ({
     ...(await importOriginal<
         typeof import('@workspace/nest-event-sales-api')
     >()),
-    getFrontPortal: () => ({ frontPortalGetPortal: getPortalMock }),
+    getFrontPortal: () => ({ frontPortalGetPortalParts: getPartsMock }),
 }));
 
 const DOMAIN = 'gsr.bitrix24.ru';
@@ -66,7 +67,7 @@ const fetchPortal = async () => {
 };
 
 beforeEach(async () => {
-    getPortalMock.mockReset();
+    getPartsMock.mockReset();
     fetchMock.mockReset();
     vi.stubGlobal('fetch', fetchMock);
     vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -91,12 +92,15 @@ afterEach(() => {
 });
 
 describe('слепок портала со своего бэка', () => {
-    it('берётся у бэка «Звонков», запроса в Laravel нет', async () => {
-        getPortalMock.mockResolvedValue({ portal: NEW_PORTAL });
+    it('берётся у бэка «Звонков» по частям, запроса в Laravel нет', async () => {
+        getPartsMock.mockResolvedValue(NEW_PORTAL);
 
         const { portal } = await fetchPortal();
 
-        expect(getPortalMock).toHaveBeenCalledWith({ domain: DOMAIN });
+        expect(getPartsMock).toHaveBeenCalledWith({
+            domain: DOMAIN,
+            parts: EVENT_SALES_PORTAL_PARTS,
+        });
         expect(fetchMock).not.toHaveBeenCalled();
         expect(portal).toEqual(NEW_PORTAL);
         expect(
@@ -107,7 +111,7 @@ describe('слепок портала со своего бэка', () => {
     it('бэк недоступен — остаётся сохранённый слепок', async () => {
         await swrCache.write<Portal>(getPortalCacheKey(DOMAIN), OLD_PORTAL);
         await expirePortalCache(DOMAIN);
-        getPortalMock.mockRejectedValue(new Error('Network Error'));
+        getPartsMock.mockRejectedValue(new Error('Network Error'));
 
         const { result, portal } = await fetchPortal();
 
@@ -115,10 +119,23 @@ describe('слепок портала со своего бэка', () => {
         expect(portal).toEqual(OLD_PORTAL);
     });
 
+    it('страница-заглушка вместо частей не затирает сохранённый слепок', async () => {
+        await swrCache.write<Portal>(getPortalCacheKey(DOMAIN), OLD_PORTAL);
+        await expirePortalCache(DOMAIN);
+        getPartsMock.mockResolvedValue({ id: 1 });
+
+        const { portal } = await fetchPortal();
+
+        expect(portal).toEqual(OLD_PORTAL);
+        expect(
+            (await swrCache.read<Portal>(getPortalCacheKey(DOMAIN)))?.value,
+        ).toEqual(OLD_PORTAL);
+    });
+
     it('пустой ответ — ошибка, сохранённый слепок не затирается', async () => {
         await swrCache.write<Portal>(getPortalCacheKey(DOMAIN), OLD_PORTAL);
         await expirePortalCache(DOMAIN);
-        getPortalMock.mockResolvedValue({ portal: null });
+        getPartsMock.mockResolvedValue(null);
 
         const { portal } = await fetchPortal();
 
@@ -129,7 +146,7 @@ describe('слепок портала со своего бэка', () => {
     });
 
     it('слепка ещё нет и бэк недоступен — честная ошибка', async () => {
-        getPortalMock.mockRejectedValue(new Error('Network Error'));
+        getPartsMock.mockRejectedValue(new Error('Network Error'));
 
         const { result, portal } = await fetchPortal();
 

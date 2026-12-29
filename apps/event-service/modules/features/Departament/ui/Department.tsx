@@ -1,43 +1,43 @@
-import { FC, useEffect } from 'react';
-import { ASelect } from '@workspace/april-ui';
-import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
+import { FC } from 'react';
+import { FieldCombobox } from '@workspace/april-ui/fields';
+import { useParticipants } from '../lib/use-participants';
 import { DUSER_ROLE } from '../type/department-type';
-import {
-    loadOutsideParticipants,
-    setParticipant,
-} from '../model/DepartmentThunk';
 
+const FIELDS = [
+    {
+        role: DUSER_ROLE.RESPONSIBLE,
+        label: 'Ответственный',
+        placeholder: 'Выберите сотрудника',
+    },
+    {
+        role: DUSER_ROLE.CREATED_BY,
+        label: 'Руководитель',
+        // Видно, пока грузится имя руководителя не из отдела.
+        placeholder: 'Руководитель по умолчанию',
+    },
+];
+
+/** Кому и от чьего имени поставить следующее событие. */
 export const Department: FC = () => {
-    const dispatch = useAppDispatch();
-    const department = useAppSelector(state => state.department);
-
-    useEffect(() => {
-        void dispatch(loadOutsideParticipants());
-    }, [dispatch]);
-
-    const handleChange = (role: DUSER_ROLE, userId: string) =>
-        dispatch(setParticipant(role, userId));
+    const { options, notice, getValue, choose } = useParticipants();
 
     return (
         <>
-            <ASelect
-                label="Руководитель"
-                nameForHandler={DUSER_ROLE.CREATED_BY}
-                handleChange={handleChange}
-                current={department[DUSER_ROLE.CREATED_BY]}
-                items={department.users}
-            />
-            <ASelect
-                label="Ответственный"
-                nameForHandler={DUSER_ROLE.RESPONSIBLE}
-                handleChange={handleChange}
-                current={department[DUSER_ROLE.RESPONSIBLE]}
-                items={department.users}
-            />
-            {department.notice && (
-                <p className="mt-2 text-xs text-muted-foreground">
-                    {department.notice}
-                </p>
+            {FIELDS.map(({ role, label, placeholder }) => (
+                <FieldCombobox
+                    key={role}
+                    id={`plan-${role}`}
+                    label={label}
+                    options={options}
+                    value={getValue(role)}
+                    onChange={userId => choose(role, userId)}
+                    placeholder={placeholder}
+                    searchPlaceholder="Фамилия или имя…"
+                    emptyText="Сотрудник не найден"
+                />
+            ))}
+            {notice && (
+                <p className="text-xs text-muted-foreground">{notice}</p>
             )}
         </>
     );

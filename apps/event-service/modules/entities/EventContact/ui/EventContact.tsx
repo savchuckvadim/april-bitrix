@@ -6,7 +6,6 @@ import { EV_CONTACT_TYPE } from "../type/event-contact-type"
 import { ASelect } from "@workspace/april-ui"
 import { ContactEventType } from "../type/state-contact-type"
 import ContactActions from "./components/ContactAction"
-import EventContactUpdate from "./components/EventContactUpdate/EventContactUpdate"
 
 interface EventContactProps {
     type: EV_CONTACT_TYPE
@@ -49,7 +48,6 @@ export const EventContact: FC<EventContactProps> = ({
     const creatingType = contactState.creating.type
 
     const isCurrentCreating = creatingType === type
-    const isUpdating = contactState.isUpdating
 
     // const setIsCreating = (
     //     isCreating: boolean) => dispatch(
@@ -77,7 +75,6 @@ export const EventContact: FC<EventContactProps> = ({
 
         />
         {isCurrentCreating && <EventContactCreate isActive={isContactCreating} type={type} />}
-        {isUpdating && <EventContactUpdate type={type} />}
     </>
 }
 

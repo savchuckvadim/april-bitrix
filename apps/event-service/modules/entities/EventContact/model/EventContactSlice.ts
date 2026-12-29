@@ -19,7 +19,6 @@ const initialState = {
 
     contacts: [] as PBXContactStateItem[],
     current: {
-        contact: null as null | undefined | PBXContactStateItem,
         plan: null as null | undefined | PBXContactStateItem,
         report: null as null | undefined | PBXContactStateItem,
         // default: null as null | EVContact,
@@ -37,7 +36,6 @@ const initialState = {
     isFetched: false as boolean,
     isLoading: false as boolean,
     isCreating: false as boolean,
-    isUpdating: false as boolean,
     // errors: {
     //     fetching: [] as string[],
     // }
@@ -57,11 +55,6 @@ const eventContactSlice = createSlice({
 
             const pay = action.payload
             state.contacts = pay.contacts
-            if (pay.contacts.length) {
-                state.current.contact = null
-            } else {
-                state.current.contact = null
-            }
             state.isFetched = true
             state.isLoading = false
 
@@ -73,9 +66,7 @@ const eventContactSlice = createSlice({
         ) => {
 
             const pay = action.payload
-            // if (pay.contactId) {
             const currentContact = state.contacts.find((contact) => contact.ID == pay.contactId)
-            // state.current.contact = currentContact
 
             if (pay.type == 'plan') {
                 state.current.plan = currentContact
@@ -84,11 +75,6 @@ const eventContactSlice = createSlice({
                 state.current.report = currentContact
 
             }
-            // } else {
-            //     state.current.contact = null
-            // }
-
-
         },
 
         setInitCurrentContact: (
@@ -162,34 +148,6 @@ const eventContactSlice = createSlice({
 
             state.current[crtdContactType] = crtdContact
         },
-
-        setUpdatingContactStatus: (
-            state: EventContactState,
-            action: PayloadAction<{ contactId: number, status: boolean }>
-        ) => {
-            const pay = action.payload
-            const contactId = pay.contactId
-            const updatingContact = state.contacts.find(contact => contact.ID === contactId)
-            if (updatingContact && pay.status) {
-                state.isUpdating = true
-                state.current.contact = updatingContact
-            } else {
-                state.isUpdating = false
-                state.current.contact = null
-            }
-        },
-        setBaseProp: (state: EventContactState,
-            action: PayloadAction<{ value: string, propName: string }>) => {
-            const pay = action.payload
-            const propName = pay.propName
-            const value = pay.value
-            
-            if (state.current.contact) {
-                state.current.contact[propName] = value
-            }
-        }
-
-
     },
 
 });

@@ -143,14 +143,3 @@ export const saveCreatedContact =
             );
         }
     };
-
-export const setUpdatingContactStatus =
-    (type: EV_CONTACT_TYPE, status: boolean) =>
-    (dispatch: AppDispatch, getState: AppGetState) => {
-        dispatch(
-            eventContactActions.setUpdatingContactStatus({
-                contactId: getState().contact.current[type]?.ID,
-                status,
-            }),
-        );
-    };

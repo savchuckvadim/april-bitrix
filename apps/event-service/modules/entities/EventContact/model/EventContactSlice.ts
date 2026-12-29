@@ -21,7 +21,7 @@ export interface EventContactState {
     contacts: PBXContactStateItem[];
     status: ContactsStatus;
     current: Record<EV_CONTACT_TYPE, PBXContactStateItem | null>;
-    /** Контакт задачи, открытой раньше, чем пришёл список контактов. */
+    /** Контакт задачи, пока список контактов не пришёл: номер известен из неё. */
     awaitedId: number | null;
     creating: NewContactState;
 }
@@ -66,7 +66,6 @@ const eventContactSlice = createSlice({
 
         setContactsFailed: (state: EventContactState) => {
             state.status = 'failed';
-            state.awaitedId = null;
         },
 
         setFetchedContacts: (
@@ -94,7 +93,7 @@ const eventContactSlice = createSlice({
             state.current[EV_CONTACT_TYPE.REPORT] = contact;
             state.current[EV_CONTACT_TYPE.PLAN] = contact;
             state.awaitedId =
-                !contact && state.status === 'loading' ? action.payload : null;
+                !contact && state.status !== 'ready' ? action.payload : null;
         },
 
         /** Контакт выбрали или убрали сами. */

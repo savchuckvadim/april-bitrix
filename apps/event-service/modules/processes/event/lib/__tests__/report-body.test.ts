@@ -102,6 +102,27 @@ describe('buildReportBody', () => {
         expect(bx).not.toHaveProperty('taskGroupId');
     });
 
+    it('список контактов не пришёл — контакт задачи уходит номером', () => {
+        const body = buildReportBody(
+            getState(state => {
+                state.contact.current = { plan: null, report: null };
+                state.contact.awaitedId = 501;
+            }),
+        );
+        expect(body.report.contact).toEqual({ ID: 501 });
+        expect(body.plan.contact).toEqual({ ID: 501 });
+    });
+
+    it('контакта нет — уходит null', () => {
+        const body = buildReportBody(
+            getState(state => {
+                state.contact.current = { plan: null, report: null };
+            }),
+        );
+        expect(body.report.contact).toBeNull();
+        expect(body.plan.contact).toBeNull();
+    });
+
     it('новое событие: задачи нет', () => {
         const body = buildReportBody(
             getState(state => {

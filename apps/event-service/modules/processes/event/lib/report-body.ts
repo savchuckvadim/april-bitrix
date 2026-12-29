@@ -2,6 +2,7 @@ import { format } from 'date-fns';
 import type { RootState } from '@/modules/app/model/store';
 import type { Placement } from '@workspace/bx';
 import type { CallingEventDto } from '@workspace/nest-event-service-api';
+import { EV_CONTACT_TYPE } from '@/modules/entities/EventContact/type/event-contact-type';
 import {
     EV_PLAN_SERVICE_PROP,
     EV_SERVICE_PLAN_CODE,
@@ -34,6 +35,15 @@ const getBx = ({ app, eventServiceTask }: RootState) => {
     };
 };
 
+/**
+ * Список контактов мог ещё не прийти или не загрузиться, а контакт задачи уже
+ * известен. Бэку хватает номера: остальное он читает из Битрикса сам.
+ */
+const getContact = ({ contact }: RootState, type: EV_CONTACT_TYPE) => {
+    const { current, awaitedId } = contact;
+    return current[type] ?? (awaitedId ? { ID: awaitedId } : null);
+};
+
 const getPlan = (state: RootState, now: Date) => {
     const { eventPlanService: plan, department } = state;
     const date = plan[EV_PLAN_SERVICE_PROP.DATE];
@@ -48,7 +58,7 @@ const getPlan = (state: RootState, now: Date) => {
             isFilledDate(date) ? new Date(date) : now,
             DEADLINE_FORMAT,
         ),
-        contact: state.contact.current.plan,
+        contact: getContact(state, EV_CONTACT_TYPE.PLAN),
         isActive: plan[EV_PLAN_SERVICE_PROP.IS_ACTIVE],
         isExpired: plan[EV_PLAN_SERVICE_PROP.IS_EXPIRED],
         communication: getCommunication(
@@ -65,7 +75,7 @@ const getReport = (state: RootState) => {
         resultStatus: state.eventItemMenu.type,
         description: eventReport.report[EV_REPORT_PROP.COMMENT],
         noresultReason: eventReport.report[EV_REPORT_PROP.NORESULT_REASON],
-        contact: state.contact.current.report,
+        contact: getContact(state, EV_CONTACT_TYPE.REPORT),
         // В results бэк ждёт ровно четыре флага, полный список — в spontaneous.
         results: {
             edu: serviceResults[EV_SERVICE_PLAN_CODE.LEARNING],

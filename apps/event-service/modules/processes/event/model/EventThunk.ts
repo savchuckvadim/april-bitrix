@@ -14,7 +14,7 @@ import { validateReport } from '../lib/validate-report';
 import { eventActions } from './EventSlice';
 
 const SEND_ERROR_TEXT =
-    'Отчёт не отправлен. Всё, что вы ввели, осталось на месте: проверьте связь с интернетом и нажмите «отправить» ещё раз.';
+    'Отчёт не отправлен. Всё, что вы ввели, осталось на месте: проверьте связь с интернетом и нажмите «Отправить» ещё раз.';
 
 const cleanForm = () => (dispatch: AppDispatch) => {
     dispatch(setCurrentReportContact(null));

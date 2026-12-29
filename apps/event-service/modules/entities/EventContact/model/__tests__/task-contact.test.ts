@@ -62,6 +62,29 @@ describe('задачу открыли раньше, чем пришли конт
         });
     });
 
+    it('список не загрузился — номер контакта не теряется', () => {
+        const store = openEarly();
+        store.dispatch(eventContactActions.setContactsFailed());
+        expect(store.getState().contact.awaitedId).toBe(15);
+
+        store.dispatch(setCurrentReportContact(null));
+        expect(store.getState().contact.awaitedId).toBeNull();
+    });
+
+    it('задачу открыли после сбоя списка — её контакт тоже помним', () => {
+        const store = setupStore();
+        store.dispatch(eventContactActions.setContactsFailed());
+        store.dispatch(setCurrentReportContact(task(['CO_77', 'C_15'])));
+        expect(store.getState().contact.awaitedId).toBe(15);
+    });
+
+    it('в пришедшем списке контакта задачи нет — ждать нечего', () => {
+        const store = setupStore();
+        store.dispatch(contactsArrived);
+        store.dispatch(setCurrentReportContact(task(['CO_77', 'C_16'])));
+        expect(store.getState().contact.awaitedId).toBeNull();
+    });
+
     it('убранный вручную со вторым списком не возвращается', () => {
         const store = openEarly();
         store.dispatch(contactsArrived);

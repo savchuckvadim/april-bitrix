@@ -68,7 +68,13 @@ const getFilledState = () => ({
         contractStart: { current: '' },
         contractEnd: { current: '' },
     },
-    contact: { current: { plan: CONTACT, report: CONTACT } },
+    contact: {
+        current: { plan: CONTACT, report: CONTACT } as Record<
+            string,
+            typeof CONTACT | null
+        >,
+        awaitedId: null as number | null,
+    },
     department: { users: [USER], responsible: USER, createdBy: USER },
 });
 

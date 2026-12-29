@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { store } from '@/modules/app/model/store';
 import { ApiProvider } from './api-provider';
 import { ConnectionNotice } from '@workspace/april-ui/feedback';
-import { AprilThemeProvider } from '@/modules/app/providers/AprilThemeProvider';
+import { AprilThemeProvider } from '@workspace/theme';
 import App from '@/modules/app/ui/App';
 import { ErrorBoundary } from '@/modules/app/providers/ErrorBoundary';
 import { EventRouter } from '@/modules/processes/event';

@@ -1,4 +1,5 @@
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
+import { getIsTmcMode } from '@/modules/app/lib/utills/app-state-util';
 import { eventReportActions } from '@/modules/entities/EventReport/model/EventReportSlice';
 import { EV_REPORT_PROP } from '@/modules/entities/EventReport/type/event-report-type';
 import { WORK_STATUS_ID } from '@/modules/entities/EventReport/lib/report-catalog';
@@ -31,7 +32,7 @@ import { quickOutcomeActions } from './QuickOutcomeSlice';
  *  3. следующее событие не планируется: итог финальный;
  *  4. отчёт записывается на ОТВЕТСТВЕННОГО СДЕЛКИ, а не на нажавшего
  *     кнопку (требование владельца) — тем же способом, каким руководитель
- *     отчитывается за сотрудника.
+ *     отчитывается за сотрудника. В режиме ТМЦ — на самого сотрудника.
  *
  * Порядок шагов важен: открытие нового события закрывает прежний быстрый
  * итог (если он почему-то остался) и возвращает «за кого идёт работа» на
@@ -82,6 +83,7 @@ export const openQuickOutcome =
                 ownerId: resolveOutcomeOwnerId({
                     dealAssignedById: deal?.ASSIGNED_BY_ID,
                     myId: Number(state.app.bitrix.user?.ID ?? 0),
+                    isTmc: getIsTmcMode(state),
                 }),
             }),
         );

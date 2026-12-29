@@ -461,6 +461,22 @@ describe('runDirectDelivery — допуск по доктрине №1', () => 
         expect(seen.execute).toHaveLength(1);
     });
 
+    it('отчёт из режима ТМЦ ждёт бэк — напрямую не исполняется', async () => {
+        const { deps, seen } = makeDeps();
+        const envelope = makeTaskEnvelope({
+            payload: {
+                ...taskPayload(),
+                departament: { mode: { id: 1, code: 'tmc' } },
+            } as unknown as EvFlowDto,
+        });
+
+        const outcome = await runDirectDelivery(envelope, deps);
+
+        expect(outcome).toEqual({ status: 'refused', reason: 'tmc-report' });
+        expect(seen.execute).toEqual([]);
+        expect(seen.marks).toEqual([]);
+    });
+
     it('в payload нет задачи события — отказ no-marker-task (маркер обязателен)', async () => {
         const { deps, seen } = makeDeps();
         const envelope = makeEnvelope({ operationId: OPERATION_ID });

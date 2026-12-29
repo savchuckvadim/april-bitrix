@@ -23,22 +23,44 @@ describe('QUICK_OUTCOME_WORK_STATUS', () => {
 describe('resolveOutcomeOwnerId', () => {
     it('итог записывается на ответственного сделки, а не на нажавшего', () => {
         expect(
-            resolveOutcomeOwnerId({ dealAssignedById: 369, myId: 11 }),
+            resolveOutcomeOwnerId({
+                dealAssignedById: 369,
+                myId: 11,
+                isTmc: false,
+            }),
         ).toBe(369);
     });
 
     it('портал отдаёт id строкой — понимаем и её', () => {
         expect(
-            resolveOutcomeOwnerId({ dealAssignedById: '369', myId: 11 }),
+            resolveOutcomeOwnerId({
+                dealAssignedById: '369',
+                myId: 11,
+                isTmc: false,
+            }),
         ).toBe(369);
+    });
+
+    it('в режиме ТМЦ — на себя: отказ от имени менеджера ОП закрыл бы его сделки', () => {
+        expect(
+            resolveOutcomeOwnerId({
+                dealAssignedById: 369,
+                myId: 11,
+                isTmc: true,
+            }),
+        ).toBe(11);
     });
 
     it.each([undefined, null, '', 0, '0', 'abc', -5])(
         'сделки нет или ответственный не указан (%s) — на самого пользователя',
         dealAssignedById => {
-            expect(resolveOutcomeOwnerId({ dealAssignedById, myId: 11 })).toBe(
-                11,
-            );
+            expect(
+                resolveOutcomeOwnerId({
+                    dealAssignedById,
+                    myId: 11,
+                    isTmc: false,
+                }),
+            ).toBe(11);
         },
     );
 });

@@ -2,6 +2,7 @@
 
 import { FC } from 'react';
 import { usePathname } from 'next/navigation';
+import { cn } from '@workspace/ui/lib/utils';
 import { ClientBar } from '@/modules/entities/EventCompany';
 import { useCurrentRelations } from '@/modules/entities/RelatedCrm';
 import { InnControl } from '@/modules/features/Inn';
@@ -19,6 +20,7 @@ import { useEntityWarningHandlers } from '../lib/hooks/use-entity-warning-handle
 import { useRelationNoticeWarnings } from '../lib/hooks/use-relation-notice-warnings';
 import { EntityActions } from './EntityActions';
 import { EntityBar } from './EntityBar';
+import { EntityClientChips } from './EntityClientChips';
 import { EntityEventRow } from './EntityEventRow';
 import { EntityIdentity } from './EntityIdentity';
 import { EntityWarningsFloat } from './EntityWarningsFloat';
@@ -44,8 +46,9 @@ const HEADER_HIDDEN_WARNING_IDS = new Set(['company-inn', 'deal-inn']);
  *    компании и ИНН (переехали из клиентской строки), всплывашка
  *    предупреждений, ниже строка воронки и полная строка текущего дела;
  *  - УЗКИЙ: максимально ужат — одна строка: ужатая event-строка
- *    (стрелка + название дела) + кнопки действий. Клиентские строки не
- *    рендерятся вовсе.
+ *    (стрелка + название дела), статус и тип клиента чипами
+ *    (EntityClientChips) + кнопки действий. Остальные клиентские строки не
+ *    рендерятся.
  *
  * Действия (EntityActions) — ОДИН инстанс на оба режима: DepartmentMode и
  * ThemeTogglePanel стейтовые, дублировать их нельзя.
@@ -99,11 +102,22 @@ export const EntityHeader: FC = () => {
                         </div>
                     )}
 
-                    {/* Узкий режим: ужатая event-строка живёт прямо в
-                        микрохедере — отдельная строка не тратится. */}
-                    {!isWideDisplay && withCurrentEvent && (
-                        <div className="min-w-0 flex-1">
-                            <EntityEventRow variant="inline" />
+                    {/* Узкий режим: ужатая event-строка и чипы клиента живут
+                        прямо в микрохедере — отдельная строка не тратится.
+                        basis-104: пока названию дела хватает места, действия
+                        стоят в той же строке; в карточке звонка (~400px) они
+                        уходят ниже, а не сжимают название до буквы. */}
+                    {!isWideDisplay && (withEntity || withCurrentEvent) && (
+                        <div
+                            className={cn(
+                                'flex min-w-0 grow items-center gap-x-3',
+                                withCurrentEvent && 'basis-104',
+                            )}
+                        >
+                            {withCurrentEvent && (
+                                <EntityEventRow variant="inline" />
+                            )}
+                            {withEntity && <EntityClientChips />}
                         </div>
                     )}
 

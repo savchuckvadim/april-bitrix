@@ -7,8 +7,6 @@ export {
 export {
     selectClientTypeView,
     selectIsClientTypeMissing,
-    selectIsClientTypeRequired,
 } from './lib/client-type-selectors';
 export type { ClientTypeCode, ClientTypeView } from './lib/client-type-view';
 export { ClientTypeChip } from './ui/ClientTypeChip';
-export { ClientTypeField } from './ui/ClientTypeField';

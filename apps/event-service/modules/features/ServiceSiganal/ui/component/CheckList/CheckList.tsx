@@ -1,17 +1,14 @@
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { FC } from 'react';
 import CheckBox from './CheckBox';
-import { EVServiceSignalState } from '@/modules/features/ServiceSiganal/model/ServiceSignalSlice';
 import CheckListHeader from '../CheckListHeader/CheckListHeader';
 import Mark from '../Mark/Mark';
 import { BBCodeRenderer } from '@/modules/shared/BBCode';
 import { ServiceSignalReportProps } from '../ServiceSignalReport';
 
 const CheckList: FC<ServiceSignalReportProps> = ({ type = 'info' }) => {
-    const ss = useAppSelector(state => state.serviceSignal) as EVServiceSignalState;
+    const checkLists = useAppSelector(state => state.serviceSignal.checklists);
     const currentTask = useAppSelector(state => state.eventTask.current);
-
-    const checkLists = ss.checklists;
 
     return (
         <div className="flex w-full flex-col gap-2">
@@ -37,7 +34,6 @@ const CheckList: FC<ServiceSignalReportProps> = ({ type = 'info' }) => {
                                     <CheckBox
                                         key={`ss-checkbox-${list.ID}--${checkbox.ID}`}
                                         checkbox={checkbox}
-                                        onCheck={() => {}}
                                     />
                                 ))}
                             </div>

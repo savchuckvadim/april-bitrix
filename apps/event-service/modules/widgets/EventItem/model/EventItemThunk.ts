@@ -2,6 +2,7 @@ import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
 import { eventTaskActions } from '@/modules/entities/EventTask';
 import { EventTask } from '@/modules/entities/EventTask/types/event-task-type';
 import { setCurrentReportContact } from '@/modules/entities/EventContact/model/EventContactThunk';
+import { isSignalTask } from '@/modules/entities/EventServiceTask/lib/task-groups';
 import {
     serviceResultsActions,
     ServiceResultsState,
@@ -10,7 +11,6 @@ import { eventCommunicationActions } from '@/modules/features/Communication';
 import { communicationInit } from '@/modules/features/Communication/model/EventCommunicationThunk';
 import {
     fetchSSCheckbox,
-    isServiceSignalTask,
     serviceSignalActions,
 } from '@/modules/features/ServiceSiganal';
 import { eventActions } from '@/modules/processes/event';
@@ -36,7 +36,7 @@ export const getResultMenu =
 
         if (!task) return;
 
-        if (isServiceSignalTask(state.app.domain, task.groupId)) {
+        if (isSignalTask(state, task)) {
             dispatch(fetchSSCheckbox(task));
         }
 

@@ -1,95 +1,51 @@
-import { createSlice, PayloadAction } from "@reduxjs/toolkit";
-import { EV_SS_BXCHECKBOX, EV_SS_CheckList } from "../type/event-ss-type";
+import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import type { EV_SS_CheckList } from '../type/event-ss-type';
 
-
-
-
-//TYPES
-export type EVServiceSignalState = typeof initialState
-
-
-
-
-
-export const initialState = {
-    reportURL: '' as string,
-    instructionText: '' as string,
-    motivationText: '' as string,
-    checklists: null as null | EV_SS_CheckList[],
-    isFetched: false as boolean,
-    isLoading: false as boolean,
-    isActive: false as boolean,
-    errors: [] as string[],
-
-
+export interface EVServiceSignalState {
+    checklists: EV_SS_CheckList[] | null;
+    isLoading: boolean;
+    /** Вместо формы открыт текст сигнала. */
+    isActive: boolean;
 }
+
+const initialState: EVServiceSignalState = {
+    checklists: null,
+    isLoading: false,
+    isActive: false,
+};
 
 const serviceSignalSlice = createSlice({
     name: 'serviceSignal',
     initialState,
     reducers: {
-        setFetchedCheckBoxes: (
-            state: EVServiceSignalState,
-            action: PayloadAction<{
-                checkLists: EV_SS_CheckList[] | null
-                reportURL: string,
-                instructionText: string,
-                motivationText: string,
-            }>
-
-        ) => {
-            const data = action.payload
-            state.checklists = data.checkLists
-            state.reportURL = data.reportURL
-            state.instructionText = data.instructionText
-            state.motivationText = data.motivationText
-            state.isFetched = true
-            state.isLoading = false
+        setCheckLists: (state, action: PayloadAction<EV_SS_CheckList[]>) => {
+            state.checklists = action.payload;
         },
         setActiveStatus: (
-            state: EVServiceSignalState,
-            action: PayloadAction<{ status: boolean }>
-
+            state,
+            action: PayloadAction<{ status: boolean }>,
         ) => {
-
-            state.isActive = action.payload.status
+            state.isActive = action.payload.status;
         },
         setLoadingStatus: (
-            state: EVServiceSignalState,
-            action: PayloadAction<{ status: boolean }>
-
+            state,
+            action: PayloadAction<{ status: boolean }>,
         ) => {
-
-            state.isLoading =  action.payload.status
+            state.isLoading = action.payload.status;
         },
         check: (
-            state: EVServiceSignalState,
-            action: PayloadAction<{ checkboxId:number, newValue: boolean }>
-
+            state,
+            action: PayloadAction<{ checkboxId: string; isDone: boolean }>,
         ) => {
-
-            state.checklists = state.checklists.map(checklist => ({
-                ...checklist,
-                checkboxes: checklist.checkboxes.map(checkbox => checkbox.ID === action.payload.checkboxId? {...checkbox, IS_COMPLETE: action.payload.newValue ? 'Y' : 'N' } : checkbox)
-            }))
+            const { checkboxId, isDone } = action.payload;
+            const checkbox = state.checklists
+                ?.flatMap(checkList => checkList.checkboxes)
+                .find(item => item.ID === checkboxId);
+            if (checkbox) checkbox.IS_COMPLETE = isDone ? 'Y' : 'N';
         },
-        clean: (
-            state: EVServiceSignalState, action: PayloadAction
-        ) => {
-            state.reportURL = ''
-            state.checklists = null
-            state.isActive = false
-            state.errors = []
-            state.isFetched = false
-            state.isLoading = false
-
-        }
+        clean: () => initialState,
     },
-
 });
 
 export const serviceSignalReducer = serviceSignalSlice.reducer;
-
-// Экспорт actions
 export const serviceSignalActions = serviceSignalSlice.actions;
-

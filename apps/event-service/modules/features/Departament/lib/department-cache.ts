@@ -2,7 +2,8 @@ import type { BXUser } from '@workspace/bx';
 import { AES } from 'crypto-js';
 import encUtf8 from 'crypto-js/enc-utf8';
 
-const STORAGE_KEY = 'department_event';
+/** Ключ свой: под прежним лежал состав отдела продаж. */
+const STORAGE_KEY = 'department_event_service';
 
 /** Состав отдела держим в браузере до конца дня. */
 export function saveDepartmentToLocalStorage(

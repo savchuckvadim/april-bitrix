@@ -1,6 +1,6 @@
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
 import { Bitrix } from '@workspace/bitrix';
-import { getServiceTaskGroupId } from '@workspace/pbx';
+import { getTaskGroups } from '@/modules/entities/EventServiceTask/lib/task-groups';
 
 export type RedirectTarget = 'deal' | 'company' | 'tasks';
 
@@ -10,13 +10,14 @@ const SERVICE_DEAL_CATEGORY = 'service_base';
 export const bxRedirect =
     (to: RedirectTarget) =>
     (_dispatch: AppDispatch, getState: AppGetState): void => {
-        const { app, portal } = getState();
-        const { domain } = app;
+        const state = getState();
+        const { portal } = state.portal;
+        const { domain } = state.app;
 
         let url = `https://${domain}/crm/${to}/list/`;
 
         if (to === 'deal') {
-            const category = portal.portal?.bitrixDeal?.categories?.find(
+            const category = portal?.bitrixDeal?.categories?.find(
                 item => item.code === SERVICE_DEAL_CATEGORY,
             );
             if (category) {
@@ -25,7 +26,7 @@ export const bxRedirect =
         }
 
         if (to === 'tasks') {
-            url = `https://${domain}/workgroups/group/${getServiceTaskGroupId(domain)}/tasks/`;
+            url = `https://${domain}/workgroups/group/${getTaskGroups(state).calls}/tasks/`;
         }
 
         const inFrame =

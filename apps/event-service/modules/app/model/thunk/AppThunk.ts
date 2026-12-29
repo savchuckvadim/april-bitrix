@@ -3,8 +3,9 @@ import { Bitrix } from '@workspace/bitrix';
 import { portalAPI } from '@workspace/pbx';
 import { getSavedComment } from '@/modules/entities/EventReport/model/EventReportThunk';
 import {
-    initialEventServiceTasks,
-    initialServiceTasksFromCurrentTask,
+    loadCompanyTasks,
+    loadTaskGroups,
+    openTask,
 } from '@/modules/entities/EventServiceTask/model/EventServiceTaskThunk';
 import { getDepartment } from '@/modules/features/Departament';
 import { eventActions } from '@/modules/processes/event/model/EventSlice';
@@ -24,10 +25,11 @@ const loadApp =
             return;
         }
 
-        const entities = await getOpenedEntities(
-            Bitrix.getService(),
-            placement,
-        );
+        // Без групп не понять, какие задачи запрашивать и что из них сигнал.
+        const [entities] = await Promise.all([
+            getOpenedEntities(Bitrix.getService(), placement),
+            dispatch(loadTaskGroups(domain)),
+        ]);
         if (!entities) {
             dispatch(appActions.setInitializedError(APP_ERROR.COMPANY));
             return;
@@ -51,13 +53,11 @@ const loadApp =
         await Promise.all([
             dispatch(getSavedComment()),
             entities.task
-                ? dispatch(initialServiceTasksFromCurrentTask([entities.task]))
+                ? dispatch(openTask(entities.task))
                 : dispatch(
-                      initialEventServiceTasks(
-                          null,
-                          Number(user.ID),
+                      loadCompanyTasks(
                           Number(entities.placement.options.ID),
-                          domain,
+                          Number(user.ID),
                       ),
                   ),
         ]);

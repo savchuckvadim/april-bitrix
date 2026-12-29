@@ -1,17 +1,21 @@
 import { PayloadAction, createSlice } from '@reduxjs/toolkit';
 import { BX_TASK_MARK } from '@workspace/bx/src/type/bitrix-type';
+import type { TaskGroups } from '../api/task-groups-api';
 import { EventTask } from '@/modules/entities/EventTask/types/event-task-type';
 
 export interface EventServiceTaskState {
     tasks: EventTask[] | null;
     isFetched: boolean;
     isMarkLoading: boolean;
+    /** Группы, как их назвал бэк; `null` — ещё не ответил. */
+    reportedGroups: TaskGroups | null;
 }
 
 const initialState: EventServiceTaskState = {
     tasks: null,
     isFetched: false,
     isMarkLoading: false,
+    reportedGroups: null,
 };
 
 const eventServiceTaskSlice = createSlice({
@@ -24,6 +28,9 @@ const eventServiceTaskSlice = createSlice({
         ) => {
             state.tasks = action.payload.tasks;
             state.isFetched = true;
+        },
+        setReportedGroups: (state, action: PayloadAction<TaskGroups>) => {
+            state.reportedGroups = action.payload;
         },
         setIsMarkLoading: (
             state,

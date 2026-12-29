@@ -1,5 +1,5 @@
 import { useAppDispatch } from '@/modules/app/lib/hooks/redux';
-import { getCompletedCheckList } from '@/modules/features/ServiceSiganal/lib/event-ss-util';
+import { getCompletedCount } from '@/modules/features/ServiceSiganal/lib/check-list';
 import { EV_SS_CheckList } from '@/modules/features/ServiceSiganal/type/event-ss-type';
 import { ABadge, ATogglerColor } from '@workspace/april-ui';
 import { FC } from 'react';
@@ -10,9 +10,9 @@ export interface CheckListHeaderProps {
 }
 
 const CheckListHeader: FC<CheckListHeaderProps> = ({ checkList }) => {
-    const completed = getCompletedCheckList(checkList);
+    const completed = getCompletedCount(checkList);
     const total = checkList.checkboxes.length;
-    const percent = `${((completed / total) * 100).toFixed(0)}%`;
+    const percent = `${(total ? (completed / total) * 100 : 0).toFixed(0)}%`;
     const isNeedTodone = total - completed !== 0;
 
     const dispatch = useAppDispatch();
@@ -24,7 +24,18 @@ const CheckListHeader: FC<CheckListHeaderProps> = ({ checkList }) => {
                 <ATogglerColor
                     key={`ss-header-progress-${checkList.ID}`}
                     total={checkList.checkboxes.length + 1}
-                    palit={['bxblue', 'bxblue', 'bxblue', 'bxblue', 'bxblue', 'bxblue', 'bxblue', 'bxblue', 'bxblue', 'bxblue']}
+                    palit={[
+                        'bxblue',
+                        'bxblue',
+                        'bxblue',
+                        'bxblue',
+                        'bxblue',
+                        'bxblue',
+                        'bxblue',
+                        'bxblue',
+                        'bxblue',
+                        'bxblue',
+                    ]}
                     innerValue={`Выполнено: ${percent}`}
                     order={completed}
                     title={'Чек-лист ' + checkList.TITLE}

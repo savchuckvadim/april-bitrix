@@ -1,16 +1,12 @@
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
 import type { BXUser } from '@workspace/bx';
-import { API_METHOD, hook as hookAPI } from '@workspace/api';
 import { departmentActions } from './DepartmentSlice';
 import { DUSER_ROLE } from '../type/department-type';
+import { fetchServiceDepartment } from '../api/department-api';
 import {
     getDepartmentFromLocalStorage,
     saveDepartmentToLocalStorage,
-} from '../api/local-api';
-
-interface DepartmentSessionResponse {
-    allUsers: BXUser[];
-}
+} from '../lib/department-cache';
 
 /**
  * Участники плана по умолчанию ставятся сразу, список отдела догружается:
@@ -28,16 +24,13 @@ export const getDepartment =
             return;
         }
 
-        const response = (await hookAPI.service(
-            'full/department',
-            API_METHOD.POST,
-            'department',
-            { domain },
-        )) as DepartmentSessionResponse | null;
-
-        if (response?.allUsers) {
-            dispatch(departmentActions.setUsers(response.allUsers));
-            saveDepartmentToLocalStorage(response.allUsers, domain);
+        try {
+            const users = await fetchServiceDepartment(domain);
+            if (!users.length) return;
+            dispatch(departmentActions.setUsers(users));
+            saveDepartmentToLocalStorage(users, domain);
+        } catch (error) {
+            console.error('Состав отдела не загрузился', error);
         }
     };
 

@@ -7,7 +7,6 @@ import { updateSSCheckbox } from '@/modules/features/ServiceSiganal/model/Servic
 
 interface CheckBoxProps {
     checkbox: EV_SS_BXCHECKBOX;
-    onCheck: () => void;
 }
 
 const CheckBox: FC<CheckBoxProps> = ({ checkbox }) => {
@@ -31,7 +30,9 @@ const CheckBox: FC<CheckBoxProps> = ({ checkbox }) => {
             <label
                 className={cn(
                     'text-sm',
-                    isComplete ? 'text-muted-foreground line-through' : 'text-foreground',
+                    isComplete
+                        ? 'text-muted-foreground line-through'
+                        : 'text-foreground',
                 )}
             >
                 {checkbox.TITLE}

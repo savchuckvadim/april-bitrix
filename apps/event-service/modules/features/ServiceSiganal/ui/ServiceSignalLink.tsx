@@ -1,33 +1,24 @@
-import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
-import { FC, useEffect, useState } from 'react';
-import { isServiceSignalTask } from '../lib/event-ss-util';
+import { FC } from 'react';
+import { AButton } from '@workspace/april-ui';
+import { useAppDispatch } from '@/modules/app/lib/hooks/redux';
+import { useTask } from '@/modules/entities/EventServiceTask';
 import { serviceSignalActions } from '../model/ServiceSignalSlice';
-import { Button } from '@workspace/ui/components/button';
-import { motion } from 'framer-motion';
 
+/** Кнопка «сигнал»: открывает текст сигнала вместо формы. */
 const ServiceSignalLink: FC = () => {
     const dispatch = useAppDispatch();
-    const toServiceSignalReport = () =>
-        dispatch(serviceSignalActions.setActiveStatus({ status: true }));
-    const domain = useAppSelector(state => state.app.domain);
+    const { isSS } = useTask();
 
-    const currentTask = useAppSelector(state => state.eventTask.current);
-    const isSS = currentTask && isServiceSignalTask(domain, currentTask.groupId);
-    const [isServiceSignal, setIsSerivceSiganl] = useState(isSS);
+    if (!isSS) return null;
 
-    useEffect(() => {
-        const next = currentTask && isServiceSignalTask(domain, currentTask.groupId);
-        setIsSerivceSiganl(next);
-    }, [currentTask]);
-
-    return isServiceSignal ? (
-        <motion.div whileTap={{ scale: 0.95 }} className="w-full cursor-pointer">
-            <Button className="w-full" onClick={toServiceSignalReport}>
-                сигнал
-            </Button>
-        </motion.div>
-    ) : (
-        <div />
+    return (
+        <AButton
+            title="сигнал"
+            color="april"
+            clickHendler={() =>
+                dispatch(serviceSignalActions.setActiveStatus({ status: true }))
+            }
+        />
     );
 };
 

@@ -120,6 +120,22 @@ describe('supply-rpa.util', () => {
         expect(pickSupplyRpaId([{ id: '42' }, { id: 43 }])).toBe(42);
         expect(pickSupplyRpaId([])).toBeNull();
     });
+
+    it('поле записано на портале полным именем: приставка остаётся одна', () => {
+        const withFullName = {
+            rpas: [
+                {
+                    code: 'supply',
+                    bitrixId: 1,
+                    bitrixfields: [{ code: 'rpa_crm_base_deal', bitrixId: 'UF_RPA_1_RPA_CRM_BASE_DEAL' }],
+                },
+            ],
+        } as unknown as Portal;
+        expect(buildSupplyRpaFilter(withFullName, 555, [])).toEqual({
+            typeId: 1,
+            filter: { UF_RPA_1_RPA_CRM_BASE_DEAL: 555 },
+        });
+    });
 });
 
 describe('supply-contacts.util', () => {

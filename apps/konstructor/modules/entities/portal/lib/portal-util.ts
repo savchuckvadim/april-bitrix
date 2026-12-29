@@ -94,16 +94,26 @@ export const getComplectVariantPbxSmartEntityId = (
     portal: Portal | null,
 ): number | null => getComplectVariantPbxSmart(portal)?.entityTypeId || null;
 
-/** Полный ключ UF-поля RPA «Поставка» по коду поля (`UF_RPA_<typeId>_<fieldId>`). */
+/** С неё начинается полное имя поля RPA в Битриксе. */
+const RPA_FIELD_PREFIX = 'UF_RPA_';
+
+/**
+ * Полный ключ UF-поля RPA «Поставка» по коду поля (`UF_RPA_<typeId>_<fieldId>`).
+ * У части порталов поле записано уже полным именем (UF_RPA_1_RPA_CRM_BASE_DEAL):
+ * вторая приставка даёт 400 «Unknown field definition». Правило то же, что в
+ * PortalModel.getRpaFieldBitrixId на бэке.
+ */
 export const getRpaFieldId = (
     portal: Portal | null,
     rpaBxEntityTypeId: number,
     fieldCode: 'rpa_crm_base_deal' | 'service_offer_smart',
 ): string => {
     const rpa = portal?.rpas.find(item => item.code === PBX_RPA_SUPPLY);
-    const fieldId =
-        rpa?.bitrixfields.find(field => field.code === fieldCode)?.bitrixId ?? '';
-    return `UF_RPA_${rpaBxEntityTypeId}_${fieldId}`;
+    const fieldId = String(
+        rpa?.bitrixfields.find(field => field.code === fieldCode)?.bitrixId ?? '',
+    );
+    if (fieldId.startsWith(RPA_FIELD_PREFIX)) return fieldId;
+    return `${RPA_FIELD_PREFIX}${rpaBxEntityTypeId}_${fieldId}`;
 };
 
 /** Чьё поле смотрим: сделки или элемента смарта «Предложение на будущий период» */

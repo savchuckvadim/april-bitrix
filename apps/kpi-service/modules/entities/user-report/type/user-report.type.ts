@@ -1,4 +1,4 @@
-import { OrkHistoryFieldItemValueDto, OrkHistoryFieldValueDto, OrkListHistoryItemDto } from "@workspace/nest-api";
+import { OrkHistoryFieldItemValueDto, OrkHistoryFieldValueDto, OrkListHistoryItemDto } from "@workspace/nest-kpi-report-service-api";
 
 export interface IUserReportItem extends OrkListHistoryItemDto{
     id: number;

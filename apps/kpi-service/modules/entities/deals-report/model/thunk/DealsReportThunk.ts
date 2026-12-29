@@ -1,5 +1,5 @@
 import { createAsyncThunk } from "@reduxjs/toolkit"
-import { OrkReportDealsByCompaniesDto } from "@workspace/nest-api"
+import { OrkReportDealsByCompaniesDto } from "@workspace/nest-kpi-report-service-api"
 import { getDealReport } from "../../lib/helper"
 
 

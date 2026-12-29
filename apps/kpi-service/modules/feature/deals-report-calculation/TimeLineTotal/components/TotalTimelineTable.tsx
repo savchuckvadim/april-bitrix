@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@workspace/ui/components/table';
 import { Card } from '@workspace/ui/components/card';
-import { OrkReportDealsByCompaniesDto } from '@workspace/nest-api';
+import { OrkReportDealsByCompaniesDto } from '@workspace/nest-kpi-report-service-api';
 import { PeriodFilter } from '../../TimeLineTable/model/types';
 import {
     calculateYearlyMatrix,

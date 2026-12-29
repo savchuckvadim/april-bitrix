@@ -2,8 +2,8 @@
 
 
 import { IBXUser } from '@workspace/bitrix/src/domain/interfaces/bitrix.interface';
-import { KPIOrk, OrkKpiFilter, OrkKpiFilterInnerCode, OrkReportKpiData } from '@workspace/nest-api';
-// import { Filter, FilterInnerCode, Kpi, ReportData } from '@workspace/nest-api';
+import { KPIOrk, OrkKpiFilter, OrkKpiFilterInnerCode, OrkReportKpiData } from '@workspace/nest-kpi-report-service-api';
+// import { Filter, FilterInnerCode, Kpi, ReportData } from '@workspace/nest-kpi-report-service-api';
 
 export const getFiltredrReport = (
     report: OrkReportKpiData[],

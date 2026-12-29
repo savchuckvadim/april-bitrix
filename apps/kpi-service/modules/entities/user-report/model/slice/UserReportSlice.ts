@@ -1,7 +1,7 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { IUserReportItem } from "../../type/user-report.type";
 import { getUserReportThunk, stopLoadingUserReportThunk } from "../thunk/UserReportThunk";
-import { OrkUserReportStartResponseDto } from "@workspace/nest-api";
+import { OrkUserReportStartResponseDto } from "@workspace/nest-kpi-report-service-api";
 
 export interface IUserReportState {
     current: IUserReportItem[];

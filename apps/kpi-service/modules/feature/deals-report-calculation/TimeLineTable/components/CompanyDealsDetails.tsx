@@ -2,7 +2,7 @@ import React from 'react';
 import { Badge } from '@workspace/ui/components/badge';
 import { Card, CardContent } from '@workspace/ui/components/card';
 import { cn } from '@workspace/ui/lib/utils';
-import { OrkReportDealsByCompaniesDto } from '@workspace/nest-api';
+import { OrkReportDealsByCompaniesDto } from '@workspace/nest-kpi-report-service-api';
 import {
     calculateMonthlyPayments,
     getDealDuration,

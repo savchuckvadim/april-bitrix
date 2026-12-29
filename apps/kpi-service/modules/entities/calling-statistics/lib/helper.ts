@@ -1,41 +1,34 @@
-import {
-    API_METHOD,
-    backAPI,
-    EBACK_ENDPOINT,
-    IBackResponse,
-} from '@workspace/api';
-import { ReportCallingData } from '../type/calling-type';
-import { ReportRequest } from '../../report/model/report-service';
-// import { IHookData } from "@/app/api/proxy/hook/route";
+import type { BXUserDto } from '@workspace/nest-kpi-report-sales-api';
+import type { ReportRequest } from '../../report/model/types/report/report-request.type';
+import type { ReportCallingData } from '../type/calling-type';
+import { CallingStatisticsHelper } from './api/calling-statistics-helper';
+import { waitCallingStatistics } from './wait-calling-statistics.util';
 
-export const fetchCallingStatistics = async (
-    reportData: ReportRequest,
-): Promise<ReportCallingData[] | null> => {
-    let reportResponse: ReportCallingData[] | null = null;
+const callingStatisticsHelper = new CallingStatisticsHelper();
+
+/** Статистика звонков отдела за период; null — получить не удалось. */
+export const fetchCallingStatistics = async ({
+    domain,
+    filters,
+}: ReportRequest): Promise<ReportCallingData[] | null> => {
     try {
-        // const data = {
-        //     url: 'full/report/callings',
-        //     method: API_METHOD.POST,
-        //     model: 'report',
-        //     data: reportData
-        // } as IHookData
-        // const response = await fetch('/api/proxy/hook', {
-        //     method: API_METHOD.POST,
-        //     headers: {
-        //         'Content-Type': 'application/json', // 💥 обязательно
-        //     },
-        //     body: JSON.stringify(data),
-        // });
-        // reportResponse = await response.json() as ReportCallingData[] | null
-
-        const backREsponse = (await backAPI.service(
-            EBACK_ENDPOINT.CALLING_STATISTIC_GET,
-            API_METHOD.POST,
-            reportData,
-        )) as IBackResponse<ReportCallingData[] | null>;
-        reportResponse = backREsponse.data as ReportCallingData[];
+        const items = await waitCallingStatistics({
+            request: forceRefresh =>
+                callingStatisticsHelper.getStatistics({
+                    domain,
+                    filters: {
+                        departament:
+                            filters.departament as unknown as BXUserDto[],
+                        dateFrom: filters.dateFrom,
+                        dateTo: filters.dateTo,
+                    },
+                    mode: 'queue',
+                    ...(forceRefresh ? { forceRefresh } : {}),
+                }),
+        });
+        return items as unknown as ReportCallingData[];
     } catch (error) {
-        console.error('❌ Proxy error:', error);
+        console.error('Статистика звонков не получена:', error);
+        return null;
     }
-    return reportResponse;
 };

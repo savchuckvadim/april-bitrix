@@ -1,4 +1,4 @@
-import { OrkReportDealItemDto } from "@workspace/nest-api";
+import { OrkReportDealItemDto } from "@workspace/nest-kpi-report-service-api";
 
 // Основные типы для таймлайна
 export type MonthRange = { year: number; months: string[] };

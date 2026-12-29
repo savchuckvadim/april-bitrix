@@ -1,4 +1,4 @@
-import { OrkReportKpiData as ReportData } from '@workspace/nest-api';
+import { OrkReportKpiData as ReportData } from '@workspace/nest-kpi-report-service-api';
 import { RTableProps } from '../../../shared';
 
 

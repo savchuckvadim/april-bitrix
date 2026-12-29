@@ -1,4 +1,4 @@
-import { OrkKpiFilterCode, OrkKpiFilterInnerCode } from "@workspace/nest-api";
+import { OrkKpiFilterCode, OrkKpiFilterInnerCode } from "@workspace/nest-kpi-report-service-api";
 import { EnumOrkEventAction, EnumOrkEventType } from "./ork-list-history.enum";
 import { OrkFields } from "./ork-list-history.type";
 

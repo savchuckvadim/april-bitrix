@@ -1,6 +1,6 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import { getUserReport, stopGenerateUserReport } from "../../lib/user-report.helper";
-import { OrkUserReportGetRequestDto, OrkUserReportStartResponseDto } from "@workspace/nest-api";
+import { OrkUserReportGetRequestDto, OrkUserReportStartResponseDto } from "@workspace/nest-kpi-report-service-api";
 import type { RootState } from "@/modules/app/model/store";
 import { getUserReportDate } from "../../lib/date.util";
 

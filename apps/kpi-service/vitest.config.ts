@@ -4,9 +4,9 @@ import path from 'node:path';
 export default defineConfig({
     resolve: {
         alias: {
-            '@workspace/nest-api': path.resolve(
+            '@workspace/nest-kpi-report-service-api': path.resolve(
                 __dirname,
-                '../../packages/nest-api',
+                '../../packages/nest-kpi-report-service-api',
             ),
             '@workspace/ui': path.resolve(__dirname, '../../packages/ui/src'),
             '@': path.resolve(__dirname, '.'),

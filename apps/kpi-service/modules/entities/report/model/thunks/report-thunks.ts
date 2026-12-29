@@ -1,22 +1,14 @@
 import type { AppDispatch, RootState, ThunkExtraArgument } from '@/modules/app/model/store';
 
-import {
-    ReportDateType,
-    // Filter,
-    // FilterInnerCode,
-    IFilterResponse,
-    // IDepartmentResponse,
-    EReportDateMode,
-} from '../types/report/report-type';
-import { ReportRequest } from '../report-service';
+import { ReportDateType } from '../types/report/report-type';
+import type { ReportRequest } from '../types/report/report-request.type';
 
 
 import { reportDateRequestFlow } from '../../lib/date-util';
 import { logClient } from '@/modules/app/lib/helper/logClient';
-import { withBasePath } from '@/modules/shared/lib/base-path';
 
-import { BxDepartmentRequestDtoDomain } from '@workspace/nest-api/';
-import { BXUserDto, OrkKpiFilter, OrkKpiFilterInnerCode, ReportGetFiltersDto } from '@workspace/nest-api';
+import { BxDepartmentRequestDtoDomain } from '@workspace/nest-kpi-report-sales-api';
+import { BXUserDto, OrkKpiFilter, OrkKpiFilterInnerCode, ReportGetFiltersDto } from '@workspace/nest-kpi-report-service-api';
 import { IBXUser } from '@workspace/bitrix/src/domain/interfaces/bitrix.interface';
 import { reportActions } from '..';
 import { getDepartamentIds, getDepartmentByDomain, getReportInitDepartment, prepareDepartmentResponse } from '@/modules/entities/departament/lib/department-util';
@@ -44,10 +36,6 @@ export const getReportData =
             let departament: IBXUser[] | null = null;
             const report = state.report;
             const savedFilterData = null;
-            // const savedFilterData = (await getFilter(
-            //     domain,
-            //     currentUserId,
-            // )) as null | IFilterResponse;
             const savedFilter = null;
             // const savedFilter = savedFilterData?.filter;
             let isHeadManager = true;
@@ -230,75 +218,3 @@ export const setCurrentActions =
             dispatch(reportActions.setCurrentFilter(actionCode));
             dispatch(reportActions.setCurrentActions(updtCurrent));
         };
-
-export const saveFilter =
-    () => async (dispatch: AppDispatch, getState: () => RootState) => {
-        const state = getState();
-        const isLoading = state.report.isFilterLoading;
-        if (!isLoading) {
-            dispatch(reportActions.setFilterLoadingStatus(true));
-            const report = state.report;
-            const domain = state.app.domain;
-            const userId = state.app.bitrix.user?.ID;
-            const filter = report.filter;
-            const targetModes = [
-                EReportDateMode.TODAY,
-                EReportDateMode.WEEK,
-                EReportDateMode.MONTH,
-            ];
-            const isMode =
-                targetModes.includes(report.date.mode as EReportDateMode) ||
-                targetModes.includes(report.date.mode as EReportDateMode);
-
-            const dates = {
-                [ReportDateType.FROM]: isMode
-                    ? report.date.mode
-                    : report.date[ReportDateType.FROM],
-                [ReportDateType.TO]: isMode
-                    ? report.date.mode
-                    : report.date[ReportDateType.TO],
-            };
-            const department = state.department.current.map(
-                (user: IBXUser) => user.ID,
-            );
-
-            const jsonFilter = JSON.stringify(filter, null, '  ');
-            const jsonDates = JSON.stringify(dates, null, '  ');
-            const jsonDepartment = JSON.stringify(department, null, '  ');
-
-            await fetch(withBasePath('/api/proxy/save-filter'), {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json', // 💥 обязательно
-                },
-                body: JSON.stringify({
-                    domain,
-                    userId,
-                    filter: {
-                        actions: jsonFilter,
-                        dates: jsonDates,
-                        department: jsonDepartment,
-                    },
-                }),
-            });
-
-            // const result = await response.json() as { result: IFilterResponse } | null;
-            // console.log('save result')
-            dispatch(reportActions.setFilterLoadingStatus(false));
-        }
-    };
-
-export const getFilter = async (domain: string, userId: number) => {
-    const response = await fetch(withBasePath('/api/proxy/filter'), {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json', // 💥 обязательно
-        },
-        body: JSON.stringify({ domain, userId }),
-    });
-
-    const filter = (await response.json()) as {
-        result: IFilterResponse;
-    } | null;
-    return filter?.result || null;
-};

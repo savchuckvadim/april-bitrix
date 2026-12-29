@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { OrkReportDealsByCompaniesDto } from '@workspace/nest-api';
+import { OrkReportDealsByCompaniesDto } from '@workspace/nest-kpi-report-service-api';
 import { LineChart } from '../../../../shared/ui/charts/LineChart';
 import { BarChart } from '../../../../shared/ui/charts/BarChart';
 import { PieChart } from '../../../../shared/ui/charts/PieChart';

@@ -1,7 +1,7 @@
 import { format } from 'date-fns';
 
 import { ru } from 'date-fns/locale';
-import { KPIOrk } from '@workspace/nest-api';
+import { KPIOrk } from '@workspace/nest-kpi-report-service-api';
 import { getColorByCode } from '../type/report-action.type';
 
 export const getChartColorsArray = (colors: string) => {

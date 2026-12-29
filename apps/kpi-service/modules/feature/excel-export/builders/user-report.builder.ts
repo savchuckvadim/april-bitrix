@@ -88,7 +88,7 @@ const mapRow = (
         planDate: item.service_ork_history_ork_plan_date?.value?.value ?? '',
         initiative:
             item.service_ork_history_ork_event_initiative?.value?.name ?? '',
-        tag: item.service_ork_evemt_tag?.value?.value ?? '',
+        tag: item.service_ork_history_ork_evemt_tag?.value?.value ?? '',
         communication:
             item.service_ork_history_event_communication?.value?.name ?? '',
     };

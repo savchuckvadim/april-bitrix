@@ -115,9 +115,15 @@ export const buildDirectDefaultDeferredTail = (): OutboxDeferredStep[] => [
     },
 ];
 
+/**
+ * Режим отчёта. Локальный тип: в сгенерированном контракте под именем
+ * `DepartamentDto` лежит отдел портала, поля `mode` там нет.
+ */
+type PayloadMode = { mode?: { code?: string } };
+
 /** Отчёт отправлен из режима «Менеджер ТМЦ» (тот же признак, что у бэка). */
 const isTmcPayload = (payload: EvFlowDto): boolean =>
-    payload.departament?.mode?.code === 'tmc';
+    (payload.departament as PayloadMode | undefined)?.mode?.code === 'tmc';
 
 /**
  * Задача события — адресат маркера. Прямой путь без задачи НЕВОЗМОЖЕН:

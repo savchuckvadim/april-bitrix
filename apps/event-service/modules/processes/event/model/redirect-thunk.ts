@@ -1,5 +1,6 @@
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
 import { Bitrix } from '@workspace/bitrix';
+import type { ServicePortal } from '@/modules/entities/April/Portal/type/service-portal';
 import { getTaskGroups } from '@/modules/entities/EventServiceTask/lib/task-groups';
 
 export type RedirectTarget = 'deal' | 'company' | 'tasks';
@@ -11,7 +12,7 @@ export const bxRedirect =
     (to: RedirectTarget) =>
     (_dispatch: AppDispatch, getState: AppGetState): void => {
         const state = getState();
-        const { portal } = state.portal;
+        const portal: ServicePortal | null = state.portal.portal;
         const { domain } = state.app;
 
         let url = `https://${domain}/crm/${to}/list/`;

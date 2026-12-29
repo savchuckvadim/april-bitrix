@@ -8,6 +8,7 @@ export enum APP_DISPLAY_MODE {
 
 /** Что помешало запуску — текст для человека живёт рядом с экраном ошибки. */
 export enum APP_ERROR {
+    BITRIX = 'bitrix',
     USER = 'user',
     COMPANY = 'company',
     UNKNOWN = 'unknown',

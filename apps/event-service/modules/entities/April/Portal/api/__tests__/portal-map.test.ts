@@ -4,15 +4,18 @@ import { portalAPI } from '@workspace/pbx';
 import '@/components/api-provider';
 import { setupStore } from '@/modules/app/model/store';
 
-const getPortal = vi.hoisted(() => vi.fn());
+const getParts = vi.hoisted(() => vi.fn());
 
 vi.mock('@workspace/nest-event-service-api', async importOriginal => ({
     ...(await importOriginal<object>()),
-    getFrontPortal: () => ({ frontPortalGetPortal: getPortal }),
+    getFrontPortal: () => ({ frontPortalGetPortalParts: getParts }),
 }));
 
 const DOMAIN = 'test.example.com';
-const PORTAL = { company: { bitrixfields: [{ code: 'op_inn' }] } };
+const PORTAL = {
+    bitrixDeal: { bitrixfields: [{ code: 'contract_start' }] },
+    contact: { bitrixfields: [] },
+};
 const laravel = vi.fn();
 
 const loadPortal = async () => {
@@ -32,22 +35,25 @@ describe('карта портала', () => {
     afterEach(() => {
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
-        getPortal.mockReset();
+        getParts.mockReset();
     });
 
-    it('приходит с бэка отдела сервиса, запроса в Laravel нет', async () => {
-        getPortal.mockResolvedValue({ portal: PORTAL });
+    it('приходит с бэка отдела сервиса: только сделка и контакт', async () => {
+        getParts.mockResolvedValue(PORTAL);
 
         const { portal } = await loadPortal();
 
-        expect(getPortal).toHaveBeenCalledWith({ domain: DOMAIN });
+        expect(getParts).toHaveBeenCalledWith({
+            domain: DOMAIN,
+            parts: ['bitrixDeal', 'contact'],
+        });
         expect(portal).toEqual(PORTAL);
         expect(laravel).not.toHaveBeenCalled();
     });
 
     it.each([
-        ['пустой ответ', () => getPortal.mockResolvedValue({ portal: null })],
-        ['бэк молчит', () => getPortal.mockRejectedValue(new Error('offline'))],
+        ['пустой ответ', () => getParts.mockResolvedValue(null)],
+        ['бэк молчит', () => getParts.mockRejectedValue(new Error('offline'))],
     ])('%s — ошибка, а не пустая карта', async (_name, answer) => {
         answer();
 

@@ -26,7 +26,12 @@ interface InitialOptions {
 const loadApp =
     ({ withNewEvent }: InitialOptions) =>
     async (dispatch: AppDispatch): Promise<void> => {
-        const { domain, user, placement, isDetailTab } = await bootBitrix();
+        const session = await bootBitrix();
+        if (!session) {
+            dispatch(appActions.setInitializedError(APP_ERROR.BITRIX));
+            return;
+        }
+        const { domain, user, placement, isDetailTab } = session;
         if (!user) {
             dispatch(appActions.setInitializedError(APP_ERROR.USER));
             return;

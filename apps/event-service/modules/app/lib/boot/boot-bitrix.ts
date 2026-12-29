@@ -16,14 +16,17 @@ export interface BitrixSession {
 }
 
 /**
- * Поднять связь с Битриксом. Тестовые портал и сотрудник остаются только вне
- * фрейма, для разработки: во фрейме `strictUser` их не подставляет.
+ * Поднять связь с Битриксом; `null` — приложение открыто не из Битрикса.
+ * Тестовые портал и сотрудник — только для разработки, во фрейме их не
+ * подставляет `strictUser`.
  */
-export const bootBitrix = async (): Promise<BitrixSession> => {
+export const bootBitrix = async (): Promise<BitrixSession | null> => {
     const { api } = await Bitrix.start(TESTING_DOMAIN, TESTING_USER, {
         strictUser: true,
     });
-    const { domain, user } = api.getInitializedData();
+    const { domain, user, inFrame } = api.getInitializedData();
+    if (!inFrame && process.env.NODE_ENV === 'production') return null;
+
     const placement = api.getPlacement() ?? TESTING_PLACEMENT;
 
     return {

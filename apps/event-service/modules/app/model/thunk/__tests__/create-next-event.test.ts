@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ROUTE_EVENT } from '@/modules/processes/routes/types/router-type';
 import { EventItemResultType } from '@/modules/widgets/EventItem/model/EventItemSlice';
 import { cancelResultMenu } from '@/modules/widgets/EventItem/model/EventItemThunk';
+import { APP_ERROR } from '../../../types/app/app-type';
 import { setupStore } from '../../store';
 import { createNextEvent, initial } from '../AppThunk';
 
@@ -63,6 +64,15 @@ describe('createNextEvent', () => {
         await store.dispatch(initial());
         expect(store.getState().event.currentPage).toBe(ROUTE_EVENT.LIST);
         expect(store.getState().eventServiceTask.tasks).toHaveLength(1);
+    });
+
+    it('связи с Битриксом нет — ошибка, данные не запрашиваем', async () => {
+        bitrix.boot.mockResolvedValue(null);
+        const store = setupStore();
+        await store.dispatch(initial());
+
+        expect(store.getState().app.error).toBe(APP_ERROR.BITRIX);
+        expect(bitrix.getTasks).not.toHaveBeenCalled();
     });
 
     it('«+ создать» открывает новую форму, хотя задачи есть', async () => {

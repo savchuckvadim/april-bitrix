@@ -7,7 +7,7 @@
  */
 
 /**
- * Что именно произошло: created — сервисная сделка создана, updated — обновлена существующая (mode = update).
+ * created: сервисная сделка создана, updated: обновлена существующая (mode = update).
  */
 export type DirectServiceDealResponseDtoAction =
     (typeof DirectServiceDealResponseDtoAction)[keyof typeof DirectServiceDealResponseDtoAction];

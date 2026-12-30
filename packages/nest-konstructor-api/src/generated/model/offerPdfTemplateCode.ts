@@ -24,4 +24,7 @@ export const OfferPdfTemplateCode = {
     iskra: 'iskra',
     halo: 'halo',
     silk: 'silk',
+    digit: 'digit',
+    constellation: 'constellation',
+    pulse: 'pulse',
 } as const;

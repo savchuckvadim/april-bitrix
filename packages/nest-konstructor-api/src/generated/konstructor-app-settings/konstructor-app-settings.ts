@@ -24,7 +24,8 @@ export const getKonstructorAppSettings = () => {
             | 'kpi-sales'
             | 'event-sales'
             | 'konstructor'
-            | 'skap',
+            | 'skap'
+            | 'event-service',
         params: KonstructorAppSettingsResolveParams,
     ) => {
         return customAxios<KonstructorAppSettingsResolve200>({

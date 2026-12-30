@@ -6,6 +6,8 @@
  * OpenAPI spec version: 1.0
  */
 import type {
+    DealCreateAcceptedDto,
+    DealCreateBackgroundDto,
     DealSendDto,
     DealSendPreflightParams,
     DealSendPreflightResponseDto,
@@ -29,7 +31,21 @@ export const getKonstructorDealSend = () => {
         });
     };
     /**
-     * Опрос задания записи полей и строк по operationId из ответа POST. done && ok — записано; done && !ok — не записано (фронт отправляет запись в легаси). Задание хранится сутки после успеха и неделю после отказа.
+     * Новая сделка без ожидания Битрикса: ответ сразу, создаёт очередь. Номер сделки и итог записи — GET status/{operationId}: dealId появляется вместе со сделкой, done && ok — записаны и поля со строками. Сделка помечена ключом нажатия (ORIGIN_ID = requestKey): повтор после обрыва находит её, вторую не создаёт. У компании уже есть другая открытая сделка в воронке — done && !ok, в error её номер и ответственный. Сборка конструктора из snapshot ложится под сделку сама. Нет воронки или схемы сделок — 422 сразу.
+     * @summary Создать сделку фоном
+     */
+    const dealSendCreateInBackground = (
+        dealCreateBackgroundDto: DealCreateBackgroundDto,
+    ) => {
+        return customAxios<DealCreateAcceptedDto>({
+            url: `/api/konstructor/deal-send/background`,
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            data: dealCreateBackgroundDto,
+        });
+    };
+    /**
+     * Опрос задания записи полей и строк по operationId из ответа POST. dealId — сделка задания (у фонового создания null, пока её нет). done && ok — записано; done && !ok — не записано; result.superseded — в сделку записано более позднее сохранение. Задание хранится сутки после успеха и неделю после отказа.
      * @summary Статус записи сделки
      */
     const dealSendStatus = (operationId: string) => {
@@ -49,11 +65,25 @@ export const getKonstructorDealSend = () => {
             params,
         });
     };
-    return { dealSendSend, dealSendStatus, dealSendPreflight };
+    return {
+        dealSendSend,
+        dealSendCreateInBackground,
+        dealSendStatus,
+        dealSendPreflight,
+    };
 };
 export type DealSendSendResult = NonNullable<
     Awaited<
         ReturnType<ReturnType<typeof getKonstructorDealSend>['dealSendSend']>
+    >
+>;
+export type DealSendCreateInBackgroundResult = NonNullable<
+    Awaited<
+        ReturnType<
+            ReturnType<
+                typeof getKonstructorDealSend
+            >['dealSendCreateInBackground']
+        >
     >
 >;
 export type DealSendStatusResult = NonNullable<

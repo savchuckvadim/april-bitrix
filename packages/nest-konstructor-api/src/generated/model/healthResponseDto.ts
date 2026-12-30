@@ -10,6 +10,6 @@ import type { HealthResponseDtoRole } from './healthResponseDtoRole';
 export interface HealthResponseDto {
     /** Состояние приложения. Всегда «ok», если процесс отвечает на запросы. */
     status: string;
-    /** Роль процесса: «active» — рабочий прод; «standby» — тёплый резерв на зеркале, кроны и воркеры очередей остановлены. */
+    /** Роль процесса: «active» — рабочий прод; «standby» — тёплый резерв, кроны и воркеры очередей остановлены; «rehearsal» — репетиция, кроны остановлены, очереди работают. */
     role: HealthResponseDtoRole;
 }

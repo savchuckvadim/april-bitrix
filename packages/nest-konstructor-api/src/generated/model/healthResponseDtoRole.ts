@@ -7,7 +7,7 @@
  */
 
 /**
- * Роль процесса: «active» — рабочий прод; «standby» — тёплый резерв на зеркале, кроны и воркеры очередей остановлены.
+ * Роль процесса: «active» — рабочий прод; «standby» — тёплый резерв, кроны и воркеры очередей остановлены; «rehearsal» — репетиция, кроны остановлены, очереди работают.
  */
 export type HealthResponseDtoRole =
     (typeof HealthResponseDtoRole)[keyof typeof HealthResponseDtoRole];
@@ -16,4 +16,5 @@ export type HealthResponseDtoRole =
 export const HealthResponseDtoRole = {
     active: 'active',
     standby: 'standby',
+    rehearsal: 'rehearsal',
 } as const;

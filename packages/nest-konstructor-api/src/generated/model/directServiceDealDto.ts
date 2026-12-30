@@ -5,25 +5,107 @@
  * API приложения konstructor
  * OpenAPI spec version: 1.0
  */
-import type { DealSendFieldDto } from './dealSendFieldDto';
+import type { ContactIdDto } from './contactIdDto';
+import type { ContractDto } from './contractDto';
+import type { ContractLtype } from './contractLtype';
+import type { RegionsDto } from './regionsDto';
+import type { RegionDto } from './regionDto';
+import type { BxRqDto } from './bxRqDto';
+import type { ClientTypeDto } from './clientTypeDto';
+import type { ContractSpecificationDto } from './contractSpecificationDto';
+import type { SupplyReportDto } from './supplyReportDto';
+import type { PbxDealDto } from './pbxDealDto';
+import type { PbxCompanyDto } from './pbxCompanyDto';
+import type { SupplyDto } from './supplyDto';
+import type { ProductRowDto } from './productRowDto';
+import type { DirectServiceDealDtoFlow } from './directServiceDealDtoFlow';
+import type { InitSupplyFileDto } from './initSupplyFileDto';
+import type { DocumentVariantDto } from './documentVariantDto';
 import type { DirectServiceDealDtoMode } from './directServiceDealDtoMode';
 
 export interface DirectServiceDealDto {
+    /** Domain of the supply */
     domain: string;
-    /** Сделка отдела продаж, по которой делается поставка: из неё берутся поля, товарные строки, слепок конструктора и все варианты комплекта */
-    sourceDealId: number;
-    /** Менеджер ОРК — становится ответственным у сервисной сделки, компании и её контактов */
+    /**
+     * RPA ID of the supply
+     * @nullable
+     */
+    rpa_id?: number | null;
+    /** ID of the provider */
+    providerId: number;
+    /**
+     * User ID of the supply
+     * @nullable
+     */
+    userId?: number | null;
+    /**
+     * Company ID of the supply
+     * @nullable
+     */
+    companyId?: number | null;
+    /** Company name of the supply */
+    companyName: string;
+    /**
+     * Base deal ID of the supply
+     * @nullable
+     */
+    dealId?: number | null;
+    /**
+     * Service smart ID of the supply
+     * @nullable
+     */
+    serviceSmartId?: number | null;
+    /** Contacts  */
+    bxContacts: ContactIdDto[];
+    /** Contract  */
+    contract: ContractDto;
+    /** Contract type */
+    contractType: ContractLtype;
+    /** Regions  */
+    regions: RegionsDto;
+    /** Region  */
+    region: RegionDto;
+    /** BxRQ of client */
+    bxrq: BxRqDto;
+    /** Client type */
+    clientType: ClientTypeDto;
+    /** Contract specification state of the contract */
+    contractSpecificationState: ContractSpecificationDto;
+    /** Supply report form fields */
+    supplyReport: SupplyReportDto[];
+    /** PbxDealDto of the supply report */
+    bxDealItems: PbxDealDto;
+    /** PbxCompanyDto of the supply report */
+    bxCompanyItems: PbxCompanyDto;
+    /** File of current supply report */
+    file: string;
+    /** Complect arm ids */
+    complectArmIds: string[];
+    /** Client arm id */
+    clientArmId: string;
+    /** Supply */
+    supply: SupplyDto;
+    /** Итоговая строка (массив из одной) */
+    total: ProductRowDto[];
+    /** Поставка или перезаключение */
+    flow?: DirectServiceDealDtoFlow;
+    /** Файлы, приложенные менеджером в конструкторе (договор/счёт). Уходят и в поле RPA, и в поле сделки. */
+    files?: InitSupplyFileDto[];
+    /** Участники заявки — варианты комплекта. На каждого своя страница в таймлайне и ссылка в поле заявки. Нет или один — заявка как раньше */
+    variants?: DocumentVariantDto[];
+    /** Сообщить о документе в поток продаж: стадия основной сделки, KPI и список «История». Новый фронт передаёт true для отдела продаж. Без поля или с false документ формируется как раньше и в поток продаж ничего не уходит. Сбой постановки события документ не отменяет */
+    salesFlow?: boolean;
+    /** Менеджер отдела сервиса: ответственный сервисной сделки, компании и её контактов. */
     managerOsId: number;
-    /** Рег-лист компании (номер в АРМ, поле компании UF_CRM_USER_CARDNUM). Обязателен: менеджер видит текущий и либо оставляет его, либо заменяет */
-    companyRegistrationList: string;
-    /** Контакты сделки — им тоже меняется ответственный. Не переданы — берутся из сделки-источника */
-    contactIds?: number[];
-    /** Дата окончания договора — по ней выбирается стадия сервисной воронки. Не передана — стадия остаётся дефолтной */
-    contractEnd?: string;
-    /** Поля сервисной сделки кодами pbx — то, что обычно заполняли в карточке RPA (даты поставки и первого платежа, номера договора и счёта, описание ситуации и т.д.) */
-    fields: DealSendFieldDto[];
-    /** Переотправка в отдел сервиса: create — создать новую сервисную сделку (поведение по умолчанию, обратная совместимость), update — обновить уже созданную, её id передаётся в targetDealId. */
+    /** Ключ операции: один на открытое окно передачи. Повтор с тем же ключом второй сделки не создаёт: с теми же данными отдаёт готовый ответ, с поправленными обновляет уже созданную. */
+    operationId: string;
+    /** create: создать новую сервисную сделку. update: обновить уже созданную, её id передаётся в targetDealId. */
     mode?: DirectServiceDealDtoMode;
-    /** Сервисная сделка, которую обновляем. Обязателен при mode = update; при create игнорируется. */
+    /** Сервисная сделка, которую обновляем. Обязательна при mode = update; при create не используется. */
     targetDealId?: number;
+    /**
+     * Сервисная сделка, которую окно показало менеджеру (existingServiceDeal.id). При mode = create сервер ищет ещё раз: нашлась другая сделка, ответ 409. Окно ничего не показало: null или поля нет.
+     * @nullable
+     */
+    knownServiceDealId?: number | null;
 }

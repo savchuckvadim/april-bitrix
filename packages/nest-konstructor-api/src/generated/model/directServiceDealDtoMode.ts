@@ -7,7 +7,7 @@
  */
 
 /**
- * Переотправка в отдел сервиса: create — создать новую сервисную сделку (поведение по умолчанию, обратная совместимость), update — обновить уже созданную, её id передаётся в targetDealId.
+ * create: создать новую сервисную сделку. update: обновить уже созданную, её id передаётся в targetDealId.
  */
 export type DirectServiceDealDtoMode =
     (typeof DirectServiceDealDtoMode)[keyof typeof DirectServiceDealDtoMode];

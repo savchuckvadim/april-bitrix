@@ -15,6 +15,6 @@ export interface ReadinessCheckDto {
     ok: boolean | null;
     /** Сколько длилась проверка, мс. */
     ms: number;
-    /** Код причины провала, без текстов ошибок и адресов: timeout, error, not_primary (Router привёл не на главный), no_majority (меньше двух ONLINE), unreachable_members (узел видит недоступных соседей), unexpected_reply. */
+    /** Код причины провала, без текстов ошибок и адресов: timeout, error, not_primary (Router привёл не на главный), no_majority (главный не видит большинства группы), unexpected_reply. */
     reason?: ReadinessCheckDtoReason;
 }

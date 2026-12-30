@@ -7,7 +7,7 @@
  */
 
 /**
- * Как нашли: link — по полю-связи с базовой сделкой (надёжно), company — по компании и сервисной воронке (вероятная, но не гарантированная связь; менеджеру стоит показать это отдельно).
+ * Как нашли: link: по полю-связи с базовой сделкой (надёжно), company: по компании в сервисной воронке (вероятная связь, менеджеру её показывают отдельно).
  */
 export type ExistingServiceDealDtoMatchedBy =
     (typeof ExistingServiceDealDtoMatchedBy)[keyof typeof ExistingServiceDealDtoMatchedBy];

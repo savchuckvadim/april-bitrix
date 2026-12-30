@@ -4,16 +4,22 @@ import type {
     OfferPdfGenerateResponse,
     OfferPdfTemplateCode,
     OfferPdfTemplateInfo,
+    OfferPdfTextPicture,
 } from '../../model/types';
 
 const api = getKonstructor();
 
 /**
  * Ручки offer-pdf бэка konstructor — единственное место импорта api-пакета в
- * слайсе. Сгенерированные функции, кроме предпросмотра: см. `preview`.
+ * слайсе. Сгенерированные функции, кроме предпросмотра (см. `preview`) и
+ * картинок: их ручка в клиент ещё не попала.
  */
 export const offerPdfApi = {
     listTemplates: (): Promise<OfferPdfTemplateInfo[]> => api.offerPdfListTemplates(),
+
+    /** Картинки для фразы об акции и письма. После генерации клиента — его функция. */
+    listPictures: (): Promise<OfferPdfTextPicture[]> =>
+        customAxios<OfferPdfTextPicture[]>({ url: '/api/offer-pdf/pictures', method: 'GET' }),
 
     /**
      * PDF целиком — для панели предпросмотра. Запрос написан руками:

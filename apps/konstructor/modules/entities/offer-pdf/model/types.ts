@@ -154,6 +154,20 @@ export type OfferPdfPaletteInfo = OfferPdfPaletteItemDto;
  */
 export type OfferPdfTemplateInfo = OfferPdfTemplateItemDto;
 
+/**
+ * Картинка для текста КП: в поле стоит тег («[подарок]»), в документе на его
+ * месте печатается `image`. Поля описаны руками по `OfferPdfTextPictureItemDto`
+ * бэка, после генерации клиента тип берётся из него.
+ */
+export interface OfferPdfTextPicture {
+    code: string;
+    /** Слово тега, оно же подпись в окне выбора */
+    word: string;
+    tag: string;
+    /** Та же картинка, что печатается в КП: data URL */
+    image: string;
+}
+
 export const OFFER_PDF_DEFAULT_TEMPLATE_CODE = 'classic';
 
 /** Файл КП на экране: ссылка и отображаемое имя. */

@@ -122,6 +122,16 @@ const disarmBootWatchdog = (): void => {
     watchdogDomain = null;
 };
 
+/**
+ * Это не загрузка «Звонков»: рабочую сборку открыли не из Битрикса. Отчёта не
+ * будет ни сейчас, ни по сторожу — иначе такие открытия портили бы воронку
+ * первой загрузки.
+ */
+export const cancelBootMetrics = (): void => {
+    reported = true;
+    disarmBootWatchdog();
+};
+
 /** Сброс однократности — только для тестов. */
 export const resetBootMetricsForTests = (): void => {
     reported = false;

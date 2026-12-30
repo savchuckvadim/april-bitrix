@@ -9,6 +9,7 @@ import {
     armBootMetricsWatchdog,
     buildBootObservations,
     BOOT_WATCHDOG_MS,
+    cancelBootMetrics,
     reportBootMetrics,
     resetBootMetricsForTests,
 } from './boot-metrics';
@@ -406,5 +407,19 @@ describe('зависший бут: сторож отчёта', () => {
         } finally {
             delete scope.window;
         }
+    });
+});
+
+describe('cancelBootMetrics', () => {
+    it('открыли не из Битрикса: молчат и отчёт, и сторож', () => {
+        useTimerFakes();
+        markBootPhase('init-start');
+        armBootMetricsWatchdog(() => null);
+
+        cancelBootMetrics();
+        reportBootMetrics(null);
+        vi.advanceTimersByTime(BOOT_WATCHDOG_MS + 1);
+
+        expect(observedPhases()).toEqual([]);
     });
 });

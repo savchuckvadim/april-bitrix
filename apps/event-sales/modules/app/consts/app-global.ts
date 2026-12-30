@@ -5,7 +5,11 @@ import { IBXUser } from '@workspace/bitrix/src/domain/interfaces/bitrix.interfac
 import { Placement } from '@workspace/bx';
 import { PlacementPlace } from '@workspace/bx/src/type/placement-type';
 // export const TESTING_DOMAIN = 'gsr.bitrix24.ru'
-export const TESTING_DOMAIN = 'garantservisvoronezh.bitrix24.ru' as string;
+/** Только для разработки: в рабочей сборке пусто. */
+export const TESTING_DOMAIN: string =
+    process.env.NODE_ENV === 'production'
+        ? ''
+        : 'garantservisvoronezh.bitrix24.ru';
 const TESTING_PLACEMENT_LEAD_ID = 318051;
 const TESTING_PLACEMENT_COMPANY_ID = 158479;
 const TESTING_PLACEMENT_DEAL_ID = 86627; //25111; // 158479

@@ -28,16 +28,23 @@ import { ensureBadgeCatalog } from '@/modules/entities/BadgeCatalog/model/BadgeC
 import { connectBitrixServerMode } from '@/modules/shared/bitrix-server-mode';
 // Прямой путь: барель «работать как» тянет UI.
 import { resolveBootUser } from '@/modules/features/Impersonation/lib/impersonation.util';
-import { NO_FRAME_USER_ERROR } from '../../consts/init-errors';
+import {
+    NO_FRAME_USER_ERROR,
+    NOT_IN_BITRIX_ERROR,
+} from '../../consts/init-errors';
 import { markBootPhase } from '../diagnostics/boot-phases';
-import { armBootMetricsWatchdog } from '../diagnostics/boot-metrics';
+import {
+    armBootMetricsWatchdog,
+    cancelBootMetrics,
+} from '../diagnostics/boot-metrics';
 
 /**
  * Boot-последовательность приложения (паттерн: тонкий thunk +
  * этот util). `Bitrix.start` прозрачно работает в обоих режимах:
  * во фрейме Bitrix берёт реальные domain/user/placement, локально (без
  * клиентского Bitrix в браузере) — падает на переданные TESTING_*.
- * Режим виден по `inFrame` из `getInitializedData()`.
+ * Режим виден по `inFrame` из `getInitializedData()`. Рабочая сборка вне
+ * фрейма не запускается: тестовые портал и сделка — только для разработки.
  *
  * Побочные реакции на загруженные данные (портал → компания и т.п.)
  * живут в listeners (model/listeners), а не во вложенных thunk'ах.
@@ -66,6 +73,15 @@ export const appInit = async (dispatch: AppDispatch, getState: AppGetState) => {
         user: authUser,
         inFrame,
     } = bitrix.api.getInitializedData();
+    // Рабочая сборка живёт только внутри Битрикса: тестовые портал и сделка
+    // нужны разработке. Открыли прямой ссылкой — экран с подсказкой.
+    if (!inFrame && process.env.NODE_ENV === 'production') {
+        cancelBootMetrics();
+        dispatch(
+            appActions.setInitializedError({ errorMessage: NOT_IN_BITRIX_ERROR }),
+        );
+        return;
+    }
     // Во фрейме без пользователя или домена тестовые константы не нужны: иначе
     // приложение работало бы от имени тестового сотрудника. Они — только для
     // dev вне фрейма.

@@ -82,6 +82,8 @@ export const normalizeOfferPdfStyle = (raw: unknown): OfferPdfStylePrefs => {
             ),
             // записи до наполнения наборов для сравнения поля не имеют: там выключено
             alternativeComplects: pickBoolean(settings.alternativeComplects, defaults.alternativeComplects),
+            // записи до таблицы сравнения поля не имеют: там её нет
+            complectsComparison: pickBoolean(settings.complectsComparison, defaults.complectsComparison),
         },
     };
 };

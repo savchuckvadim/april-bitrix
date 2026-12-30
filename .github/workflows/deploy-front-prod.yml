@@ -5,7 +5,8 @@ name: Deploy front (prod, per-app)
 #  - build:  matrix собирает/пушит в GHCR ТОЛЬКО изменённые apps
 #            (+ registry-кэш слоёв — при неизменном lockfile быстро);
 #  - deploy: на сервере pull + up -d ТОЛЬКО изменённых apps, с ожиданием
-#            healthcheck (без сборки на сервере и без слепых sleep).
+#            healthcheck (без сборки на сервере и без слепых sleep). Упавшая
+#            попытка повторяется сама, руками перезапускать не нужно.
 # Изменение в packages/**, lockfile и т.п. (фильтр shared) осознанно
 # пересобирает ВСЕ apps — общий код шарится между ними.
 #
@@ -253,26 +254,29 @@ jobs:
     needs: [detect, build]
     if: needs.detect.outputs.apps != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 100
     steps:
       - name: Deploy изменённых приложений по SSH
+        id: deploy1
+        continue-on-error: true # упавшую попытку повторяет шаг ниже
         uses: appleboy/ssh-action@v1.0.3
-        env:
+        env: &deploy_env
           APPS_JSON: ${{ needs.detect.outputs.apps }}
           IMAGE_TAG: ${{ github.sha }}
           GHCR_OWNER: ${{ github.repository_owner }}
           GHCR_USER: ${{ github.actor }}
           GHCR_PAT: ${{ secrets.GHCR_PAT }}
-        with:
+        with: &deploy_ssh
           host: ${{ secrets.SERVER_IP }}
           username: ${{ secrets.SERVER_USER }}
           key: ${{ secrets.SERVER_SSH_KEY }}
           timeout: 60s
-          # Изменение в packages/** тянет деплой всех 7 apps, а образы не делят
-          # слои между собой (~400 МБ на каждое). Последовательный pull не
-          # укладывался в 30m: ssh-action убивал команду по command_timeout, и
-          # job краснел без единой ошибки в логе. Ниже pull идёт параллельно,
-          # но запас всё равно увеличен.
+          # Время шага определяет число файлов в новых слоях, а не их размер:
+          # распаковка упирается в диск сервера. Обычный выпуск раскладывает
+          # только код. Когда меняются зависимости, у всех семи приложений новые
+          # слои node_modules: 29.12 и 30.12.2026 такая загрузка не уложилась в
+          # предел и оборвалась без единой ошибки в логе. Готовые слои после
+          # обрыва остаются на сервере, и повтор ниже продолжает с того же места.
           command_timeout: 45m
           envs: APPS_JSON,IMAGE_TAG,GHCR_OWNER,GHCR_USER,GHCR_PAT
           script: |
@@ -418,3 +422,9 @@ jobs:
               exit 1
             fi
             echo "✅ Деплой завершён"
+
+      - name: Deploy изменённых приложений по SSH (повтор)
+        if: steps.deploy1.outcome == 'failure'
+        uses: appleboy/ssh-action@v1.0.3
+        env: *deploy_env
+        with: *deploy_ssh

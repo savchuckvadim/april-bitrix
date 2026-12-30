@@ -20,7 +20,11 @@ ARG APP
 
 WORKDIR /app
 
-RUN npm install -g npm@11.3.0 && npm install -g pnpm
+# Версия pnpm закреплена и здесь, и в prod-стадии. «Последняя» держалась только на
+# registry-кэше слоёв (10.34.5 с июля 2026). Пропади кэш, встал бы pnpm 12: он
+# обрывает установку на пропущенных build-скриптах (ERR_PNPM_IGNORED_BUILDS), и
+# kpi-sales, где нет packageManager, не собрался бы.
+RUN npm install -g npm@11.3.0 && npm install -g pnpm@10.34.5
 
 # Слой зависимостей: только манифесты (код сюда не попадает, поэтому слой
 # инвалидируется только при изменении зависимостей). COPY --parents
@@ -107,7 +111,13 @@ ENV NEXT_PUBLIC_APP_URL=${NEXT_PUBLIC_APP_URL} \
 # сборки. Откат без правки кода: build-arg LEGACY_CSS=0.
 ARG LEGACY_CSS=1
 ENV LEGACY_CSS=${LEGACY_CSS}
-RUN pnpm exec turbo build --filter=${APP}
+
+# Кэш сборки (.next/cache: webpack, swc, eslint) работающему приложению не нужен,
+# а весил больше самого приложения. node_modules пакетов тоже не берём: в prod-стадии
+# они свои, эти ссылаются на полный набор зависимостей из этой стадии.
+RUN pnpm exec turbo build --filter=${APP} && \
+    rm -rf apps/${APP}/.next/cache/webpack apps/${APP}/.next/cache/swc apps/${APP}/.next/cache/eslint && \
+    find packages -name node_modules -type d -prune -exec rm -rf {} +
 
 # public может отсутствовать в git (напр. apps/web — пустая папка не коммитится);
 # гарантируем её наличие, чтобы COPY в prod-стадии не падал
@@ -157,19 +167,33 @@ RUN if [ "$WITH_CHROMIUM" = "true" ]; then \
 ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 
-RUN npm install -g pnpm
+RUN npm install -g pnpm@10.34.5
 
-COPY --from=base /app/apps/${APP}/.next ./.next
+# Порядок важен: сначала манифесты и установка зависимостей, потом код.
+# Слой с node_modules — самый большой (250–370 МБ на приложение). Пока он стоял
+# после кода, он пересобирался при каждом выпуске, и сервер качал ~2,9 ГБ на семь
+# приложений, дольше предела шага выкладки. Теперь слой берётся из registry-кэша,
+# пока не изменились package.json или lockfile, и на сервере он уже есть.
+# Всё, что меняется с кодом, копируем только ПОСЛЕ установки.
 COPY --from=base /app/apps/${APP}/package.json ./package.json
-COPY --from=base /app/package.json ./root-package.json
 COPY --from=base /app/pnpm-lock.yaml ./pnpm-lock.yaml
 COPY --from=base /app/pnpm-workspace.yaml ./pnpm-workspace.yaml
-COPY --from=base /app/packages ./packages
-COPY --from=base /app/apps/${APP}/public ./public
+COPY --parents packages/*/package.json ./
+
+# Хранилище pnpm после установки не нужно: это вторая копия тех же библиотек,
+# ~59 тысяч файлов, а сервер распаковывает слой по файлу. /root/.cache/pnpm
+# НЕ удалять: по нему pnpm при каждом старте контейнера находит свою версию из
+# packageManager. Без него он идёт в npm, и без сети контейнер не поднимается.
+RUN pnpm install --prod --no-frozen-lockfile && \
+    pnpm --filter ${APP} install --prod --no-frozen-lockfile && \
+    rm -rf /root/.local/share/pnpm/store
+
+COPY --from=base /app/package.json ./root-package.json
 # next.config.ts ИЛИ next.config.mjs (kpi-sales) — wildcard берёт что есть
 COPY --from=base /app/apps/${APP}/next.config.* ./
-
-RUN pnpm install --prod --no-frozen-lockfile && \
-    pnpm --filter ${APP} install --prod --no-frozen-lockfile
+COPY --from=base /app/apps/${APP}/public ./public
+# Исходники пакетов ложатся поверх манифестов, node_modules пакетов остаются свои
+COPY --from=base /app/packages ./packages
+COPY --from=base /app/apps/${APP}/.next ./.next
 
 CMD ["pnpm", "start"]

@@ -31,6 +31,12 @@ export const parseCompositionView = (data: unknown): CompositionViewSettings | n
 
 export type WeightDot = 'full' | 'half';
 
+/** Самый тяжёлый вес, который ещё рисуется точками: длинный ряд вытесняет название блока */
+const MAX_WEIGHT_IN_DOTS = 5;
+
+/** Помещается ли вес точками; больший (регионы у «Вся Россия») показывается числом */
+export const fitsWeightDots = (weight: number): boolean => weight <= MAX_WEIGHT_IN_DOTS;
+
 /** Вес точками: целая — единица, половинка — 0.5 */
 export const weightDots = (weight: number): WeightDot[] => {
     const dots: WeightDot[] = Array.from({ length: Math.floor(weight) }, () => 'full');

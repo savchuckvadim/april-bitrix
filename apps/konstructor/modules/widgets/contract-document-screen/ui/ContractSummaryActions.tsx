@@ -22,6 +22,10 @@ export const ContractSummaryActions = ({ parts }: ContractSummaryActionsProps) =
         <ComplectModeSelect />
         <ProviderChoice />
         {parts.showContractNumber ? <ContractNumberField /> : null}
-        {parts.generate === 'all' ? <ContractGenerateAllButton /> : <ContractGenerateButton />}
+        {parts.generate === 'all' ? (
+            <ContractGenerateAllButton />
+        ) : (
+            <ContractGenerateButton key={parts.generate} scope={parts.generate} />
+        )}
     </div>
 );

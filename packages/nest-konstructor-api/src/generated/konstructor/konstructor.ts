@@ -8,17 +8,21 @@
 import type {
     ContractGenerateDto,
     ContractGenerateResponseDto,
+    ContractTemplateCapabilitiesDto,
+    ContractTemplateCapabilitiesRequestDto,
     GetInitDataDto,
     InitDealDto,
     InitSupplyDto,
     InitSupplyResponseDto,
     InitTaskAccountantDto,
-    KonstructorInitDataDto,
+    KonstructorInitDataResponseDto,
+    KonstructorInitVersionDto,
     OfferPdfGenerateDto,
     OfferPdfGenerateResponseDto,
     OfferPdfStylePreviewParams,
     OfferPdfTemplateCode,
     OfferPdfTemplateItemDto,
+    OfferPdfTextPictureItemDto,
     OfferWordByTemplateGenerateDto,
     OfferWordByTemplateGenerateResponseDto,
     OfferWordEphemeralPdfPollResponseDto,
@@ -107,6 +111,16 @@ export const getKonstructor = () => {
         });
     };
     /**
+     * Картинки, которые можно поставить во фразу об акции и письмо тегом «[подарок]». Конструктор показывает их в окне выбора и вставляет в текст тег.
+     * @summary Картинки для текста КП
+     */
+    const offerPdfListPictures = () => {
+        return customAxios<OfferPdfTextPictureItemDto[]>({
+            url: `/api/offer-pdf/pictures`,
+            method: 'GET',
+        });
+    };
+    /**
      * Первая страница стиля (титульник или первый лист) на образце «Гарант-Офис» — миниатюра для выбора стиля. Данные вымышленные.
      * @summary Превью PDF-стиля КП
      */
@@ -161,9 +175,11 @@ export const getKonstructor = () => {
         });
     };
     /**
-     * Собирает DOCX договора по шаблону поставщика, кладёт ссылку в таймлайн компании и сделки. Один договор за вызов.
-     * @summary Сформировать договор
-     */
+ * Собирает DOCX договора по шаблону поставщика, кладёт ссылку в таймлайн компании и сделки. Один договор за вызов.
+
+Необязательное поле `complects` печатает отдельный блок спецификации на каждый Гарант набора (цикл `{#garants}` шаблона). Поле `variants` (два варианта и больше) собирает все варианты одним договором: у каждого варианта своя спецификация (цикл `{#specifications}`), стоимость договора — сумма вариантов. Запрос без этих полей и старые шаблоны работают как раньше.
+ * @summary Сформировать договор
+ */
     const contractGenerateGenerateContract = (
         contractGenerateDto: ContractGenerateDto,
     ) => {
@@ -175,12 +191,38 @@ export const getKonstructor = () => {
         });
     };
     /**
-     * Нужен Bearer сессии портала (POST auth/portal-session), домен сессии должен совпадать с domain тела.
+     * Выбирает шаблон теми же признаками, что `POST contract/generate` (домен, поставщик, вид договора, тип клиента, вид поставки), и проверяет его текст на циклы: `{#specifications}` (несколько спецификаций, режим «все варианты одним договором»), `{#garants}` (блок на каждый Гарант) и `{#products}` (строки товаров). Фронт по ответу решает, какие режимы предложить менеджеру. Документ не создаётся.
+     * @summary Какие циклы печатает шаблон договора
+     */
+    const contractGenerateTemplateCapabilities = (
+        contractTemplateCapabilitiesRequestDto: ContractTemplateCapabilitiesRequestDto,
+    ) => {
+        return customAxios<ContractTemplateCapabilitiesDto>({
+            url: `/api/contract/template-capabilities`,
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            data: contractTemplateCapabilitiesRequestDto,
+        });
+    };
+    /**
+     * Нужен Bearer сессии портала (POST auth/portal-session), домен сессии должен совпадать с domain тела. Каталог отдаётся из кэша сразу; устаревшая запись пересобирается в фоне, и новое содержимое придёт со следующим открытием. `version` ответа — отпечаток содержимого, его же отдаёт POST konstructor/init/version.
      * @summary Инициализационные данные для констркутора
      */
     const konstructorInitInit = (getInitDataDto: GetInitDataDto) => {
-        return customAxios<KonstructorInitDataDto>({
+        return customAxios<KonstructorInitDataResponseDto>({
             url: `/api/konstructor/init/data`,
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            data: getInitDataDto,
+        });
+    };
+    /**
+     * Дешёвая проверка копии каталога на фронте: версия записи кэша портала, та же строка, что отдаст init/data. Совпала с `version` сохранённого ответа — содержимое не менялось, скачивать заново не нужно. Не совпала или null (записи нет, кэш недоступен) — запросить init/data. Устаревшая запись заодно пересобирается в фоне; синхронно каталог здесь не собирается. Сессия та же, что у init/data.
+     * @summary Версия каталога конструктора
+     */
+    const konstructorInitVersion = (getInitDataDto: GetInitDataDto) => {
+        return customAxios<KonstructorInitVersionDto>({
+            url: `/api/konstructor/init/version`,
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             data: getInitDataDto,
@@ -229,12 +271,15 @@ export const getKonstructor = () => {
         offerWordPdfPreviewStopPreview,
         offerWordMultiGenerateGenerateOfferWordMulti,
         offerPdfListTemplates,
+        offerPdfListPictures,
         offerPdfStylePreview,
         offerPdfPreview,
         offerPdfGenerate,
         zakupkiOfferCreateZakupkiOffer,
         contractGenerateGenerateContract,
+        contractGenerateTemplateCapabilities,
         konstructorInitInit,
+        konstructorInitVersion,
         initSupplyInitSupply,
         initDealInitDeal,
         initTaskAccountantInitTaskAccountant,
@@ -286,6 +331,11 @@ export type OfferPdfListTemplatesResult = NonNullable<
         ReturnType<ReturnType<typeof getKonstructor>['offerPdfListTemplates']>
     >
 >;
+export type OfferPdfListPicturesResult = NonNullable<
+    Awaited<
+        ReturnType<ReturnType<typeof getKonstructor>['offerPdfListPictures']>
+    >
+>;
 export type OfferPdfStylePreviewResult = NonNullable<
     Awaited<
         ReturnType<ReturnType<typeof getKonstructor>['offerPdfStylePreview']>
@@ -313,9 +363,23 @@ export type ContractGenerateGenerateContractResult = NonNullable<
         >
     >
 >;
+export type ContractGenerateTemplateCapabilitiesResult = NonNullable<
+    Awaited<
+        ReturnType<
+            ReturnType<
+                typeof getKonstructor
+            >['contractGenerateTemplateCapabilities']
+        >
+    >
+>;
 export type KonstructorInitInitResult = NonNullable<
     Awaited<
         ReturnType<ReturnType<typeof getKonstructor>['konstructorInitInit']>
+    >
+>;
+export type KonstructorInitVersionResult = NonNullable<
+    Awaited<
+        ReturnType<ReturnType<typeof getKonstructor>['konstructorInitVersion']>
     >
 >;
 export type InitSupplyInitSupplyResult = NonNullable<

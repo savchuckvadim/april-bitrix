@@ -10,6 +10,11 @@ import type { DealSendStatusResponseDtoResult } from './dealSendStatusResponseDt
 
 export interface DealSendStatusResponseDto {
     operationId: string;
+    /**
+     * Сделка, в которую пишет задание. У фонового создания — null, пока сделки нет: номер появился — в сделке можно работать, не дожидаясь записи полей
+     * @nullable
+     */
+    dealId?: number | null;
     /** retrying — попытка упала, ждёт повтора; not_found — задания нет (устарело или не создавалось) */
     state: DealSendStatusResponseDtoState;
     /** Ждать больше нечего: записано или упало */

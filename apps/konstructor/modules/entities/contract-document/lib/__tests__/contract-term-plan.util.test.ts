@@ -104,6 +104,20 @@ describe('лицензия и абонемент: срок задаёт сам �
         });
     });
 
+    it('несколько лицензий на год действуют одновременно: срок один, растёт их число', () => {
+        const [one, three] = [1, 3].map(quantity => planOf({ contractCode: 'licYear', clientType: 'org', quantity }));
+        expect(one).toMatchObject({ months: 12, count: 1 });
+        expect(three).toMatchObject({ months: 12, count: 3, quantity: 3 });
+        expect(three?.monthSum).toBe(one?.monthSum);
+        expect(three?.fullSum).toBeCloseTo(one!.fullSum * 3, 2);
+    });
+
+    it('абонементы идут подряд: два на полгода дают год', () => {
+        const plan = planOf({ contractCode: 'abonHalf', clientType: 'org', quantity: 2 });
+        expect(plan).toMatchObject({ variant: 'product-term', months: 12, count: 1 });
+        expect(plan!.monthSum * 12).toBeCloseTo(plan!.fullSum, 0);
+    });
+
     it('даты договора на срок не влияют, расчёт по ним сохраняется для пометки', () => {
         const plan = planOf({
             contractCode: 'licYear',

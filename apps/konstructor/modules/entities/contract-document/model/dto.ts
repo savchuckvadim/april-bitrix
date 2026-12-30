@@ -5,11 +5,12 @@ import type {
     ContractSpecificationFormRequestDto,
     ContractSpecificationFormResponseDto,
     ContractSpecificationItemDto,
+    ContractTemplateCapabilitiesDto,
+    ContractTemplateCapabilitiesRequestDto,
     FormFieldDto,
     RegionDto,
     RegionsDto,
 } from '@workspace/nest-konstructor-api';
-import type { SalesFlowFields } from '@/modules/app/lib/sales-flow.util';
 
 /**
  * Алиасы generated DTO (паттерн CLAUDE.md): слайс, thunk и UI знают только
@@ -22,21 +23,16 @@ export type ContractSpecificationFormResponse = ContractSpecificationFormRespons
 /** Legal Tech договора: бесплатная часть и платные пакеты (paidPackets — по пакету). */
 export type ContractLt = ContractSpecificationFormRequestDto['lt'];
 /**
- * Срок договора в месяцах, выбранный в окне подтверждения: у бюджетной
- * организации с договором услуг по нему считается общая стоимость, у остальных
- * бэк сам решает, где его применять. Сгенерированный клиент поля пока не
- * знает; после `pnpm run generate` расширение можно убрать.
+ * Запрос `contract/generate`. Срок договора в месяцах (`contractMonths`, выбран
+ * в окне подтверждения) фронт шлёт всегда: у бюджетной организации с договором
+ * услуг по нему считается общая стоимость, у остальных бэк сам решает, где его
+ * применять.
  */
-export interface ContractMonthsFields {
-    contractMonths: number;
-}
-
-/**
- * Запрос `contract/generate`. Необязательное поле `salesFlow` (сообщить о
- * договоре в поток продаж) и поле `contractMonths` сгенерированный клиент пока
- * не знает; после `pnpm run generate` расширение можно убрать.
- */
-export type ContractGenerateRequest = ContractGenerateDto & SalesFlowFields & ContractMonthsFields;
+export type ContractGenerateRequest = ContractGenerateDto & { contractMonths: number };
+/** Признаки выбора шаблона договора: те же, что уходят в `contract/generate`. */
+export type ContractTemplateScope = ContractTemplateCapabilitiesRequestDto;
+/** Что умеет печатать шаблон договора: несколько спецификаций, блок на каждый Гарант. */
+export type ContractTemplateCapabilities = ContractTemplateCapabilitiesDto;
 export type ContractGenerateResponse = ContractGenerateResponseDto;
 export type ContractBxRq = BxRqDto;
 export type DocRegion = RegionDto;

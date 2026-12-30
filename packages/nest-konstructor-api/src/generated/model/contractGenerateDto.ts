@@ -18,6 +18,8 @@ import type { ProductRowSetDto } from './productRowSetDto';
 import type { ContractGenerateDtoClientType } from './contractGenerateDtoClientType';
 import type { BxRqDto } from './bxRqDto';
 import type { ContractSpecificationDto } from './contractSpecificationDto';
+import type { ContractGarantSectionDto } from './contractGarantSectionDto';
+import type { DocumentVariantDto } from './documentVariantDto';
 
 export interface ContractGenerateDto {
     /** Domain of the company */
@@ -81,4 +83,8 @@ export interface ContractGenerateDto {
     contractSpecificationState: ContractSpecificationDto;
     /** Сообщить о документе в поток продаж: стадия основной сделки, KPI и список «История». Новый фронт передаёт true для отдела продаж. Без поля или с false документ формируется как раньше и в поток продаж ничего не уходит. Сбой постановки события документ не отменяет */
     salesFlow?: boolean;
+    /** Разделы договора по Гарантам общего набора: у каждого Гаранта свой блок спецификации (название, наполнение, Legal Tech, другие сервисы, правовая поддержка, вид размещения, примечание и число доступов). `rowIndex` раздела указывает строку Гаранта в `rows`. Без поля договор печатает одного Гаранта из общей спецификации. Шаблон получает блоки в цикле `{#garants}` */
+    complects?: ContractGarantSectionDto[];
+    /** Варианты комплекта для режима «все варианты одним договором»: два и больше. У каждого варианта своя спецификация (№1, №2…), стоимость договора общая — сумма вариантов. Срок и вид поставки у вариантов должны совпадать, иначе ответ 400. Строки, наполнение, итог, спецификация, разделы по Гарантам (`complects`) и регионы берутся у каждого варианта свои; верхние `rows`, `total`, `complect` и `complects` в этом режиме не печатаются. Один вариант и пустой список равнозначны запросу без поля. Требуется шаблон с циклом `{#specifications}`, иначе ответ 400 */
+    variants?: DocumentVariantDto[];
 }

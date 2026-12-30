@@ -18,6 +18,23 @@ export const selectContractUnitState = (
     key: string,
 ): ContractUnitState | undefined => state.contractDocument.units[key];
 
+/** Ход формирования единиц: идёт ли оно и сколько договоров сделано. */
+export interface ContractUnitsProgress {
+    isGenerating: boolean;
+    doneCount: number;
+}
+
+export const contractUnitsProgressOf = (
+    units: Record<string, ContractUnitState>,
+    keys: readonly string[],
+): ContractUnitsProgress => {
+    const states = keys.map(key => units[key]);
+    return {
+        isGenerating: states.some(state => state?.generate.status === 'generating'),
+        doneCount: states.filter(state => state?.generate.status === 'done').length,
+    };
+};
+
 /** Строки спецификации, которые показываем менеджеру сразу: активные и не скрытые. */
 export const visibleSpecification = (items: readonly ContractSpecificationItem[]): ContractSpecificationItem[] =>
     items.filter(item => item.isActive && !item.isHidden);

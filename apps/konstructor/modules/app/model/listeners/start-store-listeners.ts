@@ -404,12 +404,14 @@ function setupRqListener(listenerMiddleware: ListenerMiddlewareInstance) {
 /**
  * Тип клиента сменился (isClientTypeChange) → готовые договор и отчёт о
  * поставке устарели: они напечатаны для прежнего типа. Тот же сброс, что при
- * смене поставщика менеджером (setupProviderChangeListener).
+ * смене поставщика менеджером (setupProviderChangeListener). Форма договора
+ * тоже: строки спецификации и поле срока бэк отбирает по типу клиента.
  */
 export function setupClientTypeChangeListener(listenerMiddleware: ListenerMiddlewareInstance) {
     typed(listenerMiddleware)({
         predicate: isClientTypeChange,
         effect: (_action, listenerApi) => {
+            listenerApi.dispatch(contractDocumentActions.formStale());
             listenerApi.dispatch(contractDocumentActions.generateStale());
             listenerApi.dispatch(supplyReportActions.generateStale());
         },
@@ -467,10 +469,11 @@ function setupOfferPreviewStaleListener(listenerMiddleware: ListenerMiddlewareIn
 }
 
 /**
- * Сборка изменилась после загруженной спецификации договора → пометить её
+ * Сборка изменилась после запрошенной спецификации договора → пометить её
  * устаревшей (список действий — в isContractSpecStaleAction, там же раскладка
- * слепка). Отчёт о поставке берёт состав и суммы оттуда; перезапрашивать на
- * каждый вход нельзя — сотрёт ручные правки менеджера в спецификации.
+ * слепка). Открытый экран договора перечитает её сам. Отчёт о поставке берёт
+ * состав и суммы оттуда; перезапрашивать на каждый вход нельзя — сотрёт ручные
+ * правки менеджера в спецификации.
  */
 function setupContractStaleListener(listenerMiddleware: ListenerMiddlewareInstance) {
     typed(listenerMiddleware)({

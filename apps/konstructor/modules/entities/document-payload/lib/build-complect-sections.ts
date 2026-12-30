@@ -1,6 +1,6 @@
 import { resolveSupply, type Catalog } from '../../catalog';
 import { garantRows, rowDocName, type KRow, type RowSet } from '../../row-set';
-import type { DocComplectSection } from '../model/dto';
+import type { DocComplectSection, DocGarantSection } from '../model/dto';
 import { buildComplectGroups } from './build-complect-groups';
 import { rowDocComposition } from './doc-composition';
 import { orderedGarantRows } from './set-composition';
@@ -28,6 +28,25 @@ export const hasComplectSections = (general: RowSet): boolean =>
 /** Название комплекта в разделе: пользовательское название строки, иначе полное название комплекта. */
 const sectionTitleOf = (row: KRow): string => rowDocName(row);
 
+/** Раздел и строка набора, от которой он построен. */
+interface ComplectSectionEntry {
+    row: KRow;
+    section: DocComplectSection;
+}
+
+const complectSectionEntries = (catalog: Catalog, set: RowSet, lead?: KRow | null): ComplectSectionEntry[] =>
+    orderedGarantRows(set, lead).flatMap(row => {
+        const composition = rowDocComposition(row, set);
+        if (!composition) return [];
+        const supplyName = resolveSupply(catalog, row.refs.supplyCode)?.name;
+        const section: DocComplectSection = {
+            title: sectionTitleOf(row),
+            ...(supplyName ? { supplyName } : {}),
+            complect: buildComplectGroups(catalog, composition),
+        };
+        return [{ row, section }];
+    });
+
 /**
  * Разделы наполнения по комплектам одного набора: по элементу на garant-строку
  * с наполнением, ведущая строка (`lead`, по умолчанию главная) первой, остальные
@@ -42,19 +61,7 @@ export const buildSetComplectSections = (
     catalog: Catalog,
     set: RowSet,
     lead?: KRow | null,
-): DocComplectSection[] =>
-    orderedGarantRows(set, lead).flatMap(row => {
-        const composition = rowDocComposition(row, set);
-        if (!composition) return [];
-        const supplyName = resolveSupply(catalog, row.refs.supplyCode)?.name;
-        return [
-            {
-                title: sectionTitleOf(row),
-                ...(supplyName ? { supplyName } : {}),
-                complect: buildComplectGroups(catalog, composition),
-            },
-        ];
-    });
+): DocComplectSection[] => complectSectionEntries(catalog, set, lead).map(entry => entry.section);
 
 /**
  * Разделы наполнения по комплектам общего набора: главная строка первой,
@@ -66,3 +73,21 @@ export const buildComplectSections = (
     main: KRow,
 ): DocComplectSection[] | undefined =>
     hasComplectSections(general) ? buildSetComplectSections(catalog, general, main) : undefined;
+
+/**
+ * Те же разделы для договора: у каждого ещё `rowIndex`, место строки Гаранта.
+ * В договор уходят все строки набора в его порядке, поэтому место в наборе и
+ * есть индекс в `rows`. Комплект один — разделов нет (undefined): договор
+ * печатает его из спецификации.
+ */
+export const buildGarantSections = (
+    catalog: Catalog,
+    general: RowSet,
+    main: KRow,
+): DocGarantSection[] | undefined =>
+    hasComplectSections(general)
+        ? complectSectionEntries(catalog, general, main).map(({ row, section }) => ({
+              ...section,
+              rowIndex: general.rows.findIndex(item => item.key === row.key),
+          }))
+        : undefined;

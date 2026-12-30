@@ -10,16 +10,21 @@ import { ContractUnitSummary } from './ContractUnitSummary';
 
 export interface ContractUnitCardProps {
     unit: ContractUnit;
+    /** Номер спецификации варианта в общем договоре; null — у варианта свой договор */
+    specificationNumber: number | null;
 }
 
 /**
- * Карточка договора одного варианта комплекта: название, шапка, номер,
- * свёрнутая спецификация и «Сформировать». Открытый вариант помечен и
- * выделен кромкой: его набор строк идёт в договор из живого состояния.
+ * Карточка варианта комплекта в договоре: название, шапка и свёрнутая
+ * спецификация. У отдельного договора варианта в ней же номер и
+ * «Сформировать»; в общем договоре они одни на экран и стоят в итоге справа.
+ * Открытый вариант помечен и выделен кромкой: его набор строк идёт в договор
+ * из живого состояния.
  */
-export const ContractUnitCard = ({ unit }: ContractUnitCardProps) => (
+export const ContractUnitCard = ({ unit, specificationNumber }: ContractUnitCardProps) => (
     <SectionCard
         title={unit.title}
+        description={specificationNumber === null ? undefined : `Спецификация № ${specificationNumber} общего договора`}
         tone="complect"
         accent={unit.isOpen}
         actions={
@@ -34,10 +39,10 @@ export const ContractUnitCard = ({ unit }: ContractUnitCardProps) => (
                 </ToneBadge>
             ) : null
         }
-        footer={<ContractUnitGenerate unit={unit} />}
+        footer={specificationNumber === null ? <ContractUnitGenerate unit={unit} /> : undefined}
     >
         <ContractUnitSummary summary={unit.summary} />
-        <ContractUnitNumberField unit={unit} />
+        {specificationNumber === null ? <ContractUnitNumberField unit={unit} /> : null}
         <ContractUnitSpecification unit={unit} />
     </SectionCard>
 );

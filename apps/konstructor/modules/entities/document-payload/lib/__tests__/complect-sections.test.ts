@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { resolveSupply } from '../../../catalog';
-import { findMainRow, type KRow } from '../../../row-set';
+import { findMainRow, type KRow, type RowSet } from '../../../row-set';
 import type { DocComplectGroup, DocComplectSection } from '../../model/dto';
 import { buildComplectGroups } from '../build-complect-groups';
-import { buildComplectSections, hasComplectSections } from '../build-complect-sections';
+import { buildComplectSections, buildGarantSections, hasComplectSections } from '../build-complect-sections';
 import { buildDocBody, buildDocVariant } from '../build-doc-body';
 import { mainDocComposition, rowDocComposition } from '../doc-composition';
 import { bareGeneral, catalog, compositionOf, garantRowOf, syncedGeneral } from '../__fixtures__/two-garant-set';
@@ -131,6 +131,36 @@ describe('buildDocBody: наполнение по комплектам', () => {
         });
         expect(single).not.toBeNull();
         expect(single).not.toHaveProperty('complects');
+    });
+});
+
+describe('buildGarantSections: разделы договора с местом строки', () => {
+    const sectionsOf = (general: RowSet) => buildGarantSections(catalog, general, findMainRow(general)!);
+
+    it('разделы те же, что в КП, у каждого место строки его Гаранта', () => {
+        const general = syncedGeneral([mainOf(), additionalOf()]);
+        const sections = sectionsOf(general);
+        expect(sections?.map(({ rowIndex: _, ...section }) => section)).toEqual(
+            buildComplectSections(catalog, general, findMainRow(general)!),
+        );
+        expect(sections?.map(section => general.rows[section.rowIndex!]?.key)).toEqual([
+            'general_main',
+            'general_additional',
+        ]);
+    });
+
+    it('главный Гарант стоит в наборе вторым: раздел первый, место строки второе', () => {
+        const general = bareGeneral([mainOf(), additionalOf()]);
+        const sections = sectionsOf({ ...general, rows: [...general.rows].reverse() });
+        expect(sections?.map(section => section.title)).toEqual([
+            catalog.complects.byCode['buh']!.fullTitle,
+            catalog.complects.byCode['ur']!.fullTitle,
+        ]);
+        expect(sections?.map(section => section.rowIndex)).toEqual([1, 0]);
+    });
+
+    it('Гарант один: разделов нет, договор печатает его из спецификации', () => {
+        expect(sectionsOf(syncedGeneral([mainOf()]))).toBeUndefined();
     });
 });
 

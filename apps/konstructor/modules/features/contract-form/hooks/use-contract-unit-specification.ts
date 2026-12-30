@@ -4,10 +4,13 @@ import { useState } from 'react';
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import {
     contractDocumentActions,
+    fetchContractUnitForm,
+    isPrintedByGarant,
     selectContractTermPlans,
     selectContractUnitState,
     type ContractFormField,
     type ContractSpecificationItem,
+    type ContractUnit,
 } from '@/modules/entities/contract-document';
 import { useSpecificationView } from './use-specification-view';
 
@@ -19,9 +22,10 @@ const NO_FIELDS: ContractFormField[] = [];
  * что у живого договора, но значения и правки свои. Вся спецификация
  * сворачивается: карточек в списке несколько, и свёрнутая карточка короче.
  */
-export const useContractUnitSpecification = (unitKey: string) => {
+export const useContractUnitSpecification = ({ key: unitKey, general }: ContractUnit) => {
     const dispatch = useAppDispatch();
     const unit = useAppSelector(state => selectContractUnitState(state, unitKey));
+    const printedByGarant = useAppSelector(state => isPrintedByGarant(state, general));
     const plan = useAppSelector(
         state => selectContractTermPlans(state).units.find(item => item.key === unitKey)?.plan ?? null,
     );
@@ -33,8 +37,10 @@ export const useContractUnitSpecification = (unitKey: string) => {
         specification: unit?.specification ?? NO_ITEMS,
         contractForm: unit?.contractForm ?? NO_FIELDS,
         plan,
+        printedByGarant,
         onChange: (code, value) =>
             dispatch(contractDocumentActions.unitSpecificationValue({ key: unitKey, code, value })),
+        onRetry: () => void dispatch(fetchContractUnitForm(unitKey)),
     });
 
     return { ...view, isOpen, setOpen };

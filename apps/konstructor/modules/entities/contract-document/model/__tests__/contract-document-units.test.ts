@@ -58,6 +58,17 @@ describe('договорные единицы: форма спецификаци
         expect(state.units['201']).toMatchObject({ formStatus: 'loading', formError: null });
     });
 
+    it('сбой по той же сборке: загруженные раньше строки и правки остаются', () => {
+        const state = run(
+            initial,
+            loadUnit('201'),
+            contractDocumentActions.unitSpecificationValue({ key: '201', code: 's1', value: 'правка' }),
+            contractDocumentActions.unitFormLoading({ key: '201' }),
+            contractDocumentActions.unitFormFailed({ key: '201', error: 'сбой' }),
+        );
+        expect(state.units['201']?.specification[0]?.value).toBe('правка');
+    });
+
     it('единицы живут отдельно от живой формы договора', () => {
         const state = run(initial, loadUnit('201'));
         expect(state.formStatus).toBe('idle');
@@ -137,20 +148,43 @@ describe('договорные единицы: формирование', () => 
 });
 
 describe('договорные единицы: устаревание, чистка и сброс', () => {
-    it('formStale помечает устаревшими формы единиц и живую форму', () => {
-        const state = run(
+    /** Живая форма и форма единицы загружены, у второй единицы сбой, форма третьей в пути. */
+    const requested = () =>
+        run(
             initial,
             contractDocumentActions.formLoaded({ contractForm: [], specification: [specItem('live', 'v')] }),
             loadUnit('201'),
             contractDocumentActions.unitFormFailed({ key: '202', error: 'сбой' }),
-            contractDocumentActions.formStale(),
+            contractDocumentActions.unitFormLoading({ key: '203' }),
         );
+
+    it('formStale: все формы нужно запросить заново, редакция сборки новая', () => {
+        const state = run(requested(), contractDocumentActions.formStale());
         expect(state.formStatus).toBe('idle');
-        expect(state.units['201']?.formStatus).toBe('idle');
-        // ошибка остаётся ошибкой: устаревает только готовая форма
-        expect(state.units['202']?.formStatus).toBe('error');
-        // правки менеджера в спецификации не стираются, их заменит следующая загрузка
+        expect(Object.values(state.units).map(unit => unit.formStatus)).toEqual(['idle', 'idle', 'idle']);
+        expect(state.formRevision).toBe(1);
+        // строки остаются до новой загрузки: их читает отчёт о поставке
+        expect(state.specification).toHaveLength(1);
         expect(state.units['201']?.specification).toHaveLength(1);
+    });
+
+    it('formStale до первого запроса и повторный: состояние не меняется', () => {
+        expect(run(initial, contractDocumentActions.formStale())).toBe(initial);
+        const stale = run(requested(), contractDocumentActions.formStale());
+        expect(run(stale, contractDocumentActions.formStale())).toBe(stale);
+    });
+
+    it('загрузка после смены сборки убирает прежние строки: сбой не оставит их в договоре', () => {
+        const state = run(
+            requested(),
+            contractDocumentActions.formStale(),
+            contractDocumentActions.formLoading(),
+            contractDocumentActions.formFailed('сбой'),
+            contractDocumentActions.unitFormLoading({ key: '201' }),
+            contractDocumentActions.unitFormFailed({ key: '201', error: 'сбой' }),
+        );
+        expect(state.specification).toEqual([]);
+        expect(state.units['201']?.specification).toEqual([]);
     });
 
     it('unitsRetained оставляет только единицы среди участников', () => {
@@ -178,8 +212,8 @@ describe('договорные единицы: устаревание, чист�
             contractDocumentActions.unitContractNumber({ key: '201', value: '1' }),
             contractDocumentActions.reset(),
         );
-        expect(state).toEqual(initial);
-        expect(state.units).toEqual({});
+        // редакция новая: ответ на запрос прежней сделки в новую не попадёт
+        expect(state).toEqual({ ...initial, formRevision: 1 });
     });
 });
 

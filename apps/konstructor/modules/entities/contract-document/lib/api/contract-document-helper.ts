@@ -4,6 +4,8 @@ import type {
     ContractGenerateResponse,
     ContractSpecificationFormRequest,
     ContractSpecificationFormResponse,
+    ContractTemplateCapabilities,
+    ContractTemplateScope,
 } from '../../model/dto';
 
 /** Единственное место со сгенерированным клиентом договора. */
@@ -19,5 +21,10 @@ export class ContractDocumentHelper {
     /** DOCX договора: ссылка + комментарий в таймлайн сделки */
     async generate(request: ContractGenerateRequest): Promise<ContractGenerateResponse> {
         return this.konstructor.contractGenerateGenerateContract(request);
+    }
+
+    /** Что печатает шаблон, который бэк выберет для такого договора; документ не создаётся */
+    async templateCapabilities(scope: ContractTemplateScope): Promise<ContractTemplateCapabilities> {
+        return this.konstructor.contractGenerateTemplateCapabilities(scope);
     }
 }

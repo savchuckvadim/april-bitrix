@@ -5,6 +5,7 @@ import type {
     OfferPdfPaletteItemDto,
     OfferPdfTemplateCode as OfferPdfTemplateCodeDto,
     OfferPdfTemplateItemDto,
+    OfferPdfTextPictureItemDto,
 } from '@workspace/nest-konstructor-api';
 import type { DocComplectsFields, DocVariant, OfferInvoice } from '../../document-payload/model/dto';
 import type { OfferSalesFlowFields } from '../../offer-document/model/types';
@@ -156,17 +157,10 @@ export type OfferPdfTemplateInfo = OfferPdfTemplateItemDto;
 
 /**
  * Картинка для текста КП: в поле стоит тег («[подарок]»), в документе на его
- * месте печатается `image`. Поля описаны руками по `OfferPdfTextPictureItemDto`
- * бэка, после генерации клиента тип берётся из него.
+ * месте печатается `image` (data URL). `word` — слово тега, оно же подпись в
+ * окне выбора.
  */
-export interface OfferPdfTextPicture {
-    code: string;
-    /** Слово тега, оно же подпись в окне выбора */
-    word: string;
-    tag: string;
-    /** Та же картинка, что печатается в КП: data URL */
-    image: string;
-}
+export type OfferPdfTextPicture = OfferPdfTextPictureItemDto;
 
 export const OFFER_PDF_DEFAULT_TEMPLATE_CODE = 'classic';
 

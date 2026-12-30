@@ -8,7 +8,7 @@
 import type { ExistingServiceDealDto } from './existingServiceDealDto';
 
 /**
- * Сервисная сделка, уже созданная по этой базовой. Не null — конструктор обязан спросить менеджера: обновить её (mode = update, targetDealId = id) или создать новую (mode = create).
+ * Сервисная сделка, уже созданная по этой базовой. Есть: конструктор спрашивает менеджера, обновить её (mode = update, targetDealId = id) или создать новую (mode = create).
  * @nullable
  */
 export type DirectServiceDealPrepareResponseDtoExistingServiceDeal =

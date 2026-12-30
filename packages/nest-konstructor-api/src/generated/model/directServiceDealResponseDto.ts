@@ -8,13 +8,12 @@
 import type { DirectServiceDealResponseDtoAction } from './directServiceDealResponseDtoAction';
 
 export interface DirectServiceDealResponseDto {
+    /** Id сервисной сделки. */
     dealId: number;
-    /** Что именно произошло: created — сервисная сделка создана, updated — обновлена существующая (mode = update). */
+    /** created: сервисная сделка создана, updated: обновлена существующая (mode = update). */
     action: DirectServiceDealResponseDtoAction;
-    /** Слепок конструктора перенесён на новую сделку */
-    snapshotCopied: boolean;
-    /** Сколько вариантов комплекта перенесено */
+    /** Сколько вариантов комплекта перенесено. */
     variantsCopied: number;
-    /** Коды полей, которых нет в схеме портала — не записаны */
-    skippedFieldCodes: string[];
+    /** Что не удалось после записи сделки, текстом для менеджера. Сделка при этом есть. Пустой список: всё прошло. */
+    warnings: string[];
 }

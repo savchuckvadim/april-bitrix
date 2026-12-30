@@ -203,7 +203,7 @@ export const getInvoiceTemplates = () => {
      * @summary Удалить шаблон и файл
      */
     const invoiceTemplateRemove = (id: string) => {
-        return customAxios<void>({
+        return customAxios<unknown>({
             url: `/api/invoice-templates/${id}`,
             method: 'DELETE',
         });
@@ -243,7 +243,7 @@ export const getInvoiceTemplates = () => {
         id: string,
         invoiceTemplateActiveDto: InvoiceTemplateActiveDto,
     ) => {
-        return customAxios<void>({
+        return customAxios<unknown>({
             url: `/api/invoice-templates/${id}/active`,
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
@@ -257,7 +257,7 @@ export const getInvoiceTemplates = () => {
         id: string,
         invoiceTemplateDefaultDto: InvoiceTemplateDefaultDto,
     ) => {
-        return customAxios<void>({
+        return customAxios<unknown>({
             url: `/api/invoice-templates/${id}/default`,
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
@@ -268,7 +268,7 @@ export const getInvoiceTemplates = () => {
      * @summary В архив
      */
     const invoiceTemplateArchive = (id: string) => {
-        return customAxios<void>({
+        return customAxios<unknown>({
             url: `/api/invoice-templates/${id}/archive`,
             method: 'PATCH',
         });
@@ -277,7 +277,7 @@ export const getInvoiceTemplates = () => {
      * @summary Из архива
      */
     const invoiceTemplateUnarchive = (id: string) => {
-        return customAxios<void>({
+        return customAxios<unknown>({
             url: `/api/invoice-templates/${id}/unarchive`,
             method: 'PATCH',
         });

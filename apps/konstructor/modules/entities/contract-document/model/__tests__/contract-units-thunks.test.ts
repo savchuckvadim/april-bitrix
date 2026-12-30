@@ -1,5 +1,5 @@
 import { configureStore, type UnknownAction } from '@reduxjs/toolkit';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppThunk, RootState } from '@/modules/app/model/store';
 import { COMPLECT_MODE } from '../../../complect-variant/model/dto';
 import { recordOf } from '../../../offer-document/lib/__fixtures__/variant-records';
@@ -8,6 +8,7 @@ import {
     OTHER_VARIANT_ID,
     contractUnitsState,
     twoVariantRecords,
+    withReadyForms,
 } from '../../lib/__fixtures__/contract-units-state';
 import type {
     ContractGenerateRequest,
@@ -18,6 +19,7 @@ import type {
 import { documentProvidertAC, documentProviderReducer } from '../../../provider/model/DocumentProviderSlice';
 import { contractDocumentActions, contractDocumentReducer } from '../ContractDocumentSlice';
 import {
+    fetchContractForm,
     generateContractUnit,
     generateContractUnits,
     initContractDocument,
@@ -77,6 +79,9 @@ const makeStore = (initial: RootState) =>
     });
 
 const multiState = () => contractUnitsState(COMPLECT_MODE.multi_contract, twoVariantRecords());
+
+/** То же, но формы вариантов уже загружены: договоры можно формировать. */
+const readyState = () => withReadyForms(multiState());
 
 const generatedNumbers = () => mocks.generate.mock.calls.map(([request]) => request.contractNumber);
 
@@ -166,7 +171,122 @@ describe('вход на экран договора: формы единиц', (
     });
 });
 
+describe('сборка сменилась, пока формы читались', () => {
+    /** Ответ бэка, который ждёт своей очереди: сборку меняют, пока запрос в пути. */
+    const heldReplies = () => {
+        const release: Array<(value: string) => void> = [];
+        mocks.specificationForm.mockImplementation(
+            () =>
+                new Promise(resolve => {
+                    release.push(value => resolve({ contract: [], specification: [specItem('spec', value)] }));
+                }),
+        );
+        return release;
+    };
+    const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+
+    it('экран договора: ответ прежней сборки отброшен, прежний вход остановлен, новый дочитывает', async () => {
+        const release = heldReplies();
+        const store = makeStore(multiState());
+        const firstEntry = store.dispatch(initContractDocument());
+
+        store.dispatch(contractDocumentActions.formStale());
+        const secondEntry = store.dispatch(initContractDocument());
+        release[0]!('прежняя');
+        await firstEntry;
+
+        expect(store.getState().contractDocument).toMatchObject({ formStatus: 'loading', specification: [], units: {} });
+
+        for (const index of [1, 2, 3]) {
+            release[index]!('новая');
+            await flush();
+        }
+        await secondEntry;
+
+        const { specification, units } = store.getState().contractDocument;
+        expect(specification[0]?.value).toBe('новая');
+        expect(Object.values(units).map(unit => unit.specification[0]?.value)).toEqual(['новая', 'новая']);
+        // прежний вход дошёл только до живой формы, новый запросил все три
+        expect(mocks.specificationForm).toHaveBeenCalledTimes(4);
+    });
+
+    it('форма варианта: ответ прежней сборки не становится готовой спецификацией', async () => {
+        const release = heldReplies();
+        const store = makeStore(multiState());
+        const entry = store.dispatch(initContractDocument());
+        release[0]!('живая');
+        await flush();
+
+        store.dispatch(contractDocumentActions.formStale());
+        release[1]!('прежняя');
+        await entry;
+
+        expect(store.getState().contractDocument.units['201']).toMatchObject({ formStatus: 'idle', specification: [] });
+        expect(mocks.specificationForm).toHaveBeenCalledTimes(2);
+    });
+
+    it('экран отчёта о поставке: перечитывать форму некому, запрос повторяется сам', async () => {
+        const release = heldReplies();
+        const store = makeStore(contractUnitsState(COMPLECT_MODE.compare, twoVariantRecords()));
+        const reading = store.dispatch(fetchContractForm());
+
+        store.dispatch(contractDocumentActions.formStale());
+        release[0]!('прежняя');
+        await flush();
+        release[1]!('новая');
+        await reading;
+
+        const { formStatus, specification } = store.getState().contractDocument;
+        expect(formStatus).toBe('ready');
+        expect(specification[0]?.value).toBe('новая');
+    });
+});
+
+describe('бэк не отвечает на запрос формы', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('через полминуты ожидание кончается ошибкой: кнопка договора не ждёт вечно', async () => {
+        vi.useFakeTimers();
+        mocks.specificationForm.mockImplementation(() => new Promise(() => undefined));
+        const store = makeStore(contractUnitsState(COMPLECT_MODE.compare, twoVariantRecords()));
+        const reading = store.dispatch(fetchContractForm());
+
+        await vi.advanceTimersByTimeAsync(29_000);
+        expect(store.getState().contractDocument.formStatus).toBe('loading');
+        await vi.advanceTimersByTimeAsync(1_000);
+        await reading;
+
+        expect(store.getState().contractDocument).toMatchObject({
+            formStatus: 'error',
+            formError: 'форма договора не загружена: бэк не ответил',
+        });
+    });
+});
+
 describe('формирование договоров единиц', () => {
+    it('спецификации ещё не загружены: запросов нет, причина у каждой единицы', async () => {
+        const store = makeStore(multiState());
+
+        expect(await store.dispatch(generateContractUnits())).toBe(false);
+
+        expect(mocks.generate).not.toHaveBeenCalled();
+        expect(mocks.saveSnapshot).not.toHaveBeenCalled();
+        const { units } = store.getState().contractDocument;
+        expect(units['202']?.generate.error).toBe('Спецификация варианта «Юристу» ещё загружается');
+    });
+
+    it('спецификация одного варианта не загрузилась: его договора нет, договор другого готов', async () => {
+        const store = makeStore(readyState());
+        store.dispatch(contractDocumentActions.unitFormFailed({ key: '201', error: 'бэк недоступен' }));
+
+        expect(await store.dispatch(generateContractUnits())).toBe(false);
+
+        expect(mocks.generate).toHaveBeenCalledTimes(1);
+        const { units } = store.getState().contractDocument;
+        expect(units['201']?.generate.error).toContain('Спецификация варианта «Бухгалтеру» не загрузилась');
+        expect(units['202']?.generate.status).toBe('done');
+    });
+
     it('все единицы по очереди: у каждой свой номер, спецификация и слепок перед формированием', async () => {
         const store = makeStore(multiState());
         await store.dispatch(initContractDocument());
@@ -192,7 +312,7 @@ describe('формирование договоров единиц', () => {
     });
 
     it('договор каждой единицы собран по набору её варианта', async () => {
-        const store = makeStore(multiState());
+        const store = makeStore(readyState());
         await store.dispatch(generateContractUnits());
         const complects = mocks.generate.mock.calls.map(([request]) => JSON.stringify(request.complect));
         expect(complects).toHaveLength(2);
@@ -203,7 +323,7 @@ describe('формирование договоров единиц', () => {
         mocks.generate
             .mockRejectedValueOnce(new Error('шаблон договора не найден'))
             .mockResolvedValueOnce({ link: 'https://disk/2', documentName: 'Договор 2', savedToDisk: false });
-        const store = makeStore(multiState());
+        const store = makeStore(readyState());
 
         const allDone = await store.dispatch(generateContractUnits());
 
@@ -218,7 +338,7 @@ describe('формирование договоров единиц', () => {
         mocks.generate
             .mockResolvedValueOnce({ link: 'https://disk/1', documentName: 'Договор 1', savedToDisk: true })
             .mockRejectedValueOnce(new Error('Диск недоступен'));
-        const store = makeStore(multiState());
+        const store = makeStore(readyState());
 
         expect(await store.dispatch(generateContractUnits())).toBe(false);
 
@@ -228,14 +348,14 @@ describe('формирование договоров единиц', () => {
     });
 
     it('одна единица: договор только её', async () => {
-        const store = makeStore(multiState());
+        const store = makeStore(readyState());
         store.dispatch(contractDocumentActions.unitContractNumber({ key: '202', value: '2/Б' }));
 
         const done = await store.dispatch(generateContractUnit('202'));
 
         expect(done).toBe(true);
         expect(generatedNumbers()).toEqual(['2/Б']);
-        expect(store.getState().contractDocument.units['201']).toBeUndefined();
+        expect(store.getState().contractDocument.units['201']?.generate.status).toBe('idle');
     });
 
     it('участник без слепка блокирует формирование: запросов нет, текст блокера у единиц', async () => {
@@ -276,7 +396,7 @@ describe('формирование договоров единиц', () => {
 
     it('сбой сохранения слепка не останавливает формирование, как у живого договора', async () => {
         mocks.saveSnapshot.mockImplementation(() => async () => false);
-        const store = makeStore(multiState());
+        const store = makeStore(readyState());
 
         expect(await store.dispatch(generateContractUnits())).toBe(true);
         expect(mocks.generate).toHaveBeenCalledTimes(2);
@@ -301,7 +421,7 @@ describe('смена поставщика, пока договор формир�
     };
 
     it('поставщика сменили во время запроса: готовый результат единицы помечен устаревшим', async () => {
-        const store = makeProviderStore(multiState());
+        const store = makeProviderStore(readyState());
         mocks.generate.mockImplementation(async () => {
             store.dispatch(documentProvidertAC.setCurrent('другой'));
             return { link: 'https://disk/x', documentName: 'Договор', savedToDisk: true };
@@ -314,7 +434,7 @@ describe('смена поставщика, пока договор формир�
     });
 
     it('поставщик тот же — результат остаётся готовым', async () => {
-        const store = makeProviderStore(multiState());
+        const store = makeProviderStore(readyState());
 
         await store.dispatch(generateContractUnit('202'));
 

@@ -44,3 +44,4 @@ export * from './portal-session/portal-session';
 export * from './rq/rq';
 export * from './supply-report-templates/supply-report-templates';
 export * from './telegram/telegram';
+export * from './telemetry/telemetry';

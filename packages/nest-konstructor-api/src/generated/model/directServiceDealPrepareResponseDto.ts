@@ -13,16 +13,17 @@ export interface DirectServiceDealPrepareResponseDto {
     /** @nullable */
     companyTitle: string | null;
     /**
-     * Текущий рег-лист компании: менеджер видит его и решает — оставить или заменить
+     * Текущий рег. лист компании: менеджер видит его и решает, оставить или заменить.
      * @nullable
      */
     currentRegistrationList: string | null;
-    contactIds: number[];
-    /** Сколько вариантов комплекта переедет вместе со сделкой */
-    variantsCount: number;
+    /** Id комплектов в АРМ, которые уже записаны в сделке (поле `rpa_arm_complect_id`). Поля на портале нет: пустой список. */
+    complectArmIds: string[];
     /**
-     * Сервисная сделка, уже созданная по этой базовой. Не null — конструктор обязан спросить менеджера: обновить её (mode = update, targetDealId = id) или создать новую (mode = create).
+     * Сервисная сделка, уже созданная по этой базовой. Есть: конструктор спрашивает менеджера, обновить её (mode = update, targetDealId = id) или создать новую (mode = create).
      * @nullable
      */
     existingServiceDeal: DirectServiceDealPrepareResponseDtoExistingServiceDeal;
+    /** Битрикс не ответил на поиск сервисной сделки: есть ли она, неизвестно. Окно предупреждает менеджера, а перед созданием сервер ищет ещё раз. */
+    isServiceDealCheckFailed: boolean;
 }

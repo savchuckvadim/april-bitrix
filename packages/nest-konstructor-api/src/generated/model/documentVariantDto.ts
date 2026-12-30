@@ -7,15 +7,17 @@
  */
 import type { ContractLtype } from './contractLtype';
 import type { ComplectDto } from './complectDto';
-import type { OfferComplectSectionDto } from './offerComplectSectionDto';
+import type { ContractGarantSectionDto } from './contractGarantSectionDto';
 import type { OfferComplectsMode } from './offerComplectsMode';
 import type { OfferAlternativeSetComplectsDto } from './offerAlternativeSetComplectsDto';
+import type { OfferComparisonSideDto } from './offerComparisonSideDto';
 import type { ContractDto } from './contractDto';
 import type { SupplyDto } from './supplyDto';
 import type { ProductRowDto } from './productRowDto';
 import type { DocumentVariantSetsDto } from './documentVariantSetsDto';
 import type { ContractSpecificationDto } from './contractSpecificationDto';
 import type { ContractSpecificationLtDto } from './contractSpecificationLtDto';
+import type { RegionsDto } from './regionsDto';
 
 export interface DocumentVariantDto {
     /**
@@ -28,12 +30,18 @@ export interface DocumentVariantDto {
     contractType: ContractLtype;
     /** Наполнение: инфоблоки по группам */
     complect: ComplectDto[];
-    /** Комплекты варианта со своим наполнением: название, подпись поставки и группы инфоблоков каждого комплекта. По ним КП печатает наполнение по комплектам (complectsMode: separate); Word-шаблон получает их в данных ComplectSections. Без поля наполнение печатается одним объединённым списком из `complect` */
-    complects?: OfferComplectSectionDto[];
+    /** Комплекты варианта со своим наполнением: название, подпись поставки и группы инфоблоков каждого комплекта. По ним КП печатает наполнение по комплектам (complectsMode: separate); Word-шаблон получает их в данных ComplectSections. Договор «одним договором» печатает по ним блоки спецификации по Гарантам: необязательный `rowIndex` раздела указывает строку Гаранта в `rows` варианта. Без поля наполнение печатается одним объединённым списком из `complect` */
+    complects?: ContractGarantSectionDto[];
     /** Как печатать наполнение варианта: merged — объединённое наполнение одним списком без повторов (поле `complect`); separate — по комплектам, у каждого свой раздел со своим заголовком (поле `complects`, нужно два комплекта и больше). Без поля действует merged */
     complectsMode?: OfferComplectsMode;
     /** Наполнение наборов для сравнения варианта: по разделу на набор — номер и заголовок набора из таблицы цен и наполнение его комплектов. Поле есть и не пусто — после наполнения общего набора КП печатает блок «Наполнение наборов для сравнения»; Word-шаблон получает его в данных AlternativeComplectSections. Без поля или с пустым списком КП печатается как раньше. Наборы для сравнения разных вариантов не объединяются */
     alternativeComplects?: OfferAlternativeSetComplectsDto[];
+    /**
+     * Таблица сравнения двух наполнений у этого варианта: ровно две стороны, левая и правая. Правила те же, что у поля `complectsComparison` запроса КП. Без поля таблицы нет. Таблицы разных вариантов не объединяются
+     * @minItems 2
+     * @maxItems 2
+     */
+    complectsComparison?: OfferComparisonSideDto[];
     contract: ContractDto;
     supply: SupplyDto;
     /** Все строки варианта */
@@ -45,4 +53,6 @@ export interface DocumentVariantDto {
     contractSpecificationState?: ContractSpecificationDto;
     /** Legal Tech варианта: бесплатная часть комплекта и платные пакеты (`paidPackets`: название пакета-товара и его состав). Заявка RPA печатает по нему «Бесплатный» и «Платный LegalTech» участника. Тот же объект, что фронт шлёт в `lt` формы договора. Без поля платные пакеты берутся из LT-строк `sets.general` (название — по товару-пакету), бесплатная часть остаётся из спецификации заявки */
     lt?: ContractSpecificationLtDto;
+    /** Регионы варианта — так они печатаются в списках инфоблоков договора. Без поля берутся регионы верхнего уровня запроса */
+    regions?: RegionsDto;
 }

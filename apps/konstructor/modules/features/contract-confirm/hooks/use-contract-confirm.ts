@@ -9,11 +9,7 @@ import {
     selectContractTermPlans,
     type ContractTermPlans,
 } from '@/modules/entities/contract-document';
-import {
-    buildContractConfirmView,
-    confirmEntriesOf,
-    type ContractConfirmTarget,
-} from '../lib/contract-confirm-view.util';
+import { contractConfirmViewOf, type ContractConfirmTarget } from '../lib/contract-confirm-view.util';
 
 /** Планы нужны, только пока окно открыто: закрытое окно стор не слушает. */
 const selectNoPlans = (): ContractTermPlans | null => null;
@@ -37,7 +33,7 @@ export const useContractConfirm = (target: ContractConfirmTarget, onConfirm: () 
     const { scope, unitKey } = target;
 
     const view = useMemo(
-        () => (plans ? buildContractConfirmView(confirmEntriesOf(plans, { scope, unitKey })) : null),
+        () => (plans ? contractConfirmViewOf(plans, { scope, unitKey }) : null),
         [plans, scope, unitKey],
     );
 

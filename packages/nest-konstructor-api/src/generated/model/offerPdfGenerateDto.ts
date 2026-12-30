@@ -10,6 +10,7 @@ import type { ComplectDto } from './complectDto';
 import type { OfferComplectSectionDto } from './offerComplectSectionDto';
 import type { OfferComplectsMode } from './offerComplectsMode';
 import type { OfferAlternativeSetComplectsDto } from './offerAlternativeSetComplectsDto';
+import type { OfferComparisonSideDto } from './offerComparisonSideDto';
 import type { SupplyDto } from './supplyDto';
 import type { ContractDto } from './contractDto';
 import type { ProductRowDto } from './productRowDto';
@@ -46,6 +47,12 @@ export interface OfferPdfGenerateDto {
     complectsMode?: OfferComplectsMode;
     /** Наполнение наборов для сравнения: по разделу на набор — номер и заголовок набора из таблицы цен и наполнение его комплектов. Поле есть и не пусто — после наполнения общего набора КП печатает блок «Наполнение наборов для сравнения»; Word-шаблон получает его в данных AlternativeComplectSections и флаге IsAlternativeComplects. Без поля или с пустым списком КП печатается как раньше. Настройка одинакова для Word и PDF */
     alternativeComplects?: OfferAlternativeSetComplectsDto[];
+    /**
+     * Таблица сравнения двух наполнений: ровно две стороны, левая и правая. Блоки стоят друг напротив друга по разделам, ячейка стороны, где блока нет, закрашена серым. Печатается перед описанием наполнения. Блоки сопоставляются по коду, поэтому пакет энциклопедий клиент присылает раскрытым в отдельные энциклопедии: иначе пакет и входящая в него энциклопедия разойдутся по разным строкам. Word-шаблон получает таблицу в данных ComplectsComparison. Без поля КП печатается как раньше
+     * @minItems 2
+     * @maxItems 2
+     */
+    complectsComparison?: OfferComparisonSideDto[];
     /** Supply of the contract */
     supply: SupplyDto;
     /** Contract of the contract */
@@ -62,6 +69,11 @@ export interface OfferPdfGenerateDto {
     recipient: IOfferWordGenerateRecipientDto;
     /** Manager of the contract */
     manager: IOfferWordGenerateManagerDto;
+    /**
+     * Id сотрудника Битрикса, чьё имя стоит в подписи счёта (блок `manager`): ответственный сделки, без сделки — тот, кто открыл конструктор. Журнал счетов пишет его менеджером счёта, по нему 1С сопоставляет менеджера. Целое больше нуля, строка цифр тоже принимается. Без поля менеджером счёта считается тот, кто его выставил, как раньше.
+     * @nullable
+     */
+    managerUserId?: number | null;
     /** Данные счёта: нужен ли общий счёт и счета по наборам для сравнения, дата оплаты, номер. Нужен хотя бы один из флагов needGeneralInvoice и needManyInvoices: тогда после КП счета рисуются сразу в PDF (без Word-шаблона и LibreOffice) по тем же данным, что идут в Word-счёт: реквизиты поставщика, получатель, строки, итоги. Печать и подписи идут по settings.withStamps, QR для оплаты печатается, когда он загружен у реквизитов поставщика (роль qr). Скидка в счёте видна всегда, когда она есть у строк. Без поля счёт не делается. Превью (preview) счёт не собирает никогда. */
     invoice?: InvoiceDataDto;
     /** Не используется: счёт PDF-КП рисуется без Word-шаблона. Поле оставлено, чтобы прежние запросы проходили проверку. */

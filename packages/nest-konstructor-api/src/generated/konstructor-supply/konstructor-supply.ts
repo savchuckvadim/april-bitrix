@@ -7,7 +7,7 @@
  */
 import type {
     DirectServiceDealDto,
-    DirectServiceDealPrepareParams,
+    DirectServiceDealPrepareDto,
     DirectServiceDealPrepareResponseDto,
     DirectServiceDealResponseDto,
 } from '.././model';
@@ -16,21 +16,22 @@ import { customAxios } from '../../lib/konstructor-api';
 
 export const getKonstructorSupply = () => {
     /**
-     * Компания сделки, её текущий рег-лист, контакты и число вариантов комплекта, которые переедут. Менеджер видит текущий рег-лист и решает — оставить его или заменить. Плюс existingServiceDeal: если по этой базовой сделке сервисная уже создавалась, конструктор обязан спросить — обновить её или создать новую.
-     * @summary Данные для формы облегчённой поставки
+     * Компания сделки, её текущий рег. лист, id комплектов в АРМ из сделки и сервисная сделка, если по этой базовой её уже создавали: тогда конструктор спрашивает, обновить её или создать новую. Нужен Bearer сессии портала (POST auth/portal-session).
+     * @summary Данные для окна «Передать в отдел сервиса»
      */
     const directServiceDealPrepare = (
-        params: DirectServiceDealPrepareParams,
+        directServiceDealPrepareDto: DirectServiceDealPrepareDto,
     ) => {
         return customAxios<DirectServiceDealPrepareResponseDto>({
             url: `/api/supply/direct-service-deal/prepare`,
-            method: 'GET',
-            params,
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            data: directServiceDealPrepareDto,
         });
     };
     /**
-     * Облегчённый путь поставки: вместо заявки RPA менеджер заполняет обязательный минимум в конструкторе, и сервисная сделка создаётся сразу. Переносятся поля, товарные строки, слепок конструктора и все варианты комплекта; клиент переводится на менеджера ОРК. Задачи ОРК здесь не ставятся — они завязаны на элемент RPA. Переотправка: mode = update и targetDealId обновляют уже созданную сделку вместо создания второй.
-     * @summary Создать или обновить сервисную сделку напрямую, минуя RPA
+     * Сервисная сделка создаётся (mode = create) или обновляется (mode = update, targetDealId) сразу. В неё переезжают поля формы и исходной сделки, контакты, товары, отчёт о поставке, договор и счёт, сборка конструктора и проданные варианты комплекта; компания и контакты переходят менеджеру ОС, рег. лист пишется в компанию, id комплектов в АРМ в обе сделки, документы ложатся на Диск, в ленты обеих сделок идут записи со ссылками. Сбой любого шага после записи сделки её не отменяет: причина в `warnings`. Повтор с тем же `operationId` второй сделки не создаёт, поправленные в окне данные записываются в уже созданную. Задачи ОРК не ставятся: они привязаны к заявке RPA. Нужен Bearer сессии портала.
+     * @summary Передать клиента в отдел сервиса без заявки RPA
      */
     const directServiceDealCreate = (
         directServiceDealDto: DirectServiceDealDto,

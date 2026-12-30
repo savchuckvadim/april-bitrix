@@ -5,6 +5,7 @@ import {
     buildContractConfirmView,
     confirmEntriesOf,
     contractConfirmLines,
+    contractConfirmViewOf,
     formatRuDate,
 } from '../contract-confirm-view.util';
 
@@ -20,6 +21,7 @@ const budgetPlan = (patch: Partial<ContractTermPlan> = {}): ContractTermPlan => 
     start: '2026-11-01',
     end: '2027-10-31',
     quantity: 1,
+    count: 1,
     monthSum: 1200,
     total: 14400,
     fullSum: 1200,
@@ -129,6 +131,12 @@ describe('лицензия и абонемент: срок из товара', (
         expect(lines.some(text => text.startsWith('Поставщик'))).toBe(false);
     });
 
+    it('несколько лицензий: названо их число, сумма в месяц за одну', () => {
+        const lines = texts(productPlan('lic', { quantity: 3, count: 3 }));
+        expect(lines[0]).toBe('Срок берётся из лицензии: 12 мес.');
+        expect(lines[1]).toBe(`Лицензий: 3, сумма в месяц за одну: ${formatRub(1200)}`);
+    });
+
     it('даты договора дают другой срок: пометка, что уйдёт срок товара', () => {
         const plan = productPlan('lic', {
             months: 12,
@@ -219,6 +227,92 @@ describe('договоры цели подтверждения', () => {
     it('договор одного варианта по ключу; нет такой единицы — пусто', () => {
         expect(confirmEntriesOf(plans, { scope: 'unit', unitKey: '202' }).map(entry => entry.title)).toEqual(['Юристу']);
         expect(confirmEntriesOf(plans, { scope: 'unit', unitKey: '999' })).toEqual([]);
+    });
+});
+
+describe('общий договор на все варианты', () => {
+    const plansOf = (first: ContractTermPlan | null, second: ContractTermPlan | null): ContractTermPlans => ({
+        single: budgetPlan(),
+        units: [
+            { key: '201', title: 'Бухгалтеру', plan: first },
+            { key: '202', title: 'Юристу', plan: second },
+        ],
+    });
+    const viewOf = (first: ContractTermPlan | null, second: ContractTermPlan | null) =>
+        contractConfirmViewOf(plansOf(first, second), { scope: 'common' });
+    const linesOf = (view: ReturnType<typeof viewOf>, index: number) =>
+        view.sections[index]?.lines.map(line => line.text);
+
+    it('первым итог по всем вариантам, под ним сумма каждого', () => {
+        const view = viewOf(budgetPlan(), budgetPlan({ monthSum: 800, total: 9600 }));
+        expect(view.sections.map(section => section.title)).toEqual(['Весь договор', 'Бухгалтеру', 'Юристу']);
+        expect(linesOf(view, 0)?.[0]).toBe(
+            `Договор для бюджетной организации. Общая стоимость договора = ${formatRub(2000)} × 12 мес. = ${formatRub(24000)}`,
+        );
+        expect(linesOf(view, 1)).toEqual([`Сумма в месяц: ${formatRub(1200)}`, `Стоимость: ${formatRub(14400)}`]);
+        expect(linesOf(view, 2)).toEqual([`Сумма в месяц: ${formatRub(800)}`, `Стоимость: ${formatRub(9600)}`]);
+        expect(view.canConfirm).toBe(true);
+    });
+
+    it('даты и срок правятся там же, где у одного договора', () => {
+        expect(viewOf(budgetPlan(), budgetPlan()).fields).toEqual({
+            start: '2026-11-01',
+            end: '2027-10-31',
+            months: null,
+        });
+    });
+
+    it('абонемент: к сроку добавлена стоимость всего договора', () => {
+        const view = viewOf(productPlan('abon', { fullSum: 14400 }), productPlan('abon', { fullSum: 9600 }));
+        expect(linesOf(view, 0)).toContain(`Стоимость договора: ${formatRub(24000)}`);
+        expect(linesOf(view, 2)).toContain(`Стоимость: ${formatRub(9600)}`);
+    });
+
+    it('лицензий у вариантов разное число: в итоге месяц от всей стоимости, у варианта своё число', () => {
+        const view = viewOf(
+            productPlan('lic', { fullSum: 14400 }),
+            productPlan('lic', { quantity: 2, count: 2, fullSum: 28800 }),
+        );
+        expect(linesOf(view, 0)).toEqual([
+            'Срок берётся из лицензии: 12 мес.',
+            `Сумма в месяц: ${formatRub(3600)}`,
+            'НДС не облагается',
+            `Стоимость договора: ${formatRub(43200)}`,
+        ]);
+        expect(linesOf(view, 2)).toEqual([
+            `Лицензий: 2, сумма в месяц за одну: ${formatRub(1200)}`,
+            `Стоимость: ${formatRub(28800)}`,
+        ]);
+    });
+
+    it('даты стёрли в окне, а количество у вариантов разное: общей суммы нет, формировать нельзя', () => {
+        const byQuantity = (months: number) =>
+            budgetPlan({
+                months,
+                total: 1200 * months,
+                term: { months, source: 'quantity', dates: null, datesProblem: null },
+                start: '',
+                end: '',
+            });
+        const view = viewOf(byQuantity(1), byQuantity(3));
+        expect(view.canConfirm).toBe(false);
+        expect(view.sections[0]?.lines).toEqual([
+            { text: expect.stringContaining('Срок у вариантов разный'), tone: 'warning' },
+        ]);
+        expect(view.fields).not.toBeNull();
+        expect(viewOf(byQuantity(3), byQuantity(3)).canConfirm).toBe(true);
+    });
+
+    it('у одного варианта срок не определён: формировать нельзя, причина в его разделе', () => {
+        const view = viewOf(budgetPlan(), budgetPlan({ months: null, total: null, term: null }));
+        expect(view.canConfirm).toBe(false);
+        expect(view.sections[2]?.lines[0]).toMatchObject({ tone: 'warning' });
+    });
+
+    it('вариант не собрался: итога нет, вместо него предупреждение', () => {
+        const view = viewOf(budgetPlan(), null);
+        expect(view.canConfirm).toBe(false);
+        expect(view.sections[0]?.lines[0]).toMatchObject({ tone: 'warning' });
     });
 });
 

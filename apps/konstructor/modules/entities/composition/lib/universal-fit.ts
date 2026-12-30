@@ -8,6 +8,7 @@ import {
     isMaximumRussiaComplect,
     maximumSet,
 } from './maximum-set.util';
+import { freeCompanionOf, freeCompanionsFor } from './rules/free-companions';
 import { compositionWeight, pickUniversalComplect } from './weight';
 
 const sameSet = (a: readonly string[], b: readonly string[]): boolean =>
@@ -30,6 +31,25 @@ const isCompositionEmpty = (composition: Composition): boolean =>
     !composition.consalting;
 
 /**
+ * Бесплатные блоки для сравнения с умолчаниями. Спутник, которого без платного
+ * блока не бывает («Гарант ЧекФарм»), сам по себе правкой не считается: иначе
+ * «Максимум» из сделки, сохранённой до его появления, выглядел бы изменённым.
+ */
+const comparableFreeBlocks = (codes: readonly string[]): string[] =>
+    codes.filter(code => !freeCompanionOf(code)?.needsParent);
+
+/**
+ * Платный блок в составе, а такого спутника при нём нет: менеджер снял
+ * «Гарант ЧекФарм» или сделка сохранена до его появления.
+ */
+const lacksBoundCompanion = (composition: Composition, catalog: Catalog): boolean =>
+    freeCompanionsFor(composition.infoblocks).some(
+        code =>
+            Boolean(freeCompanionOf(code)?.needsParent && catalog.infoblocks[code]) &&
+            !composition.freeBlocks.includes(code),
+    );
+
+/**
  * Состав отличается от наполнения комплекта по умолчанию хоть одним полем:
  * блоки, ЭР, пакеты ЭР, LT, пакеты LT-other, бесплатные блоки, СТАР, академия,
  * консалтинг. Регионы не считаются: их задаёт клиент, а у «Максимум. Вся
@@ -45,7 +65,7 @@ export const isCompositionCustomized = (composition: Composition, complect: KCom
         sameSet(composition.ersInPacket, defaults.ersInPacket) &&
         sameSet(composition.lt, defaults.lt) &&
         sameSet(composition.ltInPacket, defaults.ltInPacket) &&
-        sameSet(composition.freeBlocks, defaults.freeBlocks) &&
+        sameSet(comparableFreeBlocks(composition.freeBlocks), comparableFreeBlocks(defaults.freeBlocks)) &&
         composition.ltOther.length === 0 &&
         composition.star === defaults.star &&
         composition.academy === defaults.academy &&
@@ -59,7 +79,9 @@ export const isCompositionCustomized = (composition: Composition, complect: KCom
  * прежнего комплекта. Пустой или умолчательный состав, а также переход между
  * линейками (ПРОФ и Универсал): наполнение нового комплекта по умолчанию.
  * Переход на «Максимум» с сохранённым составом добавляет к нему весь набор
- * «Максимума» (keptCompositionFor в rebuildRowWithRefs).
+ * «Максимума» (keptCompositionFor в rebuildRowWithRefs). Между «Максимум» и
+ * «Максимум. Вся Россия» набор общий: снятый «Гарант ЧекФарм» остаётся снятым,
+ * хотя правкой наполнения и не считается.
  */
 export const shouldKeepCompositionOnComplectChange = (
     composition: Composition | null | undefined,
@@ -73,7 +95,10 @@ export const shouldKeepCompositionOnComplectChange = (
             from.type === 'universal' &&
             to.type === 'universal' &&
             !isCompositionEmpty(composition) &&
-            isCompositionCustomized(composition, from, catalog),
+            (isCompositionCustomized(composition, from, catalog) ||
+                (isMaximumFamilyComplect(from) &&
+                    isMaximumFamilyComplect(to) &&
+                    lacksBoundCompanion(composition, catalog))),
     );
 
 const regularUniversals = (catalog: Catalog): KComplect[] =>

@@ -3,26 +3,27 @@ import { defaultComposition, type Composition } from '../model/types';
 import { hasAllRegions, withAllRegions } from './all-regions.util';
 import { isMaximumFamilyComplect, isMaximumRussiaComplect, maximumSet } from './maximum-set.util';
 import { withClientRegion } from './regions-edit';
-import { courtArchivesFor, linkedZeroWeightChildren } from './rules/infoblock-links';
+import { freeCompanionsFor } from './rules/free-companions';
+import { linkedZeroWeightChildren } from './rules/infoblock-links';
 import { union } from './utils';
 
 /**
  * Весь набор «Максимума» в составе: блоки набора вместе с их «Доп. материалами»
- * и каждая ЭР набора отдельно. Добавленные блоки практики ставят свои
- * онлайн-архивы (courtArchivesFor), как при ручной отметке тех же блоков по
- * правилам: в режиме «Без правил» ручная отметка архивов не ставит, здесь
- * тоже. Архив ставится, только если он есть в каталоге. Остальное в составе
- * остаётся как было: LT, СТАР, консалтинг, прочие бесплатные блоки, регионы,
- * блоки сверх набора, пакеты ЭР. ЭР, которую уже покрывает активный пакет, в
- * отдельные не дублируется (вес считался бы дважды).
+ * и каждая ЭР набора отдельно. Добавленные блоки ставят своих бесплатных
+ * спутников (freeCompanionsFor: онлайн-архивы, «Гарант ЧекФарм»), как при ручной
+ * отметке тех же блоков по правилам: в режиме «Без правил» ручная отметка
+ * спутников не ставит, здесь тоже. Спутник ставится, только если он есть в
+ * каталоге. Остальное в составе остаётся как было: LT, СТАР, консалтинг, прочие
+ * бесплатные блоки, регионы, блоки сверх набора, пакеты ЭР. ЭР, которую уже
+ * покрывает активный пакет, в отдельные не дублируется (вес считался бы дважды).
  */
 export const withMaximumSet = (composition: Composition, catalog: Catalog): Composition => {
     const set = maximumSet(catalog);
     const added = set.infoblocks.filter(code => !composition.infoblocks.includes(code));
-    const archives =
+    const companions =
         composition.mode === 'free'
             ? []
-            : courtArchivesFor(added).filter(code => Boolean(catalog.infoblocks[code]));
+            : freeCompanionsFor(added).filter(code => Boolean(catalog.infoblocks[code]));
     return {
         ...composition,
         infoblocks: union(composition.infoblocks, set.infoblocks, linkedZeroWeightChildren(set.infoblocks, catalog)),
@@ -30,7 +31,7 @@ export const withMaximumSet = (composition: Composition, catalog: Catalog): Comp
             composition.ers,
             set.ers.filter(code => !composition.ersInPacket.includes(code)),
         ),
-        freeBlocks: union(composition.freeBlocks, archives),
+        freeBlocks: union(composition.freeBlocks, companions),
     };
 };
 

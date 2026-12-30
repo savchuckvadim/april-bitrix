@@ -2,17 +2,18 @@ import { getComplectRuleFlags, type ComplectRuleFlags, type KComplect } from '..
 import type { Composition, CompositionCtx, Rule } from '../../model/types';
 import { compositionRegionCodes } from '../regions-edit';
 import { consaltingFreeblocks, isConsaltingLockedFreeblock } from './consalting';
-import { courtArchivesFor, linkedZeroWeightChildren, REGION_ROOT_CODE } from './infoblock-links';
+import { freeCompanionsFor } from './free-companions';
+import { linkedZeroWeightChildren, REGION_ROOT_CODE } from './infoblock-links';
 
 /**
  * «Очистить» наполнение: снимаются инфоблоки, ЭР, пакеты ЭР, регионы (вместе с
- * рутовым блоком reg) и бесплатные блоки с архивами. LT, доп. пакеты LT, СТАР,
+ * рутовым блоком reg) и бесплатные блоки со спутниками. LT, доп. пакеты LT, СТАР,
  * консалтинг, академия, комплект и режим правил остаются. По правилам остаётся
  * и то, что комплект не даёт снять поштучно: блоки noChanged со своими «Доп.
- * материалами» и архивами, один регион под неснимаемым reg, обязательные пакеты
- * ЭР, блоки, которые ставит консалтинг. В режиме «Без правил» поштучно
- * снимается всё, поэтому и «Очистить» оставляет только блоки выбранного
- * консалтинга: сам консалтинг ведь остаётся.
+ * материалами» и бесплатными спутниками, один регион под неснимаемым reg,
+ * обязательные пакеты ЭР, блоки, которые ставит консалтинг. В режиме «Без
+ * правил» поштучно снимается всё, поэтому и «Очистить» оставляет только блоки
+ * выбранного консалтинга: сам консалтинг ведь остаётся.
  *
  * noChanged и обязательные пакеты ЭР сейчас есть только у комплектов ПРОФ
  * (complect-rule-flags). Код и тип комплекта правят в админке: «Универсальный»
@@ -51,12 +52,12 @@ export const clearFilling = (composition: Composition, ctx: CompositionCtx): Com
 
     const lockedBlocks = composition.infoblocks.filter(code => flags.noChanged?.includes(code));
     const keptBlocks = [...lockedBlocks, ...linkedZeroWeightChildren(lockedBlocks, ctx.catalog)];
-    const keptArchives = courtArchivesFor(lockedBlocks);
+    const keptCompanions = freeCompanionsFor(lockedBlocks);
     const keptRegion = lockedBlocks.includes(REGION_ROOT_CODE)
         ? lockedRegionOf(composition, ctx.regionCode)
         : undefined;
     const keepsFreeBlock = (code: string): boolean =>
-        keptArchives.includes(code) ||
+        keptCompanions.includes(code) ||
         (byRules
             ? isConsaltingLockedFreeblock(composition, code)
             : consaltingFreeblocks(composition.consalting).includes(code));

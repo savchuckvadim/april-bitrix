@@ -32,7 +32,7 @@ const selectServiceDepartment = (state: RootState): boolean => Boolean(state.row
  * выравниваются неоткрытые варианты. Налог неизвестен (запись без признака,
  * поставщик ещё не определился): null, цены записей не выравниваются.
  */
-const selectProviderWithTax = (state: RootState): boolean | null => {
+export const selectProviderWithTax = (state: RootState): boolean | null => {
     const { withTax, taxUnknown } = state.rowSet.context;
     return taxUnknown ? null : withTax;
 };

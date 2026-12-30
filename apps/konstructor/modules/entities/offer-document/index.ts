@@ -29,6 +29,7 @@ export {
 } from './lib/build-offer-request';
 export { offerLetterFields, selectOfferWithLetter } from './lib/offer-letter';
 export { alternativeComplectsFields, withAlternativeComplects } from './lib/offer-alternative-complects';
+export { selectComparisonPair, type ComparisonPair, type ComparisonPairKind } from './lib/select-comparison-pair';
 export {
     buildVariantsPayload,
     type SkippedVariant,

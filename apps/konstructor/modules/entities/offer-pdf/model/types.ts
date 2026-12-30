@@ -110,6 +110,15 @@ export interface OfferPdfSettings {
      * записи без поля читаются как выключенное.
      */
     alternativeComplects: boolean;
+    /**
+     * Таблица «Сравнение комплектов»: блоки двух наполнений друг напротив
+     * друга, серым закрашено то, чего у комплекта нет. Включено: перед
+     * описанием наполнения идёт таблица, после общего наполнения печатается
+     * наполнение второго комплекта (`alternativeComplects` для этого включать не
+     * нужно). Уходит в запрос полем верхнего уровня `complectsComparison`;
+     * записи без поля читаются как выключенное.
+     */
+    complectsComparison: boolean;
 }
 
 export const OFFER_PDF_DEFAULT_SETTINGS: OfferPdfSettings = {
@@ -125,6 +134,7 @@ export const OFFER_PDF_DEFAULT_SETTINGS: OfferPdfSettings = {
     withPromo: true,
     complectsMode: OFFER_COMPLECTS_MODE.MERGED,
     alternativeComplects: false,
+    complectsComparison: false,
 };
 
 /** Письмо: пустые поля — шаблон подставит свои. */
@@ -143,6 +153,20 @@ export type OfferPdfPaletteInfo = OfferPdfPaletteItemDto;
  * промо-страница, гаммы (первая — по умолчанию; пусто — гамма одна).
  */
 export type OfferPdfTemplateInfo = OfferPdfTemplateItemDto;
+
+/**
+ * Картинка для текста КП: в поле стоит тег («[подарок]»), в документе на его
+ * месте печатается `image`. Поля описаны руками по `OfferPdfTextPictureItemDto`
+ * бэка, после генерации клиента тип берётся из него.
+ */
+export interface OfferPdfTextPicture {
+    code: string;
+    /** Слово тега, оно же подпись в окне выбора */
+    word: string;
+    tag: string;
+    /** Та же картинка, что печатается в КП: data URL */
+    image: string;
+}
 
 export const OFFER_PDF_DEFAULT_TEMPLATE_CODE = 'classic';
 
@@ -218,8 +242,9 @@ export type OfferPdfRequestSettings = NonNullable<OfferPdfGenerateDto['settings'
  * `composition` той же формы, что у generate-multi; участников нет — полей нет.
  *
  * Бэк принимает `variants` и `composition` у превью и генерации PDF, а также
- * `complects`, `complectsMode` (наполнение по комплектам) и `alternativeComplects`
- * (наполнение наборов для сравнения) на верхнем уровне и в каждом участнике;
+ * `complects`, `complectsMode` (наполнение по комплектам), `alternativeComplects`
+ * (наполнение наборов для сравнения) и `complectsComparison` (таблица сравнения)
+ * на верхнем уровне и в каждом участнике;
  * в сгенерированном клиенте этих полей пока нет. После
  * `pnpm run generate` они появятся в OfferPdfGenerateDto и DocumentVariantDto,
  * и расширение ниже можно убрать.

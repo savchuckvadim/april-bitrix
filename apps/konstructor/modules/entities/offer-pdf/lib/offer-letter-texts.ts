@@ -10,6 +10,10 @@ export const LETTER_CARD_DESCRIPTION =
 export const LETTER_OFF_DESCRIPTION =
     'Письма в КП не будет. Печать и подпись поставщика, что стоят под письмом, тоже не печатаются.';
 
+/** Подсказка под текстом письма: чем выделить фразу */
+export const LETTER_MARKUP_HINT =
+    'Выделить фразу: оберните её в <color>…</color> (цветом стиля), <bold>…</bold> (жирным) или <red>…</red> (красным).';
+
 /** Подпись у переключателя */
 export const LETTER_TOGGLE_ON_LABEL = 'Письмо в КП';
 export const LETTER_TOGGLE_OFF_LABEL = 'КП без письма';

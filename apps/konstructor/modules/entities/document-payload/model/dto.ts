@@ -55,11 +55,21 @@ export interface DocAlternativeSetComplects {
 }
 
 /**
- * Разделы по комплектам и наполнение наборов для сравнения в теле КП и
- * участника-варианта. Бэк принимает поля `complects` и `alternativeComplects` у
- * формирования, превью и PDF КП, но в сгенерированном клиенте их пока нет.
- * После `pnpm run generate` они появятся в OfferWordByTemplateGenerateDto и
- * DocumentVariantDto, и это расширение можно убрать.
+ * Одна колонка таблицы сравнения двух наполнений (OfferComparisonSideDto бэка):
+ * название комплекта (комплектов набора), поставка и наполнение всего набора.
+ * По `total` под составом печатается строка «Стоимость»: сумма и срок.
+ */
+export interface DocComparisonSide extends DocComplectSection {
+    total?: DocRow;
+}
+
+/**
+ * Разделы по комплектам, наполнение наборов для сравнения и таблица сравнения в
+ * теле КП и участника-варианта. Бэк принимает поля `complects`,
+ * `alternativeComplects` и `complectsComparison` у формирования, превью и PDF
+ * КП, но в сгенерированном клиенте их пока нет. После `pnpm run generate` они
+ * появятся в OfferWordByTemplateGenerateDto и DocumentVariantDto, и это
+ * расширение можно убрать.
  */
 export interface DocComplectsFields {
     /** Есть, когда в общем наборе два и больше комплекта с наполнением */
@@ -70,6 +80,11 @@ export interface DocComplectsFields {
      * пустым массивом бэк печатает КП как раньше.
      */
     alternativeComplects?: DocAlternativeSetComplects[];
+    /**
+     * Две стороны таблицы «Сравнение комплектов»: слева общий набор, справа
+     * набор для сравнения. Есть, когда менеджер включил таблицу; без поля её нет.
+     */
+    complectsComparison?: DocComparisonSide[];
 }
 
 /**

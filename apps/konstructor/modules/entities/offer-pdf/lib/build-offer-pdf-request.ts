@@ -23,6 +23,7 @@ import {
     type OfferPdfSettings,
     type OfferPdfTemplateCode,
 } from '../model/types';
+import { offerPdfComparisonFields } from './offer-pdf-comparison';
 import { offerPdfVariantsFields } from './offer-pdf-variants';
 
 export interface OfferPdfRequestOptions {
@@ -138,7 +139,9 @@ export const toOfferPdfRequest = (
  * есть; у каждого участника свой способ печати наполнения (offerPdfVariantsFields).
  * Настройка «Наполнение наборов для сравнения» включена и у наборов есть
  * наполнение — к запросу и к каждому участнику добавляется `alternativeComplects`;
- * иначе поля нет. Нечего печатать или участника собрать нельзя — null.
+ * иначе поля нет. Таблица сравнения включена и сравнивать есть что — туда же
+ * добавляются её поля (offerPdfComparisonFields). Нечего печатать или участника
+ * собрать нельзя — null.
  */
 export const buildOfferPdfGenerateRequest = (
     state: RootState,
@@ -169,10 +172,12 @@ export const buildOfferPdfGenerateRequest = (
         invoice: state.offerDocument.invoice,
     });
     if (!payload) return null;
+    const comparison = offerPdfComparisonFields(state, options.settings.complectsComparison);
     return {
         ...toOfferPdfRequest(payload, options),
         // наполнение наборов для сравнения: настройка экрана, наборы — живые, как и тело запроса
         ...alternativeComplectsFields('pdf', options.settings.alternativeComplects, catalog, state.rowSet.alternative),
-        ...offerPdfVariantsFields(state, options.settings),
+        ...comparison,
+        ...offerPdfVariantsFields(state, options.settings, comparison),
     };
 };

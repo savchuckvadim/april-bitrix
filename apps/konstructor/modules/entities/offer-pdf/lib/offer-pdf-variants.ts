@@ -8,6 +8,7 @@ import {
     withAlternativeComplects,
 } from '../../offer-document';
 import type { OfferPdfSettings, OfferPdfVariant } from '../model/types';
+import type { OfferPdfComparisonFields } from './offer-pdf-comparison';
 
 /** Участник PDF-КП (открытый вариант) и настройки сделки; участника нет — поля не передаются. */
 export interface OfferPdfVariantsFields {
@@ -21,11 +22,13 @@ export interface OfferPdfVariantsFields {
  * `compare`. Способ печати наполнения и показ наполнения наборов для сравнения
  * вариант берёт из живых настроек экрана (`settings`); наборы для сравнения —
  * его собственные, то есть живые наборы сделки, из которых собран открытый
- * вариант. Открытого варианта нет — пустой объект.
+ * вариант. `comparison` — поля таблицы сравнения, те же, что у самого КП
+ * (offerPdfComparisonFields). Открытого варианта нет — пустой объект.
  */
 export const offerPdfVariantsFields = (
     state: RootState,
     settings: Pick<OfferPdfSettings, 'complectsMode' | 'alternativeComplects'>,
+    comparison: OfferPdfComparisonFields = {},
 ): OfferPdfVariantsFields => {
     const { entries } = selectOfferVariantsPayload(state);
     if (!entries.length) return {};
@@ -36,6 +39,7 @@ export const offerPdfVariantsFields = (
                 entry.doc,
                 alternativeComplectsFields('pdf', settings.alternativeComplects, catalog, entry.alternative),
             ),
+            ...comparison,
             complectsMode: settings.complectsMode,
         })),
         composition: selectOfferComposition(state),

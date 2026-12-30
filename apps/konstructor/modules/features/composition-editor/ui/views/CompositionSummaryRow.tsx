@@ -30,7 +30,7 @@ export const CompositionSummaryRow = ({ section, extra, itemProps }: Composition
             <div className="text-sm font-semibold">{section.title}</div>
             <div className="col-span-2 row-start-2 flex flex-col gap-2 text-sm text-foreground/80 md:col-span-1 md:col-start-2 md:row-start-1">
                 <div>
-                    {section.checkedItems.map(item => item.name).join(', ') || 'Ничего не выбрано'}
+                    {section.checkedItems.map(item => itemProps(item).name).join(', ') || 'Ничего не выбрано'}
                     {restCount && section.checkedItems.length ? (
                         <span className="text-muted-foreground"> · ещё {restCount} можно добавить</span>
                     ) : null}

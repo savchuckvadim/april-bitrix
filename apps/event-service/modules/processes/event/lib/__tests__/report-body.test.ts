@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getServiceTaskGroupId } from '@workspace/pbx';
 import { EventItemResultType } from '@/modules/widgets/EventItem/model/EventItemSlice';
 import { buildReportBody } from '../report-body';
 import {
@@ -93,13 +94,13 @@ describe('buildReportBody', () => {
     it.each([
         ['бэк не ответил', null],
         ['группа звонков не настроена', { calls: null, signals: [9] }],
-    ])('группу задач не выдумываем: %s', (_name, groups) => {
-        const { bx } = buildReportBody(
+    ])('задача уходит в группу, где её ищет список: %s', (_name, groups) => {
+        const { bx, domain } = buildReportBody(
             getState(state => {
                 state.eventServiceTask.reportedGroups = groups;
             }),
         );
-        expect(bx).not.toHaveProperty('taskGroupId');
+        expect(bx.taskGroupId).toBe(getServiceTaskGroupId(domain));
     });
 
     it('список контактов не пришёл — контакт задачи уходит номером', () => {

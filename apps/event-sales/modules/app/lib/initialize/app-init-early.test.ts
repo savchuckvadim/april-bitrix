@@ -14,7 +14,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * 4. dev-режим: без домена из фрейма цепочки получают TESTING_DOMAIN;
  * 5. сторож замера первой загрузки взводится ДО первого `await` — иначе бут,
  *    вставший на `Bitrix.start` или на резолве сущностей, не отправил бы
- *    вообще ничего, и в метриках остались бы одни выжившие.
+ *    вообще ничего, и в метриках остались бы одни выжившие;
+ * 6. рабочая сборка вне Битрикса не стартует: ни одного запроса, тестовый
+ *    портал не подставляется.
  *
  * Цепочки и тяжёлые утилиты подменены целиком: тест проверяет ОРКЕСТРАЦИЮ
  * бута, а поведение самих цепочек закрывают их собственные тесты
@@ -109,6 +111,9 @@ vi.mock('../diagnostics/boot-metrics', () => ({
     armBootMetricsWatchdog: vi.fn(() => {
         h.log.push('boot-watchdog:armed');
     }),
+    cancelBootMetrics: vi.fn(() => {
+        h.log.push('boot-metrics:cancelled');
+    }),
 }));
 
 vi.mock('@/modules/features/Departament/model/DepartmentThunk', () => ({
@@ -133,7 +138,10 @@ import type { AppDispatch, AppGetState } from '../../model/store';
 import { appActions } from '../../model/slice/AppSlice';
 import { APP_DISPLAY_MODE } from '../../types/app/app-type';
 import { TESTING_DOMAIN } from '../../consts/app-global';
-import { NO_FRAME_USER_ERROR } from '../../consts/init-errors';
+import {
+    NO_FRAME_USER_ERROR,
+    NOT_IN_BITRIX_ERROR,
+} from '../../consts/init-errors';
 import { appInit } from './app-init.util';
 
 /** Все независимые цепочки, чей старт поднят до резолва сущностей. */
@@ -187,6 +195,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
 });
 
@@ -283,6 +292,33 @@ describe('appInit — ранний старт независимых цепоч�
         for (const chain of CHAINS) {
             const action = h.actions.find(row => row.type === chain);
             expect(action?.payload, chain).toBe(TESTING_DOMAIN);
+        }
+    });
+
+    it('рабочая сборка вне Битрикса: ошибка, запросов нет, тестовый портал не подставляется', async () => {
+        vi.stubEnv('NODE_ENV', 'production');
+        h.auth = { domain: TESTING_DOMAIN, user: { ID: 1 }, inFrame: false };
+        h.placement = null;
+
+        await appInit(dispatch, getState);
+
+        expect(h.actions).toEqual([
+            appActions.setInitializedError({ errorMessage: NOT_IN_BITRIX_ERROR }),
+        ]);
+        expect(h.log).not.toContain('entities:start');
+        // Открытие по прямой ссылке — не загрузка «Звонков»: в замер не идёт.
+        expect(h.log).toContain('boot-metrics:cancelled');
+    });
+
+    it('рабочая сборка внутри Битрикса стартует как обычно', async () => {
+        vi.stubEnv('NODE_ENV', 'production');
+
+        await runInit();
+
+        expect(h.log).toContain(appActions.setInitializedSuccess.type);
+        expect(h.log).not.toContain('boot-metrics:cancelled');
+        for (const chain of CHAINS) {
+            expect(countOf(chain), chain).toBe(1);
         }
     });
 

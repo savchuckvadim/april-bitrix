@@ -13,17 +13,15 @@ import { useUiDensity } from '../lib/hooks/use-ui-density';
 import { APP_SCROLL_CONTAINER_ID } from '../consts/app-scroll';
 import { AppFrame } from './AppFrame';
 import { AppGuardScreen } from './AppGuardScreen';
-import { NoFrameUserScreen } from './NoFrameUserScreen';
-import { NO_FRAME_USER_ERROR } from '../consts/init-errors';
+import { StartErrorScreen } from './StartErrorScreen';
+import { selectStartError } from '../lib/utills/start-error.util';
 import { ThemeBackdrop } from './ThemeBackdrop';
 import { store } from '../model/store';
 
 export const App = ({ children }: { children: React.ReactNode }) => {
     const { initialized, isLoading, isClient } = useApp();
     const guard = useAppSelector(s => s.app.guard);
-    const noFrameUser = useAppSelector(
-        s => s.app.error.status && s.app.error.message === NO_FRAME_USER_ERROR,
-    );
+    const startError = useAppSelector(selectStartError);
     // Вкладка задачи течёт по контенту; остальные — каркас на высоту фрейма
     // (во вкладке карточки — со скруглённой рамкой, как в конструкторе).
     const { isSelfSized, isTight } = useUiDensity();
@@ -73,9 +71,9 @@ export const App = ({ children }: { children: React.ReactNode }) => {
                 трогает: isMounted ещё false, SSR-прелоадер на месте. */}
             {!isReady && isMounted && <PreloaderScreen variant="brand" />}
             {isReady ? (
-                noFrameUser ? (
-                    // Битрикс не отдал пользователя: чужим именем не работаем.
-                    <NoFrameUserScreen />
+                startError ? (
+                    // Открыто не из Битрикса или он не отдал пользователя.
+                    <StartErrorScreen error={startError} />
                 ) : guard ? (
                     // Гвард вместо приложения: чужая задача / битые привязки.
                     <AppGuardScreen guard={guard} />

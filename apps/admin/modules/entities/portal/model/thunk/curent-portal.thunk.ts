@@ -11,7 +11,6 @@ export const fetchCurrentPortal = createAsyncThunk<
     {
         state: RootState;
         rejectValue: string;
-        extra: { getWSClient: () => void };
     }
 >(
     'portal/fetchCurrentPortal',

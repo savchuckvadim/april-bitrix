@@ -1,5 +1,5 @@
 
-import { BxDepartmentDataDto, BxDepartmentRequestDto, BxDepartmentRequestDtoDomain, BxDepartmentResponseDto, getBitrixDomainDepartment, } from '@workspace/nest-api/';
+import { BxDepartmentDataDto, BxDepartmentRequestDto, BxDepartmentRequestDtoDomain, BxDepartmentResponseDto, getBitrixDomainDepartment, } from '@workspace/nest-kpi-report-sales-api';
 import { IDepartmentResponse } from '../../report/model/types/report/report-type';
 import { IBXDepartment, IBXUser } from '@workspace/bitrix/src/domain/interfaces/bitrix.interface';
 

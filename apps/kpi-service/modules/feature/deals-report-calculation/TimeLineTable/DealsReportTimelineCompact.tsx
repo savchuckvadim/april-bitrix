@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState, useTransition } from 'react';
-import { OrkReportDealsByCompaniesDto } from '@workspace/nest-api';
+import { OrkReportDealsByCompaniesDto } from '@workspace/nest-kpi-report-service-api';
 import {
     buildCompanyTimeline,
     calculateCrossYearIndexGrowth,

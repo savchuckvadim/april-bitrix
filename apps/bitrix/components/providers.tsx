@@ -7,7 +7,6 @@ import { AppProvider } from '@/modules/app/providers/AppProvider';
 import { ConnectionNotice } from '@workspace/april-ui/feedback';
 import { AprilThemeProvider } from '@workspace/theme';
 import { ReactQueryProvider } from './tanstack-query.provider';
-// import { ApiInitializer } from './api-initializer';
 
 export function Providers({ children }: { children: React.ReactNode }) {
     return (
@@ -20,7 +19,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
         >
             <AprilThemeProvider>
                 <ReactQueryProvider>
-                    {/* <ApiInitializer /> */}
                     <Toaster richColors position="top-right" />
                     <ConnectionNotice />
                     <AppProvider>{children}</AppProvider>

@@ -20,7 +20,7 @@ import { getColors } from '../../lib/colors';
 import ReportInfo from '../widget/ReportInfo';
 import { EyeClosed, Eye } from 'lucide-react';
 import { cn } from '@workspace/ui/lib/utils';
-import { OrkReportKpiData as ReportData } from '@workspace/nest-api';
+import { OrkReportKpiData as ReportData } from '@workspace/nest-kpi-report-service-api';
 
 ChartJS.register(
     CategoryScale,

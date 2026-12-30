@@ -112,8 +112,8 @@ const errorMiddleware: Middleware = storeAPI => next => action => {
  * WS живёт на бэке event-sales (socket.io в том же приложении, что и API) —
  * хост совпадает с базой `@workspace/nest-event-sales-api`: та же переменная
  * окружения, что и у api-provider (правило «одна переменная на сервис»).
- * Без неё — дев-дефолт пакета. Дефолтный хост монолита из @workspace/ws сюда
- * не годится: события flow (`zpr-flow:done` и др.) шлёт именно event-sales.
+ * Без неё — дев-дефолт пакета. События flow (`zpr-flow:done` и др.) шлёт
+ * именно event-sales.
  */
 const resolveWsHost = () =>
     process.env.NEXT_PUBLIC_EVENT_SALES_API_URL || 'http://localhost:3005/';

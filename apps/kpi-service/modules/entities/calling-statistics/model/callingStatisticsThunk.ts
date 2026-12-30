@@ -1,7 +1,7 @@
 import { ReportCallingData } from '../type/calling-type';
 import { callingStatisticsActions } from './callingStatisticsSlice';
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
-import { ReportRequest } from '../../report/model/report-service';
+import type { ReportRequest } from '../../report/model/types/report/report-request.type';
 import { fetchCallingStatistics } from '../lib/helper';
 
 export const getCallingStatistics =

@@ -1,4 +1,4 @@
-import { EUserFieldType } from '../../../../nest-api/src/generated/model/eUserFieldType';
+import { EUserFieldType } from '../type/field-source.type';
 import { PbxSalesEventFieldType } from '../type/sales/event/pbx-sales-event-field.type';
 import { PbxSalesKonstructorFieldType } from '../type/sales/konstructor/pbx-sales-konstructor-field.type';
 

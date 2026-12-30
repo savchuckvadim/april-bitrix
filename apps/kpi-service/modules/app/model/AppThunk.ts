@@ -1,10 +1,8 @@
 // import type { BXUser } from '@workspace/bx';
-// import { bxAPI as bx } from '@workspace/api';
 import { TESTING_DOMAIN, TESTING_USER } from '../consts/app-global';
 import { appActions } from './AppSlice';
 import { AppDispatch, AppGetState, AppThunk, initWSClient, listenerMiddleware, RootState, ThunkExtraArgument } from './store';
 import { Socket, WSClient } from '@workspace/ws';
-import { socketThunk } from './queue-ws-ping-test/QueueWsPingListener';
 import { telegramSendMessage } from '@/modules/shared';
 import { getBXService } from '../lib/bitrix';
 import { getDealReport } from '@/modules/entities/deals-report/lib/helper';
@@ -40,7 +38,6 @@ export const initial =
 
                 initWSClient(Number(user.ID), domain); // <- здесь создаёшь сокет
                 // const socket = getWSClient()
-                dispatch(socketThunk(Number(user.ID), domain));
 
                 dispatch(
                     appActions.setAppData({

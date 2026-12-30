@@ -1,5 +1,5 @@
 import React from 'react';
-import { OrkReportDealsByCompaniesDto } from '@workspace/nest-api';
+import { OrkReportDealsByCompaniesDto } from '@workspace/nest-kpi-report-service-api';
 import { PeriodFilter } from '@/modules/feature/deals-report-calculation/TimeLineTable/model/types';
 import {
     calculateCompanyStats,

@@ -1,11 +1,13 @@
-import { PbxEntityTypePrisma } from '../../../../nest-api/src/generated/model/pbxEntityTypePrisma';
-import { EUserFieldType } from '../../../../nest-api/src/generated/model/eUserFieldType';
-import { PbxFieldEntityDto } from '../../../../nest-api/src/generated/model/pbxFieldEntityDto';
-import { PbxFieldItemEntityDto } from '../../../../nest-api/src/generated/model/pbxFieldItemEntityDto';
+import type {
+    EUserFieldType,
+    PbxEntityTypePrisma,
+    PbxFieldEntityDto,
+    PbxFieldItemEntityDto,
+} from '../type/field-source.type';
 
-// On the frontend the "DB"/source shapes are the orval-generated API DTOs,
-// not Prisma rows. These aliases keep the mappers' vocabulary while pointing
-// at the real frontend types.
+// On the frontend the "DB"/source shapes are the API DTOs, not Prisma rows.
+// These aliases keep the mappers' vocabulary while pointing at the real
+// frontend types.
 export type PbxField = PbxFieldEntityDto;
 export type PbxFieldItem = PbxFieldItemEntityDto;
 export type PbxFieldWithItems = PbxFieldEntityDto;

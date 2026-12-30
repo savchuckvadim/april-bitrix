@@ -1,5 +1,5 @@
 import { toNumber } from './to-number.util';
-import { PbxEntityTypePrisma } from '../../../../nest-api/src/generated/model/pbxEntityTypePrisma';
+import type { PbxEntityTypePrisma } from '../type/field-source.type';
 import { PbxSalesEventField } from '../type/sales/event/pbx-sales-event-field.type';
 import { PbxSalesKonstructorField } from '../type/sales/konstructor/pbx-sales-konstructor-field.type';
 import { PbxFieldEntity, PbxFieldItemEntity } from '../entity/pbx-field.entity';

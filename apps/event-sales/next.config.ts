@@ -2,7 +2,6 @@ import type { NextConfig } from 'next';
 
 // Проверяем наличие обязательных переменных окружения
 const requiredEnvVars = [
-    'ONLINE_API_KEY',
     'IN_BITRIX',
     'LOG_FILE_PATH',
     'PDF_PREVIEW_URL',
@@ -41,7 +40,6 @@ const IMMUTABLE_STATIC_SOURCES = ['/process/:path*', '/theme-art/:path*'];
 const nextConfig: NextConfig = {
     basePath: basePath || undefined,
     env: {
-        ONLINE_API_KEY: process.env.ONLINE_API_KEY,
         LOG_FILE_PATH: process.env.LOG_FILE_PATH,
         IN_BITRIX: process.env.IN_BITRIX,
         NEXT_PUBLIC_BASE_PATH: basePath,
@@ -61,7 +59,7 @@ const nextConfig: NextConfig = {
         ignoreBuildErrors: false,
     },
     // Настройки для монорепозитория
-    transpilePackages: ['@workspace/api', '@workspace/ui', '@workspace/april-ui', '@workspace/bitrix', '@workspace/bx', '@workspace/pbx', '@workspace/pbx-data', '@workspace/nest-api', '@workspace/nest-event-sales-api', '@workspace/event-sales-flow'],
+    transpilePackages: ['@workspace/api', '@workspace/ui', '@workspace/april-ui', '@workspace/bitrix', '@workspace/bx', '@workspace/pbx', '@workspace/pbx-data', '@workspace/nest-event-sales-api', '@workspace/event-sales-flow'],
 };
 
 export default nextConfig;

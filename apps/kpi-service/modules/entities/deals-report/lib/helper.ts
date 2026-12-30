@@ -1,4 +1,4 @@
-import {  getOrkReport, OrkReportDealsByCompaniesDto } from "@workspace/nest-api"
+import {  getOrkReport, OrkReportDealsByCompaniesDto } from "@workspace/nest-kpi-report-service-api"
 
 export const getDealReport = async (domain: string): Promise<OrkReportDealsByCompaniesDto[] | null> => {
     const api = getOrkReport()

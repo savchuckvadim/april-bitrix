@@ -2,7 +2,7 @@ import React from 'react';
 import { Label } from '@workspace/ui/components/label';
 import { Badge } from '@workspace/ui/components/badge';
 import { useAppSelector, useAppDispatch } from '@/modules/app/lib/hooks/redux';
-import { OrkKpiFilterInnerCode } from '@workspace/nest-api';
+import { OrkKpiFilterInnerCode } from '@workspace/nest-kpi-report-service-api';
 import { setCurrentActions } from '@/modules/entities/report/model/thunks';
 
 const ActionsFilter: React.FC = () => {

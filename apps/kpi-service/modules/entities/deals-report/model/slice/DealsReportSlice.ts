@@ -1,5 +1,5 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit"
-import { OrkReportDealsByCompaniesDto } from "@workspace/nest-api"
+import { OrkReportDealsByCompaniesDto } from "@workspace/nest-kpi-report-service-api"
 import { getDealsReport } from "../thunk/DealsReportThunk"
 
 export type DealsReportState = {

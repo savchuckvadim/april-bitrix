@@ -4,12 +4,12 @@ import { reportActions, ReportState } from '..';
 
 
 import type { AppDispatch } from '@/modules/app/model/store';
-import { ReportRequest } from '../report-service';
+import type { ReportRequest } from '../types/report/report-request.type';
 import { getReportDataAPI } from '../../lib/helpers';
 import { callingStatisticsApi } from '@/modules/entities/calling-statistics';
 import { socket } from '@/modules/app/model/AppThunk';
 import { OrkReportKpiData as ReportData, OrkKpiFilter as Filter,
-    OrkKpiFilterInnerCode as FilterInnerCode, } from '@workspace/nest-api';
+    OrkKpiFilterInnerCode as FilterInnerCode, } from '@workspace/nest-kpi-report-service-api';
 
 // или wss://api.myapp.ru
 

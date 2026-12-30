@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BXCompany, BXUser } from '@workspace/bx';
-import { portalAPI } from '@workspace/pbx';
+import { configurePortalSource, portalAPI } from '@workspace/pbx';
 import { appActions } from '@/modules/app/model/slice/AppSlice';
 import { setupStore } from '@/modules/app/model/store';
 import { APP_DISPLAY_MODE } from '@/modules/app/types/app/app-type';
@@ -38,14 +38,14 @@ const openApp = () => {
 
 describe('данные портала не загрузились', () => {
     beforeEach(() => {
-        vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+        configurePortalSource(() => Promise.reject(new Error('offline')));
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
         vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         contactItemsGet.mockResolvedValue([{ CONTACT_ID: 15 }]);
         getList.mockResolvedValue({ result: [{ ID: '15', NAME: 'Анна' }] });
     });
     afterEach(() => {
-        vi.unstubAllGlobals();
+        configurePortalSource(null);
         vi.restoreAllMocks();
     });
 

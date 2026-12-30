@@ -1,4 +1,4 @@
-import { getOrkReport, OrkUserReportGetRequestDto } from "@workspace/nest-api"
+import { getOrkReport, OrkUserReportGetRequestDto } from "@workspace/nest-kpi-report-service-api"
 
 
 export const getUserReport = async (orkUserReportGetRequestDto: OrkUserReportGetRequestDto) => {

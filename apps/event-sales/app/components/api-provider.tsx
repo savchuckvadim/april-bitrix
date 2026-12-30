@@ -5,19 +5,15 @@ import {
     configureBaseURL,
     configureRequestTimeout,
 } from '@workspace/nest-event-sales-api';
+import { configurePortalSource } from '@workspace/pbx';
+import { PortalHelper } from '@/modules/app/lib/api/portal-helper';
 import { shouldWaitForConnection } from '@/modules/shared/lib/connection-wait';
 import { resolveRequestTimeout } from '@/modules/shared/lib/request-timeout';
 
-// Модуль импортируется из клиентского providers.tsx, поэтому setConfig
-// выполняется и на клиенте; ONLINE_API_KEY инлайнится в бандл через next.config `env`.
-//
 // appId попадает в ключи браузерного кэша (`swr-cache`): в проде мы делим
 // origin с event-service (`/sales` и `/service`), и без этого сегмента оба
 // приложения писали бы слепок портала в одну ячейку.
-setConfig({
-    apiKey: process.env.ONLINE_API_KEY || '',
-    appId: 'event-sales',
-});
+setConfig({ appId: 'event-sales' });
 
 // Бэкенд event-sales (back/apps/event-sales). NEXT_PUBLIC_* инлайнится
 // в бандл на билде, поэтому работает и на клиенте. Без переменной остаётся
@@ -26,6 +22,10 @@ setConfig({
 if (process.env.NEXT_PUBLIC_EVENT_SALES_API_URL) {
     configureBaseURL(process.env.NEXT_PUBLIC_EVENT_SALES_API_URL);
 }
+// Слепок портала — с этого же бэка (раньше его отдавал Laravel).
+const portalHelper = new PortalHelper();
+configurePortalSource(domain => portalHelper.fetch(domain));
+
 // Какие чтения не ждут восстановления связи и почему — в connection-wait.
 trackConnection($api, {
     id: 'event-sales',

@@ -2,7 +2,7 @@ import React from 'react';
 
 import { getReportTableData } from '../../lib/ui-util';
 import { RTable } from '@/modules/shared';
-import { OrkReportKpiData } from '@workspace/nest-api';
+import { OrkReportKpiData } from '@workspace/nest-kpi-report-service-api';
 
 interface KPIReportTableProps {
     report: OrkReportKpiData[];

@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react';
-import { getReportData, changeDate, saveFilter } from './thunks/report-thunks';
+import { getReportData, changeDate } from './thunks/report-thunks';
 import {
     ReportDateType,
     EReportDateMode,
@@ -34,10 +34,6 @@ export const useReport = () => {
     };
     const handleDateModeChange = (mode: EReportDateMode) => {
         dispatch(reportActions.setChangedDateMode({ mode }));
-    };
-
-    const handleSaveFilter = () => {
-        dispatch(saveFilter());
     };
 
     const handleSetCurrentReportItem = (userId: number) => {
@@ -78,13 +74,11 @@ export const useReport = () => {
         isNoReportData,
         date: reportState.date,
         actions: reportState.actions,
-        isFilterLoading: reportState.isFilterLoading,
         isFilterOpen: reportState.isFilterOpen,
         setIsFilterOpen: (isFilterOpen: boolean) => dispatch(reportActions.setIsFilterOpen(isFilterOpen)),
         handleDateChange,
         handleDateModeChange,
         handleUpdateReport,
-        handleSaveFilter,
         handleSetCurrentReportItem,
     };
 };

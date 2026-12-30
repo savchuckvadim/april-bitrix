@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@workspace/ui/components/card';
-import { OrkReportDealsByCompaniesDto } from '@workspace/nest-api';
+import { OrkReportDealsByCompaniesDto } from '@workspace/nest-kpi-report-service-api';
 import { PeriodFilter } from '../../TimeLineTable/model/types';
 import { Line } from 'react-chartjs-2';
 import { Chart, registerables } from 'chart.js';

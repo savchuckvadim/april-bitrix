@@ -26,5 +26,4 @@ declare const __APP__: 'callings' | 'documents' | 'report';
 declare const __IN_BITRIX__: boolean;
 declare const __ENV__: 'production' | 'development';
 declare const __IS_PROD__: boolean;
-declare const __ONLINE_API_KEY__: string;
 declare const __SERVER__: string;

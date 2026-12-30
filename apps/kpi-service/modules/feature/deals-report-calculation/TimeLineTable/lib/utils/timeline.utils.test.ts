@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type {
     OrkReportDealItemDto,
     OrkReportDealsByCompaniesDto,
-} from '@workspace/nest-api';
+} from '@workspace/nest-kpi-report-service-api';
 import {
     buildCompanyTimeline,
     calculateCompanyStats,

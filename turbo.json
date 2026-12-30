@@ -33,7 +33,6 @@
             ],
             "env": [
                 "LEGACY_CSS",
-                "ONLINE_API_KEY",
                 "LOG_FILE_PATH",
                 "IN_BITRIX",
                 "PUPPETEER_EXECUTABLE_PATH",
@@ -47,7 +46,6 @@
                 "^lint"
             ],
             "env": [
-                "ONLINE_API_KEY",
                 "LOG_FILE_PATH",
                 "IN_BITRIX",
                 "PUPPETEER_EXECUTABLE_PATH",
@@ -75,7 +73,6 @@
             "cache": false,
             "persistent": true,
             "env": [
-                "ONLINE_API_KEY",
                 "LOG_FILE_PATH",
                 "IN_BITRIX",
                 "PUPPETEER_EXECUTABLE_PATH",

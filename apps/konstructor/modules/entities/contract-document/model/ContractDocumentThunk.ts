@@ -1,6 +1,6 @@
 import { readFieldValue } from '@workspace/pbx';
 import type { AppThunk, RootState } from '@/modules/app/model/store';
-import { requestErrorText } from '@/modules/shared/lib/request-error.util';
+import { requestErrorText, SERVER_ERROR_TEXT } from '@/modules/shared/lib/request-error.util';
 import { settleWithin } from '@/modules/shared/lib/settle-within.util';
 import { updateDealField } from '../../deal';
 import { toInputDate } from '../../offer-document';
@@ -41,7 +41,7 @@ type FormReply = { form: Pick<ContractUnitState, 'contractForm' | 'specification
 const requestForm = async (request: ContractSpecificationFormRequest): Promise<FormReply> => {
     try {
         const settled = await settleWithin(helper.specificationForm(request), FORM_TIMEOUT_MS);
-        if (settled.timedOut) return { error: 'форма договора не загружена: бэк не ответил' };
+        if (settled.timedOut) return { error: SERVER_ERROR_TEXT };
         const { contract, specification } = settled.value;
         return { form: { contractForm: contract, specification } };
     } catch (error) {

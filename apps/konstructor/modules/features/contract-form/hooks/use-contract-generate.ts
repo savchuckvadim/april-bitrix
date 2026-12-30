@@ -43,7 +43,7 @@ export const useContractGenerate = (scope: OneContractScope) => {
     return {
         button: contractGenerateButtonState({ scope, blocker, isGenerating: generate.status === 'generating' }),
         /** Кнопка доступна, но проверить удалось не всё: шаблон общего договора или варианты сделки */
-        warning: templateError ? `Шаблон договора: ${templateError}` : variantsNote,
+        warning: templateError ?? variantsNote,
         isDone: generate.status === 'done',
         error: generate.status === 'error' ? generate.error : null,
         link: generate.link,

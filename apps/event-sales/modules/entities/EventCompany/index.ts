@@ -7,4 +7,5 @@ export {
     eventCompanyReducer,
 } from './model/EventCompanySlice';
 export { ClientBar } from './ui/ClientBar';
+export { ClientStatusChip } from './ui/ClientStatusChip';
 export { ProspectScale } from './ui/ProspectScale';

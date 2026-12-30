@@ -10,7 +10,6 @@ import {
 } from '@/modules/entities/EventContact';
 import { ContactDetailsDialog } from './contact';
 import { ChecklistInlineCard } from '@/modules/features/CallChecklist';
-import { ClientTypeField } from '@/modules/features/ClientType';
 import { EventTagsBlock } from '@/modules/features/EventTags';
 import { SaleSourceField } from '@/modules/features/SaleSource';
 import { ReportPult } from './ReportPult';
@@ -67,13 +66,9 @@ export const ReportColumn: FC<ReportColumnProps> = ({
             тип другой) — не рендерится ничего. */}
         <ChecklistInlineCard place="report" />
 
-        {/* Тип клиента (в узкой раскладке: в широкой он в шапке) и признаки
-            события по каталогу портала («Юрфорум» и др.) — оба уходят в
-            записи отчётности. Нет ни того, ни другого — ряда нет. */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
-            <ClientTypeField />
-            <EventTagsBlock />
-        </div>
+        {/* Признаки события по каталогу портала («Юрфорум» и др.): уходят
+            в записи отчётности. Каталог пуст — блока нет. */}
+        <EventTagsBlock />
 
         {/* Источник продажи, когда источников больше, чем влезает в
             строку пульта; иначе он стоит в пульте рядом со сделкой

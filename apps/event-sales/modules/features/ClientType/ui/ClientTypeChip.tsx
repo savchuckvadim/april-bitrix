@@ -20,23 +20,17 @@ const chipBorder = (
     return isMissing ? 'border-destructive/60' : undefined;
 };
 
-interface ClientTypeChipProps {
-    /** Текст невыбранного чипа; рядом с подписью поля — короткий. */
-    emptyText?: string;
-}
-
 /**
- * «Тип клиента» компактным чипом: в шапке рядом с ИНН (владелец 26.10.2026),
- * в форме отчёта (ClientTypeField) и в окне «Осталось заполнить».
+ * «Тип клиента» компактным чипом: в шапке — широкой рядом с ИНН (владелец
+ * 26.10.2026) и узкой рядом со статусом (29.12.2026) — и в окне «Осталось
+ * заполнить».
  *
  * Значение одно на клиента: выбор пишется и в компанию, и в открытую
  * сделку. Разные значения у сделки и компании — чип пустой с подсказкой
  * «выберите верный». Поля нет на портале — чипа нет (§5 доктрины).
  * Обязателен и не выбран — рамка красная.
  */
-export const ClientTypeChip: FC<ClientTypeChipProps> = ({
-    emptyText = 'Тип клиента',
-}) => {
+export const ClientTypeChip: FC = () => {
     const dispatch = useAppDispatch();
     const view = useAppSelector(selectClientTypeView);
     const isMissing = useAppSelector(selectIsClientTypeMissing);
@@ -57,7 +51,7 @@ export const ClientTypeChip: FC<ClientTypeChipProps> = ({
             onChange={onChange}
             disabled={isSaving}
             ariaLabel="Тип клиента"
-            placeholder={view.conflict ? 'Тип разный — выберите' : emptyText}
+            placeholder={view.conflict ? 'Тип разный — выберите' : 'Тип клиента'}
             className={chipBorder(view.conflict, isMissing)}
         />
     );

@@ -73,11 +73,16 @@ const toId = (raw: unknown): number => {
  * Требование владельца: продажа и отказ засчитываются тому, кто ведёт
  * сделку, а не тому, кто нажал кнопку. Сделки в контексте нет или
  * ответственный не указан — итог записывается на самого пользователя.
+ *
+ * В режиме ТМЦ — всегда на себя: открытая сделка обычно у менеджера ОП, и
+ * отказ от его имени закрывал бы его сделки по клиенту.
  */
 export const resolveOutcomeOwnerId = (input: {
     dealAssignedById: unknown;
     myId: number;
-}): number => toId(input.dealAssignedById) || input.myId;
+    isTmc: boolean;
+}): number =>
+    input.isTmc ? input.myId : toId(input.dealAssignedById) || input.myId;
 
 /**
  * Пометка «кто записал итог за ответственного» — тем же полем отчёта, что

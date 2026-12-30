@@ -116,6 +116,16 @@ export const buildDirectDefaultDeferredTail = (): OutboxDeferredStep[] => [
 ];
 
 /**
+ * Режим отчёта. Локальный тип: в сгенерированном контракте под именем
+ * `DepartamentDto` лежит отдел портала, поля `mode` там нет.
+ */
+type PayloadMode = { mode?: { code?: string } };
+
+/** Отчёт отправлен из режима «Менеджер ТМЦ» (тот же признак, что у бэка). */
+const isTmcPayload = (payload: EvFlowDto): boolean =>
+    (payload.departament as PayloadMode | undefined)?.mode?.code === 'tmc';
+
+/**
  * Задача события — адресат маркера. Прямой путь без задачи НЕВОЗМОЖЕН:
  * маркер ставить некуда, а без маркера нет защиты от двойного исполнения
  * (доктрина №1 делает его обязательным) — конверт остаётся ждать primary.
@@ -257,6 +267,9 @@ export const ensureFreshPortalSnapshot = async (
  *                         дожмёт воркер, прямое исполнение стало бы вторым;
  * - `backend-alive`     — GET /flow/status ОТВЕТИЛ (status | not-found):
  *                         бэк жив, конверт обязан ехать через primary;
+ * - `tmc-report`       — отчёт из режима ТМЦ: его поток знает только бэк,
+ *                         прямой путь провёл бы его отчётом отдела продаж
+ *                         (основная сделка вместо сделки ТМЦ, без заявки);
  * - `no-marker-task`    — в payload нет задачи события: маркер ставить
  *                         некуда, без него защиты от дубля нет;
  * - `no-portal`         — слепка портала нет ниоткуда: исполнять не на чем;
@@ -270,6 +283,7 @@ export type DirectDeliveryRefusalReason =
     | 'accepted-attempt'
     | 'server-responded'
     | 'backend-alive'
+    | 'tmc-report'
     | 'no-marker-task'
     | 'no-portal'
     | 'marker-unverified'
@@ -469,6 +483,12 @@ export const runDirectDelivery = async (
     // бэк ему не адресат, его судьбу решает только маркер.
     if (!attempted && hasServerRespondedAttempt(envelope)) {
         return { status: 'refused', reason: 'server-responded' };
+    }
+
+    // Допуск №1в: отчёт ТМЦ ждёт бэк. Конверт с отметкой сюда не попадает:
+    // его батч уже мог уйти, и судит его только маркер.
+    if (!attempted && isTmcPayload(envelope.payload)) {
+        return { status: 'refused', reason: 'tmc-report' };
     }
 
     // Маркеру нужна задача события. У конверта с отметкой адресат уже

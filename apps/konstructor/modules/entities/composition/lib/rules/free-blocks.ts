@@ -7,12 +7,7 @@ import {
 } from '../../model/types';
 import { addUnique, remove } from '../utils';
 import { isConsaltingLockedFreeblock } from './consalting';
-import {
-    ARBITRATION_CODES,
-    ARBITRATION_FREE,
-    GENERAL_COURT_CODE,
-    GENERAL_FREE,
-} from './infoblock-links';
+import { freeCompanionOf } from './free-companions';
 
 /**
  * Бесплатные блоки (legacy fillingFreeblocksWithUncheck / CHANGE_FREE):
@@ -21,13 +16,13 @@ import {
  * - онлайн-архивы судебной практики в PROF привязаны к инфоблокам: пока
  *   арбитражная практика в составе — online2 не снять, пока «суды общей
  *   юрисдикции» — online1 не снять (в универсале тумблер свободный);
- * - остальные блоки переключаются свободно.
+ * - остальные блоки, в том числе «Гарант ЧекФарм», переключаются свободно.
  */
 
-const dependencyBlocks = (free: string): string[] => {
-    if (free === ARBITRATION_FREE) return ARBITRATION_CODES;
-    if (free === GENERAL_FREE) return [GENERAL_COURT_CODE];
-    return [];
+/** Платные блоки, пока которые в составе, бесплатный блок у ПРОФ не снять */
+const dependencyBlocks = (free: string): readonly string[] => {
+    const companion = freeCompanionOf(free);
+    return companion?.lockedInProf ? companion.parents : [];
 };
 
 export const applyFreeBlockToggle = (

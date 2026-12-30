@@ -8,35 +8,21 @@ import {
     type RuleViolation,
 } from '../../model/types';
 import { addUnique, remove } from '../utils';
+import { companionsOfBlock } from './free-companions';
 
 /**
  * Инфоблоки (legacy fillingInfoblocks + fillingFreeblocksWithUncheck + noChanged
  * + onRegionInfoblockChange):
  * - блок с родителем и весом 0 («Доп. материалы») нельзя переключать отдельно —
  *   он следует за родителем;
- * - арбитражная практика (lv/la/laa) ⇄ бесплатный онлайн-архив online2;
- * - практика судов общей юрисдикции (lgeneral) ⇄ архив online1;
+ * - бесплатный спутник (free-companions.ts) следует за платным блоком: онлайн-архивы
+ *   за судебной практикой, «Гарант ЧекФарм» за «ГАРАНТ-ИнФарм»;
  * - noChanged комплекта (флаг) — блок снять нельзя;
  * - рутовый блок «Региональное законодательство» (reg) тянет за собой текущий
  *   регион сборки: включили — регион в составе, выключили — регион снят.
  */
 
-export const ARBITRATION_CODES = ['lv', 'la', 'laa'];
-export const GENERAL_COURT_CODE = 'lgeneral';
-export const ARBITRATION_FREE = 'online2';
-export const GENERAL_FREE = 'online1';
 export const REGION_ROOT_CODE = 'reg';
-
-/**
- * Онлайн-архивы-спутники для блоков судебной практики: арбитражная практика
- * (lv/la/laa) — online2, практика судов общей юрисдикции (lgeneral) — online1.
- * Отметка такого блока по правилам ставит его архив (applyInfoblockToggle);
- * состав, собранный целым набором, получает те же архивы.
- */
-export const courtArchivesFor = (codes: readonly string[]): string[] => [
-    ...(codes.some(code => ARBITRATION_CODES.includes(code)) ? [ARBITRATION_FREE] : []),
-    ...(codes.includes(GENERAL_COURT_CODE) ? [GENERAL_FREE] : []),
-];
 
 /** «... Дополнительные материалы» (вес 0) идут вместе со своим справочником, как при отметке блока */
 export const linkedZeroWeightChildren = (codes: readonly string[], catalog: Catalog): string[] =>
@@ -109,36 +95,17 @@ export const applyInfoblockToggle = (
         }
     }
 
-    // Судебная практика ⇄ бесплатные онлайн-архивы
-    if (ARBITRATION_CODES.includes(code)) {
-        const hasArbitration = ARBITRATION_CODES.some(item =>
-            next.infoblocks.includes(item),
-        );
-        const inFree = next.freeBlocks.includes(ARBITRATION_FREE);
-        if (hasArbitration && !inFree) {
-            next = {
-                ...next,
-                freeBlocks: addUnique(next.freeBlocks, ARBITRATION_FREE),
-            };
-            autoFixes.push('Добавлен онлайн-архив арбитражных судов');
+    // Платный блок ⇄ его бесплатные спутники. Спутника нет в каталоге: ставить нечего
+    for (const companion of companionsOfBlock(code)) {
+        const hasParent = companion.parents.some(parent => next.infoblocks.includes(parent));
+        const isMarked = next.freeBlocks.includes(companion.code);
+        if (hasParent && !isMarked && ctx.catalog.infoblocks[companion.code]) {
+            next = { ...next, freeBlocks: addUnique(next.freeBlocks, companion.code) };
+            autoFixes.push(companion.addedNotice);
         }
-        if (!hasArbitration && inFree) {
-            next = {
-                ...next,
-                freeBlocks: remove(next.freeBlocks, ARBITRATION_FREE),
-            };
-            autoFixes.push('Убран онлайн-архив арбитражных судов');
-        }
-    }
-    if (code === GENERAL_COURT_CODE) {
-        const inFree = next.freeBlocks.includes(GENERAL_FREE);
-        if (checked && !inFree) {
-            next = { ...next, freeBlocks: addUnique(next.freeBlocks, GENERAL_FREE) };
-            autoFixes.push('Добавлен архив практики мировых судей');
-        }
-        if (!checked && inFree) {
-            next = { ...next, freeBlocks: remove(next.freeBlocks, GENERAL_FREE) };
-            autoFixes.push('Убран архив практики мировых судей');
+        if (!hasParent && isMarked) {
+            next = { ...next, freeBlocks: remove(next.freeBlocks, companion.code) };
+            autoFixes.push(companion.removedNotice);
         }
     }
 

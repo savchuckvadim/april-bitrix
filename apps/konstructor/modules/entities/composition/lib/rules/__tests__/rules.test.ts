@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import oldInit from '../../../../catalog/lib/__fixtures__/oldinit.json';
-import { catalogFromOldInit, getComplectRuleFlags } from '../../../../catalog';
+import { catalogFromOldInit, getComplectRuleFlags, type Catalog } from '../../../../catalog';
 import type { Composition, CompositionCtx } from '../../../model/types';
 import { defaultComposition } from '../../../model/types';
 import { applyAction, validateComposition } from '../../apply';
@@ -93,6 +93,54 @@ describe('free-блоки', () => {
             ctxFor('ur'),
         );
         expect(off.composition.freeBlocks).not.toContain('online2');
+    });
+});
+
+describe('«Гарант ЧекФарм» идёт вместе с «ГАРАНТ-ИнФарм»', () => {
+    const sample = catalog.infoblocks['online2']!;
+    const withChekfarm: Catalog = {
+        ...catalog,
+        infoblocks: {
+            ...catalog.infoblocks,
+            chekfarm: { ...sample, code: 'chekfarm', name: 'Гарант ЧекФарм', isShowing: false },
+        },
+    };
+    const ctxWith = (code: string): CompositionCtx => ({ ...ctxFor(code), catalog: withChekfarm });
+    const toggleInfarm = (composition: Composition, checked: boolean, ctx: CompositionCtx) =>
+        applyAction(composition, { kind: 'toggleInfoblock', code: 'infarm', checked }, ctx);
+
+    it('отметка ИнФарма ставит сервис, снятие убирает', () => {
+        const on = toggleInfarm(compositionFor('classic', { infoblocks: ['rus'], freeBlocks: ['praim'] }), true, ctxWith('classic'));
+        expect(on.composition.freeBlocks).toEqual(['praim', 'chekfarm']);
+        expect(on.autoFixes).toContain('Добавлен сервис «Гарант ЧекФарм»');
+
+        const off = toggleInfarm(on.composition, false, ctxWith('classic'));
+        expect(off.composition.freeBlocks).toEqual(['praim']);
+        expect(off.autoFixes).toContain('Убран сервис «Гарант ЧекФарм»');
+    });
+
+    it('сам сервис снимается и ставится свободно, у ПРОФ тоже', () => {
+        for (const complect of ['classic', 'ur']) {
+            const before = compositionFor(complect, { infoblocks: ['rus', 'infarm'], freeBlocks: ['chekfarm'] });
+            const off = applyAction(before, { kind: 'toggleFreeBlock', code: 'chekfarm', checked: false }, ctxWith(complect));
+            expect(codes(off.violations)).not.toContain('freeblock/dependency-locked');
+            expect(off.composition.freeBlocks).toEqual([]);
+            const on = applyAction(off.composition, { kind: 'toggleFreeBlock', code: 'chekfarm', checked: true }, ctxWith(complect));
+            expect(on.composition.freeBlocks).toEqual(['chekfarm']);
+        }
+    });
+
+    it('сервиса нет в каталоге: состав без него', () => {
+        const on = toggleInfarm(compositionFor('classic', { infoblocks: ['rus'], freeBlocks: [] }), true, ctxFor('classic'));
+        expect(on.composition.infoblocks).toContain('infarm');
+        expect(on.composition.freeBlocks).toEqual([]);
+        expect(on.autoFixes).toEqual([]);
+    });
+
+    it('другие блоки сервис не трогают', () => {
+        const composition = compositionFor('classic', { infoblocks: ['rus', 'infarm'], freeBlocks: ['chekfarm'] });
+        const result = applyAction(composition, { kind: 'toggleInfoblock', code: 'pr', checked: true }, ctxWith('classic'));
+        expect(result.composition.freeBlocks).toEqual(['chekfarm']);
     });
 });
 

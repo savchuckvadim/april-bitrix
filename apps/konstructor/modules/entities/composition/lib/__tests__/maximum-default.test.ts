@@ -166,6 +166,64 @@ describe('состав «Максимума» по умолчанию', () => {
         expect(defaultCompositionFor(maximum, withoutOnline1, 'stv').freeBlocks).toEqual(['online2']);
     });
 
+    describe('«ГАРАНТ-ИнФарм» в наборе', () => {
+        const withInfarm: Catalog = {
+            ...catalog,
+            infoblocks: {
+                ...catalog.infoblocks,
+                infarm: block('infarm', { weight: 1, groupCode: 'sp' }),
+                chekfarm: block('chekfarm', {
+                    weight: 0, groupCode: 'freeBlocks', groupType: 'free', isFree: true, isShowing: false,
+                }),
+            },
+        };
+
+        it('вместе с ним встаёт бесплатный «Гарант ЧекФарм»', () => {
+            const composition = defaultCompositionFor(maximum, withInfarm, 'stv');
+            expect(composition.infoblocks).toContain('infarm');
+            expect([...composition.freeBlocks].sort()).toEqual(['chekfarm', 'online1', 'online2']);
+        });
+
+        it('сделка, сохранённая до появления сервиса, изменённой не считается', () => {
+            const composition = defaultCompositionFor(maximum, withInfarm, 'stv');
+            const saved = { ...composition, freeBlocks: composition.freeBlocks.filter(code => code !== 'chekfarm') };
+            expect(isCompositionCustomized(saved, maximum, withInfarm)).toBe(false);
+            expect(shouldKeepCompositionOnComplectChange(saved, maximum, universalPlus, withInfarm)).toBe(false);
+            // снятый архив остаётся правкой, как раньше
+            const withoutArchive = { ...composition, freeBlocks: composition.freeBlocks.filter(code => code !== 'online1') };
+            expect(isCompositionCustomized(withoutArchive, maximum, withInfarm)).toBe(true);
+        });
+
+        describe('переход «Максимум» → «Максимум. Вся Россия»', () => {
+            const russia = complect('maximumRussia', 'universal', 0);
+            const untouched = defaultCompositionFor(maximum, withInfarm, 'stv');
+            const unmarked = applyAction(untouched, { kind: 'toggleFreeBlock', code: 'chekfarm', checked: false }, {
+                catalog: withInfarm, complect: maximum, regionCode: 'stv',
+            }).composition;
+
+            it('снятый «Гарант ЧекФарм» остаётся снятым, остальной набор на месте', () => {
+                expect(unmarked.freeBlocks).not.toContain('chekfarm');
+                expect(shouldKeepCompositionOnComplectChange(unmarked, maximum, russia, withInfarm)).toBe(true);
+                expect(shouldKeepCompositionOnComplectChange(unmarked, russia, maximum, withInfarm)).toBe(true);
+                const moved = keptCompositionFor(unmarked, russia, withInfarm, 'stv');
+                expect(moved.freeBlocks).toEqual(unmarked.freeBlocks);
+                expect([...moved.infoblocks].sort()).toEqual([...untouched.infoblocks].sort());
+            });
+
+            it('нетронутый набор идёт прежним путём: умолчания нового комплекта с сервисом', () => {
+                expect(shouldKeepCompositionOnComplectChange(untouched, maximum, russia, withInfarm)).toBe(false);
+                expect(defaultCompositionFor(russia, withInfarm, 'stv').freeBlocks).toContain('chekfarm');
+            });
+
+            it('сервиса нет в каталоге: переход прежний', () => {
+                const { chekfarm: _chekfarm, ...infoblocks } = withInfarm.infoblocks;
+                const oldCatalog = { ...withInfarm, infoblocks };
+                const composition = defaultCompositionFor(maximum, oldCatalog, 'stv');
+                expect(shouldKeepCompositionOnComplectChange(composition, maximum, russia, oldCatalog)).toBe(false);
+            });
+        });
+    });
+
     it('остальные комплекты: умолчания из БД как раньше', () => {
         for (const item of [buh, universalPlus]) {
             expect(complectDefaultComposition(item, catalog)).toEqual(defaultComposition(item));

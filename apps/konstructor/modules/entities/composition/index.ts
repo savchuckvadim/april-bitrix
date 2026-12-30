@@ -16,5 +16,6 @@ export * from './lib/lt-count';
 export * from './lib/consalting-level.util';
 export * from './lib/rules/consalting';
 export * from './lib/rules/infoblock-links';
+export { freeCompanionOf } from './lib/rules/free-companions';
 export { clearFilling, isFillingClearable } from './lib/rules/clear-filling';
 export { WEIGHT_MISMATCH_CODE } from './lib/rules/weight-rule';

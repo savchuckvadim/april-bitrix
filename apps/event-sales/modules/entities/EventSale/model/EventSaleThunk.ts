@@ -1,6 +1,5 @@
 import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
 import { BXDeal } from '@workspace/bx';
-import { TESTING_DOMAIN } from '@/modules/app/consts/app-global';
 import { EventTask } from '@/modules/entities/EventTask/types/event-task-type';
 import { eventSaleActions } from './EventSaleSlice';
 import { EventSaleHelper } from '../lib/api/event-sale-helper';
@@ -46,11 +45,11 @@ export const getInitSale =
         // не ходим вовсе (см. backend-support.const).
         if (!BACKEND_SUPPORT_READY.companyDeals) return;
 
-        if (state.eventSale.isLoading) return;
+        const { domain } = app;
+        if (!domain || state.eventSale.isLoading) return;
         dispatch(eventSaleActions.setIsLoading({ status: true }));
 
         try {
-            const domain = app.domain || TESTING_DOMAIN;
             const currentCompany = app.bitrix.company;
             const userId = Number(app.bitrix.user?.ID || 0);
             let saleTaskDeals: BXDeal[] = [];

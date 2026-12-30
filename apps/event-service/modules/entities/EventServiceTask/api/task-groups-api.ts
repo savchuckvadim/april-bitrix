@@ -8,8 +8,12 @@ export interface TaskGroups {
     signals: number[];
 }
 
-/** Дольше список задач группы не ждёт. */
-const TASK_GROUPS_TIMEOUT_MS = 1500;
+/**
+ * Дольше список задач группы не ждёт. Обычно ответ приходит за 0,3 с, но
+ * первый запрос к порталу бывает дольше, а без ответа пропадут сигналы из
+ * групп, которых нет в коде.
+ */
+const TASK_GROUPS_TIMEOUT_MS = 5000;
 
 export const fetchTaskGroups = (domain: string): Promise<TaskGroups> =>
     customAxios<TaskGroups>({

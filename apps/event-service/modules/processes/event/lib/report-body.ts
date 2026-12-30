@@ -8,6 +8,7 @@ import {
     EV_SERVICE_PLAN_CODE,
 } from '@/modules/entities/EventPlan/type/event-plan-service-type';
 import { EV_REPORT_PROP } from '@/modules/entities/EventReport/type/event-report-type';
+import { getTaskGroups } from '@/modules/entities/EventServiceTask/lib/task-groups';
 import { getSpontaneousItems } from '@/modules/entities/ServiceResults/lib/spontaneous.util';
 import { DUSER_ROLE } from '@/modules/features/Departament/type/department-type';
 import { EV_TARGET } from '../types/ev-process-type';
@@ -23,13 +24,13 @@ const getCommunication = (
     initiative: initiative.current[target],
 });
 
-const getBx = ({ app, eventServiceTask }: RootState) => {
-    const { company, deal } = app.bitrix;
-    const taskGroupId = eventServiceTask.reportedGroups?.calls;
+const getBx = (state: RootState) => {
+    const { company, deal } = state.app.bitrix;
 
     return {
-        // Группы с бэка нет — поле не шлём, бэк возьмёт группу портала сам.
-        ...(taskGroupId ? { taskGroupId } : {}),
+        // Та же группа, в которой форма ищет задачи: иначе новую задачу
+        // бэк поставит без группы, и в списке её не будет.
+        taskGroupId: getTaskGroups(state).calls,
         companyId: company && company.ID,
         dealId: deal && deal.ID,
     };

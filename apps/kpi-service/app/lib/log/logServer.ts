@@ -3,8 +3,7 @@ import pino from 'pino';
 import path from 'path';
 import fs from 'fs';
 
-export const LOG_FILE_PATH =
-    process.env.LOG_FILE_PATH || '/app/logs/server.log';
+const LOG_FILE_PATH = process.env.LOG_FILE_PATH || '/app/logs/server.log';
 
 export type LogLevel = 'info' | 'warn' | 'error';
 

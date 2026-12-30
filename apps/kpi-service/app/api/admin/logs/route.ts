@@ -1,22 +1,8 @@
 // apps/kpi-sales/app/api/admin/logs/route.ts
 import { NextRequest, NextResponse } from 'next/server';
-import fs from 'fs';
-// import path from 'path';
-import { LOG_FILE_PATH, LogLevel, logServer } from '@/app/lib/log/logServer';
+import { LogLevel, logServer } from '@/app/lib/log/logServer';
 
 export const runtime = 'nodejs'; // <-- Добавить обязательно!
-
-export async function GET() {
-    try {
-        const rawLogs = fs.readFileSync(LOG_FILE_PATH, 'utf8');
-        const logLines = rawLogs.trim().split('\n');
-        const logs = logLines.map(line => JSON.parse(line));
-        return NextResponse.json(logs);
-    } catch (error) {
-        console.error('Ошибка чтения логов', error);
-        return new NextResponse('Ошибка сервера', { status: 500 });
-    }
-}
 
 export type ILogServerBody = {
     level: LogLevel;
@@ -28,12 +14,11 @@ export type ILogServerBody = {
     payload: unknown;
     timestamp: string;
 };
+
+/** Запись из браузера в журнал сервера; сам журнал сайт не показывает. */
 export async function POST(req: NextRequest) {
     const body = (await req.json()) as ILogServerBody;
     try {
-        console.log('BODY');
-
-        console.log(body);
         logServer(
             body.level || 'info',
             body.title || 'title log route',

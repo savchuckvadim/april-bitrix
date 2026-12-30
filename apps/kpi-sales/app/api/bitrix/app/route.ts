@@ -11,9 +11,7 @@ export async function POST(req: NextRequest) {
             'report post to get report redirect in bitrix',
             'domain',
             'ID',
-            {
-                req: req.json(),
-            },
+            {},
             new Date().toISOString(),
         );
 
@@ -47,8 +45,7 @@ export async function POST(req: NextRequest) {
 //   }
 // }
 
-export async function GET(req: NextRequest) {
-    console.log(req);
+export async function GET() {
     return NextResponse.json({
         message: 'Этот маршрут поддерживает только POST-запросы',
     });

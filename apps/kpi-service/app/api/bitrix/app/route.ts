@@ -48,8 +48,7 @@ export async function POST(req: NextRequest) {
 //   }
 // }
 
-export async function GET(req: NextRequest) {
-    console.log(req);
+export async function GET() {
     return NextResponse.json({
         message: 'Этот маршрут поддерживает только POST-запросы',
     });

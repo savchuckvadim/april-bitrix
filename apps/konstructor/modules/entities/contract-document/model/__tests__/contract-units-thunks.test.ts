@@ -1,6 +1,7 @@
 import { configureStore, type UnknownAction } from '@reduxjs/toolkit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppThunk, RootState } from '@/modules/app/model/store';
+import { SERVER_ERROR_TEXT } from '@/modules/shared/lib/request-error.util';
 import { COMPLECT_MODE } from '../../../complect-variant/model/dto';
 import { recordOf } from '../../../offer-document/lib/__fixtures__/variant-records';
 import {
@@ -258,7 +259,7 @@ describe('бэк не отвечает на запрос формы', () => {
 
         expect(store.getState().contractDocument).toMatchObject({
             formStatus: 'error',
-            formError: 'форма договора не загружена: бэк не ответил',
+            formError: SERVER_ERROR_TEXT,
         });
     });
 });

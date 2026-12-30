@@ -1,59 +1,39 @@
-import { BX_TASK_MARK } from '@workspace/bx/src/type/bitrix-type';
-import { ThumbsUp, ThumbsDown, Minus } from 'lucide-react';
+import { FC } from 'react';
+import { TONE_BORDER, TONE_SOFT } from '@workspace/april-ui/tones';
+import { Button } from '@workspace/ui/components/button';
 import { cn } from '@workspace/ui/lib/utils';
 import { useTaskMark } from '@/modules/entities/EventServiceTask/hooks/use-task-mark';
+import { getMarkView } from '../../../lib/mark-view';
 
-const Mark = () => {
+const HINT_ID = 'signal-mark-hint';
+
+/** Оценка сигнала: каждое нажатие переключает её на следующую. */
+const Mark: FC = () => {
     const { currentMark, isMarkLoading, updateTaskMark } = useTaskMark();
-
-    const getMarkConfig = (mark: BX_TASK_MARK | null) => {
-        switch (mark) {
-            case BX_TASK_MARK.GOOD:
-                return {
-                    icon: <ThumbsUp size={16} />,
-                    text: 'Положительная',
-                    className: 'border-chart-2 text-chart-2 bg-chart-2/5',
-                };
-            case BX_TASK_MARK.BAD:
-                return {
-                    icon: <ThumbsDown size={16} />,
-                    text: 'Отрицательная',
-                    className: 'border-destructive text-destructive bg-destructive/5',
-                };
-            default:
-                return {
-                    icon: <Minus size={16} />,
-                    text: 'Не оценено',
-                    className: 'border-border text-muted-foreground bg-background',
-                };
-        }
-    };
-
-    const markConfig = getMarkConfig(currentMark);
+    const { text, tone, Icon } = getMarkView(currentMark);
 
     return (
-        <div className="w-full">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="flex-1 text-sm text-muted-foreground">
-                    Не забудьте оценить правильность сигнала, поставив оценку в задаче
-                </p>
-
-                <div className="flex items-center gap-2">
-                    <p className="m-0 text-sm">Оценка:</p>
-                    <button
-                        className={cn(
-                            'inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors',
-                            markConfig.className,
-                            isMarkLoading && 'animate-pulse opacity-70',
-                        )}
-                        onClick={updateTaskMark}
-                        disabled={isMarkLoading}
-                    >
-                        {markConfig.icon}
-                        <span>{markConfig.text}</span>
-                    </button>
-                </div>
+        <div className="flex flex-col gap-1.5">
+            <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                Оценка сигнала
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={updateTaskMark}
+                    disabled={isMarkLoading}
+                    aria-label={`Оценка сигнала: ${text}`}
+                    aria-describedby={HINT_ID}
+                    className={cn(TONE_BORDER[tone], TONE_SOFT[tone])}
+                >
+                    <Icon aria-hidden />
+                    {text}
+                </Button>
             </div>
+            <p id={HINT_ID} className="text-xs text-muted-foreground">
+                Не забудьте оценить правильность сигнала, поставив оценку в
+                задаче
+            </p>
         </div>
     );
 };

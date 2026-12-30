@@ -7,6 +7,6 @@
  */
 
 export interface CallingDepartamentUserDto {
-    /** ID текущего пользователя */
+    /** ID сотрудника, который отправил отчёт. От его имени пишется комментарий к задаче. */
     ID: number;
 }

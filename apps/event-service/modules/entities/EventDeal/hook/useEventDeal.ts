@@ -13,6 +13,7 @@ export const useEventDeal = () => {
     const contractEnd = useAppSelector(
         state => state.eventDeal[EV_DEAL_PROP.CONTRACT_END].current,
     );
+    const failedProp = useAppSelector(state => state.eventDeal.failedProp);
     const errors = useAppSelector(state => state.event.errors.current);
 
     const handleChange = (prop: EV_DEAL_PROP, value: string) => {
@@ -29,6 +30,7 @@ export const useEventDeal = () => {
         isActive,
         contractStart,
         contractEnd,
+        failedProp,
         errors,
         handleChange,
         handleOnFocus,

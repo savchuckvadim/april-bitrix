@@ -1,96 +1,33 @@
-import React, { FC, useEffect, useState } from 'react';
-import { cn } from '@workspace/ui/lib/utils';
-import { EventItemResultType } from '../model/EventItemSlice';
-import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
-import { send } from '@/modules/processes/event';
-import { cancelResultMenu } from '../model/EventItemThunk';
-import { EV_REPORT_PROP } from '@/modules/entities/EventReport/type/event-report-type';
-import { DEPARTAMENT_STATE_PROP } from '@/modules/features/Departament/type/department-type';
-import useWindowSize from '@/modules/app/lib/hooks/display';
-import SalesMenu from './components/SalesMenu';
-import ActionMenu from './components/ActionMenu';
-import ServiceMenu from './components/ServiceMenu';
-import { APP_DEP } from '@/modules/app/model/AppSlice';
-import { APP_DISPLAY_MODE } from '@/modules/app/types/app/app-type';
-import { ServiceSignalReport } from '@/modules/features/ServiceSiganal';
-import { Preloader } from '@/modules/shared/Preloader';
+import { FC } from 'react';
+import { PlanService } from '@/modules/entities/EventPlan';
 import { useEventItem } from '../lib/hooks/use-event-item';
+import { ItemActions } from './components/ItemActions';
+import { ReportCard } from './components/ReportCard';
 
+/** Поля из разных наборов подписаны по-разному — в форме подписи одни. */
+const FIELD_LABELS =
+    '[&_[data-slot=label]]:text-xs [&_[data-slot=label]]:leading-4 [&_[data-slot=label]]:font-semibold';
+
+/** Форма отчёта: слева — что было, справа — что дальше и отправка. */
 const EventItem: FC = () => {
-    const { menuType, withPlan, showPreloader } = useEventItem();
-    const { width } = useWindowSize();
-    const [isSmallDisplay, setIsSmallDisplay] = useState(width < 577);
-
-    useEffect(() => {
-        setIsSmallDisplay(width < 577);
-    }, [width]);
-
-    const dispatch = useAppDispatch();
-    const sendEvent = () => dispatch(send());
-    const cancel = () => dispatch(cancelResultMenu());
-
-    const workStatus = useAppSelector(
-        state => state.eventReport.report[EV_REPORT_PROP.WORK_STATUS].current.code,
-    );
-    const app = useAppSelector(state => state.app);
-    const sale = useAppSelector(state => state.eventSale);
-    const currentDepartmentMode = useAppSelector(
-        state => state.department[DEPARTAMENT_STATE_PROP.MODE].current,
-    );
-    const appDep = app.department;
-    const isService = appDep === APP_DEP.SERVICE;
-    const isTmcMode = currentDepartmentMode.code === 'tmc';
-
-    const inEntityCard = app.display.mode === APP_DISPLAY_MODE.ENTITY_CARD;
-    const inCallCard = app.display.mode === APP_DISPLAY_MODE.CALL_CARD;
-
-    const isNoResult = menuType === EventItemResultType.NORESULT;
-    const isNoresultTmc = isTmcMode && isNoResult;
-    const isSSMenuActive = useAppSelector(state => state.serviceSignal.isActive);
-
-    if (showPreloader) {
-        return <Preloader />;
-    }
+    const actions = useEventItem();
 
     return (
-        <div
-            className={cn(
-                'w-full rounded-xl bg-card p-2',
-                inEntityCard && 'shadow-sm',
-                inCallCard && 'border border-border',
-            )}
-        >
-            <div className="flex flex-wrap gap-2 p-2">
-                {!isService ? (
-                    <SalesMenu
-                        isNoresultTmc={isNoresultTmc}
-                        isSmallDisplay={isSmallDisplay}
-                        isTmcMode={isTmcMode}
-                        menuType={menuType}
-                        withPlan={withPlan}
-                        workStatus={workStatus}
-                    />
-                ) : !isSSMenuActive ? (
-                    <ServiceMenu
-                        isNoresultTmc={isNoresultTmc}
-                        isSmallDisplay={isSmallDisplay}
-                        isTmcMode={isTmcMode}
-                        menuType={menuType}
-                        withPlan={withPlan}
-                        workStatus={workStatus}
-                    />
-                ) : (
-                    <ServiceSignalReport type="info" withClose={true} />
-                )}
-                <ActionMenu
-                    inCallCard={inCallCard}
-                    isInCallCard={inCallCard}
-                    isSmallDisplay={isSmallDisplay}
-                    send={sendEvent}
-                    cancel={cancel}
-                />
-                <div className="min-h-[10px]" />
+        <div className={FIELD_LABELS}>
+            <div
+                data-card-stack
+                className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:grid-cols-[minmax(0,1fr)_28rem]"
+            >
+                <ReportCard />
+                <div
+                    data-card-stack
+                    className="flex min-w-0 flex-col gap-3 md:sticky md:top-3 md:self-start"
+                >
+                    <PlanService />
+                    <ItemActions variant="column" {...actions} />
+                </div>
             </div>
+            <ItemActions variant="bar" {...actions} />
         </div>
     );
 };

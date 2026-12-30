@@ -1,60 +1,44 @@
-import { FC } from "react"
-import { ASelect } from "@workspace/april-ui"
-import { DEPARTAMENT_STATE_PROP, DUSER_ROLE, DUserStateItem } from "@/modules/features/Departament/type/department-type"
-import { useAppDispatch, useAppSelector } from "@/modules/app/lib/hooks/redux"
-import { setCurrentUser } from "../model/DepartmentThunk"
+import { FC } from 'react';
+import { FieldCombobox } from '@workspace/april-ui/fields';
+import { useParticipants } from '../lib/use-participants';
+import { DUSER_ROLE } from '../type/department-type';
 
+const FIELDS = [
+    {
+        role: DUSER_ROLE.RESPONSIBLE,
+        label: 'Ответственный',
+        placeholder: 'Выберите сотрудника',
+    },
+    {
+        role: DUSER_ROLE.CREATED_BY,
+        label: 'Руководитель',
+        // Видно, пока грузится имя руководителя не из отдела.
+        placeholder: 'Руководитель по умолчанию',
+    },
+];
 
-interface DepartmentProp {
-    from: DEPARTAMENT_STATE_PROP
+/** Кому и от чьего имени поставить следующее событие. */
+export const Department: FC = () => {
+    const { options, notice, getValue, choose } = useParticipants();
 
-}
-
-export const Department: FC<DepartmentProp> = ({
-    from,
-}) => {
-
-    const departmentState = useAppSelector(state => state.department)
-    const dUserTarget = departmentState[from] as DUserStateItem
-    const createdItems = departmentState[DEPARTAMENT_STATE_PROP.DEPARTAMENT][DUSER_ROLE.CREATED_BY].items
-    const responsibleItems = departmentState[DEPARTAMENT_STATE_PROP.DEPARTAMENT][DUSER_ROLE.RESPONSIBLE].items
-    const currentDepartmentMode = useAppSelector(state => state.department[DEPARTAMENT_STATE_PROP.MODE].current)
-
-    const isTmcMode = currentDepartmentMode.code === 'tmc'
-
-    const dispatch = useAppDispatch()
-    const setCurrentParticipant = (role: DUSER_ROLE, value: number) => {
-
-        dispatch(
-            setCurrentUser(
-                DEPARTAMENT_STATE_PROP.PLAN,
-                role,
-                value
-            )
-        )
-    }
-    // const currentResponsible = dUserTarget[DUSER_ROLE.RESPONSIBLE].current
-    // let currentResponsibleId = currentResponsible ? currentResponsible.ID : null
-    
-   return <>
-
-        {<ASelect
-            label={'Руководитель'}
-            nameForHandler={DUSER_ROLE.CREATED_BY}
-            handleChange={setCurrentParticipant}
-            current={dUserTarget[DUSER_ROLE.CREATED_BY].current}
-            items={createdItems}
-        />}
-        {!isTmcMode && <ASelect
-            label={'Ответсвенный'}
-            nameForHandler={DUSER_ROLE.RESPONSIBLE}
-            handleChange={setCurrentParticipant}
-            current={dUserTarget[DUSER_ROLE.RESPONSIBLE].current}
-            items={responsibleItems}
-        />}
-    </>
-
-
-
-
-}
+    return (
+        <>
+            {FIELDS.map(({ role, label, placeholder }) => (
+                <FieldCombobox
+                    key={role}
+                    id={`plan-${role}`}
+                    label={label}
+                    options={options}
+                    value={getValue(role)}
+                    onChange={userId => choose(role, userId)}
+                    placeholder={placeholder}
+                    searchPlaceholder="Фамилия или имя…"
+                    emptyText="Сотрудник не найден"
+                />
+            ))}
+            {notice && (
+                <p className="text-xs text-muted-foreground">{notice}</p>
+            )}
+        </>
+    );
+};

@@ -1,54 +1,36 @@
-import { FC, useEffect } from 'react';
-import { EVCard } from '@workspace/april-ui';
-import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
-import { serviceSignalActions } from '../../model/ServiceSignalSlice';
+import { FC } from 'react';
+import { useServiceSignal } from '../../lib/use-service-signal';
 import CheckList from './CheckList/CheckList';
-import { useApp } from '@/modules/app/lib/hooks/app';
-import { BBCodeRenderer } from '@/modules/shared/BBCode';
+import Mark from './Mark/Mark';
+import { SignalText } from './SignalText';
 
-export interface ServiceSignalReportProps {
-    type: 'info' | 'all' | 'checkList';
-    withClose?: boolean;
-}
-
-const ServiceSignalReport: FC<ServiceSignalReportProps> = ({ type = 'info', withClose = true }) => {
-    const { fitApp } = useApp();
-    useEffect(() => {
-        fitApp();
-    }, []);
-    const dispatch = useAppDispatch();
-    const task = useAppSelector(state => state.eventTask.current);
-
-    const close = () => dispatch(serviceSignalActions.setActiveStatus({ status: false }));
-
-    function escapeRegExp(str: string) {
-        return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    }
-    function cutAfterPhrase(text: string, phrase: string) {
-        const regex = new RegExp(escapeRegExp(phrase) + '.*$', 's');
-        return text.replace(regex, '');
-    }
-
-    let shortDescription =
-        task && task.description
-            ? cutAfterPhrase(task.description, '[COLOR=#f00000][B]Не забудьте')
-            : '';
-    shortDescription = shortDescription ? cutAfterPhrase(shortDescription, 'Не забудьте') : '';
+/** Сервисный сигнал в отчёте: его текст, оценка и чек-листы. */
+const ServiceSignalReport: FC = () => {
+    const { text, isTextOpen, toggleText, checkLists, check, checkAll } =
+        useServiceSignal();
 
     return (
-        <div className="w-full p-0">
-            <EVCard
-                tooltipTitle={<BBCodeRenderer text={shortDescription} />}
-                title={task && task.title ? task.title : 'Отчет Сервисный Сигнал Гарант'}
-                width={12}
-                size="large"
-                withClose={withClose}
-                isClose={false}
-                closeAction={close}
-            >
-                <CheckList type={type} />
-            </EVCard>
-        </div>
+        <section
+            aria-label="Сервисный сигнал"
+            className="flex flex-col gap-3 border-y border-border py-3"
+        >
+            {text && (
+                <SignalText
+                    text={text}
+                    isOpen={isTextOpen}
+                    onToggle={toggleText}
+                />
+            )}
+            <Mark />
+            {checkLists.map(checkList => (
+                <CheckList
+                    key={checkList.ID}
+                    checkList={checkList}
+                    onCheck={check}
+                    onCheckAll={checkAll}
+                />
+            ))}
+        </section>
     );
 };
 

@@ -1,64 +1,46 @@
-import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { FC } from 'react';
-import { ATogglerColor } from '@workspace/april-ui';
-import { EV_COMMUNICATION_STATE_PARTS } from '../type/communications-type';
-import { EV_TARGET } from '@/modules/processes/event/types/ev-process-type';
-import { eventCommunicationActions } from '../model/EventCommunicationSlice';
-import { SetCurrentCommunication } from '../type/action-type';
+import { MicroSegmented, SelectField } from '@workspace/april-ui/fields';
+import { Label } from '@workspace/ui/components/label';
+import type { EV_TARGET } from '@/modules/processes/event/types/ev-process-type';
+import { useCommunication } from '../lib/use-communication';
 
+/** Кто вышел на связь и каким способом — у отчёта и у плана свои. */
 const Communication: FC<{ from: EV_TARGET }> = ({ from }) => {
-    const communication = useAppSelector(state => state.eventCommunication);
+    const {
+        isShown,
+        initiative,
+        initiativeOptions,
+        setInitiative,
+        channel,
+        channelOptions,
+        setChannel,
+    } = useCommunication(from);
 
-    const communicationValues = communication[EV_COMMUNICATION_STATE_PARTS.TYPE].items;
-    const communicationCurrent = communication[EV_COMMUNICATION_STATE_PARTS.TYPE].current[from];
-    const communicationisFetched = communication[EV_COMMUNICATION_STATE_PARTS.TYPE].isFetched;
-
-    const initiativeValues = communication[EV_COMMUNICATION_STATE_PARTS.INITIATIVE].items;
-    const initiativeCurrent = communication[EV_COMMUNICATION_STATE_PARTS.INITIATIVE].current[from];
-    const initiativeFetched = communication[EV_COMMUNICATION_STATE_PARTS.INITIATIVE].isFetched;
-
-    const dispatch = useAppDispatch();
-    const set = (data: SetCurrentCommunication) =>
-        dispatch(eventCommunicationActions.setCurrent(data));
+    if (!isShown) return null;
 
     return (
-        <div className="flex w-full items-center gap-2">
-            <div className="flex-1">
-                {initiativeFetched && (
-                    <ATogglerColor
-                        title="инициатива"
-                        total={initiativeValues.length}
-                        innerValue={initiativeCurrent.name.toLowerCase()}
-                        size={'medium'}
-                        palit={['april', 'dblue']}
-                        onClick={set}
-                        onClickData={{
-                            type: EV_COMMUNICATION_STATE_PARTS.INITIATIVE,
-                            target: from,
-                            index: initiativeCurrent.id,
-                        }}
-                        order={initiativeCurrent.id}
-                    />
-                )}
+        <div className="grid grid-cols-2 gap-2">
+            <div className="flex min-w-0 flex-col gap-1.5">
+                <Label asChild>
+                    <span>Инициатива</span>
+                </Label>
+                <MicroSegmented
+                    ariaLabel="Инициатива"
+                    options={initiativeOptions}
+                    value={initiative}
+                    onChange={setInitiative}
+                    stretch
+                    className="h-9 [&>button]:px-1"
+                />
             </div>
-            <div className="flex-1">
-                {communicationisFetched && (
-                    <ATogglerColor
-                        title="средство"
-                        size={'medium'}
-                        palit={['dark', 'success', 'fiolet', 'april', 'dblue']}
-                        total={communicationValues.length}
-                        innerValue={communicationCurrent.name.toLocaleLowerCase()}
-                        onClick={set}
-                        onClickData={{
-                            type: EV_COMMUNICATION_STATE_PARTS.TYPE,
-                            target: from,
-                            index: communicationCurrent.id,
-                        }}
-                        order={communicationCurrent.id}
-                    />
-                )}
-            </div>
+            <SelectField
+                id={`${from}-communication`}
+                label="Средство"
+                options={channelOptions}
+                value={channel}
+                onChange={setChannel}
+                className="min-w-0 *:data-[slot=select-trigger]:w-full [&_[data-slot=select-value]]:block [&_[data-slot=select-value]]:truncate"
+            />
         </div>
     );
 };

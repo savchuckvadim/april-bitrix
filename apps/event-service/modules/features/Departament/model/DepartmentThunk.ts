@@ -1,107 +1,77 @@
-import type { AppDispatch, AppGetState } from "@/modules/app/model/store";
-import { departmentActions } from "./DepartmentSlice";
-import { BXSDepartment, DEPARTAMENT_STATE_PROP, DUSER_ROLE } from "../type/department-type";
+import type { AppDispatch, AppGetState } from '@/modules/app/model/store';
+import { Bitrix } from '@workspace/bitrix';
+import type { BXUser } from '@workspace/bx';
+import { departmentActions } from './DepartmentSlice';
+import { DUSER_ROLE } from '../type/department-type';
+import { fetchServiceDepartment } from '../api/department-api';
+import {
+    getDepartmentFromLocalStorage,
+    saveDepartmentToLocalStorage,
+} from '../lib/department-cache';
 
-import { getModeByUser } from "../utils/department-util";
-import { getDepartmentFromLocalStorage, saveDepartmentToLocalStorage } from "../api/local-api";
-import type { BXUser } from "@workspace/bx";
-import { evs, local as localAPI, hook as hookAPI, API_METHOD } from "@workspace/api";
+const NOT_CHOSEN_TEXT =
+    'Коллег в списке нет: в настройках портала не выбран отдел сервиса. Скажите об этом администратору.';
+const NOT_LOADED_TEXT =
+    'Список коллег не загрузился. Чтобы выбрать другого сотрудника, обновите страницу.';
 
-interface DepartmentSessionResponse {
-  allUsers: Array<BXUser>;
-  childrenDepartments: Array<BXSDepartment>;
-  generalDepartment: Array<BXSDepartment>;
-}
-
+/**
+ * Участники плана по умолчанию ставятся сразу, список отдела догружается:
+ * отчёт можно отправить, не дожидаясь списка.
+ */
 export const getDepartment =
-  (domain: string, currentUser: BXUser) => async (dispatch: AppDispatch, getState: AppGetState) => {
-    // dispatch(setPreloader(true))
+    (domain: string, currentUser: BXUser) => async (dispatch: AppDispatch) => {
+        dispatch(
+            departmentActions.setDefaultParticipants({ domain, currentUser }),
+        );
 
-    const state = getState();
-    // const domain = state.app.domain || TESTING_DOMAIN //state.app.domain
-    // const currentUser = state.app.bitrix.user //state.app.currentUser
+        const cached = getDepartmentFromLocalStorage(domain);
+        if (cached) {
+            dispatch(departmentActions.addUsers(cached));
+            return;
+        }
 
-    const placement = state.event.placement;
+        try {
+            const users = await fetchServiceDepartment(domain);
+            if (!users.length) {
+                dispatch(departmentActions.setNotice(NOT_CHOSEN_TEXT));
+                return;
+            }
+            dispatch(departmentActions.addUsers(users));
+            saveDepartmentToLocalStorage(users, domain);
+        } catch (error) {
+            console.error('Состав отдела не загрузился', error);
+            dispatch(departmentActions.setNotice(NOT_LOADED_TEXT));
+        }
+    };
 
-    // let departament = null as null | Array<BXUser>
+/**
+ * Имена участников не из отдела: руководитель портала в нём обычно не состоит,
+ * и без имени его поле выглядит пустым. Зовём, только когда поля открыли.
+ */
+export const loadOutsideParticipants =
+    () => async (dispatch: AppDispatch, getState: AppGetState) => {
+        const { users, responsible, createdBy } = getState().department;
+        const known = new Set(users.map(user => Number(user.ID)));
+        const outsiders = [responsible, createdBy]
+            .map(person => Number(person?.ID))
+            .filter(id => id && !known.has(id));
+        if (!outsiders.length) return;
 
-    const departamentData = { domain };
+        try {
+            const people = await Bitrix.getService().user.getByIds(outsiders);
+            dispatch(departmentActions.addUsers(people as unknown as BXUser[]));
+        } catch (error) {
+            console.error('Имена участников плана не загрузились', error);
+        }
+    };
 
-    // const key = getDepartmentKey();
-    let department = getDepartmentFromLocalStorage(domain) as null | Array<BXUser>;
-    // departament = await onlineGeneralAPI
-    //     .service(
-    //         'bitrix/departament',
-    //         'post', 'departament',
-    //         departamentData
-    //     ) as Array<BXUser> | null
-    // console.log('department')
-    // console.log(department)
-
-    if (!department) {
-      const departamentResponse = (await hookAPI.service(
-        "full/department",
-        API_METHOD.POST,
-        "department",
-        departamentData
-      )) as DepartmentSessionResponse | null;
-
-      if (departamentResponse) {
-        department = departamentResponse.allUsers as Array<BXUser>;
-
-        saveDepartmentToLocalStorage(department, domain);
-      }
-    }
-    // console.log('department after state')
-    // console.log(department)
-    dispatch(
-      departmentActions.setFetchedDepartament({
-        domain,
-        // placement,
-        department,
-        currentUser,
-      })
-    );
-  };
-
-export const setCurrentUser =
-  (
-    from: DEPARTAMENT_STATE_PROP.PLAN | DEPARTAMENT_STATE_PROP.REPORT,
-    role: DUSER_ROLE,
-    userId: number
-  ) =>
-  async (dispatch: AppDispatch, getState: AppGetState) => {
-    const state = getState();
-    const responsibilities =
-      state.department[DEPARTAMENT_STATE_PROP.DEPARTAMENT][DUSER_ROLE.RESPONSIBLE].items;
-    const current = responsibilities.find((user: BXUser) => user.ID == userId);
-
-    if (current) {
-      dispatch(
-        departmentActions.setCurrentUser({
-          from,
-          role,
-          value: current,
-        })
-      );
-    }
-  };
-
-export const setDepartmentMode =
-  (user: BXUser) => async (dispatch: AppDispatch, getState: AppGetState) => {
-    const currentDepartmentMode = await localAPI.getParsedData("currentDepartmentMode");
-    let isSetFromLocal = false;
-    let departmentModeCode;
-    if (currentDepartmentMode) {
-      if (currentDepartmentMode.code) {
-        departmentModeCode = currentDepartmentMode.code;
-      }
-    }
-    if (!departmentModeCode && user) {
-      departmentModeCode = getModeByUser(user);
-    }
-
-    if (departmentModeCode) {
-      dispatch(departmentActions.setMode({ code: departmentModeCode }));
-    }
-  };
+export const setParticipant =
+    (role: DUSER_ROLE, userId: string) =>
+    (dispatch: AppDispatch, getState: AppGetState) => {
+        const user = getState().department.users.find(
+            item => Number(item.ID) === Number(userId),
+        );
+        if (user) {
+            dispatch(departmentActions.setParticipant({ role, user }));
+        }
+    };

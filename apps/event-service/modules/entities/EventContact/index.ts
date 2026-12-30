@@ -1,4 +1,5 @@
-export { EventContact} from './ui/EventContact';
-
-//reducer
-export { eventContactActions, eventContactReducer } from './model/EventContactSlice';
+export { EventContact } from './ui/EventContact';
+export {
+    eventContactActions,
+    eventContactReducer,
+} from './model/EventContactSlice';

@@ -1,64 +1,47 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Bitrix, isDetailTabPlacement } from '@workspace/bitrix';
+import { usePathname } from 'next/navigation';
+import { EVENT_ROUTE_PATH } from '@/modules/processes/event/lib/event-routes';
 import { useAppDispatch, useAppSelector } from './redux';
-import { initial, reloadApp } from '../../model/thunk/AppThunk';
+import { useIsClient } from './useIsClient';
+import { initial } from '../../model/thunk/AppThunk';
 
-// Resize the Bitrix placement iframe to fit content (no-op outside a Bitrix frame).
-// Во вкладке карточки высоту держит useSmallFrame (с окно браузера) — под контент не тянем.
-const fitApp = async () => {
-    try {
-        const api = Bitrix.getService()?.api;
-        if (isDetailTabPlacement(api?.getPlacement()?.placement)) return;
-        await api?.getFit();
-    } catch {
-        /* not in a Bitrix frame */
-    }
-};
-
+/** Запуск приложения и готовность показать страницу. */
 export const useApp = () => {
     const dispatch = useAppDispatch();
-    const app = useAppSelector(state => state.app);
-    const [isClient, setIsClient] = useState(false);
-    const [ready, setReady] = useState(false);
-    // const hasCompany = app.bitrix.company && app.bitrix.company.ID;
-    useEffect(() => {
-        setIsClient(true);
-    }, []);
+    const isClient = useIsClient();
+    const pathname = usePathname();
+    const { initialized, isLoading, error } = useAppSelector(
+        state => state.app,
+    );
+    const currentPage = useAppSelector(state => state.event.currentPage);
 
     useEffect(() => {
-        if (isClient && !app.initialized && !app.isLoading) {
+        if (isClient && !initialized && !isLoading) {
             dispatch(initial());
         }
+    }, [isClient, initialized, isLoading, dispatch]);
 
-        if (isClient && app.initialized && !app.isLoading) {
-            if (!ready) {
-                setReady(true);
-            }
-        } else {
-            if (ready) {
-                setReady(false);
-            }
-        }
-    }, [isClient, app.initialized, app.isLoading, dispatch]);
+    const isStarted = isClient && initialized && !isLoading;
+    const startError = isStarted ? error : null;
+    // Адрес меняется чуть позже шага: до этого под новым шагом мелькнула
+    // бы прежняя страница.
+    const isReady =
+        isStarted && !error && EVENT_ROUTE_PATH[currentPage] === pathname;
+
+    // Запуск длится до первой показанной страницы, а не до прихода данных:
+    // иначе между заставкой и формой мелькал бы пустой экран.
+    const [isStarting, setIsStarting] = useState(true);
+    if (!isStarted && !isStarting) setIsStarting(true);
+    if (isStarting && (isReady || startError)) setIsStarting(false);
 
     return {
         isClient,
-        ready,
-        fitApp,
-        // hasCompany,
-        app,
-        initialized: app.initialized,
-        isLoading: app.isLoading,
-        domain: app.domain,
-        // companyId: app.bitrix.company?.ID || 0,
+        /** Идёт запуск, первый или повторный: на экране заставка. */
+        isStarting,
+        isStarted,
+        /** Можно показывать страницу текущего шага. */
+        isReady,
+        error: startError,
     };
-};
-export const useReload = () => {
-    const dispatch = useAppDispatch();
-    const { isLoading } = useAppSelector(state => state.app);
-    const reload = () => {
-        dispatch(reloadApp());
-    };
-    return { reload, isLoading };
 };

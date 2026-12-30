@@ -1,23 +1,9 @@
-import { EV_CONTACT_PROP } from "./event-contact-type"
-import { PBXContactStateItem } from "./pbx-contact-type"
+import type { EV_CONTACT_PROP } from './event-contact-type';
 
-export interface SetFetchedEventContact {
-    contacts: PBXContactStateItem[] // BXContact[],
-}
+/** Список контактов компании: ещё грузится, готов или не загрузился. */
+export type ContactsStatus = 'loading' | 'ready' | 'failed';
 
-export interface SetCurrentEventContact {
-    type: ContactEventType,
-    contactId: number | '' | null,
-}
+export type NewContactProp = Exclude<EV_CONTACT_PROP, EV_CONTACT_PROP.ID>;
 
-export interface SetCreatingContact {
-    type: ContactEventType,
-    isCreating: boolean
-}
-export interface SetCreatingContactProp {
-    type: EV_CONTACT_PROP,
-    value: string
-}
-export type ContactEventType = 'plan' | 'report' | 'init'
-
-
+/** Введённое в окне нового контакта. */
+export type NewContactFields = Record<NewContactProp, string>;

@@ -5,21 +5,20 @@
  * API приложения event-service
  * OpenAPI spec version: 1.0
  */
-import type { CallingCurrentTaskDtoEventType } from './callingCurrentTaskDtoEventType';
 
 export interface CallingCurrentTaskDto {
-    /** ID задачи */
+    /** ID задачи в Битрикс24. По итогам отчёта сервер завершает её или двигает её срок. */
     id: number;
-    /** CRM-привязки задачи (CO_/D_/C_) */
+    /** Привязки задачи к CRM: CO_ — компания, D_ — сделка, C_ — контакт. Переходят в строки «ОРК История». */
     ufCrmTask: string[];
-    /** Заголовок задачи */
+    /** Заголовок задачи в Битрикс24 целиком: тип события и тема. */
     title: string;
-    /** Тип события задачи (DTO-код) */
-    eventType: CallingCurrentTaskDtoEventType;
-    /** Человекочитаемый тип задачи */
+    /** Код типа события: форма узнаёт его по заголовку задачи. Приходит info, info_garant, commer, presentation, edu, edu_first, signal, call_doc, pere_long, call_collect или fail_work, а если тип не узнали — event. */
+    eventType: string;
+    /** Название типа задачи, как его видит менеджер. Попадает в название строки «ОРК История» и в таймлайн. */
     type: string;
-    /** Имя/тема задачи */
+    /** Тема задачи: её заголовок без типа события. */
     name: string;
-    /** ID ответственного за задачу */
+    /** ID ответственного за задачу. Он же ответственный в строке «ОРК История» об этой задаче. */
     responsibleId: number;
 }

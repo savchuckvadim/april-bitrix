@@ -7,6 +7,6 @@
  */
 
 export interface CallingEventResponseDto {
-    /** Код результата приёма хука (0 — успех) */
+    /** Принят ли отчёт: 0 — принят и стоит в очереди. */
     resultCode: number;
 }

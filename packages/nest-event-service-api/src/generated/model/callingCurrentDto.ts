@@ -8,6 +8,6 @@
 import type { CallingNameCodeDto } from './callingNameCodeDto';
 
 export interface CallingCurrentDto {
-    /** Текущее (выбранное) справочное значение */
+    /** Выбранное в форме значение. Остальные варианты списка сервер не читает. */
     current: CallingNameCodeDto;
 }

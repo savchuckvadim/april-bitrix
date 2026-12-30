@@ -3,10 +3,10 @@
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import {
     contractDocumentActions,
-    contractGenerateBlocker,
     generateContractUnit,
     initialContractGenerate,
     selectContractUnitState,
+    unitContractBlocker,
     type ContractUnit,
 } from '@/modules/entities/contract-document';
 import { useContractConfirm } from '@/modules/features/contract-confirm';
@@ -16,14 +16,14 @@ const IDLE_GENERATE = initialContractGenerate();
 
 /**
  * Карточка договорной единицы: номер договора, состояние формирования и
- * кнопка «Сформировать» только для этого варианта (с окном подтверждения). Во фрейме окно остаётся на
- * месте: договоры других вариантов менеджер формирует следом, ссылка на готовый
- * лежит в карточке.
+ * кнопка «Сформировать» только для этого варианта (с окном подтверждения, ждёт
+ * его спецификацию). Во фрейме окно остаётся на месте: договоры других вариантов
+ * менеджер формирует следом, ссылка на готовый лежит в карточке.
  */
 export const useContractUnit = (unit: ContractUnit) => {
     const dispatch = useAppDispatch();
     const state = useAppSelector(current => selectContractUnitState(current, unit.key));
-    const blocker = useAppSelector(contractGenerateBlocker);
+    const blocker = useAppSelector(current => unitContractBlocker(current, unit));
     const isAppBusy = useAppSelector(current => current.app.busy !== null);
     const generate = state?.generate ?? IDLE_GENERATE;
     const isGenerating = generate.status === 'generating';
@@ -41,8 +41,7 @@ export const useContractUnit = (unit: ContractUnit) => {
         blocker,
         isGenerating,
         isDone: generate.status === 'done',
-        // пока форма единицы грузится, спецификации в ней ещё нет
-        isDisabled: Boolean(blocker) || isGenerating || isAppBusy || state?.formStatus === 'loading',
+        isDisabled: Boolean(blocker) || isGenerating || isAppBusy,
         error: generate.status === 'error' ? generate.error : null,
         link: generate.link,
         documentName: generate.documentName,

@@ -14,7 +14,11 @@ import {
 } from '../../../document-payload/lib/__fixtures__/two-garant-set';
 import { contractDocumentActions, contractDocumentReducer } from '../../model/ContractDocumentSlice';
 import type { ContractSpecificationItem } from '../../model/dto';
-import { buildContractGenerateCore, buildSpecificationFormCore } from '../build-contract-core';
+import {
+    buildContractGenerateCore,
+    buildContractVariantCore,
+    buildSpecificationFormCore,
+} from '../build-contract-core';
 import { buildContractGenerateRequest, buildSpecificationFormRequest } from '../build-contract-request';
 
 /**
@@ -209,6 +213,43 @@ describe('ядро сборки договора и обёртки живого 
             address: { items: [] },
             bank: { current: { id: 0, fields: [] }, items: [] },
         });
+    });
+
+    it('несколько Гарантов: договор несёт раздел каждого с местом его строки', () => {
+        const request = buildContractGenerateRequest(state)!;
+        expect(request.complects?.map(section => section.title)).toEqual([
+            catalog.complects.byCode['buh']!.fullTitle,
+            catalog.complects.byCode['ur']!.fullTitle,
+        ]);
+        expect(request.complects?.map(section => request.rows[section.rowIndex!]?.name)).toEqual(
+            request.complects?.map(section => section.title),
+        );
+    });
+
+    it('Гарант один: разделов в запросе нет', () => {
+        const single: RootState = { ...state, rowSet: { ...state.rowSet, general: syncedGeneral([main]) } };
+        expect(buildContractGenerateRequest(single)).not.toHaveProperty('complects');
+    });
+
+    it('вариант общего договора: спецификация уходит, только когда загружена', () => {
+        const input = { ...coreInput, variantSmartId: 7, title: 'Бухгалтеру' };
+        const loaded = buildContractVariantCore({ ...input, specification: [specificationItem] });
+        expect(loaded).toMatchObject({
+            variantSmartId: 7,
+            title: 'Бухгалтеру',
+            contractSpecificationState: { items: [specificationItem] },
+        });
+        expect(loaded?.complects).toHaveLength(2);
+        expect(buildContractVariantCore({ ...input, specification: [] })).not.toHaveProperty(
+            'contractSpecificationState',
+        );
+    });
+
+    it('вариант без главной строки в общий договор не собирается', () => {
+        const empty = { ...state.rowSet.general, rows: [] };
+        expect(
+            buildContractVariantCore({ ...coreInput, general: empty, variantSmartId: 7, title: 'Пусто', specification: [] }),
+        ).toBeNull();
     });
 
     it('блокер (нет поставщика) оставляет generate пустым, форма от поставщика не зависит', () => {

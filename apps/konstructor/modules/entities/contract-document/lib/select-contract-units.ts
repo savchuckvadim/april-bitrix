@@ -19,16 +19,31 @@ export const selectContractUnits = createSelector(
 );
 
 /**
+ * Известно, какие варианты идут в договор, и спецификации можно запрашивать.
+ * Настройки сделки ждём всегда, стадии вариантов из Битрикса — только когда
+ * варианты продаются вместе: договору по открытой сборке они не нужны, и
+ * медленный Битрикс его не задерживает.
+ */
+export const selectContractVariantsSettled = (state: RootState): boolean =>
+    state.complectVariant.status !== 'loading' &&
+    (selectComplectMode(state) === COMPLECT_MODE.compare || !selectVariantStagesLoading(state));
+
+/** Продаются все варианты, а их список не загрузился: договор по одной сборке был бы неполным. */
+export const VARIANTS_FAILED_BLOCKER =
+    'Варианты комплекта не загрузились, договор на все варианты не собрать: обновите страницу';
+
+/**
  * Почему договор (или договоры вариантов) сейчас не собрать — подпись к
  * заблокированной кнопке; null — можно. К блокеру живого договора добавляются
- * проверки вариантов, когда они продаются вместе: пока стадии грузятся,
- * неизвестно, кто участвует, а участник, которого собрать нельзя, блокирует
- * формирование тем же текстом, что в КП.
+ * проверки вариантов, когда они продаются вместе: пока стадии грузятся или
+ * список не загрузился, неизвестно, кто участвует, а участник, которого собрать
+ * нельзя, блокирует формирование тем же текстом, что в КП.
  */
 export const contractGenerateBlocker = (state: RootState): string | null => {
     const base = contractRequestBlocker(state);
     if (base) return base;
     if (selectComplectMode(state) === COMPLECT_MODE.compare) return null;
+    if (state.complectVariant.status === 'error') return VARIANTS_FAILED_BLOCKER;
     if (selectVariantStagesLoading(state)) return 'Варианты ещё загружаются';
     return skippedVariantsBlocker(selectContractUnits(state).skipped);
 };

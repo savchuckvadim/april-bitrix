@@ -1,6 +1,13 @@
 import { resolveSupply, type Catalog } from '../../catalog';
 import type { RqRecord } from '../../bx-rq/model/types';
-import { buildDocBody, setComposition, toDocRows, type OfferClientType } from '../../document-payload';
+import {
+    buildDocBody,
+    buildGarantSections,
+    setComposition,
+    toDocRows,
+    type DocVariant,
+    type OfferClientType,
+} from '../../document-payload';
 import { findMainRow, type RowSet } from '../../row-set';
 import type {
     ContractGenerateRequest,
@@ -62,6 +69,7 @@ export interface ContractGenerateCoreInput extends ContractFormCoreInput {
  * печатает каждый товар (легаси getRowsArrayFromSets(sets, false)).
  * Регионы и Legal Tech строятся от объединённого наполнения общего набора:
  * в договор идёт наполнение всех комплектов, как у групп инфоблоков.
+ * `garants` — разделы по Гарантам с местом строки в `rows`; Гарант один — их нет.
  */
 const contractBody = (catalog: Catalog, general: RowSet) => {
     const main = findMainRow(general);
@@ -76,6 +84,7 @@ const contractBody = (catalog: Catalog, general: RowSet) => {
         main,
         composition,
         supply,
+        garants: buildGarantSections(catalog, general, main),
         body: { ...body, rows: toDocRows(catalog, { ...general, collapsed: false }, []) },
     };
 };
@@ -111,7 +120,7 @@ const dealValuesOf = (dealFields: ContractDealFieldValues) =>
 export const buildContractGenerateCore = (input: ContractGenerateCoreInput): ContractGenerateRequest | null => {
     const content = contractBody(input.catalog, input.general);
     if (!content) return null;
-    const { body, catalog, composition, supply } = content;
+    const { body, catalog, composition, supply, garants } = content;
     const { shared, values } = input;
 
     return {
@@ -122,6 +131,8 @@ export const buildContractGenerateCore = (input: ContractGenerateCoreInput): Con
         userId: shared.userId,
         contractType: body.contractType,
         complect: body.complect,
+        // несколько Гарантов: у каждого свой блок спецификации (цикл {#garants} шаблона)
+        ...(garants ? { complects: garants } : {}),
         supply: {
             name: body.supply.name,
             forkp: supply.quantityForKp ?? '',
@@ -139,5 +150,37 @@ export const buildContractGenerateCore = (input: ContractGenerateCoreInput): Con
         // без реквизита бэк ставит прочерки во всех строках клиента
         bxrq: shared.rq ? toContractBxRq(shared.rq) : emptyContractBxRq(),
         contractSpecificationState: { items: values.specification },
+    };
+};
+
+export interface ContractVariantCoreInput extends ContractFormCoreInput {
+    variantSmartId: number | null;
+    /** Название варианта: заголовок его спецификации */
+    title: string;
+    specification: ContractSpecificationItem[];
+}
+
+/**
+ * Вариант комплекта в общем договоре (`variants` запроса): свои строки, итог,
+ * наполнение, регионы и спецификация. Спецификация ещё не загружена — поля
+ * нет, и бэк берёт её строки из наполнения варианта. Нет сборки — null.
+ */
+export const buildContractVariantCore = (input: ContractVariantCoreInput): DocVariant | null => {
+    const content = contractBody(input.catalog, input.general);
+    if (!content) return null;
+    const { body, catalog, composition, garants } = content;
+    return {
+        variantSmartId: input.variantSmartId,
+        title: input.title,
+        contractType: body.contractType,
+        complect: body.complect,
+        ...(garants ? { complects: garants } : {}),
+        contract: body.contract,
+        supply: body.supply,
+        rows: body.rows,
+        sets: body.sets,
+        total: body.total,
+        regions: buildDocRegions(catalog, composition),
+        ...(input.specification.length ? { contractSpecificationState: { items: input.specification } } : {}),
     };
 };

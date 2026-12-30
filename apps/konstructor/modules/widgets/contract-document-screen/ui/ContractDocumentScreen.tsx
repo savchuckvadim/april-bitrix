@@ -18,9 +18,10 @@ import { ContractUnitsAside } from './ContractUnitsAside';
  * Договор: поля сделки, реквизиты клиента, спецификация; справа итог со
  * сводкой сборки, а под ним варианты комплекта, поставщик, номер договора и
  * «Сформировать договор». Легаси DocumentContract + Options.
- * Когда варианты комплекта продаются вместе, спецификация и «Сформировать»
- * каждого договора переезжают в карточки по вариантам, а в итоге вместо одной
- * кнопки «Сформировать все договоры»; номер тогда стоит в карточке договора.
+ * Когда варианты комплекта продаются вместе, спецификации переезжают в карточки
+ * по вариантам. Один договор на все варианты оставляет номер и кнопку в итоге;
+ * отдельные договоры уносят номер и «Сформировать» в карточки, а в итоге стоит
+ * «Сформировать все договоры».
  * Выбор вариантов в итоге виден при двух и более незакрытых вариантах: та же
  * настройка сделки, что на экране отчёта о поставке.
  */
@@ -48,10 +49,14 @@ export const ContractDocumentScreen = () => {
             />
             <ScreenSplit
                 aside={
-                    screen.hasUnits ? (
-                        <ContractUnitsAside unitsCount={screen.unitsCount} parts={screen.summary} />
-                    ) : (
+                    screen.layout === 'single' ? (
                         <ContractSingleAside parts={screen.summary} />
+                    ) : (
+                        <ContractUnitsAside
+                            unitsCount={screen.unitsCount}
+                            isCommon={screen.layout === 'common'}
+                            parts={screen.summary}
+                        />
                     )
                 }
             >
@@ -59,7 +64,11 @@ export const ContractDocumentScreen = () => {
                     <ContractDealFieldsCard />
                     <ContractRequisitesCard />
                 </div>
-                {screen.hasUnits ? <ContractUnitsSection /> : <ContractSpecificationCard />}
+                {screen.layout === 'single' ? (
+                    <ContractSpecificationCard />
+                ) : (
+                    <ContractUnitsSection isCommon={screen.layout === 'common'} />
+                )}
             </ScreenSplit>
         </Screen>
     );

@@ -25,6 +25,7 @@ export const SpecificationEditor = ({ spec, idPrefix }: SpecificationEditorProps
         </div>
     ) : (
         <div className="flex flex-col gap-3">
+            {spec.note ? <p className="text-xs text-warning">{spec.note}</p> : null}
             <SpecificationSums sums={spec.sums} />
             {spec.items.map(item => (
                 <SpecificationField key={item.code} item={item} onChange={spec.setValue} idPrefix={idPrefix} />

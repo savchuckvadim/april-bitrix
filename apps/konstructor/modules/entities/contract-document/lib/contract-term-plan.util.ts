@@ -1,4 +1,4 @@
-import { termMonthsOf, type Catalog, type ContractKind } from '../../catalog';
+import type { Catalog, ContractKind } from '../../catalog';
 import { docTotalRow, type OfferClientType } from '../../document-payload';
 import { findMainRow, type RowSet } from '../../row-set';
 import { CONTRACT_DATE_CODES, type ContractDealFieldValues } from '../model/types';
@@ -18,8 +18,8 @@ import {
  *  budget-service — бюджетная организация и договор услуг (Интернет, Проксима):
  *    срок по датам договора, иначе по полю формы, иначе по количеству товара,
  *    общая стоимость = сумма в месяц за единицу × срок;
- *  product-term — лицензия или абонемент: срок задаёт сам товар
- *    (месяцы договора), даты на него не влияют;
+ *  product-term — лицензия или абонемент: срок задаёт сам товар (см.
+ *    productTermOf), даты на него не влияют;
  *  advance — остальные случаи (коммерческие, ИП, физлица): аванс по
  *    количеству товара.
  */
@@ -58,6 +58,8 @@ export interface ContractTermPlan {
     end: string;
     /** Количество главной строки */
     quantity: number;
+    /** Сколько единиц товара действует одновременно: число лицензий на срок, у остальных договоров 1 */
+    count: number;
     /** Сумма в месяц за единицу: цена единицы всех строк договора, пересчитанная на месяц */
     monthSum: number;
     /** monthSum × months (общая стоимость договора бюджетника, аванс остальных); null без срока */
@@ -76,16 +78,29 @@ const variantOf = (kind: ContractKind, clientType: OfferClientType): ContractTer
     return kind === 'service' && clientType === 'org_state' ? 'budget-service' : 'advance';
 };
 
+/**
+ * На какой срок куплен товар, правило то же, что на бэке (productTermOf).
+ * Лицензии на срок действуют одновременно: срок остаётся один, растёт их число.
+ * Услуги и абонементы идут подряд: два абонемента на полгода дают год.
+ * Помесячная лицензия одна, её количество и есть месяцы.
+ */
+const productTermOf = (
+    kind: ContractKind,
+    quantity: number,
+    durationMonths: number,
+): Pick<ContractTermPlan, 'count'> & { months: number } =>
+    kind === 'lic' && durationMonths > 1
+        ? { count: quantity, months: durationMonths }
+        : { count: 1, months: quantity * durationMonths };
+
 /** Число месяцев для запроса по варианту плана; нет подходящего источника — null. */
 const termOf = (
     variant: ContractTermVariant,
     term: ContractTerm | null,
-    durationMonths: number,
-    quantityMonths: number,
+    productMonths: number,
 ): number | null => {
     if (variant === 'budget-service') return term?.months ?? null;
-    if (variant === 'product-term') return durationMonths >= 1 ? durationMonths : null;
-    const rounded = Math.round(quantityMonths);
+    const rounded = Math.round(productMonths);
     return Number.isFinite(rounded) && rounded >= 1 ? rounded : null;
 };
 
@@ -102,7 +117,7 @@ export const buildContractTermPlan = (input: ContractTermPlanInput): ContractTer
 
     const variant = variantOf(contract.kind, input.clientType);
     const quantity = main.price.quantity;
-    const quantityMonths = termMonthsOf(quantity, contract);
+    const product = productTermOf(contract.kind, quantity, contract.durationMonths);
     const start = input.dealFields[CONTRACT_DATE_CODES.start] ?? '';
     const end = input.dealFields[CONTRACT_DATE_CODES.end] ?? '';
 
@@ -111,9 +126,9 @@ export const buildContractTermPlan = (input: ContractTermPlanInput): ContractTer
 
     const term =
         variant === 'budget-service'
-            ? resolveContractTerm({ start, end, formMonths: input.formMonths, quantityMonths })
+            ? resolveContractTerm({ start, end, formMonths: input.formMonths, quantityMonths: product.months })
             : null;
-    const months = termOf(variant, term, contract.durationMonths, quantityMonths);
+    const months = termOf(variant, term, product.months);
 
     return {
         variant,
@@ -124,6 +139,7 @@ export const buildContractTermPlan = (input: ContractTermPlanInput): ContractTer
         start,
         end,
         quantity,
+        count: product.count,
         monthSum,
         total: months === null ? null : round2(monthSum * months),
         fullSum: round2(totalPrice.sum),

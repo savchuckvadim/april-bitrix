@@ -1,12 +1,13 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import { setContractFormMonths } from '../lib/contract-quantity-field.util';
-import type { ContractFormField, ContractSpecificationItem } from './dto';
+import type { ContractFormField, ContractSpecificationItem, ContractTemplateCapabilities } from './dto';
 import {
     initialContractGenerate,
     initialContractUnitState,
     type ContractDealFieldValues,
     type ContractFormStatus,
     type ContractGenerateResult,
+    type ContractTemplateCheck,
     type ContractUnitState,
 } from './types';
 
@@ -14,6 +15,12 @@ export interface ContractDocumentState {
     /** Форма с бэка (общая часть + спецификация) */
     formStatus: ContractFormStatus;
     formError: string | null;
+    /**
+     * Редакция сборки, по которой запрошены формы: растёт, когда они устарели.
+     * По её смене открытый экран договора перечитывает формы, а ответ на запрос
+     * прежней редакции отбрасывается.
+     */
+    formRevision: number;
     contractForm: ContractFormField[];
     /** Спецификация — менеджер правит значения строк */
     specification: ContractSpecificationItem[];
@@ -32,11 +39,14 @@ export interface ContractDocumentState {
      * работает по полям выше.
      */
     units: Record<string, ContractUnitState>;
+    /** Что печатают шаблоны договоров экрана, по ключу шаблона (contractTemplateKey) */
+    templates: Record<string, ContractTemplateCheck>;
 }
 
 const initialState: ContractDocumentState = {
     formStatus: 'idle',
     formError: null,
+    formRevision: 0,
     contractForm: [],
     specification: [],
     dealFields: {},
@@ -46,11 +56,29 @@ const initialState: ContractDocumentState = {
     contractNumber: '',
     generate: initialContractGenerate(),
     units: {},
+    templates: {},
 };
 
 /** Формирование закончилось успехом или ошибкой: результат можно сбросить. */
 const isSettledGenerate = (generate: ContractGenerateResult): boolean =>
     generate.status === 'done' || generate.status === 'error';
+
+/** Форма со спецификацией: у живого договора и у каждой единицы она устроена одинаково. */
+type SpecificationForm = Pick<ContractUnitState, 'formStatus' | 'formError' | 'contractForm' | 'specification'>;
+
+/**
+ * Запрос формы ушёл. Форма устарела или её ещё не было (`idle`): строки прежней
+ * сборки убираются сразу, после сбоя они попали бы в договор с новыми товарами.
+ * Повтор по той же сборке строки и правки менеджера сохраняет.
+ */
+const startForm = (form: SpecificationForm): void => {
+    if (form.formStatus === 'idle') {
+        form.contractForm = [];
+        form.specification = [];
+    }
+    form.formStatus = 'loading';
+    form.formError = null;
+};
 
 /** Состояние единицы; первое обращение заводит её с пустыми значениями. */
 const unitOf = (state: ContractDocumentState, key: string): ContractUnitState => {
@@ -66,8 +94,7 @@ export const contractDocumentSlice = createSlice({
     initialState,
     reducers: {
         formLoading(state: ContractDocumentState) {
-            state.formStatus = 'loading';
-            state.formError = null;
+            startForm(state);
         },
         formLoaded(
             state: ContractDocumentState,
@@ -78,14 +105,15 @@ export const contractDocumentSlice = createSlice({
             state.formStatus = 'ready';
         },
         /**
-         * Сборка изменилась: спецификация устарела (живая и всех единиц),
-         * следующий вход запросит её заново
+         * Сборка или тип клиента изменились: формы устарели (живая и всех единиц),
+         * и ответы на уже отправленные запросы тоже. Открытый экран договора
+         * перечитает их сам (`formRevision`), закрытый запросит на следующем входе.
          */
         formStale(state: ContractDocumentState) {
-            if (state.formStatus === 'ready') state.formStatus = 'idle';
-            for (const unit of Object.values(state.units)) {
-                if (unit.formStatus === 'ready') unit.formStatus = 'idle';
-            }
+            const forms: SpecificationForm[] = [state, ...Object.values(state.units)];
+            if (forms.every(form => form.formStatus === 'idle')) return;
+            for (const form of forms) form.formStatus = 'idle';
+            state.formRevision += 1;
         },
         formFailed(state: ContractDocumentState, action: PayloadAction<string>) {
             state.formStatus = 'error';
@@ -156,9 +184,7 @@ export const contractDocumentSlice = createSlice({
             }
         },
         unitFormLoading(state: ContractDocumentState, action: PayloadAction<{ key: string }>) {
-            const unit = unitOf(state, action.payload.key);
-            unit.formStatus = 'loading';
-            unit.formError = null;
+            startForm(unitOf(state, action.payload.key));
         },
         unitFormLoaded(
             state: ContractDocumentState,
@@ -207,9 +233,38 @@ export const contractDocumentSlice = createSlice({
                 error: action.payload.error,
             };
         },
-        /** Новая сделка в плейсменте (setAppData-слушатель) — всё заново, единицы тоже */
-        reset() {
-            return initialState;
+        /** Шаблон спрошен. Прежний ответ остаётся на месте до нового, чтобы экран не мигал. */
+        templateChecking(state: ContractDocumentState, action: PayloadAction<{ key: string }>) {
+            const { key } = action.payload;
+            if (state.templates[key]?.status === 'ready') return;
+            state.templates[key] = {
+                status: 'loading',
+                supportsSpecifications: null,
+                supportsGarants: null,
+                error: null,
+            };
+        },
+        templateChecked(
+            state: ContractDocumentState,
+            action: PayloadAction<
+                { key: string } & Pick<ContractTemplateCapabilities, 'supportsSpecifications' | 'supportsGarants'>
+            >,
+        ) {
+            const { key, supportsSpecifications, supportsGarants } = action.payload;
+            state.templates[key] = { status: 'ready', supportsSpecifications, supportsGarants, error: null };
+        },
+        /** Спросить не удалось. Прежний ответ вернее догадки, поэтому он остаётся. */
+        templateCheckFailed(state: ContractDocumentState, action: PayloadAction<{ key: string; error: string }>) {
+            const { key, error } = action.payload;
+            if (state.templates[key]?.status === 'ready') return;
+            state.templates[key] = { status: 'error', supportsSpecifications: null, supportsGarants: null, error };
+        },
+        /**
+         * Новая сделка в плейсменте (setAppData-слушатель) — всё заново, единицы тоже.
+         * Редакция новая: ответ на запрос прежней сделки сюда не попадёт.
+         */
+        reset(state: ContractDocumentState) {
+            return { ...initialState, formRevision: state.formRevision + 1 };
         },
     },
 });

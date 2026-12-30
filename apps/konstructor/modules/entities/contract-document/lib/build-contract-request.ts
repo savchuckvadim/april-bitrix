@@ -35,7 +35,7 @@ export const contractRequestBlocker = (state: RootState): string | null => {
 const clientTypeOf = (state: RootState) => toOfferClientType(selectClientType(state));
 
 /** Вход ядра для набора строк: каталог, тип клиента и отдел берутся из состояния. */
-const coreInputOf = (state: RootState, general: RowSet): ContractFormCoreInput => ({
+export const coreInputOf = (state: RootState, general: RowSet): ContractFormCoreInput => ({
     catalog: selectCatalog(state),
     general,
     clientType: clientTypeOf(state),

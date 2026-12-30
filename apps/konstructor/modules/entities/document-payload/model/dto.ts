@@ -2,9 +2,12 @@ import type {
     ComplectDto,
     ComplectInfoblockValueDto,
     ContractDto,
-    ContractSpecificationFormRequestDto,
+    ContractGarantSectionDto,
     DocumentVariantDto,
     InfoblockGroupType,
+    OfferAlternativeSetComplectsDto,
+    OfferComparisonSideDto,
+    OfferComplectSectionDto,
     OfferWordByTemplateGenerateDto,
     ProductDto,
     ProductRowDto,
@@ -31,76 +34,55 @@ export type DocRowSet = ProductRowSetDto;
 export type DocRowSets = ProductRowFullSetsDto;
 
 /**
- * Комплект общего набора со своим наполнением (OfferComplectSectionDto бэка):
- * по нему КП печатает раздел «по комплектам». `title` — название строки в
- * таблице цен, `supplyName` — её поставка.
+ * Комплект общего набора со своим наполнением: по нему КП печатает раздел «по
+ * комплектам». `title` — название строки в таблице цен, `supplyName` — её
+ * поставка.
  */
-export interface DocComplectSection {
-    title: string;
-    supplyName?: string;
-    complect: DocComplectGroup[];
-}
+export type DocComplectSection = OfferComplectSectionDto;
 
 /**
- * Наполнение одного набора для сравнения (OfferAlternativeSetComplectsDto
- * бэка). `setNumber` и `title` совпадают с номером и заголовком набора в
- * таблице цен (`setId` его строк и «Набор N»); бэк их со строками цен не
- * сверяет, соответствие обеспечивает сборка (doc-set-numbers).
+ * Комплект общего набора в договоре: тот же раздел и `rowIndex` — место строки
+ * Гаранта в `rows` запроса (с нуля). По строке бэк печатает вид размещения,
+ * примечание к нему и число доступов.
  */
-export interface DocAlternativeSetComplects {
-    /** Целое от 1: номер набора для сравнения, нулевой или дробный даёт 400 на весь запрос */
-    setNumber: number;
-    title: string;
-    complects: DocComplectSection[];
-}
+export type DocGarantSection = ContractGarantSectionDto;
 
 /**
- * Одна колонка таблицы сравнения двух наполнений (OfferComparisonSideDto бэка):
- * название комплекта (комплектов набора), поставка и наполнение всего набора.
- * По `total` под составом печатается строка «Стоимость»: сумма и срок.
+ * Наполнение одного набора для сравнения. `setNumber` и `title` совпадают с
+ * номером и заголовком набора в таблице цен (`setId` его строк и «Набор N»);
+ * бэк их со строками цен не сверяет, соответствие обеспечивает сборка
+ * (doc-set-numbers). `setNumber` — целое от 1: нулевой или дробный даёт 400 на
+ * весь запрос.
  */
-export interface DocComparisonSide extends DocComplectSection {
-    total?: DocRow;
-}
+export type DocAlternativeSetComplects = OfferAlternativeSetComplectsDto;
 
 /**
- * Разделы по комплектам, наполнение наборов для сравнения и таблица сравнения в
- * теле КП и участника-варианта. Бэк принимает поля `complects`,
- * `alternativeComplects` и `complectsComparison` у формирования, превью и PDF
- * КП, но в сгенерированном клиенте их пока нет. После `pnpm run generate` они
- * появятся в OfferWordByTemplateGenerateDto и DocumentVariantDto, и это
- * расширение можно убрать.
+ * Одна колонка таблицы сравнения двух наполнений: название комплекта
+ * (комплектов набора), поставка и наполнение всего набора. По `total` под
+ * составом печатается строка «Стоимость»: сумма и срок.
  */
-export interface DocComplectsFields {
-    /** Есть, когда в общем наборе два и больше комплекта с наполнением */
-    complects?: DocComplectSection[];
-    /**
-     * Наполнение наборов для сравнения: есть, когда менеджер включил показ и
-     * хотя бы у одного набора есть комплект с наполнением. Без поля или с
-     * пустым массивом бэк печатает КП как раньше.
-     */
-    alternativeComplects?: DocAlternativeSetComplects[];
-    /**
-     * Две стороны таблицы «Сравнение комплектов»: слева общий набор, справа
-     * набор для сравнения. Есть, когда менеджер включил таблицу; без поля её нет.
-     */
-    complectsComparison?: DocComparisonSide[];
-}
+export type DocComparisonSide = OfferComparisonSideDto;
 
 /**
- * Платный Legal Tech участника КП: поле `lt` варианта документа — тот же
- * объект, что `lt` формы договора (бесплатная часть и платные пакеты, у
- * каждого пакета свой состав). Бэк принимает его у участника, в
- * сгенерированном клиенте поля пока нет. После `pnpm run generate` оно
- * появится в DocumentVariantDto, и это расширение можно убрать.
+ * Необязательные поля наполнения в теле КП и участника-варианта:
+ *  - `complects` есть, когда в общем наборе два и больше комплекта с наполнением;
+ *  - `alternativeComplects` есть, когда менеджер включил показ и хотя бы у одного
+ *    набора для сравнения есть комплект с наполнением;
+ *  - `complectsComparison` — две стороны таблицы «Сравнение комплектов»: слева
+ *    общий набор, справа набор для сравнения; есть, когда таблица включена.
  */
-export interface DocVariantLtFields {
-    lt?: ContractSpecificationFormRequestDto['lt'];
-}
+export type DocComplectsFields = Pick<
+    OfferWordByTemplateGenerateDto,
+    'complects' | 'alternativeComplects' | 'complectsComparison'
+>;
 
-export type OfferGenerateRequest = OfferWordByTemplateGenerateDto & DocComplectsFields;
-/** Участник КП с несколькими вариантами комплекта (generate-multi) */
-export type DocVariant = DocumentVariantDto & DocComplectsFields & DocVariantLtFields;
+export type OfferGenerateRequest = OfferWordByTemplateGenerateDto;
+/**
+ * Вариант комплекта в документе: участник КП (generate-multi, PDF) и
+ * спецификация общего договора. `lt` — тот же объект, что у формы договора:
+ * бесплатная часть и платные пакеты.
+ */
+export type DocVariant = DocumentVariantDto;
 export type OfferClientType = OfferWordByTemplateGenerateDto['clientType'];
 export type OfferContractType = OfferWordByTemplateGenerateDto['contractType'];
 export type OfferRecipient = OfferWordByTemplateGenerateDto['recipient'];

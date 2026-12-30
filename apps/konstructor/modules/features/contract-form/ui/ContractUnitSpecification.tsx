@@ -6,14 +6,20 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@workspace/
 import type { ContractUnit } from '@/modules/entities/contract-document';
 import { useContractUnitSpecification } from '../hooks/use-contract-unit-specification';
 import { SpecificationEditor } from './SpecificationEditor';
+import { SpecificationLoadError } from './SpecificationLoadError';
 
 export interface ContractUnitSpecificationProps {
     unit: ContractUnit;
 }
 
-/** Спецификация договора варианта: свёрнута по умолчанию, значения правятся здесь же. */
+/**
+ * Спецификация договора варианта: свёрнута по умолчанию, значения правятся
+ * здесь же. Не загрузилась — вместо неё причина и «Повторить».
+ */
 export const ContractUnitSpecification = ({ unit }: ContractUnitSpecificationProps) => {
-    const spec = useContractUnitSpecification(unit.key);
+    const spec = useContractUnitSpecification(unit);
+
+    if (spec.error) return <SpecificationLoadError error={spec.error} onRetry={spec.retry} />;
 
     return (
         <Collapsible open={spec.isOpen} onOpenChange={spec.setOpen} className="flex flex-col gap-3">
@@ -26,7 +32,6 @@ export const ContractUnitSpecification = ({ unit }: ContractUnitSpecificationPro
                 </Button>
             </CollapsibleTrigger>
             <CollapsibleContent className="flex flex-col gap-3">
-                {spec.error ? <p className="text-sm text-destructive">{spec.error}</p> : null}
                 <SpecificationEditor spec={spec} idPrefix={`spec-${unit.key}`} />
             </CollapsibleContent>
         </Collapsible>

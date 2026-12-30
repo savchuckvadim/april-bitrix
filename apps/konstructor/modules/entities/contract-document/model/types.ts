@@ -121,9 +121,10 @@ export interface ContractGenerateResult {
 }
 
 /**
- * Состояние одной договорной единицы (один договор варианта комплекта):
- * то же, что у живого договора, но свои форма, спецификация, номер и результат.
- * Поля сделки, реквизит и поставщик у единиц общие.
+ * Состояние одной договорной единицы (вариант комплекта в договоре): своя
+ * форма и спецификация. Номер и результат есть у отдельного договора варианта;
+ * у общего договора они лежат там же, где у живого. Поля сделки, реквизит и
+ * поставщик у единиц общие.
  */
 export interface ContractUnitState {
     formStatus: ContractFormStatus;
@@ -134,6 +135,19 @@ export interface ContractUnitState {
     specification: ContractSpecificationItem[];
     contractNumber: string;
     generate: ContractGenerateResult;
+}
+
+/**
+ * Что бэк ответил о шаблоне договора. Признаки пусты, пока ответа нет:
+ * экран тогда ничего о шаблоне не утверждает.
+ */
+export interface ContractTemplateCheck {
+    status: 'loading' | 'ready' | 'error';
+    /** Печатает несколько спецификаций: варианты можно собрать одним договором */
+    supportsSpecifications: boolean | null;
+    /** Печатает блок на каждый Гарант набора */
+    supportsGarants: boolean | null;
+    error: string | null;
 }
 
 export const initialContractGenerate = (): ContractGenerateResult => ({

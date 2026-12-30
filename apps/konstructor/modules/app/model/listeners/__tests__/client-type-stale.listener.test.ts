@@ -60,6 +60,15 @@ describe('смена типа клиента → договор и отчёт о
         expect(statuses(store)).toEqual(['idle', 'idle']);
     });
 
+    it('спецификация договора собрана для прежнего типа: её нужно запросить заново', () => {
+        const store = withIssuedDocuments();
+        store.dispatch(contractDocumentActions.formLoaded({ contractForm: [], specification: [] }));
+
+        store.dispatch(appActions.patchCompany({ [COMPANY_FIELD_KEY]: ITEM_BITRIX_ID.fiz }));
+
+        expect(store.getState().contractDocument).toMatchObject({ formStatus: 'idle', formRevision: 1 });
+    });
+
     it('ошибка формирования тоже сбрасывается: она относилась к прежнему типу', () => {
         const store = withIssuedDocuments();
         store.dispatch(contractDocumentActions.generateFailed('нет реквизитов'));

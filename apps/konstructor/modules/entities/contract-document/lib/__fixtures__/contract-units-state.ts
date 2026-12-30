@@ -8,6 +8,8 @@ import {
 } from '../../../complect-variant/model/dto';
 import { recordOf } from '../../../offer-document/lib/__fixtures__/variant-records';
 import { rootStateWithVariants } from '../../../offer-document/lib/__fixtures__/variants-state';
+import { contractDocumentActions, contractDocumentReducer } from '../../model/ContractDocumentSlice';
+import { selectContractUnits } from '../select-contract-units';
 
 /**
  * Состояние приложения для тестов договорных единиц. Живое состояние
@@ -31,6 +33,19 @@ export const twoVariantRecords = (): ComplectVariantRecordDto[] => [
     recordOf(1, OPEN_VARIANT_ID, 'ur'),
     recordOf(2, OTHER_VARIANT_ID, 'ur'),
 ];
+
+/** Бэк отдал формы экрана (живую и каждого варианта): договор можно формировать. */
+export const withReadyForms = (state: RootState): RootState => {
+    const form = { contractForm: [], specification: [] };
+    const { units } = selectContractUnits(state);
+    return {
+        ...state,
+        contractDocument: [
+            contractDocumentActions.formLoaded(form),
+            ...units.map(({ key }) => contractDocumentActions.unitFormLoaded({ key, ...form })),
+        ].reduce(contractDocumentReducer, state.contractDocument),
+    };
+};
 
 /** Состояние с вариантами, режимом сборки и открытым вариантом. */
 export const contractUnitsState = (

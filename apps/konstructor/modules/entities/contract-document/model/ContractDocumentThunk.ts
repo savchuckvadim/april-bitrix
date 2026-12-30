@@ -1,35 +1,59 @@
 import { readFieldValue } from '@workspace/pbx';
 import type { AppThunk, RootState } from '@/modules/app/model/store';
+import { requestErrorText } from '@/modules/shared/lib/request-error.util';
+import { settleWithin } from '@/modules/shared/lib/settle-within.util';
 import { updateDealField } from '../../deal';
 import { toInputDate } from '../../offer-document';
 import { saveSnapshot } from '../../snapshot';
 import { ContractDocumentHelper } from '../lib/api/contract-document-helper';
+import { buildCommonContractRequest } from '../lib/build-common-contract-request';
 import {
     buildContractGenerateRequest,
     buildSpecificationFormRequest,
     buildUnitContractGenerateRequest,
     buildUnitSpecificationFormRequest,
-    contractRequestBlocker,
 } from '../lib/build-contract-request';
 import { toBitrixDate } from '../lib/contract-validation';
-import { contractGenerateBlocker, selectContractUnits } from '../lib/select-contract-units';
+import { commonContractBlocker, singleContractBlocker, unitContractBlocker } from '../lib/select-contract-blocker';
+import { selectContractUnits } from '../lib/select-contract-units';
 import { contractDocumentActions } from './ContractDocumentSlice';
+import type { ContractSpecificationFormRequest } from './dto';
+import { runContractRequest } from './run-contract-request';
 import {
     ALL_DEAL_DOCUMENT_FIELDS,
     CONTRACT_DEAL_FIELDS,
     type ContractDealField,
     type ContractDealFieldValues,
+    type ContractUnitState,
 } from './types';
 
 const helper = new ContractDocumentHelper();
 
-const errorText = (error: unknown, fallback: string): string =>
-    error instanceof Error ? error.message : fallback;
+/**
+ * Сколько ждать форму договора. Обычно бэк отвечает за секунду; предел нужен
+ * кнопке: она ждёт спецификацию и за зависшим запросом не открылась бы никогда.
+ */
+const FORM_TIMEOUT_MS = 30_000;
+
+/** Ответ на запрос формы: сама форма или текст, почему её нет. */
+type FormReply = { form: Pick<ContractUnitState, 'contractForm' | 'specification'> } | { error: string };
+
+const requestForm = async (request: ContractSpecificationFormRequest): Promise<FormReply> => {
+    try {
+        const settled = await settleWithin(helper.specificationForm(request), FORM_TIMEOUT_MS);
+        if (settled.timedOut) return { error: 'форма договора не загружена: бэк не ответил' };
+        const { contract, specification } = settled.value;
+        return { form: { contractForm: contract, specification } };
+    } catch (error) {
+        return { error: requestErrorText(error, 'форма договора не загружена') };
+    }
+};
 
 /**
  * Вход на экран договора: поля сделки из Bitrix по pbx-кодам (один раз на
  * сделку — менеджер мог уже править), затем форма с бэка. Форма зависит от
- * сборки, поэтому запрашивается на каждом входе.
+ * сборки, поэтому запрашивается на каждом входе и ещё раз, когда сборка
+ * сменилась на открытом экране (новая `formRevision`).
  * Когда варианты продаются вместе, у каждой договорной единицы своя форма:
  * состояние ушедших из сделки единиц удаляется, формы остальных запрашиваются
  * по одной, друг за другом (после живой формы, её читает отчёт о поставке).
@@ -38,8 +62,11 @@ export const initContractDocument = (): AppThunk<Promise<void>> => async (dispat
     dispatch(initDealDocumentFields(CONTRACT_DEAL_FIELDS));
     const { units } = selectContractUnits(getState());
     dispatch(contractDocumentActions.unitsRetained(units.map(unit => unit.key)));
+    const { formRevision } = getState().contractDocument;
     await dispatch(fetchContractForm());
     for (const unit of units) {
+        // сборка сменилась на ходу: экран уже начал новый вход, этот заканчивается
+        if (getState().contractDocument.formRevision !== formRevision) return;
         await dispatch(fetchContractUnitForm(unit.key));
     }
 };
@@ -66,24 +93,31 @@ export const initDealDocumentFields =
         dispatch(contractDocumentActions.setDealFieldsDefaults(values));
     };
 
+/**
+ * Форма договора по живой сборке. Сборка сменилась, пока форма читалась: ответ
+ * относится к прежней и отбрасывается. Открытый экран договора к этому времени
+ * перечитывает форму сам; если читать её некому (экран отчёта о поставке),
+ * запрос повторяется здесь.
+ */
 export const fetchContractForm = (): AppThunk<Promise<void>> => async (dispatch, getState) => {
     const request = buildSpecificationFormRequest(getState());
     if (!request) {
         dispatch(contractDocumentActions.formFailed('Нет главной строки: соберите комплект'));
         return;
     }
+    const { formRevision } = getState().contractDocument;
     dispatch(contractDocumentActions.formLoading());
-    try {
-        const response = await helper.specificationForm(request);
-        dispatch(
-            contractDocumentActions.formLoaded({
-                contractForm: response.contract,
-                specification: response.specification,
-            }),
-        );
-    } catch (error) {
-        dispatch(contractDocumentActions.formFailed(errorText(error, 'форма договора не загружена')));
+    const reply = await requestForm(request);
+    const current = getState().contractDocument;
+    if (current.formRevision !== formRevision) {
+        if (current.formStatus === 'idle') await dispatch(fetchContractForm());
+        return;
     }
+    dispatch(
+        'form' in reply
+            ? contractDocumentActions.formLoaded(reply.form)
+            : contractDocumentActions.formFailed(reply.error),
+    );
 };
 
 /**
@@ -117,49 +151,29 @@ export const saveContractDealField =
  * «Сформировать договор»: слепок сделки → contract/generate (DOCX +
  * комментарий в таймлайн). Незаполненные поля и реквизиты не останавливают:
  * на их месте бэк ставит прочерки (решение владельца 05.11.2026).
+ * Спецификация ещё загружается — договора нет, как и у кнопки.
  * Ссылка — в состоянии; во фрейме экран уводит в сделку.
  */
-export const generateContract = (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
-    const state = getState();
-    const blocker = contractRequestBlocker(state);
-    if (blocker) {
-        dispatch(contractDocumentActions.generateFailed(blocker));
-        return false;
-    }
-    const request = buildContractGenerateRequest(state);
-    if (!request) {
-        dispatch(contractDocumentActions.generateFailed('Нет договора или поставки главной строки'));
-        return false;
-    }
-    dispatch(contractDocumentActions.generateStarted());
-    // поставщик, с реквизитами которого печатается договор
-    const providerId = state.documentProvider.current?.id ?? null;
-    try {
-        await dispatch(saveSnapshot());
-        const response = await helper.generate(request);
-        dispatch(
-            contractDocumentActions.generateDone({
-                link: response.link,
-                documentName: response.documentName,
-                savedToDisk: response.savedToDisk,
-            }),
-        );
-        // поставщика сменили, пока договор формировался: готовый результат — прежнего поставщика
-        if ((getState().documentProvider.current?.id ?? null) !== providerId) {
-            dispatch(contractDocumentActions.generateStale());
-        }
-        return true;
-    } catch (error) {
-        dispatch(contractDocumentActions.generateFailed(errorText(error, 'договор не сформирован')));
-        return false;
-    }
-};
+export const generateContract = (): AppThunk<Promise<boolean>> =>
+    runContractRequest({ blockerOf: singleContractBlocker, buildRequest: buildContractGenerateRequest });
+
+/**
+ * Один договор на все варианты комплекта: у каждого варианта своя
+ * спецификация, номер, даты, реквизиты и поставщик общие. Результат — там же,
+ * где у договора по открытой сборке.
+ */
+export const generateCommonContract = (): AppThunk<Promise<boolean>> =>
+    runContractRequest({ blockerOf: commonContractBlocker, buildRequest: buildCommonContractRequest });
 
 /** Единица договора по ключу среди текущих участников; вышла из сделки — undefined. */
 const findUnit = (state: RootState, key: string) =>
     selectContractUnits(state).units.find(candidate => candidate.key === key);
 
-/** Форма договора одной единицы: общая часть и спецификация по набору её варианта. */
+/**
+ * Форма договора одной единицы: общая часть и спецификация по набору её
+ * варианта. Сборка сменилась, пока форма читалась, — ответ отбрасывается: формы
+ * единиц живут только на экране договора, и он уже перечитывает их.
+ */
 export const fetchContractUnitForm =
     (key: string): AppThunk<Promise<void>> =>
     async (dispatch, getState) => {
@@ -173,28 +187,23 @@ export const fetchContractUnitForm =
             );
             return;
         }
+        const { formRevision } = state.contractDocument;
         dispatch(contractDocumentActions.unitFormLoading({ key }));
-        try {
-            const response = await helper.specificationForm(request);
-            dispatch(
-                contractDocumentActions.unitFormLoaded({
-                    key,
-                    contractForm: response.contract,
-                    specification: response.specification,
-                }),
-            );
-        } catch (error) {
-            dispatch(
-                contractDocumentActions.unitFormFailed({ key, error: errorText(error, 'форма договора не загружена') }),
-            );
-        }
+        const reply = await requestForm(request);
+        if (getState().contractDocument.formRevision !== formRevision) return;
+        dispatch(
+            'form' in reply
+                ? contractDocumentActions.unitFormLoaded({ key, ...reply.form })
+                : contractDocumentActions.unitFormFailed({ key, error: reply.error }),
+        );
     };
 
 /**
  * «Сформировать» у договорной единицы: слепок сделки → contract/generate по
  * набору строк её варианта. Номер и спецификация — свои у единицы, поля
- * сделки, реквизит и поставщик общие. Результат и ошибка пишутся в состояние
- * единицы; возвращает, удалось ли формирование.
+ * сделки, реквизит и поставщик общие. Спецификация ещё не загружена — договора
+ * нет. Результат и ошибка пишутся в состояние единицы; возвращает, удалось ли
+ * формирование.
  */
 export const generateContractUnit =
     (key: string): AppThunk<Promise<boolean>> =>
@@ -207,7 +216,7 @@ export const generateContractUnit =
             );
             return false;
         }
-        const blocker = contractGenerateBlocker(state);
+        const blocker = unitContractBlocker(state, unit);
         if (blocker) {
             dispatch(contractDocumentActions.unitGenerateFailed({ key, error: blocker }));
             return false;
@@ -246,7 +255,10 @@ export const generateContractUnit =
             return true;
         } catch (error) {
             dispatch(
-                contractDocumentActions.unitGenerateFailed({ key, error: errorText(error, 'договор не сформирован') }),
+                contractDocumentActions.unitGenerateFailed({
+                    key,
+                    error: requestErrorText(error, 'договор не сформирован'),
+                }),
             );
             return false;
         }

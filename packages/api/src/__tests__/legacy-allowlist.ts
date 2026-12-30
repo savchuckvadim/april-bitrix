@@ -6,7 +6,10 @@ export interface LegacyException {
 }
 
 const OLD_CABINET = 'прежние страницы кабинета: решает владелец';
-const KONSTRUCTOR = 'типы шаблонов КП: уберёт сессия конструктора';
+const KONSTRUCTOR_TYPES =
+    'типы из пакета старого бэка, запросов нет: уберёт сессия конструктора';
+const KONSTRUCTOR_SAVE =
+    'сохранение шаблона КП идёт на старый бэк: уберёт сессия конструктора';
 const DEV_MODE = 'запросы к Битриксу вне фрейма, только разработка';
 
 /**
@@ -18,7 +21,36 @@ export const LEGACY_EXCEPTIONS: readonly LegacyException[] = [
     { path: 'packages/api/src/services/back-api.ts', reason: DEV_MODE },
     { path: 'packages/bitrix/src/core/', reason: DEV_MODE },
 
-    { path: 'apps/konstructor/', reason: KONSTRUCTOR },
+    // Конструктор — по файлам: новое обращение в нём тест должен заметить.
+    { path: 'apps/konstructor/package.json', reason: KONSTRUCTOR_TYPES },
+    {
+        path: 'apps/konstructor/modules/entities/complect/type/complect.type.ts',
+        reason: KONSTRUCTOR_TYPES,
+    },
+    {
+        path: 'apps/konstructor/modules/entities/offer-template-block/ui/hero/OfferHeroPdf.tsx',
+        reason: KONSTRUCTOR_TYPES,
+    },
+    {
+        path: 'apps/konstructor/modules/entities/offer-template-block/ui/letter/render-pdf/RenderOfferLetter.tsx',
+        reason: KONSTRUCTOR_TYPES,
+    },
+    {
+        path: 'apps/konstructor/modules/entities/offer-template/model/OfferTemplateSlice.ts',
+        reason: KONSTRUCTOR_TYPES,
+    },
+    {
+        path: 'apps/konstructor/modules/entities/offer/hook/useOffer.ts',
+        reason: KONSTRUCTOR_TYPES,
+    },
+    {
+        path: 'apps/konstructor/modules/entities/offer/type/offer.type.ts',
+        reason: KONSTRUCTOR_TYPES,
+    },
+    {
+        path: 'apps/konstructor/modules/entities/offer-template/model/OfferTemplateThunk.ts',
+        reason: KONSTRUCTOR_SAVE,
+    },
 
     { path: 'packages/nest-api/', reason: OLD_CABINET },
     { path: 'packages/ai-api/', reason: OLD_CABINET },

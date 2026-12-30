@@ -10,10 +10,12 @@ export interface LegacyHit {
 /**
  * Старые серверы: Laravel, hook, единый NestJS, Python-сервис звонков,
  * AI-помощник, старые фронты. `log.back.april-app.ru` — это Grafana, поэтому
- * перед именем не должно быть точки.
+ * перед именем не должно быть точки. Hook жил на самом `april-app.ru`, без
+ * приставки; у новых адресов приставка есть всегда, почта на этом домене —
+ * не обращение.
  */
 const LEGACY_HOST =
-    /(?<![\w.-])(?:back|event|helper|front)\.april-app\.ru|(?:garant-app|april-online|april-hook)\.ru/;
+    /(?<![\w.-])(?:back|event|helper|front)\.april-app\.ru|(?:garant-app|april-online|april-hook)\.ru|(?<![\w.@-])april-app\.ru/;
 
 /** Клиенты старых серверов: адрес спрятан внутри них. */
 const LEGACY_CLIENT =
@@ -66,12 +68,14 @@ export const findLegacyHits = (root: string): LegacyHit[] =>
         { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
     )
         .split(/\r?\n/)
-        .flatMap(row => {
+        .flatMap((row): LegacyHit[] => {
             const match = /^(.+?):(\d+):(.*)$/.exec(row);
             if (!match || !isLegacyLine(match[3] ?? '')) return [];
-            return {
-                file: match[1] ?? '',
-                line: Number(match[2]),
-                text: (match[3] ?? '').trim(),
-            };
+            return [
+                {
+                    file: match[1] ?? '',
+                    line: Number(match[2]),
+                    text: (match[3] ?? '').trim(),
+                },
+            ];
         });

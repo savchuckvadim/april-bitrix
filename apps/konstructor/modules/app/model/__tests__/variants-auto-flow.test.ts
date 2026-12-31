@@ -25,6 +25,12 @@ const mocks = vi.hoisted(() => ({
     saveDealBeforeDocument: vi.fn<() => Promise<void>>(),
 }));
 
+// вне Битрикса, с каким бы окружением ни запустили тесты: уход окна в сделку проверяет document-run.test
+vi.mock('../../consts/app-global', async importOriginal => ({
+    ...(await importOriginal<typeof import('../../consts/app-global')>()),
+    IS_PROD: false,
+}));
+
 // сохранение сделки перед документом проверяет deal-save-before-document.test: здесь важен порядок шагов
 vi.mock('@/modules/features/deal-send/model/deal-send-thunk', async importOriginal => ({
     ...(await importOriginal<typeof import('@/modules/features/deal-send/model/deal-send-thunk')>()),

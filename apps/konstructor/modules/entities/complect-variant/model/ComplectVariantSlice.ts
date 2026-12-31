@@ -160,7 +160,9 @@ const complectVariantSlice = createSlice({
          * такой вариант есть в списке. Активный указатель остаётся прежним, пока
          * его запись в списке, иначе сбрасывается; на первом входе он пуст.
          * Настройки сделки — про действующий комплект: открытому следующему периоду
-         * они не нужны и ждут возврата в текущий.
+         * они не нужны и ждут возврата в текущий. Элементы Битрикса уже отказали —
+         * берутся одни настройки: режим сделки нужен и без списка, по нему видно,
+         * что договор и отчёт на все варианты сейчас не собрать.
          */
         loaded(
             state,
@@ -169,12 +171,11 @@ const complectVariantSlice = createSlice({
                 composition: ComplectComposition | null;
             }>,
         ) {
-            // элементы Битрикса уже отказали — варианты не показываем, как при любом сбое
-            if (state.status === 'error') return;
             const { records, composition } = action.payload;
-            state.records = records;
             const dealChoice: PeriodChoice = state.nextPeriod?.current ?? state;
             dealChoice.composition = composition;
+            if (state.status === 'error') return;
+            state.records = records;
             dealChoice.lastOpenVariantSmartId = existing(records, composition?.openVariantSmartId ?? null);
             dealChoice.openVariantSmartId = existing(records, dealChoice.openVariantSmartId);
             if (state.nextPeriod) {

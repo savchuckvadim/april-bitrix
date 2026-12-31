@@ -10,7 +10,7 @@ import {
 } from '../../../complect-variant/model/dto';
 import { recordOf } from '../__fixtures__/variant-records';
 import { rootStateWithVariants } from '../__fixtures__/variants-state';
-import { dealProductRowsBlocker, selectDealProductRows } from '../select-deal-product-rows';
+import { DEAL_VARIANTS_FAILED_BLOCKER, dealProductRowsBlocker, selectDealProductRows } from '../select-deal-product-rows';
 import { skippedVariantsBlocker } from '../skipped-variants-blocker';
 
 /**
@@ -122,6 +122,17 @@ describe('блокер записи сделки', () => {
         const loading: RootState = { ...state, complectVariant: { ...state.complectVariant, itemsStatus: 'loading' } };
 
         expect(dealProductRowsBlocker(loading)).toContain('Варианты ещё загружаются');
+    });
+
+    it('варианты не загрузились: товары одной сборки не заменяют товары всех', () => {
+        const failed = (mode: ComplectMode): RootState => {
+            const state = stateOf(mode, goodRecords());
+            const complectVariant = complectVariantReducer(state.complectVariant, complectVariantActions.failed('сбой'));
+            return { ...state, complectVariant };
+        };
+
+        expect(dealProductRowsBlocker(failed(COMPLECT_MODE.multi_contract))).toBe(DEAL_VARIANTS_FAILED_BLOCKER);
+        expect(dealProductRowsBlocker(failed(COMPLECT_MODE.compare))).toBeNull();
     });
 
     it('стадии грузятся, режим «Только открытый вариант»: запись не ждёт', () => {

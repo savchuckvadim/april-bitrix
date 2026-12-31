@@ -6,7 +6,7 @@ import {
     selectVariantStagesLoading,
     type ComplectVariantState,
 } from './ComplectVariantSlice';
-import type { ComplectVariantRecordDto } from './dto';
+import { COMPLECT_MODE, DEFAULT_COMPLECT_COMPOSITION, type ComplectVariantRecordDto } from './dto';
 
 const initial = complectVariantReducer(undefined, { type: '@@init' });
 const run = (
@@ -72,6 +72,19 @@ describe('варианты: слепки и элементы Битрикса г
         expect(state.status).toBe('error');
         expect(state.records).toEqual([]);
         expect(selectVariantStagesLoading({ complectVariant: state })).toBe(false);
+    });
+
+    it('Битрикс отказал раньше, чем пришли слепки: режим сделки всё равно известен', () => {
+        const composition = { ...DEFAULT_COMPLECT_COMPOSITION, mode: COMPLECT_MODE.multi_contract };
+        const state = run(
+            initial,
+            complectVariantActions.loading(),
+            complectVariantActions.failed('стадии вариантов не загружены'),
+            complectVariantActions.loaded({ records: [record], composition }),
+        );
+        expect(state.composition).toEqual(composition);
+        expect(state.records).toEqual([]);
+        expect(state.status).toBe('error');
     });
 
     it('у сделки без вариантов ждать стадии незачем', () => {

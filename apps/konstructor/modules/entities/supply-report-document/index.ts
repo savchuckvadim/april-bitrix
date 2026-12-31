@@ -9,12 +9,14 @@ export {
     chooseSupplyReportFormat,
     generateSupplyReport,
     initSupplyReport,
-    pickSupplyFile,
     restoreSupplyReportFormat,
     SUPPLY_REPORT_NO_CONTENT,
 } from './model/SupplyReportThunk';
 // слушатели оболочки берут их прямым путём из model/SupplyFieldThunk
 export { pickSupplyOption, saveSupplyField, setSupplyValue } from './model/SupplyFieldThunk';
+export { pickSupplyFile, refreshSupplyFileLinks, saveSupplyFile } from './model/SupplyFileThunk';
+export { supplyDealFieldsOf } from './lib/supply-sources.util';
+export { supplyFileHref, supplyFileNameOf, supplyFileOfItem } from './lib/supply-file-value.util';
 export { splitSupplyStores } from './lib/supply-field-store.util';
 export {
     buildInitSupplyRequest,

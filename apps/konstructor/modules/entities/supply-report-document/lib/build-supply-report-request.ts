@@ -20,6 +20,7 @@ import { selectModeVariantsPayload, skippedVariantsBlocker, toOfferClientType } 
 import { RQ_TYPE_NAME, RQ_TYPE } from '../../bx-rq/model/types';
 import { findMainRow } from '../../row-set';
 import { selectServiceSmartId } from '../../service-offer/model/ServiceOfferSlice';
+import { selectIsCurrentPeriod } from '../../service-offer/model/period.selectors';
 import { APP_DEP } from '@/modules/app/model/AppSlice';
 import type { InitSupplyFile, InitSupplyRequest, SupplyFormRequest, SupplyReportGenerateRequest } from '../model/dto';
 import { RPA_ARM_COMPLECT_CODE, SUPPLY_REPORT_COMPANY_CODES, SUPPLY_REPORT_MANAGER_CODE } from '../model/types';
@@ -114,12 +115,18 @@ export const buildSupplyFormRequest = (state: RootState): SupplyFormRequest | nu
     };
 };
 
+/** Отчёт отдела сервиса запускает перезаключение: действующий комплект в него не отправляют. */
+const CURRENT_PERIOD_BLOCKER =
+    'Отчёт о поставке делается для следующего периода: вернитесь к документам и выберите «Следующий период»';
+
 /**
- * Почему отчёт сейчас не собрать — те же условия, что у договора. С заявкой
+ * Почему отчёт сейчас не собрать — те же условия, что у договора, и следующий
+ * период у отдела сервиса. С заявкой
  * (процесс поставки включён) отчёт ещё и отправляет участников-вариантов в
  * сервисный отдел: участник, которого собрать нельзя, блокирует формирование.
  */
 export const supplyReportBlocker = (state: RootState): string | null =>
+    (selectIsCurrentPeriod(state) ? CURRENT_PERIOD_BLOCKER : null) ??
     contractRequestBlocker(state) ??
     // стадии вариантов ещё в пути — кто переезжает в отдел сервиса, пока неизвестно
     (selectVariantStagesLoading(state) ? 'Варианты КП ещё загружаются' : null) ??

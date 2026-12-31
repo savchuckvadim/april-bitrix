@@ -15,19 +15,23 @@ import {
     selectRowSetContext,
     setTermMonths,
 } from '@/modules/entities/row-set';
+import { selectIsCurrentPeriod } from '@/modules/entities/service-offer';
 import { useClosedDocuments, type FixRoute } from '@/modules/features/build-errors';
 // прямым путём: баррель редактора тянет весь его UI
 import { selectAlertLevels } from '@/modules/features/composition-editor/model/CompositionViewSlice';
+import { useCurrentPeriodGuard } from '@/modules/features/service-period';
 import {
     DOCUMENT_KINDS,
     ROUTE_KONSTRUCTOR,
     useKonstructorNavigation,
     type DocumentKind,
 } from '@/modules/shared/lib/routing';
+import { hubDocuments } from '../lib/hub-documents.util';
 
 /**
  * Хаб сделки и шаг «Документ»: какой документ делать; сводка сборки в
- * саммари справа без кнопок.
+ * саммари справа без кнопок. В текущем периоде отдела сервиса отчёт о поставке
+ * закрыт, а остальные документы открываются после вопроса.
  */
 export const useDocumentHub = () => {
     const nav = useKonstructorNavigation();
@@ -38,6 +42,8 @@ export const useDocumentHub = () => {
     const levels = useAppSelector(selectAlertLevels);
     const hasMainRow = Boolean(mainRow);
     const closed = useClosedDocuments();
+    const isCurrentPeriod = useAppSelector(selectIsCurrentPeriod);
+    const guard = useCurrentPeriodGuard('document');
 
     // несобранный пакет LT и академия не под срок сборку не останавливают, но
     // товара за них нет: сервисы LT в КП идут списком, академии в документах не
@@ -73,8 +79,9 @@ export const useDocumentHub = () => {
         isCompositionDefault: compositionReviewed === false && !closed.isClosed,
         toComplect: () => nav.to(ROUTE_KONSTRUCTOR.COMPLECT),
         compositionWarnings,
-        documents: DOCUMENT_KINDS,
+        documents: hubDocuments(DOCUMENT_KINDS, { isClosed: closed.isClosed, isCurrentPeriod }),
         toCreate: () => nav.to(ROUTE_KONSTRUCTOR.START),
-        openDocument: (kind: DocumentKind) => nav.toDocument(kind),
+        openDocument: (kind: DocumentKind) => guard.run(() => nav.toDocument(kind)),
+        periodDialog: guard.dialog,
     };
 };

@@ -26,6 +26,7 @@ import { fetchSupplyForm } from '../SupplyReportThunk';
 const mocks = vi.hoisted(() => ({
     updateDeal: vi.fn<(dealId: number, fieldKey: string, value: string | number) => Promise<void>>(),
     form: vi.fn(),
+    saveSnapshot: vi.fn<() => boolean>(),
 }));
 
 vi.mock('../../lib/api/supply-report-helper', () => ({
@@ -34,6 +35,10 @@ vi.mock('../../lib/api/supply-report-helper', () => ({
     },
 }));
 vi.mock('../../../deal/lib/service/deal-update.service', () => ({ updateDeal: mocks.updateDeal }));
+// запись слепка сделки: сборки здесь нет, важно, когда и сколько раз она уходит
+vi.mock('../../../snapshot/model/SnapshotThunk', () => ({
+    saveSnapshot: () => async () => mocks.saveSnapshot(),
+}));
 // запрос формы считается по сборке — здесь сборка не нужна
 vi.mock('../../lib/build-supply-report-request', async importOriginal => ({
     ...(await importOriginal<typeof import('../../lib/build-supply-report-request')>()),
@@ -92,6 +97,8 @@ beforeEach(() => {
     mocks.updateDeal.mockReset();
     mocks.updateDeal.mockResolvedValue(undefined);
     mocks.form.mockReset();
+    mocks.saveSnapshot.mockReset();
+    mocks.saveSnapshot.mockReturnValue(true);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
 
@@ -153,6 +160,45 @@ describe('блок «Поставка» сохраняется в сделку',
         expect(valueOf(store, 'invoice_number')).toBe('№ 1012-5922 от 23.12.2026');
         expect(valueOf(store, 'invoice_result')).toMatchObject({ code: 'in_progress' });
         expect(mocks.updateDeal).not.toHaveBeenCalled();
+    });
+
+    it('«Дата и номер» счёта уходит в слепок сделки сразу после правки, второй раз то же не пишется', async () => {
+        const store = makeStore(stateOf({ UF_CRM_IS_INVOICE_DONE: '10706' }));
+        await openForm(store);
+
+        store.dispatch(setSupplyValue('invoice_number', '№ 7 от 31.12.2026'));
+        await store.dispatch(saveSupplyField('invoice_number'));
+        expect(mocks.saveSnapshot).toHaveBeenCalledTimes(1);
+        expect(store.getState().supplyReport.saving).toEqual([]);
+
+        await store.dispatch(saveSupplyField('invoice_number'));
+        expect(mocks.saveSnapshot).toHaveBeenCalledTimes(1);
+        // поле сделки слепка не касается
+        store.dispatch(setSupplyValue('sale_date', '2026-12-31'));
+        await store.dispatch(saveSupplyField('sale_date'));
+        expect(mocks.saveSnapshot).toHaveBeenCalledTimes(1);
+
+        // конструктор открыли заново: номер пришёл из слепка, писать его снова незачем
+        const reopened = makeStore(stateOf({ UF_CRM_IS_INVOICE_DONE: '10706' }));
+        reopened.dispatch(restoreSupplyDraft(store.getState().supplyReport.draft));
+        await openForm(reopened);
+        expect(valueOf(reopened, 'invoice_number')).toBe('№ 7 от 31.12.2026');
+        await reopened.dispatch(saveSupplyField('invoice_number'));
+        expect(mocks.saveSnapshot).toHaveBeenCalledTimes(1);
+    });
+
+    it('слепок не записался: ошибка в блоке, следующий уход с поля повторяет запись', async () => {
+        const store = makeStore(stateOf({ UF_CRM_IS_INVOICE_DONE: '10706' }));
+        await openForm(store);
+        mocks.saveSnapshot.mockReturnValueOnce(false);
+
+        store.dispatch(setSupplyValue('invoice_number', '№ 7'));
+        await store.dispatch(saveSupplyField('invoice_number'));
+        expect(selectSupplySaveError(store.getState())).toContain('не сохранено');
+
+        await store.dispatch(saveSupplyField('invoice_number'));
+        expect(selectSupplySaveError(store.getState())).toBeNull();
+        expect(mocks.saveSnapshot).toHaveBeenCalledTimes(2);
     });
 
     it('поле скрытой группы сохраняет значение в черновике', async () => {

@@ -38,12 +38,20 @@ export const SUPPLY_FILE_CODES = ['current_contract', 'current_invoice'] as cons
 
 /**
  * Где значение поля блока «Поставка» живёт между открытиями сделки: в поле
- * сделки с тем же pbx-кодом, в черновике слепка сделки или нигде (файлы).
+ * сделки с тем же pbx-кодом, в черновике слепка сделки или нигде (файл, для
+ * которого поля сделки на портале нет).
  */
 export type SupplyFieldStore = 'deal' | 'draft' | 'none';
 
-/** Значение поля в черновике: текст или код выбранного варианта. */
-export type SupplyDraftValue = string | { code: string };
+/** Имя файла, который лежит в поле сделки: сам Битрикс его в поле не отдаёт. */
+export interface SupplyDraftFile {
+    /** id файла в поле сделки: файл заменили в карточке — имя уже не его */
+    fileId: number;
+    name: string;
+}
+
+/** Значение поля в черновике: текст, код выбранного варианта или имя файла. */
+export type SupplyDraftValue = string | { code: string } | SupplyDraftFile;
 
 /**
  * Черновик блока «Поставка»: значения полей, которым нет места в сделке, по

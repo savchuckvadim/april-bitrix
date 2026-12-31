@@ -11,7 +11,6 @@ import {
     supplyFilesOf,
     supplyReportBlocker,
 } from '../lib/build-supply-report-request';
-import { fileToBase64 } from '../lib/supply-contacts.util';
 import { readStoredSupplyReportFormat, storeSupplyReportFormat } from '../lib/supply-report-format-storage.util';
 import { withSelectDefaults } from '../lib/supply-form.util';
 import { printedInvoiceNumberOf, withSupplyNumberDefaults } from '../lib/supply-number-defaults.util';
@@ -19,6 +18,7 @@ import { buildSupplyRpaFilter, pickSupplyRpaId } from '../lib/supply-rpa.util';
 import { supplyNumberSourcesOf, supplyStoredSourceOf } from '../lib/supply-sources.util';
 import { withStoredSupplyValues } from '../lib/supply-stored-values.util';
 import { selectIsLightHandover } from './light-handover.selectors';
+import { refreshSupplyFileLinks } from './SupplyFileThunk';
 import { resolveSupplyManagerName } from './SupplyManagerThunk';
 import { supplyReportActions } from './SupplyReportSlice';
 import type { SupplyReportFormat } from './types';
@@ -110,18 +110,6 @@ export const findSupplyRpa = (): AppThunk<Promise<void>> => async (dispatch, get
     }
 };
 
-/** Файл формы (договор / счёт) → base64 в состояние; null — снять файл. */
-export const pickSupplyFile =
-    (code: string, file: File | null): AppThunk<Promise<void>> =>
-    async dispatch => {
-        if (!file) {
-            dispatch(supplyReportActions.setFile({ code, file: null }));
-            return;
-        }
-        const base64 = await fileToBase64(file);
-        dispatch(supplyReportActions.setFile({ code, file: { filename: file.name, base64 } }));
-    };
-
 /**
  * Формат, который менеджер выбирал раньше: читается из браузера при открытии
  * экрана. Ничего не сохранено — остаётся текущий (по умолчанию Word).
@@ -185,6 +173,8 @@ export const generateSupplyReport = (): AppThunk<Promise<boolean>> => async (dis
         await dispatch(saveSnapshot());
         const { result } = await helper.generate(request);
         const isProcessByRpa = state.supplyReport.needProcess && !selectIsLightHandover(state);
+        // файлы сделки уходят в заявку ссылкой: её временный ключ обновляется прямо перед запросом
+        if (isProcessByRpa) await dispatch(refreshSupplyFileLinks());
         const rpaId = isProcessByRpa ? await startSupplyProcess(getState(), result.file) : null;
         dispatch(
             supplyReportActions.generateDone({

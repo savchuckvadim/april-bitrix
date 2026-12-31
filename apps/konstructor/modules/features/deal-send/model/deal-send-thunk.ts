@@ -4,7 +4,7 @@ import { selectCatalog } from '@/modules/entities/catalog';
 import { readDeal } from '@/modules/entities/deal';
 import { dealProductRowsBlocker } from '@/modules/entities/offer-document';
 import { findMainRow } from '@/modules/entities/row-set';
-import { serviceOfferActions } from '@/modules/entities/service-offer';
+import { selectIsRunningComplect, serviceOfferActions } from '@/modules/entities/service-offer';
 import { requestErrorText } from '@/modules/shared/lib/request-error.util';
 import { saveSnapshot, selectSnapshotSaveError, snapshotActions } from '@/modules/entities/snapshot';
 import { DealSendHelper } from '../lib/api/deal-send-helper';
@@ -318,11 +318,13 @@ export const createDealForInvoice = (): AppThunk<Promise<DealCreationOutcome>> =
  * сохраняется в фоне, не менялась — запросов нет. Первый переход за сессию
  * сохраняет всегда: что лежит в сделке, ещё неизвестно. Без сделки ничего не
  * делает: её создают только явные кнопки — «Создать сделку» и «Создать сделку
- * и выставить счёт» (createDealForInvoice).
+ * и выставить счёт» (createDealForInvoice). Действующий комплект отдела сервиса
+ * (текущий период) переход не перезаписывает: его меняет только явное сохранение.
  */
 export const saveDealIfChanged = (): AppThunk<void> => (dispatch, getState) => {
     const state = getState();
     if (!state.app.dealId || !findMainRow(state.rowSet.general) || !isDealSaveNeeded(state)) return;
+    if (selectIsRunningComplect(state)) return;
     dispatch(saveDealInBackground());
 };
 

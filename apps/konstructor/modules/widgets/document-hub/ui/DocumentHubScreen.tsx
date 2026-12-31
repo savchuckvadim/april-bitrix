@@ -7,7 +7,7 @@ import { Button } from '@workspace/ui/components/button';
 import { BuildSummary } from '@/modules/features/build-summary';
 import { InvoiceIssueTile } from '@/modules/features/invoice-issue';
 import { FlowSummary } from '@/modules/features/flow-summary';
-import { ServicePeriodSwitch } from '@/modules/features/service-period';
+import { CurrentPeriodDialog, ServicePeriodSwitch } from '@/modules/features/service-period';
 import { Screen, ScreenHeader, ScreenSplit } from '@/modules/shared';
 import { useDocumentHub } from '../hooks/use-document-hub';
 import { CompositionDefaultNotice } from './CompositionDefaultNotice';
@@ -69,12 +69,13 @@ export const DocumentHubScreen = () => {
                                 tone="complect"
                                 title={document.title}
                                 description={document.description}
-                                disabled={hub.isClosedByErrors}
+                                disabled={document.isDisabled}
                                 onClick={() => hub.openDocument(document.kind)}
                             />
                         ))}
                         <InvoiceIssueTile />
                     </div>
+                    <CurrentPeriodDialog dialog={hub.periodDialog} />
                 </div>
             </ScreenSplit>
         </Screen>

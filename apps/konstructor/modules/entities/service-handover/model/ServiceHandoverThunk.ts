@@ -1,6 +1,6 @@
 import type { AppThunk } from '@/modules/app/model/store';
 import { requestErrorText } from '@/modules/shared/lib/request-error.util';
-import { SUPPLY_REPORT_NO_CONTENT } from '../../supply-report-document';
+import { SUPPLY_REPORT_NO_CONTENT, refreshSupplyFileLinks } from '../../supply-report-document';
 import { ServiceHandoverHelper } from '../lib/api/service-handover-helper';
 import { buildHandoverRequest } from '../lib/build-handover-request.util';
 import type { HandoverInput, HandoverPrepared, HandoverResult } from './types';
@@ -23,11 +23,13 @@ export const loadHandover =
 
 /**
  * Передача в отдел сервиса. Повторное нажатие после обрыва связи идёт с тем же
- * operationId: бэк найдёт уже созданную сделку и второй не заведёт.
+ * operationId: бэк найдёт уже созданную сделку и второй не заведёт. Файлы,
+ * которые лежат в сделке, уходят ссылкой со свежим ключом.
  */
 export const sendHandover =
     (input: HandoverInput): AppThunk<Promise<HandoverOutcome<HandoverResult>>> =>
-    async (_dispatch, getState) => {
+    async (dispatch, getState) => {
+        await dispatch(refreshSupplyFileLinks());
         const request = buildHandoverRequest(getState(), input);
         if (!request) return { ok: false, error: SUPPLY_REPORT_NO_CONTENT };
         try {

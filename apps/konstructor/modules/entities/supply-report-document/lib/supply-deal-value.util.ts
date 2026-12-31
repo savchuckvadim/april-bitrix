@@ -74,7 +74,7 @@ const sameAsDeal = (item: SupplyFormItem, current: unknown, next: string | numbe
 /**
  * Что записать в сделку после правки поля. Поле живёт не в сделке (в том
  * числе вариант, которого на портале нет: он в черновике) или в сделке уже то
- * же значение — null, запроса не будет.
+ * же значение — null, запроса не будет. Файл пишет `saveSupplyFile`.
  */
 export const supplyDealWrite = (
     item: SupplyFormItem,
@@ -82,7 +82,7 @@ export const supplyDealWrite = (
     deal: Record<string, unknown> | null | undefined,
 ): { value: string | number } | null => {
     const field = supplyDealFieldOf(fields, item);
-    if (!field || supplyFieldStore(fields, item) !== 'deal') return null;
+    if (!field || item.type === 'file' || supplyFieldStore(fields, item) !== 'deal') return null;
     const value = supplyValueToDeal(item, field);
     if (value === null || sameAsDeal(item, deal?.[ufKey(field)], value)) return null;
     return { value };

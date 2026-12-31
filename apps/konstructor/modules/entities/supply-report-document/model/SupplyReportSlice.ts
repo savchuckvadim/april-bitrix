@@ -1,7 +1,9 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { supplyDraftTouched } from '../lib/supply-draft.util';
 import type { SupplyFormItem } from './dto';
 import {
     SUPPLY_REPORT_DEFAULT_FORMAT,
+    type SupplyDraftFile,
     type SupplyFormFile,
     type SupplyFormStatus,
     type SupplyGenerateResult,
@@ -26,6 +28,8 @@ export interface SupplyReportState {
      * меняется правкой формы; без открытой формы уходит в слепок как пришёл.
      */
     draft: SupplyReportDraft;
+    /** Черновик, который уже лежит в слепке на сервере: тот же — сохранять нечего */
+    savedDraft: SupplyReportDraft;
     /**
      * Поля, которые правил менеджер: в этой сессии или раньше (коды черновика).
      * Умолчания формы и подстановка номера сюда не попадают: их не пишут ни
@@ -38,7 +42,11 @@ export interface SupplyReportState {
     resaveQueued: string[];
     /** Почему поле не записалось в сделку: у каждого поля своя причина, пока его не запишут */
     saveErrors: Record<string, string>;
-    /** Файлы по коду поля (current_contract / current_invoice) */
+    /**
+     * Файлы, приложенные в этой сессии, по коду поля (current_contract /
+     * current_invoice): на бэк уходят содержимым. Файл, который лежал в сделке
+     * раньше, стоит в значении поля ссылкой.
+     */
     files: Record<string, SupplyFormFile>;
     /**
      * «Запустить процесс поставки» — после отчёта создать/обновить заявку RPA.
@@ -73,6 +81,7 @@ const initialState: SupplyReportState = {
     items: [],
     defaults: [],
     draft: {},
+    savedDraft: {},
     touched: [],
     saving: [],
     resaveQueued: [],
@@ -121,10 +130,23 @@ export const supplyReportSlice = createSlice({
         setDraft(state: SupplyReportState, action: PayloadAction<SupplyReportDraft>) {
             state.draft = action.payload;
         },
+        /** Черновик записан со слепком; пока он писался, его могли снова поменять */
+        draftSaved(state: SupplyReportState, action: PayloadAction<SupplyReportDraft>) {
+            state.savedDraft = action.payload;
+        },
         /** Черновик из слепка: заменяет прежний целиком, его поля считаются правленными менеджером */
         draftRestored(state: SupplyReportState, action: PayloadAction<SupplyReportDraft>) {
             state.draft = action.payload;
-            state.touched = Object.keys(action.payload);
+            state.savedDraft = action.payload;
+            state.touched = supplyDraftTouched(action.payload);
+        },
+        /** Файл лёг в сделку: его имя запоминает черновик; null — файл убран или его id неизвестен */
+        fileNamed(state: SupplyReportState, action: PayloadAction<{ code: string; file: SupplyDraftFile | null }>) {
+            const { code, file } = action.payload;
+            const draft = { ...state.draft };
+            if (file) draft[code] = file;
+            else delete draft[code];
+            state.draft = draft;
         },
         fieldSaving(state: SupplyReportState, action: PayloadAction<string>) {
             if (!state.saving.includes(action.payload)) state.saving.push(action.payload);

@@ -8,6 +8,7 @@ import {
     selectSupplyItems,
     selectSupplySaveError,
     splitSupplyStores,
+    supplyDealFieldsOf,
     supplyFormScope,
     visibleSupplyItems,
 } from '@/modules/entities/supply-report-document';
@@ -25,14 +26,19 @@ export const useSupplyForm = () => {
     const saveError = useAppSelector(selectSupplySaveError);
     const items = useAppSelector(selectSupplyItems);
     const scope = useAppSelector(supplyFormScope);
-    const dealFields = useAppSelector(state => state.portal.current?.bitrixDeal?.bitrixfields ?? null);
+    const dealFields = useAppSelector(supplyDealFieldsOf);
     const hasDeal = useAppSelector(state => Boolean(state.app.dealId));
 
     const visible = useMemo(() => (scope ? visibleSupplyItems(items, scope) : []), [items, scope]);
     const blocks = useMemo(() => groupSupplyItems(visible), [visible]);
     const saveNote = useMemo(() => {
         const stores = splitSupplyStores(visible, dealFields);
-        return supplyFormSaveNote({ hasDeal, dealItems: stores.deal, draftItems: stores.draft });
+        return supplyFormSaveNote({
+            hasDeal,
+            dealItems: stores.deal,
+            draftItems: stores.draft,
+            sessionItems: stores.none,
+        });
     }, [visible, dealFields, hasDeal]);
 
     return {

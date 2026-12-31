@@ -1,7 +1,9 @@
+import { createSelector } from '@reduxjs/toolkit';
 import { readFieldValue, type PBXField } from '@workspace/pbx';
 import type { RootState } from '@/modules/app/model/store';
 // прямым путём: баррель КП тянет его thunk'и
 import { selectDealInvoiceNumberForProvider } from '../../offer-document/lib/select-invoice';
+import { selectIsServiceSmartMode } from '../../service-offer/model/ServiceOfferSlice';
 import type { SupplyStoredSource } from './supply-stored-values.util';
 import type { SupplyNumberSources } from './supply-number-defaults.util';
 
@@ -9,9 +11,16 @@ import type { SupplyNumberSources } from './supply-number-defaults.util';
 const dealText = (value: unknown): string =>
     typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '';
 
-/** Поля сделки портала по pbx-кодам; портал не загружен — null. */
-export const supplyDealFieldsOf = (state: RootState): PBXField[] | null =>
-    state.portal.current?.bitrixDeal?.bitrixfields ?? null;
+/**
+ * Поля сделки портала, в которых живёт блок «Поставка»; портал не загружен —
+ * null. В «следующем периоде» сервисного отдела файловых полей среди них нет:
+ * договор и счёт будущего периода не заменяют файлы действующего.
+ */
+export const supplyDealFieldsOf: (state: RootState) => PBXField[] | null = createSelector(
+    (state: RootState) => state.portal.current?.bitrixDeal?.bitrixfields ?? null,
+    selectIsServiceSmartMode,
+    (fields, isNextPeriod) => (isNextPeriod && fields ? fields.filter(field => field.type !== 'file') : fields),
+);
 
 /** Сохранённое для формы «Поставка»: поля портала, сделка из стора, черновик слепка. */
 export const supplyStoredSourceOf = (state: RootState): SupplyStoredSource => ({

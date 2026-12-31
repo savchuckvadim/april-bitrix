@@ -35,7 +35,7 @@ const FILLED_DEAL = {
 };
 
 describe('где хранится поле блока «Поставка»', () => {
-    it('поле с полем сделки — в сделке, номер счёта и поля без поля сделки — в черновике, файлы — нигде', () => {
+    it('поле с полем сделки — в сделке, номер счёта и поля без поля сделки — в черновике', () => {
         const items = supplyFormItems();
         const store = (code: string) => supplyFieldStore(GARANT_SUPPLY_DEAL_FIELDS, itemOf(items, code));
         expect(store('sale_date')).toBe('deal');
@@ -44,7 +44,9 @@ describe('где хранится поле блока «Поставка»', () 
         expect(store('situation_comments')).toBe('deal');
         // номер счёта пишет экран КП и берёт нумерация счетов: «№ 245 от …» в него не пишем
         expect(store('invoice_number')).toBe('draft');
-        expect(store('current_contract')).toBe('none');
+        // договор и счёт лежат в файловых полях сделки; поля на портале нет — файл только в открытой форме
+        expect(store('current_contract')).toBe('deal');
+        expect(supplyFieldStore([], itemOf(items, 'current_contract'))).toBe('none');
         expect(supplyFieldStore([], itemOf(items, 'sale_date'))).toBe('draft');
     });
 
@@ -75,9 +77,11 @@ describe('где хранится поле блока «Поставка»', () 
             'client_call_date',
             'is_contract_done',
             'is_invoice_done',
+            'current_invoice',
             'invoice_result',
             'situation_comments',
         ]);
+        expect(stores.none).toEqual([]);
     });
 });
 

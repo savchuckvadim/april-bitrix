@@ -795,8 +795,20 @@ s.snapshot
   сделки и `setServicePeriod`) шлёт `snapshotActions.documentsRestored` → слушатель `supply-report.listener` → `restoreSupplyDraft`
   заменяет черновик целиком; у периода сервисного отдела без слепка черновик пустой — чужой период не наследуется, открытая
   форма возвращает поля черновика к сделке и умолчаниям бэка (`defaults`). Сделка создана из компании (`appActions.setDeal`) —
-  `flushSupplyFieldsToDeal` дописывает в неё правленные поля сделки. `reset` новой сделки всё чистит. Файлы не хранятся.
+  `flushSupplyFieldsToDeal` дописывает в неё правленные поля сделки и приложенные файлы. `reset` новой сделки всё чистит.
   Новых запросов на старте нет: сделка и слепок уже загружены.
+- Черновик «Поставки» уходит в слепок сразу (31.12.2026): `persistSupplyDraft` после записи поля сравнивает `draft` с
+  `savedDraft` (что уже лежит на сервере) и зовёт `saveSnapshot({ variantsWrittenByCaller: true })`. Раньше он ждал сохранения
+  сделки, и закрытый конструктор терял «Дату и номер» счёта. У следующего периода без элемента смарта записи нет: слепок самой
+  сделки его черновиком не перезаписывается.
+- Файлы «Поставки» (`current_contract`, `current_invoice`; `model/SupplyFileThunk.ts`, `lib/supply-file-value.util.ts`): место
+  файла — файловое поле сделки с тем же кодом (`supplyFieldStore` → `deal`), поля нет — `none`, файл только в форме.
+  `pickSupplyFile` кладёт base64 в `files` и сразу пишет в сделку (`deal-file.service`: `{ fileData: [имя, base64] }`, убрать —
+  `{ id, remove: 'Y' }`), затем перечитывает сделку: на неверный файл Битрикс ошибкой не отвечает. Имя файла `crm.deal.get` не
+  отдаёт, его помнит черновик рядом с id (`{ fileId, name }`); файл в сделке уже другой — подпись «Файл приложен». На бэк
+  приложенное в этой сессии уходит содержимым (`files[]`), лежащее в сделке — ссылкой в `value`: её временный ключ живёт около
+  часа, поэтому перед init-supply и передачей в сервис сделка перечитывается (`refreshSupplyFileLinks`). Менеджеру ссылка даётся
+  без ключа (`supplyFileHref`). В следующем периоде файловых полей сделки у блока нет (`supplyDealFieldsOf`).
 - Чек-лист готовности в итоге отчёта: чистые функции в `entities/supply-report-document/lib/supply-readiness.util.ts`
   (`dealFieldsProgress` и `requisitesProgress` из `contract-document`, `supplyFormProgress`,
   `buildSupplyReadiness`; контакты приходят готовыми из слайса `crmContact`), селектор `selectSupplyReadiness` собирает вход из стора, подписка — с `supplyReadinessEqual`.
@@ -804,6 +816,11 @@ s.snapshot
   прокручивает к якорю (`SUPPLY_REPORT_ANCHOR` у обёрток карточек в `SupplyReportScreen`, `scrollToAnchor` из `shared`);
   при замене карточки контактов якорь остаётся на обёртке. Пометки способа сохранения у блоков — `dealFieldsSaveNote`
   (`contract-form`) и `supplyFormSaveNote` (`supply-report-form`, по месту хранения видимых полей: `splitSupplyStores`).
+- Текущий период отдела сервиса (31.12.2026): `selectIsCurrentPeriod` / `selectIsRunningComplect`
+  (`entities/service-offer/model/period.selectors.ts`). Плитка отчёта о поставке закрыта (`hubDocuments`), сам отчёт держит
+  `supplyReportBlocker`. Остальные входы в документы и «Сохранить сделку» идут через `useCurrentPeriodGuard` +
+  `CurrentPeriodDialog` (`features/service-period`). `saveDealIfChanged` действующий комплект не пишет: в легаси в этом периоде
+  кнопки «Документ» не было вовсе.
 - Формат отчёта о поставке «Word / PDF» (28.11.2026): `supplyReport.format` (`docx` по умолчанию, `pdf`), поле `format` запроса
   `generate-document` описано руками в `model/dto.ts` (в сгенерированных типах его пока нет; `docx` — Word и PDF через LibreOffice,
   `pdf` — сразу PDF без Word). Переключатель `SupplyReportFormatSelect` стоит в итоге рядом с «Вариантами». Выбор помнится в

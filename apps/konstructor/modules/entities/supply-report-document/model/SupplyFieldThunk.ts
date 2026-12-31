@@ -2,7 +2,7 @@ import type { AppThunk } from '@/modules/app/model/store';
 // прямым путём: модуль берут слушатели оболочки, баррель сделки тянет хуки
 import { updateDealField } from '../../deal/model/DealThunk';
 import { supplyDealWrite } from '../lib/supply-deal-value.util';
-import { buildSupplyDraft, normalizeSupplyDraft } from '../lib/supply-draft.util';
+import { buildSupplyDraft, normalizeSupplyDraft, supplyDraftFiles } from '../lib/supply-draft.util';
 import { supplyFieldStore } from '../lib/supply-field-store.util';
 import {
     printedInvoiceNumberOf,
@@ -13,6 +13,8 @@ import {
 import { supplyDealFieldsOf, supplyNumberSourcesOf, supplyStoredSourceOf } from '../lib/supply-sources.util';
 import { withReplacedSupplyDraft } from '../lib/supply-stored-values.util';
 import type { SupplyFormItem } from './dto';
+import { persistSupplyDraft } from './SupplyDraftThunk';
+import { saveSupplyFile } from './SupplyFileThunk';
 import { supplyReportActions } from './SupplyReportSlice';
 
 /**
@@ -23,13 +25,19 @@ import { supplyReportActions } from './SupplyReportSlice';
 
 /**
  * Черновик по открытой форме: правленные менеджером поля, которым нет места
- * в сделке. Форма не открыта — черновик остаётся тем, что пришёл из слепка.
+ * в сделке, и имена файлов сделки. Форма не открыта — черновик остаётся тем,
+ * что пришёл из слепка.
  */
 const refreshSupplyDraft = (): AppThunk<void> => (dispatch, getState) => {
     const state = getState();
-    const { formStatus, items, touched } = state.supplyReport;
+    const { formStatus, items, touched, draft } = state.supplyReport;
     if (formStatus !== 'ready') return;
-    dispatch(supplyReportActions.setDraft(buildSupplyDraft(items, supplyDealFieldsOf(state), touched)));
+    dispatch(
+        supplyReportActions.setDraft({
+            ...supplyDraftFiles(draft),
+            ...buildSupplyDraft(items, supplyDealFieldsOf(state), touched),
+        }),
+    );
 };
 
 /**
@@ -76,10 +84,11 @@ export const refreshSupplyInvoiceNumber =
 
 /**
  * Поле формы → сделка, когда менеджер ушёл с поля (вариант списка — сразу
- * при выборе), тем же путём, что блок «Сделка и поставка». Поле живёт не в
- * сделке или там уже то же значение — запроса нет. Пока поле пишется, новый
- * выбор ждёт: после записи уходит последний. Ошибка записи видна в блоке, пока
- * это поле не запишут, значение на экране остаётся.
+ * при выборе), тем же путём, что блок «Сделка и поставка». Поле, которому нет
+ * места в сделке, тогда же уходит в слепок сделки черновиком. Записано уже то
+ * же самое — запроса нет. Пока поле пишется, новый выбор ждёт: после записи
+ * уходит последний. Ошибка записи видна в блоке, пока это поле не запишут,
+ * значение на экране остаётся.
  */
 export const saveSupplyField =
     (code: string): AppThunk<Promise<void>> =>
@@ -93,20 +102,21 @@ export const saveSupplyField =
             return;
         }
         const write = supplyDealWrite(item, supplyDealFieldsOf(state), state.app.bitrix.deal);
-        if (!write) {
-            if (state.supplyReport.saveErrors[code]) dispatch(supplyReportActions.fieldSaved(code));
-            return;
-        }
-        dispatch(supplyReportActions.fieldSaving(code));
-        const result = await dispatch(updateDealField({ dealId, value: write.value, fieldCode: code }));
-        if (updateDealField.rejected.match(result)) {
-            const reason = typeof result.payload === 'string' ? `: ${result.payload}` : '';
-            const message = `Поле «${item.name}» не записано в сделку${reason}`;
-            console.warn('supply-report: поле не записано в сделку', code, result.payload);
-            dispatch(supplyReportActions.fieldSaveFailed({ code, message }));
-        } else {
+        if (write) {
+            dispatch(supplyReportActions.fieldSaving(code));
+            const result = await dispatch(updateDealField({ dealId, value: write.value, fieldCode: code }));
+            if (updateDealField.rejected.match(result)) {
+                const reason = typeof result.payload === 'string' ? `: ${result.payload}` : '';
+                const message = `Поле «${item.name}» не записано в сделку${reason}`;
+                console.warn('supply-report: поле не записано в сделку', code, result.payload);
+                dispatch(supplyReportActions.fieldSaveFailed({ code, message }));
+            } else {
+                dispatch(supplyReportActions.fieldSaved(code));
+            }
+        } else if (state.supplyReport.saveErrors[code]) {
             dispatch(supplyReportActions.fieldSaved(code));
         }
+        if (!getState().supplyReport.saveErrors[code]) await dispatch(persistSupplyDraft(code));
         if (getState().supplyReport.resaveQueued.includes(code)) {
             dispatch(supplyReportActions.fieldResaveTaken(code));
             await dispatch(saveSupplyField(code));
@@ -123,8 +133,9 @@ export const pickSupplyOption =
 
 /**
  * Сделка создана из компании: правленные менеджером поля блока, которые
- * живут в сделке, дописываются в неё. До сделки писать было некуда; поля
- * черновика уходят со слепком, который пишет сама отправка.
+ * живут в сделке, дописываются в неё, приложенные файлы тоже. До сделки
+ * писать было некуда; поля черновика уходят со слепком, который пишет сама
+ * отправка.
  */
 export const flushSupplyFieldsToDeal = (): AppThunk<Promise<void>> => async (dispatch, getState) => {
     const state = getState();
@@ -132,7 +143,8 @@ export const flushSupplyFieldsToDeal = (): AppThunk<Promise<void>> => async (dis
     const { items, touched } = state.supplyReport;
     for (const code of touched) {
         const item = items.find(entry => entry.code === code);
-        if (item && supplyFieldStore(fields, item) === 'deal') await dispatch(saveSupplyField(code));
+        if (!item || supplyFieldStore(fields, item) !== 'deal') continue;
+        await dispatch(item.type === 'file' ? saveSupplyFile(code) : saveSupplyField(code));
     }
 };
 

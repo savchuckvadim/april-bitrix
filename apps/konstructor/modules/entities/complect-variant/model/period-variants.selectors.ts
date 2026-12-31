@@ -1,12 +1,13 @@
 import { createSelector } from '@reduxjs/toolkit';
 import type { RootState } from '@/modules/app/model/store';
-import { selectCatalog } from '../../catalog';
+import { selectCatalog, type Catalog } from '../../catalog';
 // прямым путём: баррель слепка тянет thunk'и
 import { parseSnapshotV2 } from '../../snapshot/lib/v2/serialize';
 import type { PeriodVariantBuild, PeriodVariants, PeriodVariantStage, SnapshotV2 } from '../../snapshot/model/types';
 import { periodBuildOf } from '../lib/period-build.util';
 import { withVariantEntries, withVariantEntry } from '../lib/period-variants.util';
 import { canRejectVariant, canRestoreVariant } from '../lib/stage';
+import type { ComplectVariantRecordDto } from './dto';
 import {
     selectComposition,
     selectIsRunningVariant,
@@ -14,31 +15,49 @@ import {
     selectVariantStageOf,
 } from './ComplectVariantSlice';
 
+/**
+ * Набор варианта из его записи. Запись старого формата или с неполной строкой
+ * набора не даёт: из-за неё одной сохранение всего периода срываться не должно.
+ */
+const seenBuildOf = (
+    { variantSmartId, rows }: ComplectVariantRecordDto,
+    catalog: Catalog,
+): PeriodVariantBuild | null => {
+    const snapshot = variantSmartId === null ? null : parseSnapshotV2(rows);
+    if (variantSmartId === null || !snapshot) return null;
+    try {
+        return periodBuildOf(variantSmartId, snapshot, catalog);
+    } catch {
+        return null;
+    }
+};
+
 /** Наборы вариантов, какими их видит следующий период: свои, а где своего нет — действующего комплекта. */
 const selectSeenBuilds = createSelector([selectVariantRecords, selectCatalog], (records, catalog): PeriodVariantBuild[] =>
-    records.flatMap(({ variantSmartId, rows }) => {
-        if (variantSmartId === null) return [];
-        const snapshot = parseSnapshotV2(rows);
-        return snapshot ? [periodBuildOf(variantSmartId, snapshot, catalog)] : [];
-    }),
+    records.map(record => seenBuildOf(record, catalog)).filter(build => build !== null),
 );
 
 /**
  * То же про стадии вариантов действующего комплекта; из Битрикса они ещё не
- * пришли — пусто. «Успех» и «Не состоялся» ставит бэк по итогу заявки, в
- * конструкторе их не снять: период их не запоминает и видит по элементу.
+ * пришли — пусто. Элемента варианта в списке нет (удалён в Битриксе, нет прав) —
+ * стадия неизвестна: «в работе» в слепке снимает прежний отказ, и записывать её
+ * наугад нельзя. «Успех» и «Не состоялся» ставит бэк по итогу заявки, в
+ * конструкторе их не снять: такую стадию период не запоминает. Пока своей записи
+ * о варианте у него нет, он видит её по элементу (selectVariantStageOf).
  */
 const selectSeenStages = createSelector(
     [
         selectVariantRecords,
+        (state: RootState) => state.complectVariant.items,
         (state: RootState) => state.complectVariant.itemsStatus,
         selectIsRunningVariant,
         selectVariantStageOf,
     ],
-    (records, itemsStatus, isRunning, stageOf): PeriodVariantStage[] =>
+    (records, items, itemsStatus, isRunning, stageOf): PeriodVariantStage[] =>
         itemsStatus === 'ready'
             ? records.flatMap(({ variantSmartId }) => {
                   if (variantSmartId === null || !isRunning(variantSmartId)) return [];
+                  if (!items.some(item => item.id === variantSmartId)) return [];
                   const stage = stageOf(variantSmartId);
                   return canRejectVariant(stage) || canRestoreVariant(stage) ? [{ variantSmartId, stage }] : [];
               })

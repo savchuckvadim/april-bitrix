@@ -266,6 +266,11 @@ const stageOf = (store: AppStore, id: number) => selectVariantStageOf(store.getS
 const savedPeriod = () => parseSnapshotV2(server.snapshots[SMART_ID]?.rows)?.documents?.periodVariants;
 const savedBuilds = () =>
     Object.fromEntries((savedPeriod()?.builds ?? []).map(build => [build.variantSmartId, build.snapshot.general.rows[0]?.refs.complectCode]));
+/** Вопрос перед открытием варианта; null — открывается сразу. */
+const askToOpen = (store: AppStore, id: number) => {
+    const record = selectVariantRecords(store.getState()).find(item => item.variantSmartId === id)!;
+    return selectOpenVariantConfirm(store.getState(), record);
+};
 /** Стадию элемента смарта сменили в самом Битриксе. */
 const setStageInBitrix = (id: number, suffix: string) => {
     server.items = server.items.map(item => (item.id === id ? { ...item, stageId: `DT1050_1:${suffix}` } : item));
@@ -581,6 +586,18 @@ describe('следующий период сохранён: дальше он о
         expect(savedPeriod()?.stages.map(entry => entry.variantSmartId)).toEqual([A, B]);
     });
 
+    it('элемента варианта в списке нет (удалён или нет прав): о его стадии период молчит', async () => {
+        server.items = server.items.filter(item => item.id !== B);
+        const store = await open();
+        await goTo(store, 'smart');
+        await save(store);
+        expect(savedPeriod()?.stages.map(entry => entry.variantSmartId)).toEqual([A]);
+        // набор варианта в слепке есть, отказ менеджера тоже запомнится
+        expect(savedBuilds()).toEqual({ [A]: 'buh', [B]: 'professional' });
+        await store.dispatch(setComplectVariantStage(B, COMPLECT_VARIANT_STAGE.rejected));
+        expect(savedPeriod()?.stages).toContainEqual({ variantSmartId: B, stage: COMPLECT_VARIANT_STAGE.rejected });
+    });
+
     it('начат новый вариант, сборка пуста: решение по другому варианту не записать, причина на экране', async () => {
         const store = await openWithSavedPeriod();
         await goTo(store, 'smart');
@@ -735,25 +752,37 @@ describe('вариант не открыт: чья сборка на экран�
         },
     );
 
-    it('открывают вариант поверх сборки следующего периода: сначала вопрос', async () => {
+    it('открывают вариант поверх сборки следующего периода, которой нет ни в одном варианте: сначала вопрос', async () => {
         server.snapshots[''] = snapshotRow(null, snapshotOf(UR));
         const store = await open();
-        const ask = (id: number) => {
-            const record = selectVariantRecords(store.getState()).find(item => item.variantSmartId === id)!;
-            return selectOpenVariantConfirm(store.getState(), record);
-        };
         // в текущем периоде об этом спрашивает его собственное окно
-        expect(ask(B)).toBeNull();
+        expect(askToOpen(store, B)).toBeNull();
 
         await goTo(store, 'smart');
         expect(variantsOf(store).openVariantSmartId).toBeNull();
-        expect(ask(B)?.title).toBe('Открыть вариант «Профессионал»?');
-        // на экране набор самого варианта «Бухгалтер»: терять нечего
+        // на экране набор варианта «Бухгалтер»: терять нечего, какой ни открой
         expect(complectOnScreen(store)).toBe('buh');
-        expect(ask(A)).toBeNull();
+        expect([askToOpen(store, A), askToOpen(store, B)]).toEqual([null, null]);
+
+        edit(store, UR);
+        expect(askToOpen(store, A)?.title).toBe('Открыть вариант «Бухгалтер»?');
+        expect(askToOpen(store, B)?.title).toBe('Открыть вариант «Профессионал»?');
 
         await openVariant(store, B);
-        expect(ask(A)).toBeNull();
+        expect(askToOpen(store, A)).toBeNull();
+    });
+
+    it('вариант следующего периода закрыли: его набор на месте, другой открывается без вопроса', async () => {
+        const store = await open();
+        await goTo(store, 'smart');
+        edit(store, UR);
+        expect(await store.dispatch(closeComplectVariant())).toBe(true);
+        await settle();
+
+        expect(variantsOf(store).openVariantSmartId).toBeNull();
+        expect(complectOnScreen(store)).toBe('ur');
+        expect(seenVariants(store)).toEqual({ [A]: 'ur', [B]: 'professional' });
+        expect(askToOpen(store, B)).toBeNull();
     });
 });
 
@@ -929,15 +958,18 @@ describe('записи прежнего конструктора', () => {
         expect(seenVariants(store)).toEqual({ [A]: 'buh' });
     });
 
-    it('единственный вариант закрыт: следующий период его сам не открывает', async () => {
-        server.variants = { [A]: snapshotOf(BUH) };
-        server.items = server.items.slice(0, 1);
-        setStageInBitrix(A, 'REJECTED');
+    it('в записи варианта неполная строка: период сохраняется без её набора', async () => {
+        const broken = JSON.parse(snapshotOf(PROF)) as SnapshotV2;
+        const [row] = broken.general.rows;
+        server.variants[B] = JSON.stringify({ ...broken, general: { ...broken.general, rows: [{ ...row, names: undefined }] } });
         const store = await open();
-        expect(variantsOf(store).openVariantSmartId).toBeNull();
-
         await goTo(store, 'smart');
-        expect(variantsOf(store).openVariantSmartId).toBeNull();
+        edit(store, UR);
+        await save(store);
+
+        expect(savedBuilds()).toEqual({ [A]: 'ur' });
+        // список неполный: вариант без набора новая сделка возьмёт из его записи
+        expect(savedPeriod()?.isComplete).toBeUndefined();
     });
 
     it('в записи варианта сборка следующего периода: текущий её не открывает и второй вариант не заводит', async () => {

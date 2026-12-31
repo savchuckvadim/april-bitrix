@@ -18,6 +18,7 @@ export interface SupplySelectFieldProps {
     disabled?: boolean;
     /** Код выбранного варианта; пусто — не выбран */
     value: string;
+    placeholder?: string;
     options: readonly { code: string; name: string }[];
     onSelect: (optionCode: string) => void;
 }
@@ -30,6 +31,7 @@ export const SupplySelectField = ({
     saving,
     disabled,
     value,
+    placeholder = 'Выберите',
     options,
     onSelect,
 }: SupplySelectFieldProps) => (
@@ -39,7 +41,7 @@ export const SupplySelectField = ({
         </SupplyFieldLabel>
         <Select value={value} onValueChange={onSelect} disabled={disabled}>
             <SelectTrigger id={id}>
-                <SelectValue placeholder="Выберите" />
+                <SelectValue placeholder={placeholder} />
             </SelectTrigger>
             <SelectContent>
                 {options.map(option => (

@@ -1,5 +1,7 @@
 import { Bitrix } from '@bitrix/index';
 import type { AppThunk, RootState } from '@/modules/app/model/store';
+// прямым путём: баррель карточки клиента тянет хуки
+import { settleCompanyChoices } from '../../client-card/model/ClientCardThunk';
 import { SUPPLY_REPORT_DEAL_FIELDS, fetchContractForm, initDealDocumentFields } from '../../contract-document';
 import { fetchCrmContacts } from '../../crm-contact/model/CrmContactThunk';
 import { selectIsServiceSmartMode, selectServiceSmartId } from '../../service-offer/model/ServiceOfferSlice';
@@ -158,13 +160,16 @@ const startSupplyProcess = async (
 };
 
 /**
- * «Сформировать отчёт»: блокер → имя «Менеджера ОП» для строки «Менеджер»
+ * «Сформировать отчёт»: ждём выбор в блоке «Клиент», который ещё пишется в
+ * компанию (после отказа Битрикса на экране снова прежнее значение) → блокер →
+ * имя «Менеджера ОП» для строки «Менеджер»
  * (поле компании хранит ID; не прочитался — печатается ID, как раньше) →
  * слепок → generate-document → при включённом процессе init-supply (заявка
  * RPA, файлы, таймлайн по участникам). Облегчённая передача заявку не
  * создаёт: сервисную сделку делает окно передачи (features/service-handover).
  */
 export const generateSupplyReport = (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
+    await settleCompanyChoices();
     const state = getState();
     const blocker = supplyReportBlocker(state);
     if (blocker) {

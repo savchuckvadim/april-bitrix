@@ -162,7 +162,7 @@ describe('форма поставки: блоки экрана', () => {
         const visible = visibleSupplyItems(formWith('yes', 'no'), scope);
         expect(missingSupplyFields(visible, {})).toEqual(['situation_comments']);
         const required = visible.map(entry => (entry.code === 'contract_number' ? { ...entry, isRequired: true } : entry));
-        expect(missingSupplyFields(required, {})).toEqual(['contract_number', 'situation_comments']);
+        expect(missingSupplyFields(required, {})).toEqual(['contract_number договора', 'situation_comments']);
     });
 });
 

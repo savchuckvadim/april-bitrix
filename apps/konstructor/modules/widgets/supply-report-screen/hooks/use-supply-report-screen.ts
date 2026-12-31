@@ -13,8 +13,10 @@ import { ROUTE_KONSTRUCTOR, useKonstructorNavigation } from '@/modules/shared/li
 
 /**
  * Экран отчёта о поставке: на входе — поля сделки, спецификация, форма, контакты,
- * заявка RPA. В текущем периоде отдела сервиса отчёт не делают: сюда попадают
- * прямой ссылкой или «Назад» браузера, и экран отправляет к документам.
+ * заявка RPA. Тип клиента или сборка сменились на открытом экране (новая
+ * `formRevision`) — спецификация читается заново, как на экране договора.
+ * В текущем периоде отдела сервиса отчёт не делают: сюда попадают прямой ссылкой
+ * или «Назад» браузера, и экран отправляет к документам.
  */
 export const useSupplyReportScreen = () => {
     const dispatch = useAppDispatch();
@@ -22,6 +24,7 @@ export const useSupplyReportScreen = () => {
     const hasMainRow = Boolean(useAppSelector(selectMainRow));
     const catalogReady = useAppSelector(state => state.catalog.loading === 'succeeded');
     const portalReady = useAppSelector(state => Boolean(state.portal.current));
+    const formRevision = useAppSelector(state => state.contractDocument.formRevision);
 
     const isCurrentPeriod = useAppSelector(selectIsCurrentPeriod);
     // какие поля показать и какие обязательны, решает портал
@@ -30,7 +33,7 @@ export const useSupplyReportScreen = () => {
 
     useEffect(() => {
         if (hasMainRow && catalogReady && portalReady && !isCurrentPeriod) void dispatch(initSupplyReport());
-    }, [hasMainRow, catalogReady, portalReady, isCurrentPeriod, dispatch]);
+    }, [hasMainRow, catalogReady, portalReady, isCurrentPeriod, formRevision, dispatch]);
 
     return {
         hasMainRow,

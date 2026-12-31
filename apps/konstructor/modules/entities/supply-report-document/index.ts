@@ -34,6 +34,7 @@ export {
     missingSupplyFields,
     selectItemToValue,
     selectValueOf,
+    supplyItemLabel,
     textValueOf,
     visibleSupplyItems,
     withSelectDefaults,

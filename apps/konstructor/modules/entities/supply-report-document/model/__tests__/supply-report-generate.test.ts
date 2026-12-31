@@ -4,6 +4,7 @@ import type { IBXDeal } from '@bitrix/index';
 import type { IBXUser } from '@bitrix/domain/interfaces/bitrix.interface';
 import { APP_DEP, appActions, appReducer } from '@/modules/app/model/AppSlice';
 import type { RootState } from '@/modules/app/model/store';
+import { updateCompanyChoice } from '../../../client-card/model/ClientCardThunk';
 import { resetEmployeeReads } from '../../../deal';
 import { rootStateWith } from '../../../document-payload/lib/__fixtures__/root-state';
 import { compositionOf, garantRowOf, syncedGeneral } from '../../../document-payload/lib/__fixtures__/two-garant-set';
@@ -19,6 +20,7 @@ import { formItem } from '../../lib/__fixtures__/supply-deal-fields';
  * и уходит в строку «Менеджер» вместо ID; не прочиталось — уходит ID, как раньше.
  */
 const mocks = vi.hoisted(() => ({
+    updateCompany: vi.fn<(id: unknown, patch: Record<string, unknown>) => Promise<unknown>>(),
     getByIds: vi.fn<(ids: number[], select: string[]) => Promise<IBXUser[]>>(),
     generate: vi.fn<(request: SupplyReportGenerateRequest) => Promise<{ result: { link: string; file: string } }>>(),
     initSupply:
@@ -26,7 +28,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@bitrix/bitrix', () => ({
-    Bitrix: { getService: () => ({ user: { getByIds: mocks.getByIds } }) },
+    Bitrix: { getService: () => ({ user: { getByIds: mocks.getByIds }, company: { update: mocks.updateCompany } }) },
 }));
 vi.mock('../../lib/api/supply-report-helper', () => ({
     SupplyReportHelper: class {
@@ -83,11 +85,13 @@ const makeStore = ({ lightHandover = false, department = APP_DEP.SALES }: StoreO
     });
 };
 
-/** Значение поля компании в payload по коду: форма поля бэку свободная. */
-const managerOf = (items: unknown): unknown =>
-    (items as Record<string, { current?: unknown } | undefined> | undefined)?.['manager_op']?.current;
+/** Значение поля компании в отчёте по коду: форма поля бэку свободная. */
+const printed = (code: string): unknown =>
+    (mocks.generate.mock.calls[0]?.[0]?.bxCompanyItems as Record<string, { current?: unknown } | undefined> | undefined)?.[
+        code
+    ]?.current;
 
-const printedManager = () => managerOf(mocks.generate.mock.calls[0]?.[0]?.bxCompanyItems);
+const printedManager = () => printed('manager_op');
 
 describe('отчёт о поставке: «Менеджер ОП» именем до запроса', () => {
     beforeEach(() => {
@@ -108,6 +112,30 @@ describe('отчёт о поставке: «Менеджер ОП» именем
         mocks.getByIds.mockResolvedValue([]);
         expect(await makeStore().dispatch(generateSupplyReport())).toBe(true);
         expect(printedManager()).toBe('7');
+    });
+
+    it('выбор в блоке «Клиент» ещё пишется, и Битрикс его не принял: в отчёте прежнее значение', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        mocks.getByIds.mockResolvedValue([]);
+        let refuse: (error: Error) => void = () => undefined;
+        mocks.updateCompany.mockReturnValue(
+            new Promise((_resolve, reject) => {
+                refuse = reject;
+            }),
+        );
+        const store = makeStore();
+        const before = store.getState().app.bitrix.company?.UF_CRM_OP_CLIENT_TYPE;
+        const choosing = store.dispatch(updateCompanyChoice('op_client_type', 'fiz'));
+        const generating = store.dispatch(generateSupplyReport());
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(mocks.updateCompany).toHaveBeenCalled();
+        expect(mocks.generate).not.toHaveBeenCalled();
+
+        refuse(new Error('Access denied'));
+        expect(await choosing).toBe('denied');
+        expect(await generating).toBe(true);
+        expect(before).toBeTruthy();
+        expect(printed('op_client_type')).toBe(before);
     });
 
     it('готовый отчёт помнит номер счёта, который в нём напечатан', async () => {

@@ -4,10 +4,11 @@ import { useState } from 'react';
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { updateCompanyChoice } from '@/modules/entities/client-card';
 import { selectSupplyCompanyFields } from '@/modules/entities/supply-report-document';
+import { companyChoiceError } from '../lib/company-choice-error.util';
 
 /**
  * Блок «Клиент» отчёта: поля компании, запись сразу по выбору. Пока поле
- * пишется, оно закрыто; отказ Битрикса возвращает прежнее значение и назван
+ * пишется, оно закрыто; отказ Битрикса возвращает прежнее значение, причина —
  * под заголовком карточки.
  */
 export const useSupplyCompany = () => {
@@ -22,9 +23,9 @@ export const useSupplyCompany = () => {
         if (!field || !optionCode || optionCode === field.value) return;
         setError(null);
         setSavingCodes(codes => [...codes, code]);
-        const isSaved = await dispatch(updateCompanyChoice(code, optionCode));
+        const outcome = await dispatch(updateCompanyChoice(code, optionCode));
         setSavingCodes(codes => codes.filter(item => item !== code));
-        if (!isSaved) setError(`«${field.label}» не записано в компанию: выберите значение ещё раз`);
+        if (outcome !== 'saved') setError(companyChoiceError(field.label, outcome));
     };
 
     return { fields, savingCodes, error, select };

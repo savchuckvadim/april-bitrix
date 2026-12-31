@@ -27,12 +27,15 @@ const missingFormFields = (state: RootState): string[] =>
 /**
  * Портал не пропускает отчёт с пустыми обязательными полями (настройка
  * `supply_report_required_mode`). Пока форма «Поставка» не прочитана, неизвестно,
- * всё ли заполнено.
+ * всё ли заполнено; без слепка портала экран её и не запрашивает.
  */
 const requiredFieldsBlocker = (state: RootState): string | null => {
     if (selectSupplyReportFieldsConfig(state).requiredMode !== 'block') return null;
     const { formStatus } = state.supplyReport;
     if (formStatus === 'error') return 'Форма «Поставка» не загрузилась: откройте отчёт ещё раз';
+    if (formStatus === 'idle' && state.portal.status === 'failed') {
+        return 'Настройки портала не загрузились: обновите конструктор';
+    }
     if (formStatus !== 'ready') return 'Форма «Поставка» ещё загружается';
     const missing = [...missingCardFields(state), ...missingFormFields(state)];
     return missing.length ? `Заполните обязательные поля: ${missing.join('; ')}` : null;

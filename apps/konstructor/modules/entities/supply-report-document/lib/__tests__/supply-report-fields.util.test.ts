@@ -85,6 +85,7 @@ describe('поля компании в блоке «Клиент»', () => {
             label: 'Особенности оплаты клиентом счетов',
             required: true,
             value: 'state',
+            isUnknownValue: false,
             options: [
                 { code: 'commerc', name: 'Коммерческие' },
                 { code: 'state', name: 'Бюджетники' },

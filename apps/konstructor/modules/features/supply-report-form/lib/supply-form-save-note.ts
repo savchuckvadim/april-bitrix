@@ -1,6 +1,6 @@
 import type { ToneBadgeProps } from '@workspace/april-ui/badges';
 import type { PeriodStore } from '@/modules/entities/service-offer';
-import type { SupplyFormItem } from '@/modules/entities/supply-report-document';
+import { supplyItemLabel, type SupplyFormItem } from '@/modules/entities/supply-report-document';
 
 type SaveNoteTone = NonNullable<ToneBadgeProps['tone']>;
 
@@ -23,13 +23,7 @@ export interface SupplyFormSaveNoteInput {
     sessionItems: readonly SupplyFormItem[];
 }
 
-/** Подписи в подсказке: у договора и у счёта поле называется одинаково — «Дата и номер». */
-const NOTE_LABEL: Readonly<Record<string, string>> = {
-    contract_number: '«Дата и номер» договора',
-    invoice_number: '«Дата и номер» счёта',
-};
-
-const noteLabel = (item: SupplyFormItem): string => NOTE_LABEL[item.code] ?? `«${item.name}»`;
+const noteLabel = (item: SupplyFormItem): string => `«${supplyItemLabel(item)}»`;
 
 const SAVE_WHEN = 'как только вы уходите с него; вариант в списке и файл — сразу при выборе';
 

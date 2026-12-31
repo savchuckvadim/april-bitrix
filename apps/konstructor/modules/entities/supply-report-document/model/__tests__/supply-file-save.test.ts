@@ -9,7 +9,7 @@ import { SUPPLY_FILE_UNNAMED, supplyFileNameOf } from '../../lib/supply-file-val
 import { selectSupplySaveError } from '../selectors';
 import { supplyReportReducer } from '../SupplyReportSlice';
 import { flushSupplyFields, restoreSupplyDraft } from '../SupplyFieldThunk';
-import { pickSupplyFile, refreshSupplyFileLinks } from '../SupplyFileThunk';
+import { pickSupplyFile, refreshSupplyFileLinks, settleSupplyFiles } from '../SupplyFileThunk';
 import { fetchSupplyForm } from '../SupplyReportThunk';
 
 /**
@@ -182,6 +182,28 @@ describe('файл блока «Поставка» живёт в сделке', 
         await openForm(reopened);
         expect(contractOf(reopened).value).toEqual({ ...dealFile(501), name: 'договор 123.docx' });
         expect(reopened.getState().supplyReport.files).toEqual({});
+    });
+
+    it('файл ещё пишется: отчёт его дожидается', async () => {
+        let finish: () => void = () => undefined;
+        mocks.writeDealFile.mockReturnValue(
+            new Promise<void>(resolve => {
+                finish = resolve;
+            }),
+        );
+        const store = makeStore(stateOf());
+        await openForm(store);
+        const writing = store.dispatch(pickSupplyFile('current_contract', file('договор 123.docx')));
+        await vi.waitFor(() => expect(mocks.writeDealFile).toHaveBeenCalled());
+
+        const waited = vi.fn();
+        const waiting = settleSupplyFiles().then(waited);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(waited).not.toHaveBeenCalled();
+
+        finish();
+        await Promise.all([writing, waiting]);
+        expect(waited).toHaveBeenCalled();
     });
 
     it('файл заявки: записанный в сделку помечен, незаписанный уходит без пометки', async () => {

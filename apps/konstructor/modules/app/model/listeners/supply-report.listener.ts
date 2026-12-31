@@ -4,6 +4,8 @@ import { selectDealInvoiceNumberForProvider } from '@/modules/entities/offer-doc
 import { normalizeKeptFields } from '@/modules/entities/contract-document/lib/kept-fields.util';
 import { contractDocumentActions } from '@/modules/entities/contract-document/model/ContractDocumentSlice';
 import { flushPendingPeriodFields } from '@/modules/entities/service-offer/model/PeriodFieldThunk';
+import { printedCompanyValuesOf } from '@/modules/entities/supply-report-document/lib/supply-company-values.util';
+import { supplyReportActions } from '@/modules/entities/supply-report-document/model/SupplyReportSlice';
 import { serviceOfferActions } from '@/modules/entities/service-offer/model/ServiceOfferSlice';
 import { selectOpenPeriod } from '@/modules/entities/service-offer/model/period-fields.selectors';
 import { snapshotActions } from '@/modules/entities/snapshot/model/SnapshotSlice';
@@ -46,7 +48,9 @@ const isSupplyInvoiceNumberChanged = (current: RootState, previous: RootState): 
  *   в неё;
  * - создан элемент следующего периода → введённое до него уходит в этот элемент;
  * - сменился номер счёта текущего поставщика (сменили поставщика, выдан счёт)
- *   → подставленный в открытую форму номер пересчитывается.
+ *   → подставленный в открытую форму номер пересчитывается;
+ * - сменилось поле компании, которое печатает отчёт (блок «Клиент», чипы шапки)
+ *   → готовый отчёт устарел.
  */
 export function setupSupplyReportListeners(listenerMiddleware: ListenerMiddlewareInstance) {
     typed(listenerMiddleware)({
@@ -76,6 +80,13 @@ export function setupSupplyReportListeners(listenerMiddleware: ListenerMiddlewar
         effect: (_action, listenerApi) => {
             const previousNumber = selectDealInvoiceNumberForProvider(listenerApi.getOriginalState());
             listenerApi.dispatch(refreshSupplyInvoiceNumber(previousNumber));
+        },
+    });
+    typed(listenerMiddleware)({
+        predicate: (action, current, previous) =>
+            appActions.patchCompany.match(action) && printedCompanyValuesOf(current) !== printedCompanyValuesOf(previous),
+        effect: (_action, listenerApi) => {
+            listenerApi.dispatch(supplyReportActions.generateStale());
         },
     });
 }

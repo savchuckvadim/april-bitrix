@@ -74,18 +74,19 @@ const A = { id: '1', rqId: '1', name: 'Гарант-Специалист', withT
 const B = { id: '2', rqId: '2', name: 'Гарант-Юг', withTax: false } as Provider;
 const PORTAL = {
     bitrixDeal: { bitrixfields: GARANT_SUPPLY_DEAL_FIELDS },
-    company: { bitrixfields: [] },
+    company: { bitrixfields: [{ code: 'op_source_select', bitrixId: 'OP_SOURCE_SELECT', items: [] }] },
 } as unknown as Portal;
 const INVOICE_DONE = { UF_CRM_IS_INVOICE_DONE: '10706' };
 const OWNED_BY_A: InvoiceNumberOwner = { number: 'Г3-1', providerId: A.id };
 
 interface StoreInput {
     deal?: Record<string, string>;
+    company?: Record<string, string>;
     owner?: InvoiceNumberOwner | null;
     current?: Provider;
 }
 
-const makeStore = ({ deal = {}, owner = null, current = A }: StoreInput = {}) => {
+const makeStore = ({ deal = {}, company, owner = null, current = A }: StoreInput = {}) => {
     const listeners = createListenerMiddleware();
     const store = configureStore({
         reducer: combineReducers({
@@ -112,7 +113,7 @@ const makeStore = ({ deal = {}, owner = null, current = A }: StoreInput = {}) =>
             dealId: DEAL_ID,
             user: { ID: '5' },
             deal: { ID: String(DEAL_ID), ...deal },
-            company: null,
+            company: company ?? null,
         } as unknown as InitApp),
     );
     store.dispatch(initPortal.fulfilled(PORTAL, 'req', { domain: 'gsirk.bitrix24.ru', deal: null }));
@@ -270,6 +271,20 @@ describe('отчёт открыт, выдан счёт', () => {
         // следующий счёт снова обновляет подстановку
         await issue(store, 'Г3-2');
         expect(numberInForm(store)).toBe('Г3-2');
+    });
+});
+
+describe('отчёт готов, в компании сменили поле', () => {
+    it.each([
+        ['поле печатает отчёт (источник): он устарел', { UF_CRM_OP_SOURCE_SELECT: '2' }, 'idle'],
+        ['значение то же: отчёт остаётся', { UF_CRM_OP_SOURCE_SELECT: '1' }, 'done'],
+        ['название компании в отчёт не идёт: он остаётся', { TITLE: 'ООО Ромашка-2' }, 'done'],
+    ])('%s', async (_case, patch, status) => {
+        const store = makeStore({ company: { ID: '7', TITLE: 'ООО Ромашка', UF_CRM_OP_SOURCE_SELECT: '1' } });
+        await openForm(store);
+        reportDone(store, '');
+        store.dispatch(appActions.patchCompany(patch));
+        expect(store.getState().supplyReport.generate.status).toBe(status);
     });
 });
 

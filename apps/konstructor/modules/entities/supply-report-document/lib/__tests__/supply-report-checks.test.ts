@@ -5,6 +5,7 @@ import { SUPPLY_REPORT_DEAL_FIELDS } from '../../../contract-document';
 import { rootStateWith, withClientType } from '../../../document-payload/lib/__fixtures__/root-state';
 import { compositionOf, garantRowOf, syncedGeneral } from '../../../document-payload/lib/__fixtures__/two-garant-set';
 import type { SupplyFormItem } from '../../model/dto';
+import { selectSupplyCompanyFields } from '../../model/report-fields.selectors';
 import type { SupplyFormStatus } from '../../model/types';
 import { buildSupplyReportGenerateRequest } from '../build-supply-report-request';
 import { selectSupplyReadiness } from '../select-supply-readiness';
@@ -78,6 +79,19 @@ describe('пустые обязательные поля отчёта: стро�
         expect(blockerOf('loading')).toBe('Форма «Поставка» ещё загружается');
         expect(blockerOf('error')).toBe('Форма «Поставка» не загрузилась: откройте отчёт ещё раз');
     });
+
+    it('не пропускать: слепок портала не загрузился — форму ждать бесполезно', () => {
+        const state = stateOf({ requiredMode: 'block' }, [], { formStatus: 'idle' });
+        const failed: RootState = { ...state, portal: { ...state.portal, current: null, status: 'failed' } };
+        expect(supplyReportBlocker(failed)).toBe('Настройки портала не загрузились: обновите конструктор');
+    });
+
+    it('номера договора и счёта названы раздельно: поле у обоих — «Дата и номер»', () => {
+        const items = [item('contract_number', 'Дата и номер'), item('invoice_number', 'Дата и номер')];
+        expect(supplyReportBlocker(stateOf({ requiredMode: 'block' }, items))).toBe(
+            'Заполните обязательные поля: Дата и номер договора; Дата и номер счёта',
+        );
+    });
 });
 
 describe('скрытые порталом поля отчёта', () => {
@@ -115,6 +129,15 @@ describe('поля компании в отчёте', () => {
         const state = stateOf(config, [SALE_DATE, SITUATION]);
         expect(supplyReportBlocker(state)).toBeNull();
         expect(selectSupplyReadiness(state).find(row => row.id === 'company')?.isDone).toBe(true);
+    });
+
+    it('в компании значение, которого нет в слепке портала, — поле заполнено', () => {
+        const state = withClientType(stateOf(config, [SALE_DATE, SITUATION]), null);
+        const company = { ID: '1', UF_CRM_OP_CLIENT_TYPE: '28233' } as unknown as RootState['app']['bitrix']['company'];
+        const known: RootState = { ...state, app: { ...state.app, bitrix: { ...state.app.bitrix, company } } };
+        expect(selectSupplyCompanyFields(known)).toMatchObject([{ value: null, isUnknownValue: true }]);
+        expect(supplyReportBlocker(known)).toBeNull();
+        expect(selectSupplyReadiness(known).find(row => row.id === 'company')?.isDone).toBe(true);
     });
 
     it('портал полей не включал — строки «Клиент» нет', () => {

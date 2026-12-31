@@ -13,6 +13,8 @@ export interface SupplyCompanyField {
     required: boolean;
     /** Код выбранного варианта; null — не выбран */
     value: string | null;
+    /** В компании выбрано значение, которого в `options` нет: поле заполнено, показать его нечем */
+    isUnknownValue: boolean;
     options: readonly { code: string; name: string }[];
 }
 
@@ -50,18 +52,21 @@ export const buildSupplyCompanyFields = (
                 label,
                 required: isReportFieldRequired(config, code, true),
                 value: choice.current,
+                isUnknownValue: choice.isUnknown,
                 options: choice.items,
             },
         ];
     });
 };
 
+const isFilled = (field: SupplyCompanyField): boolean => Boolean(field.value) || field.isUnknownValue;
+
 /** Подписи обязательных полей компании без значения. */
 export const missingCompanyFields = (fields: readonly SupplyCompanyField[]): string[] =>
-    fields.filter(field => field.required && !field.value).map(field => field.label);
+    fields.filter(field => field.required && !isFilled(field)).map(field => field.label);
 
 /** Сколько обязательных полей компании заполнено. */
 export const companyFieldsProgress = (fields: readonly SupplyCompanyField[]): FillProgress => {
     const required = fields.filter(field => field.required);
-    return { filled: required.filter(field => field.value).length, total: required.length };
+    return { filled: required.filter(isFilled).length, total: required.length };
 };

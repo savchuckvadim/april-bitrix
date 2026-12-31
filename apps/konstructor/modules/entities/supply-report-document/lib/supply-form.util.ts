@@ -98,6 +98,13 @@ export const groupSupplyItems = (visible: readonly SupplyFormItem[]): SupplyForm
     });
 };
 
+/** У договора и у счёта поле называется одинаково — «Дата и номер». */
+const NUMBER_OWNER: Readonly<Record<string, string>> = { contract_number: 'договора', invoice_number: 'счёта' };
+
+/** Подпись поля там, где его блока рядом нет: в списке недостающего и в подсказке о сохранении. */
+export const supplyItemLabel = ({ code, name }: SupplyFormItem): string =>
+    NUMBER_OWNER[code] ? `${name} ${NUMBER_OWNER[code]}` : name;
+
 /** Подписи обязательных видимых полей без значения. */
 export const missingSupplyFields = (visible: SupplyFormItem[], files: Record<string, unknown>): string[] =>
     visible
@@ -107,7 +114,7 @@ export const missingSupplyFields = (visible: SupplyFormItem[], files: Record<str
             if (item.type === 'file') return !files[item.code] && !item.value;
             return !textValueOf(item).trim();
         })
-        .map(item => item.name);
+        .map(supplyItemLabel);
 
 /** Дефолты формы с бэка приходят готовыми; select без значения — первый вариант «нет». */
 export const withSelectDefaults = (items: SupplyFormItem[]): SupplyFormItem[] =>

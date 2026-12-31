@@ -1,5 +1,6 @@
 import { ufKey, type PBXField } from '@workspace/pbx';
 import type { AppThunk, RootState } from '@/modules/app/model/store';
+import { createWritesInFlight } from '@/modules/shared/lib/writes-in-flight.util';
 // прямыми путями: модуль берут слушатели оболочки, баррель сервисного периода тянет слепок
 import { patchPeriodValues } from '../../service-offer/model/PeriodFieldThunk';
 import {
@@ -150,7 +151,7 @@ const saveFile =
     };
 
 /** Записи файлов в полёте: отчёт дожидается их перед уходом страницы. */
-const writesInFlight = new Set<Promise<void>>();
+const fileWrites = createWritesInFlight(FILES_WAIT_MS);
 
 /**
  * Файл поля → сделка или смарт периода: приложенный записывается, снятый
@@ -160,26 +161,11 @@ const writesInFlight = new Set<Promise<void>>();
  */
 export const saveSupplyFile =
     (code: string): AppThunk<Promise<void>> =>
-    async dispatch => {
-        const write = dispatch(saveFile(code));
-        writesInFlight.add(write);
-        try {
-            await write;
-        } finally {
-            writesInFlight.delete(write);
-        }
-    };
+    dispatch =>
+        fileWrites.track(dispatch(saveFile(code)));
 
 /** Дождаться файлов, которые ещё пишутся; зависший Битрикс отчёт не держит. */
-export const settleSupplyFiles = (): AppThunk<Promise<void>> => async () => {
-    if (!writesInFlight.size) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const limit = new Promise<void>(resolve => {
-        timer = setTimeout(resolve, FILES_WAIT_MS);
-    });
-    await Promise.race([Promise.allSettled([...writesInFlight]), limit]);
-    clearTimeout(timer);
-};
+export const settleSupplyFiles = fileWrites.settle;
 
 /** Последний выбор файла каждого поля: большой файл читается дольше маленького. */
 const latestPick = new Map<string, File | null>();

@@ -41,6 +41,7 @@ export const SupplyCompanyCard = () => {
                             saving={isSaving}
                             disabled={isSaving}
                             value={field.value ?? ''}
+                            placeholder={field.isUnknownValue ? 'Другое значение из Битрикса' : undefined}
                             options={field.options}
                             onSelect={optionCode => void company.select(field.code, optionCode)}
                         />

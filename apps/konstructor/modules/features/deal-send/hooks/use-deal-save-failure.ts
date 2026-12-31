@@ -18,12 +18,13 @@ export const useDealSaveFailure = () => {
     const pathname = usePathname();
     const surface = useFlowSurface();
     const failure = useAppSelector(state => state.dealSend.failure);
+    const isFinal = useAppSelector(state => state.dealSend.isFailureFinal);
     const isSending = useAppSelector(state => state.dealSend.status === 'sending');
     // хаб и экраны документов; формы счёта среди них нет
     const isDocumentStep = isDealSaveNoticeScreen(pathname, surface);
 
     return {
-        ...dealSaveFailureView({ failure, isSending, isDocumentStep }),
+        ...dealSaveFailureView({ failure, isFinal, isSending, isDocumentStep }),
         resave: () => dispatch(saveDealInBackground()),
         dismiss: () => dispatch(dealSendActions.failureDismissed()),
     };

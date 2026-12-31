@@ -3,6 +3,7 @@
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { APP_DEP } from '@/modules/app/model/AppSlice';
 import { selectMainRow } from '@/modules/entities/row-set';
+import { selectIsPeriodSwitching } from '@/modules/entities/service-offer';
 import {
     ROUTE_KONSTRUCTOR,
     useFlowFrameState,
@@ -37,6 +38,7 @@ export const useDealSend = (options: { navigateAfter?: boolean } = {}) => {
     // галочка: сделка сохранена и сборка с тех пор не менялась
     const isUpToDate = useAppSelector(selectIsDealUpToDate);
     const sendStatus = useDealSendStatus();
+    const isPeriodSwitching = useAppSelector(selectIsPeriodSwitching);
     // сервисный отдел после сохранения остаётся на ценах (легаси), продажи — к документам
     const staysOnPrices = useAppSelector(state => state.app.department === APP_DEP.SERVICE);
     const goesToDocument = Boolean(options.navigateAfter) && !staysOnPrices;
@@ -55,8 +57,8 @@ export const useDealSend = (options: { navigateAfter?: boolean } = {}) => {
     const isSending = status === 'sending';
     return {
         canSend: hasMainRow,
-        /** «Документ» закрыт: сделку с переходом туда не создаём */
-        isLocked,
+        /** Сохранение идёт, «Документ» закрыт (сделку с переходом туда не создаём) или открывается другой период */
+        isDisabled: isSending || isLocked || isPeriodSwitching,
         label: dealSendLabel({ hasDeal: Boolean(dealId), isSending, phase }),
         isSending,
         isDone: isUpToDate,

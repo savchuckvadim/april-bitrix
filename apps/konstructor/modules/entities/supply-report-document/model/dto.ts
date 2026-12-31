@@ -31,7 +31,12 @@ export type SupplyReportGenerateResult = SupplyReportGenerateResultDto;
  * `pnpm run generate` расширение можно убрать.
  */
 export type InitSupplyRequest = InitSupplyDto & SalesFlowFields;
-export type InitSupplyFile = InitSupplyFileDto;
+/**
+ * Файл заявки. `isStored` — этот же файл уже лежит в поле периода, второй раз в
+ * Битрикс его писать не нужно. Поля сгенерированный клиент пока не знает; после
+ * `pnpm run generate` расширение можно убрать.
+ */
+export type InitSupplyFile = InitSupplyFileDto & { isStored?: boolean };
 export type InitSupplyResult = InitSupplyResponseDto;
 /** Поле сделки/компании в легаси-форме EntityFormFieldDto (bxDealItems / bxCompanyItems) */
 export type PbxEntityItems = InitSupplyDto['bxDealItems'];

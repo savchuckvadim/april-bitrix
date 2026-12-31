@@ -12,6 +12,7 @@ import { Screen, ScreenHeader, ScreenSplit } from '@/modules/shared';
 import { useDocumentHub } from '../hooks/use-document-hub';
 import { CompositionDefaultNotice } from './CompositionDefaultNotice';
 import { DocumentsClosedNotice } from './DocumentsClosedNotice';
+import { RunningComplectNotice } from './RunningComplectNotice';
 
 /**
  * Хаб сделки / шаг 4: выбор документа, справа — сводка сборки. Пока менеджер
@@ -53,6 +54,7 @@ export const DocumentHubScreen = () => {
                     {hub.isClosedByErrors ? (
                         <DocumentsClosedNotice routes={hub.fixRoutes} onOpen={hub.openFix} />
                     ) : null}
+                    {hub.isRunningComplect ? <RunningComplectNotice /> : null}
                     {hub.isCompositionDefault ? <CompositionDefaultNotice onOpen={hub.toComplect} /> : null}
                     {hub.compositionWarnings.length ? (
                         <div className="rounded-md bg-warning/10 px-3 py-2 text-xs text-warning" role="status">

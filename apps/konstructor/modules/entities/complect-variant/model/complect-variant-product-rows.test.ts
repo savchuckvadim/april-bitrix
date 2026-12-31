@@ -125,6 +125,7 @@ const makeStore = () => {
         app,
         portal,
         catalog: catalogState,
+        serviceOffer: { switching: false },
         complectVariant: complectVariantReducer(undefined, { type: '@@init' }),
     } as RootState;
     return configureStore({

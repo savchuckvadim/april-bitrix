@@ -9,6 +9,7 @@ import {
     ComplectVariantCreateForm,
     NewVariantConfirmDialog,
 } from '@/modules/features/complect-variant-select';
+import { CurrentPeriodDialog } from '@/modules/features/service-period';
 import { Screen, ScreenHeader } from '@/modules/shared';
 import { useVariantPicker } from '../hooks/use-variant-picker';
 import { VariantTileLoading } from './VariantTileLoading';
@@ -47,6 +48,7 @@ export const VariantPicker = () => {
                 }
             />
             <NewVariantConfirmDialog newVariant={picker.newVariant} />
+            <CurrentPeriodDialog dialog={picker.periodDialog} />
             {picker.error ? (
                 <p className="text-sm text-destructive">{picker.error}</p>
             ) : null}

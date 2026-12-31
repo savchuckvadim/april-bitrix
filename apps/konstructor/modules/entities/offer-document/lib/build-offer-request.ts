@@ -11,7 +11,9 @@ import {
     type OfferGenerateRequest,
 } from '../../document-payload';
 import { findMainRow } from '../../row-set';
-import type { OfferLetterFields, OfferSalesFlowFields } from '../model/types';
+import type { OfferLetterFields, OfferPeriodItemFields, OfferSalesFlowFields } from '../model/types';
+// прямым путём: баррель сервисного периода тянет слепок
+import { selectServiceSmartId } from '../../service-offer/model/ServiceOfferSlice';
 // прямой путь, мимо барреля: блокер читает только селектор ИНН
 import { selectCurrentRequisiteInn } from '../../client-inn/model/selectors';
 import { clientTypeBlocker, toOfferClientType } from './client-type.util';
@@ -98,6 +100,7 @@ export type OfferVariantsFields = Partial<Pick<OfferWordMultiGenerateDto, 'compo
 export type OfferMultiGenerateRequest = Omit<OfferWordMultiGenerateDto, 'variants'> &
     DocComplectsFields &
     OfferSalesFlowFields &
+    OfferPeriodItemFields &
     OfferLetterFields & { variants: DocVariant[] };
 
 /** Одиночное тело КП в Word: запрос document-payload и флаг письма */
@@ -179,17 +182,20 @@ export const buildOfferGenerateRequest = (state: RootState): OfferWordRequest | 
  * Запрос generate-multi: КП плюс открытый вариант и настройки сборки (режим
  * `compare` при любом режиме сделки). Открытого варианта нет — бэк печатает
  * одиночное КП (variants: []). Запрос формирования несёт поля потока продаж:
- * `salesFlow` у отдела продаж и `presentation` с выбранной презентацией.
+ * `salesFlow` у отдела продаж и `presentation` с выбранной презентацией. У
+ * следующего периода отдела сервиса — ещё и его элемент смарта.
  */
 export const buildOfferMultiGenerateRequest = (state: RootState): OfferMultiGenerateRequest | null => {
     if (offerRequestBlocker(state)) return null;
     const offer = buildOfferGenerateRequest(state);
     if (!offer) return null;
     const variants = wordVariants(state);
+    const serviceSmartId = selectServiceSmartId(state);
     return {
         ...offer,
         variants,
         composition: variants.length ? selectOfferComposition(state) : undefined,
         ...selectOfferSalesFlowFields(state),
+        ...(serviceSmartId ? { serviceSmartId } : {}),
     };
 };

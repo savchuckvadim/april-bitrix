@@ -7,6 +7,7 @@ import { HandoverAction } from '@/modules/features/service-handover';
 import { BlockedHint } from '@/modules/shared/ui/BlockedHint/BlockedHint';
 import { BlockerNote } from '@/modules/shared/ui/BlockerNote/BlockerNote';
 import { useSupplyGenerate } from '../hooks/use-supply-generate';
+import { SupplyProcessWarnings } from './SupplyProcessWarnings';
 
 /** «Сформировать отчёт»: процесс поставки по галке, блокер, незаполненное, результат, передача в отдел сервиса. */
 export const SupplyReportGenerateButton = () => {
@@ -44,6 +45,9 @@ export const SupplyReportGenerateButton = () => {
             {generate.error ? <p className="text-xs text-destructive">{generate.error}</p> : null}
             {generate.isDone && generate.createdRpaId ? (
                 <p className="text-xs text-muted-foreground">Заявка RPA № {generate.createdRpaId}</p>
+            ) : null}
+            {generate.warnings.length ? (
+                <SupplyProcessWarnings warnings={generate.warnings} onDeal={generate.toDeal} />
             ) : null}
             {generate.isDone && generate.link ? (
                 <a

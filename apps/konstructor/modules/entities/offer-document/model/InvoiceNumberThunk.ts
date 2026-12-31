@@ -1,7 +1,9 @@
 import { findUfKey } from '@workspace/pbx';
-import { appActions } from '@/modules/app/model/AppSlice';
 import type { AppThunk } from '@/modules/app/model/store';
-import { DEAL_FIELD_NOT_FOUND, updateDealField } from '../../deal';
+// прямыми путями: баррель сервисного периода тянет слепок и поставщика
+import { patchPeriodValues, writePeriodField } from '../../service-offer/model/PeriodFieldThunk';
+import { selectOpenPeriod, selectPeriodFields } from '../../service-offer/model/period-fields.selectors';
+import type { ServicePeriodMode } from '../../service-offer/model/types';
 // прямым путём: баррель слепка тянет его thunk'и
 import { snapshotActions } from '../../snapshot/model/SnapshotSlice';
 import type { OfferInvoice } from '../../document-payload/model/dto';
@@ -17,7 +19,11 @@ import { offerDocumentActions } from './OfferDocumentSlice';
 
 const counter = new InvoiceCounterHelper();
 
-const enqueueNumberWrite = createLatestWriteQueue();
+// у каждого периода отдела сервиса свой номер: запись одного не вытесняет запись другого
+const numberWrites: Readonly<Record<ServicePeriodMode, ReturnType<typeof createLatestWriteQueue>>> = {
+    deal: createLatestWriteQueue(),
+    smart: createLatestWriteQueue(),
+};
 
 const SAVE_ERROR: Record<InvoiceDealField, string> = {
     invoiceDate: 'Срок оплаты не записался в сделку. Формированию это не мешает.',
@@ -53,22 +59,23 @@ export const peekInvoiceNumber =
     };
 
 /**
- * Номер счёта → поле сделки. Записи идут по одной, из ждущих уходит последняя:
+ * Номер счёта → поле сделки (следующего периода — в его смарт). Записи идут по одной, из ждущих уходит последняя:
  * в сделке остаётся номер, который ввели или выдали последним. `skipped` —
- * запись уступила более поздней или поля нет на портале.
+ * запись уступила более поздней, поля нет на портале или открыт другой период.
  */
 const writeDealInvoiceNumber =
-    (dealId: number, value: string): AppThunk<Promise<'saved' | 'failed' | 'skipped'>> =>
-    async dispatch => {
-        const write = await enqueueNumberWrite(() =>
-            dispatch(updateDealField({ dealId, value, fieldCode: INVOICE_DEAL_FIELD_CODE.invoiceNumber })),
+    (dealId: number, value: string, period: ServicePeriodMode): AppThunk<Promise<'saved' | 'failed' | 'skipped'>> =>
+    async (dispatch, getState) => {
+        const write = await numberWrites[period](() =>
+            dispatch(writePeriodField({ dealId, value, code: INVOICE_DEAL_FIELD_CODE.invoiceNumber, period })),
         );
-        if (!write.ran) return 'skipped';
-        const isRejected = updateDealField.rejected.match(write.value);
-        if (isRejected && write.value.payload === DEAL_FIELD_NOT_FOUND) return 'skipped';
-        if (isRejected) console.warn('offer-document: номер счёта не записан в сделку', write.value.payload);
-        if (!write.isLatest) return 'skipped';
-        return isRejected ? 'failed' : 'saved';
+        if (!write.ran || write.value.kind === 'no-field') return 'skipped';
+        if (write.value.kind === 'failed') {
+            console.warn('offer-document: номер счёта не записан в сделку', write.value.error);
+        }
+        if (write.value.kind === 'failed') return 'failed';
+        // пока номер писался, открыли другой период: его экран и пара «номер — поставщик» свои
+        return write.isLatest && selectOpenPeriod(getState()) === period ? 'saved' : 'skipped';
     };
 
 const saveOfferNumber =
@@ -80,8 +87,10 @@ const saveOfferNumber =
         if (!isInvoiceNumberUnsaved || !isNumberOfProvider(invoiceNumberProviderId, providerId)) return;
 
         const value = toInvoiceDealValue(selectOfferInvoice(state).invoiceNumber);
-        const written = await dispatch(writeDealInvoiceNumber(dealId, value));
-        if (written === 'failed') {
+        const period = selectOpenPeriod(state);
+        const written = await dispatch(writeDealInvoiceNumber(dealId, value, period));
+        // сбой записи того же периода виден в окне счёта, экрана другого он не касается
+        if (written === 'failed' && selectOpenPeriod(getState()) === period) {
             const error = SAVE_ERROR.invoiceNumber;
             dispatch(offerDocumentActions.setInvoiceSaveError({ field: 'invoiceNumber', error }));
         }
@@ -94,12 +103,13 @@ const saveOfferDate =
     (dealId: number): AppThunk<Promise<void>> =>
     async (dispatch, getState) => {
         const value = toInvoiceDealValue(selectOfferInvoice(getState()).invoiceDate);
-        const fieldCode = INVOICE_DEAL_FIELD_CODE.invoiceDate;
-        const result = await dispatch(updateDealField({ dealId, value, fieldCode }));
-        const isRejected = updateDealField.rejected.match(result);
-        if (isRejected && result.payload === DEAL_FIELD_NOT_FOUND) return;
-        if (isRejected) console.warn('offer-document: срок оплаты не записан в сделку', result.payload);
-        const error = isRejected ? SAVE_ERROR.invoiceDate : null;
+        const period = selectOpenPeriod(getState());
+        const written = await dispatch(writePeriodField({ dealId, value, code: INVOICE_DEAL_FIELD_CODE.invoiceDate, period }));
+        if (written.kind === 'no-field') return;
+        if (written.kind === 'failed') console.warn('offer-document: срок оплаты не записан в сделку', written.error);
+        // пока срок писался, открыли другой период: его окно счёта об этой записи не знает
+        if (selectOpenPeriod(getState()) !== period) return;
+        const error = written.kind === 'failed' ? SAVE_ERROR.invoiceDate : null;
         dispatch(offerDocumentActions.setInvoiceSaveError({ field: 'invoiceDate', error }));
     };
 
@@ -118,6 +128,20 @@ export const saveOfferInvoiceField =
     async (dispatch, getState) => {
         const { dealId } = getState().app;
         if (dealId) await dispatch(field === 'invoiceNumber' ? saveOfferNumber(dealId) : saveOfferDate(dealId));
+    };
+
+/**
+ * Срок выданного счёта → поле периода, для которого он выдан: пока сервер
+ * отвечал, открыли другой, и его экран этот срок не показывает.
+ */
+export const saveIssuedInvoiceDate =
+    ({ invoiceDate, period }: { invoiceDate: string; period: ServicePeriodMode }): AppThunk<Promise<void>> =>
+    async (dispatch, getState) => {
+        const { dealId } = getState().app;
+        if (!dealId) return;
+        const value = toInvoiceDealValue(invoiceDate);
+        const written = await dispatch(writePeriodField({ dealId, value, code: INVOICE_DEAL_FIELD_CODE.invoiceDate, period }));
+        if (written.kind === 'failed') console.warn('offer-document: срок оплаты не записан в сделку', written.error);
     };
 
 /** Собранный запрос документа, для которого берётся номер счёта. */
@@ -195,6 +219,8 @@ export interface IssuedInvoiceNumber {
     providerId: string | null;
     /** Сервер сам записал номер в поле сделки */
     isWrittenByServer: boolean;
+    /** Период отдела сервиса, для которого вышел документ; не передан — открытый сейчас */
+    period?: ServicePeriodMode;
 }
 
 /**
@@ -204,27 +230,30 @@ export interface IssuedInvoiceNumber {
  * менеджер или который сервер записать не смог, пишется отсюда, сбой документу
  * не мешает: он виден в окне счёта на экране КП, а false отдаётся тому, кто
  * выдавал счёт. Поставщик помечается, только если номер действительно стал
- * номером сделки: иначе пара прежнего номера потерялась бы.
+ * номером сделки: иначе пара прежнего номера потерялась бы. Пока документ
+ * выходил, открыли другой период отдела сервиса — номер пишется в свой, а
+ * экран и пара «номер — поставщик» открытого не меняются.
  */
 export const adoptIssuedInvoiceNumber =
-    ({ number, providerId, isWrittenByServer }: IssuedInvoiceNumber): AppThunk<Promise<boolean>> =>
+    ({ number, providerId, isWrittenByServer, period: issuedFor }: IssuedInvoiceNumber): AppThunk<Promise<boolean>> =>
     async (dispatch, getState) => {
         const state = getState();
         const { dealId } = state.app;
+        const period = issuedFor ?? selectOpenPeriod(state);
+        const isPeriodOpen = (): boolean => selectOpenPeriod(getState()) === period;
         let isSaved = true;
         if (isWrittenByServer) {
-            const fieldKey = findUfKey(
-                state.portal.current?.bitrixDeal?.bitrixfields,
-                INVOICE_DEAL_FIELD_CODE.invoiceNumber,
-            );
-            if (fieldKey) dispatch(appActions.patchDeal({ [fieldKey]: number }));
-        } else if (dealId && selectDealInvoiceNumber(state).trim() !== number) {
-            isSaved = (await dispatch(writeDealInvoiceNumber(dealId, number))) !== 'failed';
-            if (!isSaved) {
+            // записан сервером бывает только номер самой сделки
+            const fieldKey = findUfKey(state.portal.current?.bitrixDeal?.bitrixfields, INVOICE_DEAL_FIELD_CODE.invoiceNumber);
+            if (fieldKey) dispatch(patchPeriodValues(period, { [fieldKey]: number }));
+        } else if (dealId && (!isPeriodOpen() || selectDealInvoiceNumber(state).trim() !== number)) {
+            isSaved = (await dispatch(writeDealInvoiceNumber(dealId, number, period))) !== 'failed';
+            if (!isSaved && isPeriodOpen()) {
                 const error = ISSUED_SAVE_ERROR;
                 dispatch(offerDocumentActions.setInvoiceSaveError({ field: 'invoiceNumber', error }));
             }
         }
+        if (!isPeriodOpen()) return isSaved;
         const dealNumber = selectDealInvoiceNumber(getState()).trim();
         if (dealNumber === number) dispatch(offerDocumentActions.invoiceNumberSaved(number));
         if (providerId && (!dealNumber || dealNumber === number)) {

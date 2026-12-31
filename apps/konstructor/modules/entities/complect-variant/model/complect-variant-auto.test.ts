@@ -128,6 +128,7 @@ const makeStore = (
         app: { dealId, domain: DOMAIN },
         portal: { current: null },
         catalog: { catalog, loading: 'idle', error: null },
+        serviceOffer: { switching: false },
         rowSet: rowSetReducer(
             rowSet,
             rowSetActions.restore({

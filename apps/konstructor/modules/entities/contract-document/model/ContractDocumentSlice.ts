@@ -1,4 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+// прямым путём: баррель тянет thunk'и
+import { serviceOfferActions } from '../../service-offer/model/ServiceOfferSlice';
 import { setContractFormMonths } from '../lib/contract-quantity-field.util';
 import type { ContractFormField, ContractSpecificationItem, ContractTemplateCapabilities } from './dto';
 import {
@@ -27,6 +29,11 @@ export interface ContractDocumentState {
     /** Поля сделки Bitrix по pbx-коду; дефолты из сделки подставлены один раз */
     dealFields: ContractDealFieldValues;
     dealFieldsInitialized: boolean;
+    /**
+     * Значения полей, которых у открытого периода на портале нет (у смарта
+     * следующего периода полей меньше, чем у сделки): живут в слепке, код → значение
+     */
+    keptFields: ContractDealFieldValues;
     /** Поле, которое сейчас пишется в Bitrix */
     savingField: string | null;
     saveError: string | null;
@@ -51,6 +58,7 @@ const initialState: ContractDocumentState = {
     specification: [],
     dealFields: {},
     dealFieldsInitialized: false,
+    keptFields: {},
     savingField: null,
     saveError: null,
     contractNumber: '',
@@ -129,6 +137,19 @@ export const contractDocumentSlice = createSlice({
         },
         setDealField(state: ContractDocumentState, action: PayloadAction<{ code: string; value: string }>) {
             state.dealFields[action.payload.code] = action.payload.value;
+        },
+        /** Поля нет на портале: значение остаётся в слепке сделки */
+        fieldKept(state: ContractDocumentState, action: PayloadAction<{ code: string; value: string }>) {
+            const { code, value } = action.payload;
+            if (value) state.keptFields[code] = value;
+            else delete state.keptFields[code];
+        },
+        /** Слепок разложен: его значения заменяют прежние и встают в пустые поля экрана */
+        keptFieldsRestored(state: ContractDocumentState, action: PayloadAction<ContractDealFieldValues>) {
+            state.keptFields = action.payload;
+            for (const [code, value] of Object.entries(action.payload)) {
+                if (code in state.dealFields && !state.dealFields[code]) state.dealFields[code] = value;
+            }
         },
         savingField(state: ContractDocumentState, action: PayloadAction<string | null>) {
             state.savingField = action.payload;
@@ -263,9 +284,18 @@ export const contractDocumentSlice = createSlice({
          * Новая сделка в плейсменте (setAppData-слушатель) — всё заново, единицы тоже.
          * Редакция новая: ответ на запрос прежней сделки сюда не попадёт.
          */
-        reset(state: ContractDocumentState) {
-            return { ...initialState, formRevision: state.formRevision + 1 };
+        reset(state: ContractDocumentState, action: PayloadAction<{ keepDraft: boolean } | undefined>) {
+            // по ⟳ слепок заново не читается: значения, которые живут только в нём, остаются
+            const keptFields = action.payload?.keepDraft ? state.keptFields : {};
+            return { ...initialState, keptFields, formRevision: state.formRevision + 1 };
         },
+    },
+    extraReducers: builder => {
+        // поля, номер и готовый договор другого периода отдела сервиса сюда не переходят
+        builder.addCase(serviceOfferActions.periodOpened, state => ({
+            ...initialState,
+            formRevision: state.formRevision + 1,
+        }));
     },
 });
 

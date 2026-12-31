@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
+import { selectPeriodStore } from '@/modules/entities/service-offer';
 import {
     groupSupplyItems,
     selectSupplyFormStatus,
@@ -27,19 +28,19 @@ export const useSupplyForm = () => {
     const items = useAppSelector(selectSupplyItems);
     const scope = useAppSelector(supplyFormScope);
     const dealFields = useAppSelector(supplyDealFieldsOf);
-    const hasDeal = useAppSelector(state => Boolean(state.app.dealId));
+    const store = useAppSelector(selectPeriodStore);
 
     const visible = useMemo(() => (scope ? visibleSupplyItems(items, scope) : []), [items, scope]);
     const blocks = useMemo(() => groupSupplyItems(visible), [visible]);
     const saveNote = useMemo(() => {
         const stores = splitSupplyStores(visible, dealFields);
         return supplyFormSaveNote({
-            hasDeal,
+            store,
             dealItems: stores.deal,
             draftItems: stores.draft,
             sessionItems: stores.none,
         });
-    }, [visible, dealFields, hasDeal]);
+    }, [visible, dealFields, store]);
 
     return {
         isLoading: status === 'loading' || status === 'idle',

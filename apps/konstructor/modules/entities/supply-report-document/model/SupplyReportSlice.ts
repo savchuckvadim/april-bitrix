@@ -1,4 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+// прямым путём: баррель тянет thunk'и
+import { serviceOfferActions } from '../../service-offer/model/ServiceOfferSlice';
 import { supplyDraftTouched } from '../lib/supply-draft.util';
 import type { SupplyFormItem } from './dto';
 import {
@@ -72,6 +74,7 @@ const initialGenerate: SupplyGenerateResult = {
     link: null,
     file: null,
     rpaId: null,
+    warnings: [],
     printedInvoiceNumber: '',
 };
 
@@ -195,7 +198,11 @@ export const supplyReportSlice = createSlice({
         generateDone(
             state: SupplyReportState,
             action: PayloadAction<
-                Pick<SupplyGenerateResult, 'rpaId' | 'printedInvoiceNumber'> & { link: string; file?: string }
+                Pick<SupplyGenerateResult, 'rpaId' | 'printedInvoiceNumber'> & {
+                    link: string;
+                    file?: string;
+                    warnings?: string[];
+                }
             >,
         ) {
             state.generate = { ...initialGenerate, status: 'done', ...action.payload };
@@ -214,10 +221,21 @@ export const supplyReportSlice = createSlice({
                 state.generate = initialGenerate;
             }
         },
-        /** Новая сделка в плейсменте (setAppData-слушатель) — всё заново, кроме формата: он выбор менеджера */
-        reset(state: SupplyReportState) {
-            return { ...initialState, format: state.format };
+        /**
+         * Приложение открыто заново (setAppData-слушатель) — всё заново, кроме
+         * формата: он выбор менеджера. По ⟳ та же сделка (`keepDraft`) слепок
+         * заново не читает, поэтому сохранённое в нём остаётся: без него форма
+         * открылась бы пустой, а следующее сохранение стёрло бы его на сервере.
+         */
+        reset(state: SupplyReportState, action: PayloadAction<{ keepDraft: boolean } | undefined>) {
+            const { format, draft, savedDraft } = state;
+            const kept = action.payload?.keepDraft ? { draft, savedDraft, touched: supplyDraftTouched(draft) } : {};
+            return { ...initialState, format, ...kept };
         },
+    },
+    extraReducers: builder => {
+        // блок другого периода отдела сервиса открывается со своими значениями и файлами
+        builder.addCase(serviceOfferActions.periodOpened, state => ({ ...initialState, format: state.format }));
     },
 });
 

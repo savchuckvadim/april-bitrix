@@ -45,7 +45,9 @@ import { supplyReportActions } from '@/modules/entities/supply-report-document/m
 import { crmContactActions } from '@/modules/entities/crm-contact/model/CrmContactSlice';
 import { fetchAppSettings } from '@/modules/entities/app-settings';
 import { zakupkiActions } from '@/modules/entities/zakupki';
-import { initServiceOffer, serviceOfferActions } from '@/modules/entities/service-offer';
+import { initServiceOffer, selectIsServiceSmartMode, serviceOfferActions } from '@/modules/entities/service-offer';
+// прямым путём: слушателю нужен один thunk
+import { rereadNextPeriod } from '@/modules/entities/service-offer/model/PeriodFieldThunk';
 import { rowSetActions } from '@/modules/entities/row-set';
 import { compositionViewActions } from '@/modules/features/composition-editor/model/CompositionViewSlice';
 import { fetchCompositionView } from '@/modules/features/composition-editor/model/CompositionViewThunk';
@@ -146,7 +148,13 @@ function setupAppDataListener(listenerMiddleware: ListenerMiddlewareInstance) {
     typed(listenerMiddleware)({
         actionCreator: appActions.setAppData,
         effect: (action, listenerApi) => {
-            const { domain, deal, user } = action.payload;
+            const { domain, deal, user, dealId } = action.payload;
+            // ⟳ в той же сделке: слепок заново не читается, на экране остаётся прежняя сборка.
+            // Поэтому остаются и её период отдела сервиса, и то, что живёт только в слепке
+            const opened = listenerApi.getOriginalState().app;
+            const isReload = dealId !== null && opened.dealId === dealId && opened.domain === domain;
+            const isNextPeriodKept = isReload && selectIsServiceSmartMode(listenerApi.getState());
+            if (isNextPeriodKept) void listenerApi.dispatch(rereadNextPeriod());
             // каталог обычно уже запущен по готовности сессии; здесь — если нет или упал
             const catalogLoading = listenerApi.getState().catalog.loading;
             if (catalogLoading === 'idle' || catalogLoading === 'failed') {
@@ -164,12 +172,14 @@ function setupAppDataListener(listenerMiddleware: ListenerMiddlewareInstance) {
             // КП: письмо и номер — от сделки, стиль — последний выбор менеджера
             listenerApi.dispatch(offerPdfActions.resetDocument());
             void listenerApi.dispatch(loadOfferPdfManagerPrefs());
-            listenerApi.dispatch(contractDocumentActions.reset());
-            listenerApi.dispatch(supplyReportActions.reset());
+            listenerApi.dispatch(contractDocumentActions.reset({ keepDraft: isReload }));
+            listenerApi.dispatch(supplyReportActions.reset({ keepDraft: isReload }));
             // контакты сделки и компании читаются заново
             listenerApi.dispatch(crmContactActions.reset());
             listenerApi.dispatch(zakupkiActions.reset());
-            listenerApi.dispatch(serviceOfferActions.reset());
+            if (!isNextPeriodKept) {
+                listenerApi.dispatch(isReload ? serviceOfferActions.reloaded() : serviceOfferActions.reset());
+            }
             // портальные настройки приложения (swrCache): флаги экранов
             void listenerApi.dispatch(fetchAppSettings(domain));
             // личная настройка: вид наполнения и видимость весов

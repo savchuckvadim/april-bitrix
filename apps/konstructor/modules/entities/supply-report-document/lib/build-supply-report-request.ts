@@ -20,12 +20,20 @@ import { selectModeVariantsPayload, skippedVariantsBlocker, toOfferClientType } 
 import { RQ_TYPE_NAME, RQ_TYPE } from '../../bx-rq/model/types';
 import { findMainRow } from '../../row-set';
 import { selectServiceSmartId } from '../../service-offer/model/ServiceOfferSlice';
+import { selectPeriodFields, selectPeriodValues } from '../../service-offer/model/period-fields.selectors';
 import { selectIsCurrentPeriod } from '../../service-offer/model/period.selectors';
 import { APP_DEP } from '@/modules/app/model/AppSlice';
-import type { InitSupplyFile, InitSupplyRequest, SupplyFormRequest, SupplyReportGenerateRequest } from '../model/dto';
+import type {
+    InitSupplyFile,
+    InitSupplyRequest,
+    SupplyFormItem,
+    SupplyFormRequest,
+    SupplyReportGenerateRequest,
+} from '../model/dto';
 import { RPA_ARM_COMPLECT_CODE, SUPPLY_REPORT_COMPANY_CODES, SUPPLY_REPORT_MANAGER_CODE } from '../model/types';
 import { buildPbxEntityItems, buildPresentPbxEntityItems } from './pbx-entity-items.util';
 import { toReportContact, toRpaContact } from './supply-contacts.util';
+import { isSupplyDraftFile, supplyFileNameOf } from './supply-file-value.util';
 import { missingSupplyFields, visibleSupplyItems, type SupplyFormScope } from './supply-form.util';
 import { withInternalFreeLt } from './supply-free-lt.util';
 
@@ -148,10 +156,15 @@ export const supplyReportValidationErrors = (state: RootState): string[] => {
     ];
 };
 
+/**
+ * Поля «Сделки и поставки» со значениями открытого периода. У смарта следующего
+ * периода полей меньше: описание недостающего берётся у сделки, а его значение —
+ * только с экрана, чужое из сделки в документ не попадает.
+ */
 const dealItemsOf = (state: RootState) =>
     buildPbxEntityItems({
-        fields: state.portal.current?.bitrixDeal?.bitrixfields ?? null,
-        entity: state.app.bitrix.deal,
+        fields: [...(selectPeriodFields(state) ?? []), ...(state.portal.current?.bitrixDeal?.bitrixfields ?? [])],
+        entity: selectPeriodValues(state),
         codes: SUPPLY_REPORT_DEAL_FIELDS.map(field => field.code),
         overrides: state.contractDocument.dealFields,
         requiredCodes: SUPPLY_REPORT_DEAL_FIELDS.filter(field => field.required).map(field => field.code),
@@ -194,6 +207,10 @@ const reportContactsOf = (state: RootState) => {
 /** Поля формы в payload: только видимые менеджеру (легаси слал всё, бэк читал по коду). */
 const supplyItemsOf = (state: RootState, scope: SupplyFormScope) =>
     visibleSupplyItems(state.supplyReport.items, scope);
+
+/** Поле для печати отчёта: от файла нужно имя, ссылка с временным ключом Битрикса в запрос не идёт. */
+const printedItemOf = (item: SupplyFormItem) =>
+    item.type === 'file' ? { ...item, value: supplyFileNameOf(item) || null } : { ...item };
 
 /**
  * Запрос `document-supply-report/generate-document`; блокер или нет сборки — null.
@@ -250,12 +267,19 @@ export const buildSupplyReportGenerateRequest = (
         bxContacts: reportContactsOf(state),
         bxDealItems: dealItemsOf(state),
         // generate ждёт свободную форму — интерфейс без индексной сигнатуры разворачиваем
-        supplyReport: supplyItemsOf(state, scope).map(item => ({ ...item })),
+        supplyReport: supplyItemsOf(state, scope).map(printedItemOf),
         contractProviderState: { current: { rq: { fullname: provider.name } } },
         isSupplyReport: true,
         format: state.supplyReport.format,
         rpa_id: state.supplyReport.rpaId ? String(state.supplyReport.rpaId) : undefined,
     };
+};
+
+/** Приложенный файл уже записан в поле периода: запись закончилась без сбоя, и лежит там именно он. */
+const isStoredFile = ({ supplyReport }: RootState, code: string, filename: string): boolean => {
+    const { saving, saveErrors, draft } = supplyReport;
+    const named = draft[code];
+    return !saving.includes(code) && !saveErrors[code] && isSupplyDraftFile(named) && named.name === filename;
 };
 
 /** Договор и счёт, приложенные в форме: в заявку и в передачу уходят содержимым. */
@@ -264,6 +288,7 @@ export const supplyFilesOf = (state: RootState): InitSupplyFile[] =>
         code,
         filename: file.filename,
         base64: file.base64,
+        ...(isStoredFile(state, code, file.filename) ? { isStored: true } : {}),
     }));
 
 /**

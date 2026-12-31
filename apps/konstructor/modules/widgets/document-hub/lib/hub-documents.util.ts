@@ -5,7 +5,7 @@ export interface HubDocument extends DocumentKindInfo {
 }
 
 export interface HubDocumentsState {
-    /** Ошибки состава при строгости «не пропускать»: закрыты все документы */
+    /** Закрыты все документы: ошибки состава при строгости «не пропускать» или открывается другой период */
     isClosed: boolean;
     /** Текущий период отдела сервиса: клиент с этим комплектом уже работает */
     isCurrentPeriod: boolean;

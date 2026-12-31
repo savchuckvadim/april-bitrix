@@ -5,11 +5,13 @@ import { useStore } from 'react-redux';
 import { toast } from 'sonner';
 import { useAppDispatch, useAppSelector } from '@/modules/app';
 import type { RootState } from '@/modules/app/model/store';
-import { isSameBuild, type BuildLike } from '@/modules/entities/complect-variant';
+import { isSameBuild } from '@/modules/entities/complect-variant';
 import { setDealProvider } from '@/modules/entities/provider';
 import { findMainRow, rowSetActions } from '@/modules/entities/row-set';
+import { selectIsPeriodSwitching } from '@/modules/entities/service-offer';
 import { selectSnapshotStatus } from '@/modules/entities/snapshot';
 import { hasIssueBaseline } from '../lib/express-baseline.util';
+import { buildOwnerOf, needsRevertOnLeave, type OwnedBuild } from '../lib/leave-revert.util';
 import { leaveRevertText } from '../lib/leave-revert-text.util';
 import { selectHasVariantSmart } from '../model/invoice-issue.selectors';
 
@@ -18,10 +20,17 @@ import { selectHasVariantSmart } from '../model/invoice-issue.selectors';
  * «Отменить изменения». Хранит и поставщика с налогом: смена поставщика
  * пересчитывает цены, и откат начинается с неё.
  */
-export interface IssueBaseline extends BuildLike {
+export interface IssueBaseline extends OwnedBuild {
     providerId: string | null;
     withTax: boolean;
 }
+
+const liveBuildOf = ({ rowSet, complectVariant }: RootState): OwnedBuild => ({
+    regionCode: rowSet.context.regionCode,
+    general: rowSet.general,
+    alternative: rowSet.alternative,
+    owner: buildOwnerOf(complectVariant),
+});
 
 /**
  * Сборки у сделки нет — null. На открытии строка экспресс-счёта сборкой не
@@ -29,16 +38,14 @@ export interface IssueBaseline extends BuildLike {
  * сделки, и откат при уходе начинается с неё.
  */
 const captureBuild = (state: RootState, atOpen: boolean): IssueBaseline | null => {
-    const { general, alternative, context } = state.rowSet;
-    const hasMainRow = Boolean(findMainRow(general));
+    const live = liveBuildOf(state);
+    const hasMainRow = Boolean(findMainRow(live.general));
     const isBaseline = atOpen ? hasIssueBaseline({ isExpressActive: state.app.expressInvoice, hasMainRow }) : hasMainRow;
     if (!isBaseline) return null;
     return {
-        regionCode: context.regionCode,
-        general,
-        alternative,
+        ...live,
         providerId: state.documentProvider.current?.id ?? null,
-        withTax: context.withTax,
+        withTax: state.rowSet.context.withTax,
     };
 };
 
@@ -72,6 +79,8 @@ export const useIssueBaseline = () => {
     const providerStatus = useAppSelector(state => state.documentProvider.status);
     const isDealSending = useAppSelector(state => state.dealSend.status === 'sending');
     const hasVariantSmart = useAppSelector(selectHasVariantSmart);
+    // открывается другой период отдела сервиса: его сборка заменит ту, что на экране
+    const isPeriodSwitching = useAppSelector(selectIsPeriodSwitching);
     const general = useAppSelector(state => state.rowSet.general);
     const alternative = useAppSelector(state => state.rowSet.alternative);
     const regionCode = useAppSelector(state => state.rowSet.context.regionCode);
@@ -90,6 +99,7 @@ export const useIssueBaseline = () => {
         (hasDeal && snapshotStatus === 'idle') ||
         (hasVariantSmart && hasDeal && (isLoading(variantStatus) || (needsStages && isLoading(stagesStatus)))) ||
         providerStatus === 'loading' ||
+        isPeriodSwitching ||
         isDealSending;
 
     useEffect(() => {
@@ -129,9 +139,7 @@ export const useIssueBaseline = () => {
     const leave = useCallback(() => {
         const base = baselineRef.current;
         if (!revertOnLeaveRef.current || !base || guardRef.current === 'done') return;
-        const { general: liveGeneral, alternative: liveAlternative, context } = store.getState().rowSet;
-        const live = { regionCode: context.regionCode, general: liveGeneral, alternative: liveAlternative };
-        if (isSameBuild(base, live)) return;
+        if (!needsRevertOnLeave(base, liveBuildOf(store.getState()))) return;
         const leftId = store.getState().documentProvider.current?.id;
         revert();
         const returned = store.getState().documentProvider.current;

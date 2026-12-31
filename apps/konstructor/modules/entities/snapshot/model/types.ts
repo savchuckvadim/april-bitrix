@@ -34,6 +34,8 @@ export interface InvoiceNumberOwner {
 export interface SnapshotDocumentDrafts {
     /** Блок «Поставка» отчёта о поставке: код поля → значение */
     supplyReport?: SupplyReportDraft;
+    /** Поля договора и поставки, которых на портале нет (у смарта полей меньше, чем у сделки): код → значение */
+    contractFields?: Record<string, string>;
 }
 
 /** Результат восстановления слепка (любой версии) в доменное состояние */

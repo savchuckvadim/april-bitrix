@@ -1,42 +1,48 @@
 import { findUfKey } from '@workspace/pbx';
-import { appActions } from '@/modules/app/model/AppSlice';
 import type { AppThunk } from '@/modules/app/model/store';
-import { readDeal } from '../../deal/lib/service/deal-read.service';
 // прямыми путями: баррель экрана КП тянет UI, здесь нужны селекторы и чистые правила
 import { resolveInvoiceDefaults } from '../../offer-document/lib/document-defaults.util';
 import { INVOICE_DEAL_FIELD_CODE } from '../../offer-document/lib/invoice-deal-field.util';
 import { selectDealInvoiceNumber, selectDealInvoiceNumberOwner } from '../../offer-document/lib/select-invoice';
+import { readPeriodEntity } from '../../service-offer/lib/service/period-entity.service';
+import { patchPeriodValues } from '../../service-offer/model/PeriodFieldThunk';
+import {
+    isSamePeriodPlace,
+    selectOpenPeriod,
+    selectPeriodFields,
+    selectPeriodPlace,
+} from '../../service-offer/model/period-fields.selectors';
 import { readStoredInvoiceOwners } from '../lib/invoice-owner-storage.util';
 import { enqueueProviderSync } from '../lib/provider-syncs.util';
 import { persistDealProvider, rememberDealInvoiceOwner } from './InvoiceOwnerThunk';
 import { snapshotActions } from './SnapshotSlice';
 
 /**
- * Номер счёта из Битрикса → сделка в сторе. Счёт могли выдать в другой вкладке
+ * Номер счёта из Битрикса → открытый период в сторе (сделка или элемент смарта). Счёт могли выдать в другой вкладке
  * или на другом компьютере, а ответ на выдачу здесь — потеряться: вкладка видит
  * прежний номер. Владелец нового для неё номера — из браузера (соседняя вкладка),
  * иначе догадка `providerId`; запись сервера догадку поправит (persistDealProvider).
  * Номер сменился здесь, пока шло чтение, — прочитанный уже прежний.
  *
- * false — сделка не прочиталась и со второго раза, номер мог устареть.
+ * false — Битрикс не ответил и со второго раза, номер мог устареть.
  */
 const refreshDealNumber =
     (providerId: string): AppThunk<Promise<boolean>> =>
     async (dispatch, getState) => {
-        const { app, portal } = getState();
-        const { domain, dealId } = app;
-        const dealFields = portal.current?.bitrixDeal?.bitrixfields ?? null;
-        const fieldKey = findUfKey(dealFields, INVOICE_DEAL_FIELD_CODE.invoiceNumber);
-        if (!domain || !dealId || !fieldKey) return true;
+        const { domain, dealId } = getState().app;
+        const place = selectPeriodPlace(getState());
+        const fields = selectPeriodFields(getState());
+        const fieldKey = findUfKey(fields, INVOICE_DEAL_FIELD_CODE.invoiceNumber);
+        if (!domain || !dealId || !place || !fields || !fieldKey) return true;
 
         const knownNumber = selectDealInvoiceNumber(getState());
-        const deal = (await readDeal(dealId)) ?? (await readDeal(dealId));
-        if (!deal) return false;
-        const number = resolveInvoiceDefaults({ deal, dealFields }).invoiceNumber.trim();
-        const isKept = getState().app.dealId === dealId && selectDealInvoiceNumber(getState()) === knownNumber;
+        const entity = (await readPeriodEntity(place, fields)) ?? (await readPeriodEntity(place, fields));
+        if (!entity) return false;
+        const number = resolveInvoiceDefaults({ deal: entity, dealFields: fields }).invoiceNumber.trim();
+        const isKept = isSamePeriodPlace(getState(), place) && selectDealInvoiceNumber(getState()) === knownNumber;
         if (!isKept || number === knownNumber.trim()) return true;
 
-        dispatch(appActions.patchDeal({ [fieldKey]: number }));
+        dispatch(patchPeriodValues(place.kind, { [fieldKey]: number }));
         const stored = readStoredInvoiceOwners(domain, dealId);
         dispatch(snapshotActions.invoiceOwnersRemembered(stored));
         if (!number) return true;
@@ -57,7 +63,12 @@ export const syncDealProvider =
     async (dispatch, getState) => {
         const { domain, dealId } = getState().app;
         if (!domain || !dealId) return;
-        const isSameDeal = (): boolean => getState().app.domain === domain && getState().app.dealId === dealId;
+        const period = selectOpenPeriod(getState());
+        // открыли другой период: у него свой поставщик и свой номер, эта смена к нему не относится
+        const isSameDeal = (): boolean =>
+            getState().app.domain === domain &&
+            getState().app.dealId === dealId &&
+            selectOpenPeriod(getState()) === period;
         await enqueueProviderSync(domain, dealId, async () => {
             if (!isSameDeal()) return;
             const isNumberFresh = await dispatch(refreshDealNumber(providerId));

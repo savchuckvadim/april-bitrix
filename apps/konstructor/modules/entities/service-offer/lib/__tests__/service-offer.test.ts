@@ -42,7 +42,10 @@ describe('service-offer selectors', () => {
         app: app(department),
         serviceOffer: [
             serviceOfferActions.loaded({ smartId, hasDealSnapshot: true, hasSmartSnapshot: Boolean(smartId) }),
-            serviceOfferActions.setMode(mode),
+            serviceOfferActions.periodOpened({
+                hasSnapshot: true,
+                ...(mode === 'smart' ? { mode, smartId, fields: [], values: {} } : { mode }),
+            }),
         ].reduce(serviceOfferReducer, initial),
     });
 

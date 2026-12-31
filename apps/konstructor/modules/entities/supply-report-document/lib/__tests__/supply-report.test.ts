@@ -121,6 +121,23 @@ describe('supply-rpa.util', () => {
         expect(pickSupplyRpaId([])).toBeNull();
     });
 
+    it('следующий период: заявка ищется ещё и по элементу смарта; поля в процессе нет — только по сделке', () => {
+        const portalWith = (codes: string[]) =>
+            ({
+                rpas: [
+                    {
+                        code: 'supply',
+                        bitrixId: 9,
+                        bitrixfields: codes.map((code, index) => ({ code, bitrixId: String(12 + index) })),
+                    },
+                ],
+            }) as unknown as Portal;
+        const known = portalWith(['rpa_crm_base_deal', 'service_offer_smart']);
+        expect(buildSupplyRpaFilter(known, 555, [], 77)?.filter).toEqual({ UF_RPA_9_12: 555, UF_RPA_9_13: 77 });
+        expect(buildSupplyRpaFilter(known, 555, [])?.filter).toEqual({ UF_RPA_9_12: 555 });
+        expect(buildSupplyRpaFilter(portalWith(['rpa_crm_base_deal']), 555, [], 77)?.filter).toEqual({ UF_RPA_9_12: 555 });
+    });
+
     it('поле записано на портале полным именем: приставка остаётся одна', () => {
         const withFullName = {
             rpas: [

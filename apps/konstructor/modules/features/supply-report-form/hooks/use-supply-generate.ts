@@ -1,7 +1,7 @@
 'use client';
 
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
-import { runDocumentToDeal } from '@/modules/app/model/document-run.thunk';
+import { openDealPage, runDocumentToDeal } from '@/modules/app/model/document-run.thunk';
 import {
     generateSupplyReport,
     selectIsLightHandover,
@@ -20,9 +20,10 @@ import { supplyProcessNote } from '../lib/supply-process-note';
 /**
  * «Сформировать отчёт»: generate-document (+ init-supply, если включён
  * процесс поставки), затем в Битриксе — уход в сделку; вне — ссылка на файл
- * отчёта (Word или PDF по выбору менеджера). При облегчённой передаче вместо
- * заявки после отчёта открывается окно «Передать в отдел сервиса», в сделку
- * уводит уже оно.
+ * отчёта (Word или PDF по выбору менеджера). До заявки что-то не дошло (файлы
+ * на Диск, контакты) — менеджер остаётся на экране и читает предупреждение. При
+ * облегчённой передаче вместо заявки после отчёта открывается окно «Передать в
+ * отдел сервиса», в сделку уводит уже оно.
  */
 export const useSupplyGenerate = () => {
     const dispatch = useAppDispatch();
@@ -40,7 +41,7 @@ export const useSupplyGenerate = () => {
     const run = async () => {
         const isDone = await dispatch(
             runDocumentToDeal('Формирую отчёт о поставке…', () => dispatch(generateSupplyReport()), {
-                stay: opensHandover,
+                stay: state => opensHandover || selectSupplyGenerate(state).warnings.length > 0,
             }),
         );
         if (isDone && opensHandover) handover.open();
@@ -61,6 +62,8 @@ export const useSupplyGenerate = () => {
         // смена формата сбрасывает готовый отчёт, поэтому формат ссылки равен выбранному
         linkLabel: supplyReportLinkLabel(format),
         createdRpaId: generate.rpaId,
+        warnings: generate.warnings,
+        toDeal: () => void dispatch(openDealPage()),
         run,
     };
 };

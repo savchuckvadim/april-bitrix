@@ -43,6 +43,8 @@ vi.mock('../invoice-issue.selectors', async importOriginal => ({
     ...(await importOriginal<typeof import('../invoice-issue.selectors')>()),
     selectInvoiceIssueBlocker: () => null,
     selectHasVariantSmart: () => Boolean(mocks.hasVariantSmart()),
+    selectInvoiceOpenVariantId: (state: RootState) =>
+        mocks.hasVariantSmart() ? state.complectVariant.openVariantSmartId : null,
 }));
 vi.mock('@/modules/entities/complect-variant', async importOriginal => ({
     ...(await importOriginal<typeof import('@/modules/entities/complect-variant')>()),

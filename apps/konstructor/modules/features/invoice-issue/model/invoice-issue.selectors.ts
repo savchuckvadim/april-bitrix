@@ -8,15 +8,24 @@ import {
     selectOfferInvoice,
 } from '@/modules/entities/offer-document';
 import { findMainRow } from '@/modules/entities/row-set';
+import { selectIsServiceSmartMode } from '@/modules/entities/service-offer';
 // прямой путь, мимо барреля: селектор читают блокеры и слушатели оболочки
 import { selectCurrentRequisiteInn } from '@/modules/entities/client-inn/model/selectors';
 import { invoiceIssueBlocker, isDealSendBlockingInvoice } from '../lib/invoice-issue-blocker.util';
 import { isNothingChosen, type SetsChoice } from '../lib/invoice-sets-choice.util';
 import { selectIsInvoiceClosedByErrors } from './composition-errors.selector';
 
-/** На портале есть смарт «Варианты комплекта». */
+/**
+ * Счёт привязывается к варианту комплекта: на портале есть смарт «Варианты
+ * комплекта». Варианты сделки отдела сервиса — это действующий комплект, поэтому
+ * счёт следующего периода идёт без варианта и прежних счетов не трогает.
+ */
 export const selectHasVariantSmart = (state: RootState): boolean =>
-    Boolean(getComplectVariantPbxSmartEntityId(state.portal.current));
+    Boolean(getComplectVariantPbxSmartEntityId(state.portal.current)) && !selectIsServiceSmartMode(state);
+
+/** Открытый вариант, к которому относится счёт; у счёта без вариантов — null. */
+export const selectInvoiceOpenVariantId = (state: RootState): number | null =>
+    selectHasVariantSmart(state) ? state.complectVariant.openVariantSmartId : null;
 
 /**
  * Форма сама создаст сделку («Создать сделку и выставить счёт»): идёт

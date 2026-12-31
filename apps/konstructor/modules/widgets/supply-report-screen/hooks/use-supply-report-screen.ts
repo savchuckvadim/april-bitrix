@@ -3,10 +3,15 @@
 import { useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { selectMainRow } from '@/modules/entities/row-set';
+import { selectIsCurrentPeriod } from '@/modules/entities/service-offer';
 import { initSupplyReport } from '@/modules/entities/supply-report-document';
 import { ROUTE_KONSTRUCTOR, useKonstructorNavigation } from '@/modules/shared/lib/routing';
 
-/** Экран отчёта о поставке: на входе — поля сделки, спецификация, форма, контакты, заявка RPA. */
+/**
+ * Экран отчёта о поставке: на входе — поля сделки, спецификация, форма, контакты,
+ * заявка RPA. В текущем периоде отдела сервиса отчёт не делают: сюда попадают
+ * прямой ссылкой или «Назад» браузера, и экран отправляет к документам.
+ */
 export const useSupplyReportScreen = () => {
     const dispatch = useAppDispatch();
     const nav = useKonstructorNavigation();
@@ -14,12 +19,16 @@ export const useSupplyReportScreen = () => {
     const catalogReady = useAppSelector(state => state.catalog.loading === 'succeeded');
     const portalReady = useAppSelector(state => Boolean(state.portal.current));
 
+    const isCurrentPeriod = useAppSelector(selectIsCurrentPeriod);
+
     useEffect(() => {
-        if (hasMainRow && catalogReady && portalReady) void dispatch(initSupplyReport());
-    }, [hasMainRow, catalogReady, portalReady, dispatch]);
+        if (hasMainRow && catalogReady && portalReady && !isCurrentPeriod) void dispatch(initSupplyReport());
+    }, [hasMainRow, catalogReady, portalReady, isCurrentPeriod, dispatch]);
 
     return {
         hasMainRow,
+        isCurrentPeriod,
+        toDocuments: () => nav.to(ROUTE_KONSTRUCTOR.DOCUMENT),
         toCreate: () => nav.to(ROUTE_KONSTRUCTOR.START),
     };
 };

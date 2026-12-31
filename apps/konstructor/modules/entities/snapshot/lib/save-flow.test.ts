@@ -22,6 +22,7 @@ import {
 } from '@/modules/entities/row-set';
 import { setupSupplyReportListeners } from '@/modules/app/model/listeners/supply-report.listener';
 import { snapshotReducer } from '../model/SnapshotSlice';
+import { contractDocumentReducer } from '../../contract-document/model/ContractDocumentSlice';
 import { serviceOfferReducer } from '../../service-offer/model/ServiceOfferSlice';
 import { offerPdfReducer } from '../../offer-pdf/model/OfferPdfSlice';
 import { portalReducer } from '../../portal/model/PortalSlice';
@@ -58,6 +59,7 @@ const makeStore = () => {
             documentProvider: documentProviderReducer,
             portal: portalReducer,
             supplyReport: supplyReportReducer,
+            contractDocument: contractDocumentReducer,
         }),
         middleware: getDefault =>
             getDefault().concat(listenerMiddleware.middleware),

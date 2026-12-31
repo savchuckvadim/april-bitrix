@@ -12,10 +12,11 @@ import { snapshotFingerprint } from '../lib/snapshot-fingerprint.util';
 import { snapshotWritesOf } from '../lib/snapshot-writes.util';
 import { settleInvoiceOwner } from './ConfirmOwnerThunk';
 import { snapshotActions, type SaveDonePayload } from './SnapshotSlice';
-import { selectServiceSmartId } from '../../service-offer/model/ServiceOfferSlice';
+import { selectIsServiceSmartMode, selectServiceSmartId } from '../../service-offer/model/ServiceOfferSlice';
 // утилита напрямую, мимо барреля: offer-pdf сам зовёт saveSnapshot перед генерацией
 import { offerPdfForSnapshot } from '../../offer-pdf/lib/offer-pdf-snapshot.util';
 import { selectDealInvoiceOwnerPair } from '../../offer-document/lib/select-invoice';
+import { supplyReportActions } from '../../supply-report-document/model/SupplyReportSlice';
 
 const snapshotHelper = new SnapshotHelper();
 
@@ -76,8 +77,10 @@ export const restoreSnapshot =
                 throw new Error('каталог не загружен — слепок не разложен');
             }
             // слепок сделки подсказывает поставщика сделки и чей номер счёта (вариант и заготовка — нет)
-            // и приносит черновики документов сделки
-            await dispatch(restoreSnapshotRecord(record, { isDealSnapshot: true, withDocuments: true }));
+            // и приносит черновики документов сделки. Записан только следующий период отдела сервиса —
+            // на экран идёт его сборка, а поставщик, номер и черновики остаются за ним
+            const isOwn = !record.serviceSmartId;
+            await dispatch(restoreSnapshotRecord(record, { isDealSnapshot: isOwn, withDocuments: isOwn }));
         } catch (error) {
             dispatch(
                 snapshotActions.failed(
@@ -89,16 +92,28 @@ export const restoreSnapshot =
         }
     };
 
+/** Запись слепка → доменное состояние: v2 как есть, v1 через адаптер; пустая запись — null. */
+export const parseSnapshotRecord = (
+    record: V1Record,
+    catalog: RootState['catalog']['catalog'],
+): RestoredState | null => {
+    const v2 = parseSnapshotV2(record.rows);
+    if (v2) return restoreV2(v2);
+    const parsed = parseV1(record);
+    // mapV1 сам добавляет parseErrors в warnings
+    return hasDealData(parsed) ? mapV1(parsed, catalog) : null;
+};
+
 /**
  * Раскладка уже полученной записи слепка по стейту: v2 — как есть, v1 — через
  * адаптер. Вынесено из restoreSnapshot, потому что запись приходит не только
  * по сделке: вариант комплекта открывается тем же путём, но из своей строки.
  * Ошибки пробрасываются вызывающему — у него свой статус.
  *
- * `isDealSnapshot` — только для слепка сделки: его поставщик становится
- * подсказкой выбора при входе, а пара «номер счёта — поставщик» — владельцем
- * номера сделки. Вариант, период сервисного отдела и заготовка библиотеки ни
- * поставщика, ни номер сделки не меняют.
+ * `isDealSnapshot` — слепок самой сделки или открытого периода отдела
+ * сервиса: его поставщик становится подсказкой выбора, а пара «номер счёта —
+ * поставщик» — владельцем номера. Вариант и заготовка библиотеки ни
+ * поставщика, ни номер не меняют.
  *
  * `withDocuments` — запись самой сделки или периода сервисного отдела: её
  * черновики документов заменяют текущие (нет их — пустые), так новый период
@@ -113,20 +128,11 @@ export const restoreSnapshotRecord =
         }: { isDealSnapshot?: boolean; withDocuments?: boolean } = {},
     ): AppThunk<Promise<void>> =>
     async (dispatch, getState) => {
-        const catalog = getState().catalog.catalog;
-        let restored: RestoredState;
-        const v2 = parseSnapshotV2(record.rows);
-        if (v2) {
-            restored = restoreV2(v2);
-        } else {
-            const parsed = parseV1(record);
-            if (!hasDealData(parsed)) {
-                dispatch(snapshotActions.none());
-                if (withDocuments) dispatch(snapshotActions.documentsRestored({}));
-                return;
-            }
-            // mapV1 сам добавляет parseErrors в warnings
-            restored = mapV1(parsed, catalog);
+        const restored = parseSnapshotRecord(record, getState().catalog.catalog);
+        if (!restored) {
+            dispatch(snapshotActions.none());
+            if (withDocuments) dispatch(snapshotActions.documentsRestored({}));
+            return;
         }
 
         // Поставщик слепка сделки — до налога и строк: слушатель налога сверяет
@@ -190,10 +196,15 @@ export const restoreSnapshotRecord =
         if (withDocuments) dispatch(snapshotActions.documentsRestored(restored.documents ?? {}));
     };
 
-/** Черновики документов сделки для слепка; все пусты — поля в слепке нет. */
+/** Черновики документов сделки (открытого периода) для слепка; все пусты — поля в слепке нет. */
 const documentDraftsOf = (state: RootState): SnapshotDocumentDrafts | null => {
     const supplyReport = state.supplyReport.draft;
-    return Object.keys(supplyReport).length ? { supplyReport } : null;
+    const contractFields = state.contractDocument.keptFields;
+    const drafts: SnapshotDocumentDrafts = {
+        ...(Object.keys(supplyReport).length ? { supplyReport } : {}),
+        ...(Object.keys(contractFields).length ? { contractFields } : {}),
+    };
+    return Object.keys(drafts).length ? drafts : null;
 };
 
 /**
@@ -262,6 +273,12 @@ export const saveSnapshot =
             dispatch(snapshotActions.saveFailed('Сделка не определена'));
             return false;
         }
+        // элемента следующего периода ещё нет: его сборка легла бы в слепок самой
+        // сделки и заменила бы действующий комплект
+        if (selectIsServiceSmartMode(state) && !selectServiceSmartId(state)) {
+            dispatch(snapshotActions.saveFailed('следующий период ещё не создан, сохраните сделку'));
+            return false;
+        }
         const snapshot = buildCurrentSnapshotV2(state, { withDocuments: true });
         if (!snapshot) {
             dispatch(snapshotActions.saveFailed('Нечего сохранять'));
@@ -281,6 +298,10 @@ export const saveSnapshot =
                 // дождались запроса в полёте, и он записал ту же сборку (два отправителя подряд), — запроса нет
                 fingerprint: () => snapshotFingerprint(bodyNow()),
             });
+            // черновик блока «Поставка» теперь на сервере, кто бы ни сохранял; у другого периода он свой
+            if (selectServiceSmartId(getState()) === selectServiceSmartId(state)) {
+                dispatch(supplyReportActions.draftSaved(snapshot.documents?.supplyReport ?? {}));
+            }
             dispatch(snapshotActions.saveDone(options.variantsWrittenByCaller ? options : undefined));
             return true;
         } catch (error) {

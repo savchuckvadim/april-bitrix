@@ -62,10 +62,12 @@ function setupFirstVariantListener(
 ) {
     typed(listenerMiddleware)({
         actionCreator: snapshotActions.saveDone,
-        effect: (_action, listenerApi) => {
+        effect: (action, listenerApi) => {
             // Идёт документный прогон: вариант заведён в его начале
             // (runDocumentToDeal ждёт ensureFirstVariant), второй попытки не нужно.
             if (listenerApi.getState().app.busy) return;
+            // сборка не менялась (сохранён черновик документа) или вариант ведёт форма счёта
+            if (action.payload?.variantsWrittenByCaller) return;
             void listenerApi.dispatch(ensureFirstVariant());
         },
     });

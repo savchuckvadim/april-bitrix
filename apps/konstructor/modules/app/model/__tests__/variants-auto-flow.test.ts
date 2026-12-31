@@ -94,6 +94,9 @@ const loadModules = async () => {
         // слепок сделки несёт черновик блока «Поставка»
         supplyReportReducer: (await import('@/modules/entities/supply-report-document/model/SupplyReportSlice'))
             .supplyReportReducer,
+        // и поля, которым в смарте следующего периода места нет
+        contractDocumentReducer: (await import('@/modules/entities/contract-document/model/ContractDocumentSlice'))
+            .contractDocumentReducer,
         ...(await import('../AppSlice')),
         runDocumentToDeal: (await import('../document-run.thunk')).runDocumentToDeal,
         setupVariantListeners: (await import('../listeners/variants.listener')).setupVariantListeners,
@@ -114,6 +117,7 @@ beforeAll(async () => {
         offerPdf: m.offerPdfReducer,
         documentProvider: m.documentProviderReducer,
         supplyReport: m.supplyReportReducer,
+        contractDocument: m.contractDocumentReducer,
     });
 }, 120_000);
 
@@ -180,6 +184,19 @@ describe('автосоздание варианта: слушатели и со�
         expect(store.getState().complectVariant.openVariantSmartId).toBe(41);
         expect(store.getState().complectVariant.records).toHaveLength(1);
         expect(store.getState().complectVariant.status).toBe('ready');
+    });
+
+    it('сохранён только черновик документа (вариант ведёт вызвавший): новый вариант не заводится', async () => {
+        const store = makeStore();
+
+        await store.dispatch(m.saveSnapshot({ variantsWrittenByCaller: true }));
+        await settle();
+        expect(mocks.saveSnapshot).toHaveBeenCalledTimes(1);
+        expect(mocks.createItem).not.toHaveBeenCalled();
+
+        await store.dispatch(m.saveSnapshot());
+        await settle();
+        expect(mocks.createItem).toHaveBeenCalledTimes(1);
     });
 
     it('два saveDone подряд не дают двух вариантов', async () => {

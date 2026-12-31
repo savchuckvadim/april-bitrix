@@ -40,6 +40,24 @@ describe('КП в Word: признак потока продаж', () => {
     });
 });
 
+describe('КП в Word: следующий период отдела сервиса', () => {
+    const periodOf = (mode: 'deal' | 'smart'): RootState => {
+        const state = stateOf(APP_DEP.SERVICE);
+        return { ...state, serviceOffer: { ...state.serviceOffer, mode, smartId: 77 } };
+    };
+
+    it('запрос несёт признак периода и его элемент смарта: сменённый номер счёта бэк запишет туда', () => {
+        expect(buildOfferMultiGenerateRequest(periodOf('smart'))).toMatchObject({ isNextPeriod: true, serviceSmartId: 77 });
+    });
+
+    it('в текущем периоде полей нет, даже если элемент уже создан', () => {
+        const request = buildOfferMultiGenerateRequest(periodOf('deal'));
+        expect(request).not.toBeNull();
+        expect(request).not.toHaveProperty('isNextPeriod');
+        expect(request).not.toHaveProperty('serviceSmartId');
+    });
+});
+
 describe('КП в Word: презентация в запросе формирования', () => {
     it('ответ «Нет» — поля presentation нет', () => {
         const request = buildOfferMultiGenerateRequest(stateOf(APP_DEP.SALES, { items: TWO_PRESENTATIONS }));

@@ -10,6 +10,7 @@ import { APP_DEP, appActions, appReducer } from '@/modules/app/model/AppSlice';
 import type { AppStore } from '@/modules/app/model/store';
 import { catalogReducer } from '@/modules/entities/catalog';
 import { complectVariantReducer } from '@/modules/entities/complect-variant/model/ComplectVariantSlice';
+import { contractDocumentReducer } from '@/modules/entities/contract-document/model/ContractDocumentSlice';
 import { offerDocumentReducer } from '@/modules/entities/offer-document';
 import { rootStateWithVariants } from '@/modules/entities/offer-document/lib/__fixtures__/variants-state';
 import { offerPdfReducer } from '@/modules/entities/offer-pdf/model/OfferPdfSlice';
@@ -131,6 +132,7 @@ const makeStore = (status: SnapshotStatus = 'restored', dealId: number | null = 
             supplyReport: supplyReportReducer,
             serviceOffer: serviceOfferReducer,
             complectVariant: complectVariantReducer,
+            contractDocument: contractDocumentReducer,
         }),
         preloadedState: {
             app: { ...STATE.app, dealId },
@@ -221,22 +223,37 @@ describe('поставщик номера счёта → слепок сделк
         expect(mocks.syncOpenComplectVariant).not.toHaveBeenCalled();
     });
 
-    it.each([null, 55])('«Следующий период» (элемент смарта %s): пара ложится в запись сделки, сборка в ней прежняя', async smartId => {
+    it('«Следующий период»: пара ложится в его запись, сборка в ней прежняя, запись сделки не меняется', async () => {
         const recorded = recordedSnapshot();
         const period = recordedSnapshot({ serviceSmartId: 55, savedAt: '2026-12-21T00:00:00.000Z' });
         putSnapshot(recorded);
         putSnapshot(period, { serviceSmartId: 55 });
         const { store } = makeStore();
         store.dispatch(appActions.setDepartment(APP_DEP.SERVICE));
-        store.dispatch(serviceOfferActions.setSmartId(smartId));
-        store.dispatch(serviceOfferActions.setMode('smart'));
+        store.dispatch(serviceOfferActions.periodOpened({ mode: 'smart', hasSnapshot: true, smartId: 55, fields: [], values: {} }));
         editPrice(store);
 
         owned(store);
         await settle();
 
-        expect(storedSnapshot()).toEqual(asStored({ ...recorded, invoiceNumberOwner: OWNER }));
-        expect(parseSnapshotV2(rows.get(keyOf(DEAL_ID, 55))?.rows)).toEqual(asStored(period));
+        expect(storedSnapshot()).toEqual(asStored(recorded));
+        expect(parseSnapshotV2(rows.get(keyOf(DEAL_ID, 55))?.rows)).toEqual(
+            asStored({ ...period, invoiceNumberOwner: OWNER }),
+        );
+    });
+
+    it('«Следующий период» без элемента смарта: записи у него ещё нет, запись сделки не меняется', async () => {
+        const recorded = recordedSnapshot();
+        putSnapshot(recorded);
+        const { store } = makeStore();
+        store.dispatch(appActions.setDepartment(APP_DEP.SERVICE));
+        store.dispatch(serviceOfferActions.periodOpened({ mode: 'smart', hasSnapshot: false, smartId: null, fields: [], values: {} }));
+
+        owned(store);
+        await settle();
+
+        expect(storedSnapshot()).toEqual(asStored(recorded));
+        expect(mocks.innerDealUpsert).not.toHaveBeenCalled();
     });
 
     it('у сделки есть только запись периода: чужая сборка записью сделки не становится', async () => {

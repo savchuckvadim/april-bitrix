@@ -1,4 +1,5 @@
 import type { ToneBadgeProps } from '@workspace/april-ui/badges';
+import type { PeriodStore } from '@/modules/entities/service-offer';
 import type { SupplyFormItem } from '@/modules/entities/supply-report-document';
 
 type SaveNoteTone = NonNullable<ToneBadgeProps['tone']>;
@@ -12,7 +13,8 @@ export interface SupplyFormSaveNote {
 }
 
 export interface SupplyFormSaveNoteInput {
-    hasDeal: boolean;
+    /** Где остаётся введённое: сделка, следующий период отдела сервиса или пока нигде */
+    store: PeriodStore;
     /** Видимые поля, которые пишутся в сделку */
     dealItems: readonly SupplyFormItem[];
     /** Видимые поля, которые хранятся в сборке сделки */
@@ -31,7 +33,17 @@ const noteLabel = (item: SupplyFormItem): string => NOTE_LABEL[item.code] ?? `«
 
 const SAVE_WHEN = 'как только вы уходите с него; вариант в списке и файл — сразу при выборе';
 
-const DEAL_TITLE = `Поле записывается в сделку Bitrix, ${SAVE_WHEN}.`;
+/** Куда пишутся поля блока, когда писать есть куда. */
+const STORE_NOTE: Readonly<Record<'deal' | 'next-period', { text: string; title: string }>> = {
+    deal: {
+        text: 'сохраняется в сделку сразу',
+        title: `Поле записывается в сделку Bitrix, ${SAVE_WHEN}.`,
+    },
+    'next-period': {
+        text: 'сохраняется в следующий период сразу',
+        title: `Поле записывается в следующий период, ${SAVE_WHEN}. Поля и файлы действующего комплекта не меняются.`,
+    },
+};
 
 /** Фраза про поля, которые хранятся в сборке: одно поле — «хранится», несколько — «хранятся». */
 const draftSentence = (items: readonly SupplyFormItem[]): string =>
@@ -44,16 +56,24 @@ const sessionSentence = (items: readonly SupplyFormItem[]): string =>
 /**
  * Пометка блока «Поставка». Поля с полем сделки на портале пишутся в сделку
  * сразу, как в блоке «Сделка и поставка»; остальные тогда же уходят в сборку
- * сделки. Без сделки (работа из компании) правленное запишется в сделку,
- * когда её сохранят.
+ * сделки. В следующем периоде отдела сервиса вместо сделки — его элемент смарта.
+ * Без сделки (работа из компании) или без этого элемента правленное запишется,
+ * когда их сохранят.
  */
 export const supplyFormSaveNote = ({
-    hasDeal,
+    store,
     dealItems,
     draftItems,
     sessionItems,
 }: SupplyFormSaveNoteInput): SupplyFormSaveNote => {
-    if (!hasDeal) {
+    if (store === 'next-period-unsaved') {
+        return {
+            tone: 'warning',
+            text: 'следующий период ещё не сохранён',
+            title: 'Введённое здесь запишется, когда следующий период сохранится: кнопкой «Сохранить сделку» на «Ценах» или при формировании отчёта. До этого значения есть только на экране.',
+        };
+    }
+    if (store === 'no-deal') {
         return {
             tone: 'warning',
             text: 'сделки ещё нет, запишется при её создании',
@@ -71,7 +91,7 @@ export const supplyFormSaveNote = ({
     const draft = draftItems.length ? [draftSentence(draftItems)] : [];
     return {
         tone: 'success',
-        text: 'сохраняется в сделку сразу',
-        title: [DEAL_TITLE, ...draft, ...session].join(' '),
+        text: STORE_NOTE[store].text,
+        title: [STORE_NOTE[store].title, ...draft, ...session].join(' '),
     };
 };

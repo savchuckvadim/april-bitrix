@@ -1,6 +1,8 @@
 import type { AppThunk } from '@/modules/app/model/store';
 // прямыми путями: баррель экрана КП тянет UI, здесь нужны селекторы
 import { selectDealInvoiceNumber, selectDealInvoiceNumberOwner } from '../../offer-document/lib/select-invoice';
+import { selectServiceSmartId } from '../../service-offer/model/ServiceOfferSlice';
+import { selectOpenPeriod } from '../../service-offer/model/period-fields.selectors';
 import { SnapshotHelper } from '../lib/api/snapshot-helper';
 import { pendingProviderSync } from '../lib/provider-syncs.util';
 import { parseSnapshotV2 } from '../lib/v2/serialize';
@@ -13,11 +15,18 @@ const snapshotHelper = new SnapshotHelper();
 const confirmByRecord = (): AppThunk<Promise<void>> => async (dispatch, getState) => {
     const { domain, dealId } = getState().app;
     const number = selectDealInvoiceNumber(getState()).trim();
-    if (!domain || !dealId) return;
+    const period = selectOpenPeriod(getState());
+    const serviceSmartId = selectServiceSmartId(getState());
+    // у следующего периода без элемента смарта записи ещё нет
+    if (!domain || !dealId || (period === 'smart' && !serviceSmartId)) return;
     try {
-        const recorded = parseSnapshotV2((await snapshotHelper.readOwnDealSnapshot(domain, dealId))?.rows);
+        const record = await snapshotHelper.readOwnDealSnapshot(domain, dealId, serviceSmartId);
+        const recorded = parseSnapshotV2(record?.rows);
         const providerId = recorded && recordedInvoiceNumberOwner(number, recorded);
-        const isKept = getState().app.dealId === dealId && selectDealInvoiceNumber(getState()).trim() === number;
+        const isKept =
+            getState().app.dealId === dealId &&
+            selectOpenPeriod(getState()) === period &&
+            selectDealInvoiceNumber(getState()).trim() === number;
         // журнал счетов главнее записи: пока она читалась, он мог назвать владельца
         const isJournalOwned = isJournalOwnedNumber(getState().snapshot, dealId, number);
         if (providerId && isKept && !isJournalOwned) dispatch(snapshotActions.invoiceNumberOwned({ number, providerId }));

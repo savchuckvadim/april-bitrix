@@ -1,6 +1,7 @@
 import { configureStore, type UnknownAction } from '@reduxjs/toolkit';
 import type { DealSendResponseDto } from '@workspace/nest-konstructor-api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { APP_DEP } from '@/modules/app/model/AppSlice';
 import type { AppThunk, RootState } from '@/modules/app/model/store';
 import {
     complectVariantActions,
@@ -14,9 +15,11 @@ import {
 } from '@/modules/entities/complect-variant/model/dto';
 import { recordOf } from '@/modules/entities/offer-document/lib/__fixtures__/variant-records';
 import { rootStateWithVariants } from '@/modules/entities/offer-document/lib/__fixtures__/variants-state';
+import { serviceOfferActions, serviceOfferReducer } from '@/modules/entities/service-offer';
 import type { DealSendRequest } from '../lib/build-deal-send.util';
+import type { DealWriteStatus } from '../lib/deal-write-status.util';
 import { dealSendActions, dealSendReducer } from './DealSendSlice';
-import { saveDealInBackground, sendDeal } from './deal-send-thunk';
+import { ensureNextPeriodSaved, saveDealInBackground, sendDeal } from './deal-send-thunk';
 import { dealSendProgress } from './deal-send-progress';
 
 /**
@@ -26,12 +29,14 @@ import { dealSendProgress } from './deal-send-progress';
  */
 const mocks = vi.hoisted(() => ({
     send: vi.fn<(request: DealSendRequest) => Promise<DealSendResponseDto>>(),
+    status: vi.fn<() => Promise<DealWriteStatus>>(),
     saveSnapshot: vi.fn<() => AppThunk<Promise<boolean>>>(),
 }));
 
 vi.mock('../lib/api/deal-send-helper', () => ({
     DealSendHelper: class {
         send = mocks.send;
+        status = mocks.status;
     },
 }));
 vi.mock('@/modules/entities/snapshot', async importOriginal => ({
@@ -60,6 +65,7 @@ const makeStore = (state: RootState) =>
         reducer: (current: RootState = state, action: UnknownAction): RootState => ({
             ...current,
             dealSend: dealSendReducer(current.dealSend, action),
+            serviceOffer: serviceOfferReducer(current.serviceOffer, action),
         }),
     });
 
@@ -267,5 +273,88 @@ describe('сохранение сделки в фоне: «Далее: Доку�
         await settled(store);
         expect(store.getState().dealSend.failure).toBe('Нечего отправлять: нет главной строки');
         expect(mocks.send).not.toHaveBeenCalled();
+    });
+});
+
+describe('сделка отдела сервиса: пока шла запись, открыли другой период', () => {
+    const serviceStore = () => {
+        const state = stateOf(COMPLECT_MODE.compare, [recordOf(1, OPEN_ID, 'ur')]);
+        return makeStore({ ...state, app: { ...state.app, department: APP_DEP.SERVICE } });
+    };
+    const openNextPeriod = serviceOfferActions.periodOpened({
+        mode: 'smart',
+        hasSnapshot: true,
+        smartId: 77,
+        fields: [],
+        values: {},
+    });
+
+    beforeEach(() => {
+        for (const mock of Object.values(mocks)) mock.mockReset();
+        mocks.send.mockResolvedValue(OK_RESPONSE);
+    });
+
+    it('слепок прежнего периода не записался: объявление называет его, «Пересохранить» не предлагается', async () => {
+        const store = serviceStore();
+        mocks.saveSnapshot.mockImplementation(() => async () => {
+            store.dispatch(openNextPeriod);
+            return false;
+        });
+
+        expect(await store.dispatch(sendDeal())).toBe(false);
+
+        const { status, error, failure, isFailureFinal } = store.getState().dealSend;
+        expect({ status, error, isFailureFinal }).toEqual({ status: 'idle', error: null, isFailureFinal: true });
+        expect(failure).toBe(
+            'Текущий период сохранён не до конца. Сделка записана, предложение не сохранилось: ошибка сохранения. ' +
+                'Вернитесь в него и сохраните ещё раз',
+        );
+    });
+
+    it('итог и замечания прежнего периода к открытому не относятся', () => {
+        const store = serviceStore();
+        store.dispatch(dealSendActions.failed('нет связи'));
+        store.dispatch(openNextPeriod);
+
+        expect(store.getState().dealSend).toMatchObject({ status: 'idle', error: null, warnings: [], failure: null });
+    });
+
+    it('прежний период ещё подтверждается, а новому нужен элемент смарта: своя отправка идёт следом', async () => {
+        vi.useFakeTimers();
+        const store = serviceStore();
+        mocks.send.mockImplementation(async request =>
+            request.target ? { ...OK_RESPONSE, smartId: 77 } : { ...OK_RESPONSE, operationId: 'op-1' },
+        );
+        mocks.status.mockResolvedValue({ state: 'completed', done: true, ok: true, error: null });
+        mocks.saveSnapshot.mockImplementation(() => async () => true);
+        const sending = store.dispatch(sendDeal());
+        await vi.advanceTimersByTimeAsync(0);
+        expect(store.getState().dealSend.phase).toBe('write');
+        store.dispatch(
+            serviceOfferActions.periodOpened({ mode: 'smart', hasSnapshot: false, smartId: null, fields: [], values: {} }),
+        );
+
+        const saved = store.dispatch(ensureNextPeriodSaved());
+        expect(mocks.send).toHaveBeenCalledTimes(1);
+        await vi.runAllTimersAsync();
+
+        expect(await saved).toBeNull();
+        expect(await sending).toBe(true);
+        expect(store.getState().serviceOffer.smartId).toBe(77);
+        expect(mocks.send.mock.calls.map(([request]) => Boolean(request.target))).toEqual([false, true]);
+        vi.useRealTimers();
+    });
+
+    it('период прежний: обычный сбой с «Пересохранить»', async () => {
+        const store = serviceStore();
+        mocks.saveSnapshot.mockImplementation(() => async () => false);
+
+        await store.dispatch(sendDeal());
+
+        expect(store.getState().dealSend).toMatchObject({
+            status: 'error',
+            isFailureFinal: false,
+            failure: 'Сделка записана, предложение не сохранилось: ошибка сохранения',
+        });
     });
 });

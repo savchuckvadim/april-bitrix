@@ -183,7 +183,7 @@ describe('resolveInvoiceOwnerByJournal', () => {
         expect(selectDealInvoiceNumberForProvider(store.getState())).toBe(NUMBER);
         // тем же путём, что подтверждение: слушатель пары кладёт её в браузер и сверяется с записью слепка
         expect(readStoredInvoiceOwners(DOMAIN, DEAL_ID)).toEqual([JOURNAL_PAIR]);
-        expect(mocks.readOwnDealSnapshot).toHaveBeenCalledWith(DOMAIN, DEAL_ID);
+        expect(mocks.readOwnDealSnapshot).toHaveBeenCalledWith(DOMAIN, DEAL_ID, null);
     });
 
     it('блокер ревью: в записи и браузере пара с поставщиком слепка, журнал знает другого — побеждает журнал', async () => {

@@ -55,17 +55,21 @@ export class SnapshotHelper {
     /**
      * Слепок самой сделки прямо с сервера, чтобы дописать его и вернуть. Мимо
      * findInnerDeal: тот присоединился бы к чтению, начатому до последней записи,
-     * и отдал бы прежнюю сборку. Своей записи у сделки нет, и бэк ответил слепком
-     * периода сервисного отдела — null: дописывать нечего.
+     * и отдал бы прежнюю сборку. `serviceSmartId` — запись следующего периода
+     * сервисного отдела. Бэк ответил записью другого периода — null: дописывать нечего.
      */
-    async readOwnDealSnapshot(domain: string, dealId: number): Promise<V1Record | null> {
+    async readOwnDealSnapshot(
+        domain: string,
+        dealId: number,
+        serviceSmartId: number | null = null,
+    ): Promise<V1Record | null> {
         const { found, deal } = await customAxios<InnerDealFindResponse>({
             url: DEAL_PATH,
             method: 'GET',
-            params: { domain, dealId },
+            params: { domain, dealId, ...(serviceSmartId ? { serviceSmartId } : {}) },
             timeout: AMEND_TIMEOUT_MS,
         });
-        return found && deal && !deal.serviceSmartId ? toV1Record(deal) : null;
+        return found && deal && (Number(deal.serviceSmartId) || null) === serviceSmartId ? toV1Record(deal) : null;
     }
 
     /** Дописанная запись самой сделки → обратно на сервер. */

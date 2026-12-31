@@ -130,8 +130,26 @@ export interface OfferPresentationFields {
     presentation?: OfferPresentationRef;
 }
 
-/** Поля потока продаж запросов КП: признак отдела и презентация. */
-export type OfferSalesFlowFields = SalesFlowFields & OfferPresentationFields;
+/**
+ * Документ следующего периода отдела сервиса: номер выданного счёта бэк в поле
+ * сделки не пишет, там номер действующего комплекта. Конструктор кладёт его в
+ * элемент смарта сам. Сгенерированный клиент поле пока не знает.
+ */
+export interface OfferPeriodFields {
+    isNextPeriod?: true;
+}
+
+/**
+ * Элемент смарта следующего периода в запросе КП Word: документ собирает
+ * очередь, ответа экран не ждёт, и номер счёта, который сменил сервер, в
+ * элемент записывает бэк. Сгенерированный клиент поле пока не знает.
+ */
+export interface OfferPeriodItemFields {
+    serviceSmartId?: number;
+}
+
+/** Поля запросов КП и счёта вне содержания документа: признак отдела, презентация, период. */
+export type OfferSalesFlowFields = SalesFlowFields & OfferPresentationFields & OfferPeriodFields;
 
 /**
  * Поле `withLetter` Word-запроса: КП без сопроводительного письма. Есть только

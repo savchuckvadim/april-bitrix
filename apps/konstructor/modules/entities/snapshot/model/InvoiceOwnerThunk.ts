@@ -5,6 +5,8 @@ import {
     selectDealInvoiceNumberOwner,
     selectDealInvoiceOwnerPair,
 } from '../../offer-document/lib/select-invoice';
+import { selectServiceSmartId } from '../../service-offer/model/ServiceOfferSlice';
+import { selectOpenPeriod } from '../../service-offer/model/period-fields.selectors';
 import { SnapshotHelper } from '../lib/api/snapshot-helper';
 import { storeInvoiceOwner } from '../lib/invoice-owner-storage.util';
 import { recordedInvoiceNumberOwner } from '../lib/recorded-invoice-owner.util';
@@ -39,11 +41,12 @@ export interface PersistDealProviderOptions {
 }
 
 /**
- * Поставщик сделки и пара «номер счёта — поставщик» → слепок самой сделки.
+ * Поставщик сделки и пара «номер счёта — поставщик» → слепок открытого периода:
+ * самой сделки, а в следующем периоде отдела сервиса — его собственная запись.
  * Запись перечитывается с сервера, и меняются в ней только они: сборка,
  * черновики и время сохранения остаются прежними, несохранённые правки менеджера
- * в неё не попадают. Период сервисного отдела не важен: при входе читается
- * слепок сделки. Статус сохранения не трогается, поэтому варианты на эту запись
+ * в неё не попадают. Элемента следующего периода ещё нет — записи тоже: пара
+ * остаётся в браузере и уходит с первым сохранением периода. Статус сохранения не трогается, поэтому варианты на эту запись
  * не отвечают.
  *
  * Поставщик нужен рядом с парой: номер, которого в паре нет, при входе считается
@@ -70,6 +73,9 @@ export const persistDealProvider =
         const provider = isOwnerClear ? toSnapshotProvider(state.documentProvider.current) : null;
         dispatch(rememberDealInvoiceOwner());
         if (!owner && !provider) return;
+        const period = selectOpenPeriod(state);
+        const serviceSmartId = selectServiceSmartId(state);
+        if (period === 'smart' && !serviceSmartId) return;
 
         /**
          * Догадка вызова, если она всё ещё догадка: пока читалась запись, пару в
@@ -79,6 +85,7 @@ export const persistDealProvider =
         const pendingGuess = (): InvoiceNumberOwner | null => {
             const { app, snapshot } = getState();
             if (!owner || !isGuess || app.dealId !== dealId || !snapshot.isInvoiceOwnerGuessed) return null;
+            if (selectOpenPeriod(getState()) !== period) return null;
             if (!isSameInvoiceNumberOwner(snapshot.invoiceNumberOwner, owner)) return null;
             return isJournalOwnedNumber(snapshot, dealId, owner.number) ? null : owner;
         };
@@ -91,7 +98,7 @@ export const persistDealProvider =
 
         try {
             await snapshotWritesOf(domain, dealId).amend(
-                () => snapshotHelper.readOwnDealSnapshot(domain, dealId),
+                () => snapshotHelper.readOwnDealSnapshot(domain, dealId, serviceSmartId),
                 record => {
                     const recorded = parseSnapshotV2(record?.rows);
                     if (!recorded) {
@@ -115,7 +122,7 @@ export const persistDealProvider =
                             // слепок, скопированный из другой сделки, хранит внутри её номер, период и автора
                             domain,
                             dealId,
-                            serviceSmartId: null,
+                            serviceSmartId,
                             userId: record?.userId ?? recorded.userId,
                         })
                     );

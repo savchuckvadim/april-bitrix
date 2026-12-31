@@ -4,10 +4,18 @@ import { selectCatalog } from '@/modules/entities/catalog';
 import { readDeal } from '@/modules/entities/deal';
 import { dealProductRowsBlocker } from '@/modules/entities/offer-document';
 import { findMainRow } from '@/modules/entities/row-set';
-import { selectIsRunningComplect, serviceOfferActions } from '@/modules/entities/service-offer';
+import {
+    SERVICE_PERIOD_TITLE,
+    selectIsNextPeriodUnsaved,
+    selectIsPeriodSwitching,
+    selectIsRunningComplect,
+    selectOpenPeriod,
+    serviceOfferActions,
+} from '@/modules/entities/service-offer';
 import { requestErrorText } from '@/modules/shared/lib/request-error.util';
 import { saveSnapshot, selectSnapshotSaveError, snapshotActions } from '@/modules/entities/snapshot';
 import { DealSendHelper } from '../lib/api/deal-send-helper';
+import { tidyReason } from '../lib/deal-save-failure.util';
 import type { DealSendResponse } from '../lib/build-deal-send.util';
 import {
     contractTypeWarning,
@@ -62,6 +70,23 @@ const awaitWrite = async (response: DealSendResponse, onWriting: () => void): Pr
  * библиотеки («Network Error», «Request failed with status code 409») не показываем.
  */
 const sendErrorText = (error: unknown): string => requestErrorText(error, 'сделка не отправлена');
+
+/**
+ * Сбой записи, которую ждали уже после ответа бэка. За это время могли открыть
+ * другой период отдела сервиса: «Пересохранить» записало бы в сделку его сборку,
+ * поэтому причина называется с периодом, а повторить её нужно в нём самом.
+ */
+const confirmFailed =
+    (state: RootState, action: ReturnType<typeof dealSendActions.failed | typeof dealSendActions.buildNotSaved>): AppThunk =>
+    (dispatch, getState) => {
+        const period = selectOpenPeriod(state);
+        if (selectOpenPeriod(getState()) === period) {
+            dispatch(action);
+            return;
+        }
+        const text = `${SERVICE_PERIOD_TITLE[period]} сохранён не до конца. ${tidyReason(action.payload)}. Вернитесь в него и сохраните ещё раз`;
+        dispatch(dealSendActions.leftPeriodFailed(text));
+    };
 
 /** Что известно, когда бэк принял отправку: из этого подтверждение собирает итог. */
 interface AcceptedSend {
@@ -144,13 +169,13 @@ const confirmDealSend =
 
             if (!isSnapshotSaved) {
                 const reason = selectSnapshotSaveError(getState()) ?? 'ошибка сохранения';
-                dispatch(dealSendActions.buildNotSaved(`Сделка записана, предложение не сохранилось: ${reason}`));
+                const text = `Сделка записана, предложение не сохранилось: ${reason}`;
+                dispatch(confirmFailed(state, dealSendActions.buildNotSaved(text)));
                 return false;
             }
             if (write.kind === 'failed') {
-                dispatch(
-                    dealSendActions.failed(dealWriteError(write.reason, response.dealId, response.created)),
-                );
+                const text = dealWriteError(write.reason, response.dealId, response.created);
+                dispatch(confirmFailed(state, dealSendActions.failed(text)));
                 return false;
             }
             // снимок на начало отправки: правки, сделанные за время записи, ещё не в сделке.
@@ -175,7 +200,7 @@ const confirmDealSend =
             );
             return true;
         } catch (error) {
-            dispatch(dealSendActions.failed(sendErrorText(error)));
+            dispatch(confirmFailed(state, dealSendActions.failed(sendErrorText(error))));
             return false;
         }
     };
@@ -218,13 +243,14 @@ const performDealSend = (): AppThunk<Promise<boolean>> => async (dispatch, getSt
  * ещё раз попросил сохранить (`resaveQueued`, см. saveDealInBackground), сразу
  * после неё уходит следующая, уже по актуальному состоянию; если с начала
  * отправки ничего не поменялось, второго запроса нет. Следующая уходит после
- * подтверждения текущей, а не после её «принята»: бэк пишет сделку
+ * подтверждения текущей, одной «принята» мало: бэк пишет сделку
  * параллельными воркерами и проверяет «последнее сохранение» только на старте
  * задания, поэтому два задания одной сделки, идущие одновременно, могут лечь
- * не по порядку.
+ * не по порядку. Пока переключается период отдела сервиса, сохранения нет:
+ * сборка одного периода легла бы в запись другого.
  */
 export const sendDeal = (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
-    if (getState().dealSend.status === 'sending') return false;
+    if (getState().dealSend.status === 'sending' || selectIsPeriodSwitching(getState())) return false;
     progress.loopStarted();
     try {
         let saved = await dispatch(performDealSend());
@@ -244,6 +270,7 @@ export const sendDeal = (): AppThunk<Promise<boolean>> => async (dispatch, getSt
  * остаётся в `dealSend.failure` и висит объявлением на экранах документов.
  */
 export const saveDealInBackground = (): AppThunk<void> => (dispatch, getState) => {
+    if (selectIsPeriodSwitching(getState())) return;
     if (getState().dealSend.status === 'sending') {
         dispatch(dealSendActions.resaveQueued());
         return;
@@ -319,13 +346,38 @@ export const createDealForInvoice = (): AppThunk<Promise<DealCreationOutcome>> =
  * сохраняет всегда: что лежит в сделке, ещё неизвестно. Без сделки ничего не
  * делает: её создают только явные кнопки — «Создать сделку» и «Создать сделку
  * и выставить счёт» (createDealForInvoice). Действующий комплект отдела сервиса
- * (текущий период) переход не перезаписывает: его меняет только явное сохранение.
+ * (текущий период) переход не перезаписывает: его меняет только явное сохранение
+ * или документ, который менеджер подтвердил для него (`isConfirmed`).
  */
-export const saveDealIfChanged = (): AppThunk<void> => (dispatch, getState) => {
-    const state = getState();
-    if (!state.app.dealId || !findMainRow(state.rowSet.general) || !isDealSaveNeeded(state)) return;
-    if (selectIsRunningComplect(state)) return;
-    dispatch(saveDealInBackground());
+export const saveDealIfChanged =
+    ({ isConfirmed = false }: { isConfirmed?: boolean } = {}): AppThunk<void> =>
+    (dispatch, getState) => {
+        const state = getState();
+        if (!state.app.dealId || !findMainRow(state.rowSet.general) || !isDealSaveNeeded(state)) return;
+        if (!isConfirmed && selectIsRunningComplect(state)) return;
+        dispatch(saveDealInBackground());
+    };
+
+/** Следующий период создаётся дольше, чем его ждёт счёт. */
+const NEXT_PERIOD_PENDING = 'он ещё сохраняется, повторите через несколько секунд';
+
+/**
+ * Счёт и документы следующего периода отдела сервиса ложатся в его элемент
+ * смарта. Элемента ещё нет — его создаёт та же отправка, что у «Сохранить
+ * сделку», документ ждёт только появления элемента. Прежний период ещё
+ * подтверждается — своя отправка встаёт за ним в очередь. null — элемент есть,
+ * иначе причина, почему его нет.
+ */
+export const ensureNextPeriodSaved = (): AppThunk<Promise<string | null>> => async (dispatch, getState) => {
+    if (!selectIsNextPeriodUnsaved(getState())) return null;
+    // период не переключить, пока бэк не ответил на отправку: идущий запрос — свой
+    const isOwnRequest = progress.isRunning && getState().dealSend.phase === 'request';
+    const target = isOwnRequest ? progress.current : progress.next;
+    if (!isOwnRequest) dispatch(saveDealInBackground());
+    await progress.wait(target, INVOICE_DEAL_CREATE_WAIT_MS);
+    if (!selectIsNextPeriodUnsaved(getState())) return null;
+    const { status, error } = getState().dealSend;
+    return status === 'sending' ? NEXT_PERIOD_PENDING : (error ?? NEXT_PERIOD_PENDING);
 };
 
 /**

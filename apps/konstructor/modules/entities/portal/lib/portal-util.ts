@@ -97,6 +97,15 @@ export const getComplectVariantPbxSmartEntityId = (
 /** С неё начинается полное имя поля RPA в Битриксе. */
 const RPA_FIELD_PREFIX = 'UF_RPA_';
 
+export type RpaSupplyFieldCode = 'rpa_crm_base_deal' | 'service_offer_smart';
+
+const findRpaSupplyField = (portal: Portal | null, fieldCode: RpaSupplyFieldCode) =>
+    portal?.rpas.find(item => item.code === PBX_RPA_SUPPLY)?.bitrixfields.find(field => field.code === fieldCode);
+
+/** Поле процесса «Поставка» установлено на портале: по неизвестному полю Битрикс отвечает ошибкой. */
+export const hasRpaSupplyField = (portal: Portal | null, fieldCode: RpaSupplyFieldCode): boolean =>
+    Boolean(findRpaSupplyField(portal, fieldCode)?.bitrixId);
+
 /**
  * Полный ключ UF-поля RPA «Поставка» по коду поля (`UF_RPA_<typeId>_<fieldId>`).
  * У части порталов поле записано уже полным именем (UF_RPA_1_RPA_CRM_BASE_DEAL):
@@ -106,12 +115,9 @@ const RPA_FIELD_PREFIX = 'UF_RPA_';
 export const getRpaFieldId = (
     portal: Portal | null,
     rpaBxEntityTypeId: number,
-    fieldCode: 'rpa_crm_base_deal' | 'service_offer_smart',
+    fieldCode: RpaSupplyFieldCode,
 ): string => {
-    const rpa = portal?.rpas.find(item => item.code === PBX_RPA_SUPPLY);
-    const fieldId = String(
-        rpa?.bitrixfields.find(field => field.code === fieldCode)?.bitrixId ?? '',
-    );
+    const fieldId = String(findRpaSupplyField(portal, fieldCode)?.bitrixId ?? '');
     if (fieldId.startsWith(RPA_FIELD_PREFIX)) return fieldId;
     return `${RPA_FIELD_PREFIX}${rpaBxEntityTypeId}_${fieldId}`;
 };

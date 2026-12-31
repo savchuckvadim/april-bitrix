@@ -7,6 +7,7 @@ export { useDealSummaryActions } from './hooks/use-deal-summary-actions';
 export {
     createDealForInvoice,
     DEAL_CREATE_PENDING_TEXT,
+    ensureNextPeriodSaved,
     saveDealIfChanged,
     saveDealInBackground,
     sendDeal,

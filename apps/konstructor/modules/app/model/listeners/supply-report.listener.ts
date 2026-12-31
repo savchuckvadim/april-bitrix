@@ -1,9 +1,14 @@
 import type { ListenerMiddlewareInstance } from '@reduxjs/toolkit';
 // прямыми путями, мимо барреля: в бандл оболочки идут только действия и лёгкие thunk'и
 import { selectDealInvoiceNumberForProvider } from '@/modules/entities/offer-document/lib/select-invoice';
+import { normalizeKeptFields } from '@/modules/entities/contract-document/lib/kept-fields.util';
+import { contractDocumentActions } from '@/modules/entities/contract-document/model/ContractDocumentSlice';
+import { flushPendingPeriodFields } from '@/modules/entities/service-offer/model/PeriodFieldThunk';
+import { serviceOfferActions } from '@/modules/entities/service-offer/model/ServiceOfferSlice';
+import { selectOpenPeriod } from '@/modules/entities/service-offer/model/period-fields.selectors';
 import { snapshotActions } from '@/modules/entities/snapshot/model/SnapshotSlice';
 import {
-    flushSupplyFieldsToDeal,
+    flushSupplyFields,
     refreshSupplyInvoiceNumber,
     restoreSupplyDraft,
 } from '@/modules/entities/supply-report-document/model/SupplyFieldThunk';
@@ -25,6 +30,7 @@ const isSupplyInvoiceNumberChanged = (current: RootState, previous: RootState): 
         current.documentProvider.current === previous.documentProvider.current &&
         current.snapshot === previous.snapshot &&
         current.app.bitrix.deal === previous.app.bitrix.deal &&
+        current.serviceOffer === previous.serviceOffer &&
         current.portal.current === previous.portal.current;
     return (
         !isSourceSame && selectDealInvoiceNumberForProvider(current) !== selectDealInvoiceNumberForProvider(previous)
@@ -32,11 +38,13 @@ const isSupplyInvoiceNumberChanged = (current: RootState, previous: RootState): 
 };
 
 /**
- * Блок «Поставка» отчёта о поставке между открытиями сделки:
- * - слепок сделки или периода сервисного отдела разложен → его черновик
- *   заменяет текущий (слепок без черновика даёт пустой);
+ * Документы сделки между её открытиями:
+ * - слепок сделки или периода сервисного отдела разложен → его черновик блока
+ *   «Поставка» и поля договора, которых нет на портале, заменяют текущие (слепок
+ *   без них даёт пустые);
  * - сделка создана из компании → правленные до неё поля блока дописываются
  *   в неё;
+ * - создан элемент следующего периода → введённое до него уходит в этот элемент;
  * - сменился номер счёта текущего поставщика (сменили поставщика, выдан счёт)
  *   → подставленный в открытую форму номер пересчитывается.
  */
@@ -45,12 +53,22 @@ export function setupSupplyReportListeners(listenerMiddleware: ListenerMiddlewar
         actionCreator: snapshotActions.documentsRestored,
         effect: (action, listenerApi) => {
             listenerApi.dispatch(restoreSupplyDraft(action.payload.supplyReport ?? {}));
+            listenerApi.dispatch(contractDocumentActions.keptFieldsRestored(normalizeKeptFields(action.payload.contractFields)));
         },
     });
     typed(listenerMiddleware)({
         actionCreator: appActions.setDeal,
         effect: async (_action, listenerApi) => {
-            await listenerApi.dispatch(flushSupplyFieldsToDeal());
+            await listenerApi.dispatch(flushSupplyFields());
+        },
+    });
+    typed(listenerMiddleware)({
+        actionCreator: serviceOfferActions.setSmartId,
+        effect: async (action, listenerApi) => {
+            // номер элемента приходит с каждой отправкой: дописывать нужно только в созданный
+            if (!action.payload || listenerApi.getOriginalState().serviceOffer.smartId === action.payload) return;
+            await listenerApi.dispatch(flushPendingPeriodFields());
+            if (selectOpenPeriod(listenerApi.getState()) === 'smart') await listenerApi.dispatch(flushSupplyFields());
         },
     });
     typed(listenerMiddleware)({

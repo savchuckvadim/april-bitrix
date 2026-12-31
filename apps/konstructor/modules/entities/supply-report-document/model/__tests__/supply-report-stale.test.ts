@@ -20,6 +20,7 @@ describe('смена режима вариантов: результат отч�
             link: null,
             file: null,
             rpaId: null,
+            warnings: [],
             printedInvoiceNumber: '',
         });
         expect(state.rpaId).toBe(55);

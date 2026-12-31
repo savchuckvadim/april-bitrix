@@ -1,9 +1,12 @@
-import { createSelector } from '@reduxjs/toolkit';
-import { readFieldValue, type PBXField } from '@workspace/pbx';
+import type { PBXField } from '@workspace/pbx';
 import type { RootState } from '@/modules/app/model/store';
-// прямым путём: баррель КП тянет его thunk'и
+// прямыми путями: баррели КП и сервисного периода тянут их thunk'и
 import { selectDealInvoiceNumberForProvider } from '../../offer-document/lib/select-invoice';
-import { selectIsServiceSmartMode } from '../../service-offer/model/ServiceOfferSlice';
+import {
+    selectPeriodFieldValue,
+    selectPeriodFields,
+    selectPeriodValues,
+} from '../../service-offer/model/period-fields.selectors';
 import type { SupplyStoredSource } from './supply-stored-values.util';
 import type { SupplyNumberSources } from './supply-number-defaults.util';
 
@@ -12,20 +15,15 @@ const dealText = (value: unknown): string =>
     typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '';
 
 /**
- * Поля сделки портала, в которых живёт блок «Поставка»; портал не загружен —
- * null. В «следующем периоде» сервисного отдела файловых полей среди них нет:
- * договор и счёт будущего периода не заменяют файлы действующего.
+ * Поля портала, в которых живёт блок «Поставка»: поля сделки, а в следующем
+ * периоде отдела сервиса — поля его смарта. Портал не загружен — null.
  */
-export const supplyDealFieldsOf: (state: RootState) => PBXField[] | null = createSelector(
-    (state: RootState) => state.portal.current?.bitrixDeal?.bitrixfields ?? null,
-    selectIsServiceSmartMode,
-    (fields, isNextPeriod) => (isNextPeriod && fields ? fields.filter(field => field.type !== 'file') : fields),
-);
+export const supplyDealFieldsOf = (state: RootState): PBXField[] | null => selectPeriodFields(state);
 
-/** Сохранённое для формы «Поставка»: поля портала, сделка из стора, черновик слепка. */
+/** Сохранённое для формы «Поставка»: поля портала, значения открытого периода, черновик слепка. */
 export const supplyStoredSourceOf = (state: RootState): SupplyStoredSource => ({
     fields: supplyDealFieldsOf(state),
-    deal: state.app.bitrix.deal,
+    deal: selectPeriodValues(state),
     draft: state.supplyReport.draft,
 });
 
@@ -35,12 +33,8 @@ export const supplyStoredSourceOf = (state: RootState): SupplyStoredSource => ({
  * Счёт печатается в отчёте рядом с реквизитами поставщика, поэтому номер,
  * выданный другому поставщику, не подставляется.
  */
-export const supplyNumberSourcesOf = (state: RootState): SupplyNumberSources => {
-    const portalFields = supplyDealFieldsOf(state);
-    const deal = state.app.bitrix.deal;
-    return {
-        dealContractNumber: dealText(readFieldValue(portalFields, deal, 'contract_number')),
-        enteredContractNumber: state.contractDocument.contractNumber,
-        dealInvoiceNumber: selectDealInvoiceNumberForProvider(state),
-    };
-};
+export const supplyNumberSourcesOf = (state: RootState): SupplyNumberSources => ({
+    dealContractNumber: dealText(selectPeriodFieldValue(state, 'contract_number')),
+    enteredContractNumber: state.contractDocument.contractNumber,
+    dealInvoiceNumber: selectDealInvoiceNumberForProvider(state),
+});

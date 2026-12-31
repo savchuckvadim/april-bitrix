@@ -30,7 +30,7 @@ export const useContractUnit = (unit: ContractUnit) => {
     // окно здесь не уходит: сделка сохраняется в фоне, если сборка менялась, а договор
     // формируется сразу — кнопка в загрузке с первого нажатия, второго договора нет
     const confirm = useContractConfirm({ scope: 'unit', unitKey: unit.key }, () => {
-        dispatch(saveDealIfChanged());
+        dispatch(saveDealIfChanged({ isConfirmed: true }));
         void dispatch(generateContractUnit(unit.key));
     });
 

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RootState, AppThunk } from '@/modules/app/model/store';
 import { emptyCatalog } from '../../catalog/model/types';
 import type { BitrixProductRow } from '../../row-set';
+import { serviceOfferActions, serviceOfferReducer } from '../../service-offer/model/ServiceOfferSlice';
 import type { SnapshotV2 } from '../../snapshot/model/types';
 import type { ComplectVariantItem } from '../lib/api/complect-variant-helper';
 import {
@@ -15,6 +16,7 @@ import {
     fetchComplectVariants,
     openComplectVariant,
     setComplectVariantStage,
+    startNewVariant,
     syncOpenComplectVariant,
 } from './ComplectVariantThunk';
 import { COMPLECT_VARIANT_STAGE } from '../lib/stage';
@@ -170,11 +172,13 @@ const makeStore = () => {
         portal,
         catalog,
         complectVariant: complectVariantReducer(undefined, { type: '@@init' }),
+        serviceOffer: serviceOfferReducer(undefined, { type: '@@init' }),
     } as RootState;
     return configureStore({
         reducer: (state: RootState = initial, action: UnknownAction): RootState => ({
             ...state,
             complectVariant: complectVariantReducer(state.complectVariant, action),
+            serviceOffer: serviceOfferReducer(state.serviceOffer, action),
         }),
     });
 };
@@ -362,6 +366,23 @@ describe('варианты: правки не пропадают при пере
                 VARIANT_B,
             ]);
             expect(status).toBe('ready');
+        });
+
+        it('открывается другой период отдела сервиса: вариант ждёт, сборка и записи прежние', async () => {
+            const store = makeOpenedStore([recordA, recordB]);
+            store.dispatch(serviceOfferActions.switching(true));
+
+            expect(await store.dispatch(openComplectVariant(recordB))).toBe(false);
+            expect(store.getState().complectVariant.error).toContain('Открывается другой период');
+            await store.dispatch(createComplectVariant('Копия'));
+            expect(await store.dispatch(startNewVariant())).toMatchObject({ ok: false });
+
+            const { openVariantSmartId, isBusy } = store.getState().complectVariant;
+            expect({ openVariantSmartId, isBusy }).toEqual({ openVariantSmartId: VARIANT_A, isBusy: false });
+            expect(mocks.saveRecord).not.toHaveBeenCalled();
+            expect(mocks.createItem).not.toHaveBeenCalled();
+            expect(mocks.restoreSnapshotRecord).not.toHaveBeenCalled();
+            expect(mocks.saveSnapshot).not.toHaveBeenCalled();
         });
 
         it('следующее успешное действие снимает текст прошлой ошибки', async () => {

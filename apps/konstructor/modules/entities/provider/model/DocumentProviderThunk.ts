@@ -2,8 +2,10 @@ import { resolveSwrCache, SWR_DAY_MS } from '@workspace/api';
 // Глубокий импорт файла-констант: баррель pbx-data тянет class-энтити
 import { PBX_SALES_KONSTRUCTOR_FIELD_CODES } from '@workspace/pbx-data/entities/field/type/sales/konstructor/pbx-sales-konstructor-field.type';
 import type { AppThunk } from '@/modules/app/model/store';
-// прямым путём: баррель сделки тянет хуки, а thunk живёт в бандле оболочки
-import { DEAL_FIELD_NOT_FOUND, updateDealField } from '../../deal/model/DealThunk';
+// прямыми путями: thunk живёт в бандле оболочки, баррель периода тянет слепок
+import { writePeriodField } from '../../service-offer/model/PeriodFieldThunk';
+import { selectOpenPeriod } from '../../service-offer/model/period-fields.selectors';
+import type { ServicePeriodMode } from '../../service-offer/model/types';
 import { ProviderHelper } from '../lib/api/provider-helper';
 import { ProviderSettingsHelper } from '../lib/api/provider-settings-helper';
 import { createLatestWriteQueue } from '../lib/latest-write-queue.util';
@@ -23,8 +25,11 @@ export const DEAL_PROVIDER_SAVE_ERROR =
 
 const helper = new ProviderHelper();
 const settings = new ProviderSettingsHelper();
-// записи идут по одной: при быстрой смене остаётся последний выбор (свои очереди у сделки и у настройки)
-const enqueueDealWrite = createLatestWriteQueue();
+// записи идут по одной: при быстрой смене остаётся последний выбор (свои очереди у сделки, смарта и настройки)
+const dealWrites: Readonly<Record<ServicePeriodMode, ReturnType<typeof createLatestWriteQueue>>> = {
+    deal: createLatestWriteQueue(),
+    smart: createLatestWriteQueue(),
+};
 const enqueueUserWrite = createLatestWriteQueue();
 
 const errorText = (error: unknown, fallback: string): string =>
@@ -136,7 +141,8 @@ export const applyDealProvider = (): AppThunk => (dispatch, getState) => {
 type DealWriteOutcome = string | null;
 
 /**
- * Поставщик → поле сделки `document_provider` (название). Записи идут по
+ * Поставщик → поле сделки `document_provider` (название), в следующем периоде
+ * отдела сервиса — в его смарт: поставщик действующего договора не меняется. Записи идут по
  * одной, выполняется только последняя из ожидающих. Портал ещё грузится —
  * запись откладывается до него (слушатель портала); портал упал — писать
  * некуда, как при «поля нет». Возвращает подсказку менеджеру, только если
@@ -146,7 +152,8 @@ type DealWriteOutcome = string | null;
 const writeDealProvider =
     (name: string): AppThunk<Promise<DealWriteOutcome>> =>
     async (dispatch, getState) => {
-        const outcome = await enqueueDealWrite(async (): Promise<DealWriteOutcome> => {
+        const period = selectOpenPeriod(getState());
+        const outcome = await dealWrites[period](async (): Promise<DealWriteOutcome> => {
             const state = getState();
             const dealId = state.app.dealId;
             if (!dealId || state.portal.status === 'failed') return null;
@@ -154,16 +161,16 @@ const writeDealProvider =
                 dispatch(documentProvidertAC.dealWriteDeferred());
                 return null;
             }
-            const result = await dispatch(
-                updateDealField({
+            const written = await dispatch(
+                writePeriodField({
                     dealId,
                     value: name,
-                    fieldCode: PBX_SALES_KONSTRUCTOR_FIELD_CODES.document_provider,
+                    code: PBX_SALES_KONSTRUCTOR_FIELD_CODES.document_provider,
+                    period,
                 }),
             );
-            if (!updateDealField.rejected.match(result)) return null;
-            if (result.payload === DEAL_FIELD_NOT_FOUND) return null;
-            console.warn('provider: поставщик не записан в сделку', result.payload ?? result.error);
+            if (written.kind !== 'failed') return null;
+            console.warn('provider: поставщик не записан в сделку', written.error);
             return DEAL_PROVIDER_SAVE_ERROR;
         });
         // запись уступила более поздней или пока шла, выбрали другого: итог не про этот выбор

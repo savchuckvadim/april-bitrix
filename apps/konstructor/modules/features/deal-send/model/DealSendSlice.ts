@@ -1,5 +1,7 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import { appActions } from '@/modules/app/model/AppSlice';
+// прямым путём: баррель тянет thunk'и
+import { serviceOfferActions } from '@/modules/entities/service-offer/model/ServiceOfferSlice';
 import type { DealSendWarning } from '../lib/deal-send-warnings.util';
 import type { SavedBuild } from './saved-build';
 
@@ -26,6 +28,11 @@ export interface DealSendState {
      * до результата.
      */
     failure: string | null;
+    /**
+     * Сбой не чинится пересохранением: сохранялся период отдела сервиса, из
+     * которого уже ушли, или документ ждёт сохранение, которое ещё идёт
+     */
+    isFailureFinal: boolean;
     /**
      * Последний сбой — несохранённая сборка (слепок): поля в сделку дошли. Форма
      * счёта пишет слепок сама, и об этом сбое говорит она.
@@ -57,6 +64,7 @@ const initialState: DealSendState = {
     error: null,
     requestKey: null,
     failure: null,
+    isFailureFinal: false,
     isBuildNotSaved: false,
     resaveQueued: false,
     lastDealId: null,
@@ -115,9 +123,25 @@ const dealSendSlice = createSlice({
             state.phase = null;
             state.error = action.payload;
             state.failure = action.payload;
+            state.isFailureFinal = false;
             state.isBuildNotSaved = false;
             // часть полей могла дойти: что лежит в сделке, теперь неизвестно
             state.saved = null;
+        },
+        /** Объявление без «Пересохранить»: сама отправка идёт дальше или уже закончилась */
+        failureNoted(state: DealSendState, action: PayloadAction<string>) {
+            state.failure = action.payload;
+            state.isFailureFinal = true;
+        },
+        /**
+         * Отправка закончилась сбоем, когда на экране уже другой период отдела
+         * сервиса: его состояние не меняется, о прежнем говорит объявление
+         */
+        leftPeriodFailed(state: DealSendState, action: PayloadAction<string>) {
+            state.status = 'idle';
+            state.phase = null;
+            state.failure = action.payload;
+            state.isFailureFinal = true;
         },
         /** Сделка записана, слепок сборки не сохранился: сбой с пометкой, кто о нём скажет */
         buildNotSaved(state: DealSendState, action: PayloadAction<string>) {
@@ -125,6 +149,7 @@ const dealSendSlice = createSlice({
             state.phase = null;
             state.error = action.payload;
             state.failure = action.payload;
+            state.isFailureFinal = false;
             state.isBuildNotSaved = true;
             state.saved = null;
         },
@@ -154,6 +179,17 @@ const dealSendSlice = createSlice({
         // обновление приложения перечитывает сделку: её могли поменять в Битриксе
         builder.addCase(appActions.reload, (state: DealSendState) => {
             state.saved = null;
+        });
+        // открыт другой период отдела сервиса: итог и замечания прежнего к нему не относятся,
+        // а «Пересохранить» записало бы в сделку уже его
+        builder.addCase(serviceOfferActions.periodOpened, (state: DealSendState) => {
+            if (state.status !== 'sending') state.status = 'idle';
+            state.error = null;
+            state.warnings = [];
+            state.saved = null;
+            state.sent = null;
+            state.failure = null;
+            state.resaveQueued = false;
         });
     },
 });

@@ -14,6 +14,7 @@ import { Screen, ScreenHeader, ScreenSplit } from '@/modules/shared';
 import { useSupplyReportScreen } from '../hooks/use-supply-report-screen';
 import { SUPPLY_REPORT_ANCHOR } from '../lib/supply-report-anchor.util';
 import { SupplyReportAside } from './SupplyReportAside';
+import { SupplyReportPeriodStub } from './SupplyReportPeriodStub';
 
 /**
  * Отчёт о поставке: поля сделки и поставки, реквизиты, форма для отдела
@@ -38,6 +39,8 @@ export const SupplyReportScreen = () => {
             </Screen>
         );
     }
+
+    if (screen.isCurrentPeriod) return <SupplyReportPeriodStub onDocuments={screen.toDocuments} />;
 
     return (
         <Screen>

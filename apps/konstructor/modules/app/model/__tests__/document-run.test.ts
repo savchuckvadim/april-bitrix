@@ -1,6 +1,8 @@
 import { configureStore, type UnknownAction } from '@reduxjs/toolkit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { appActions, appReducer } from '../AppSlice';
+import { serviceOfferActions, serviceOfferReducer } from '@/modules/entities/service-offer';
+import { dealSendActions, dealSendReducer } from '@/modules/features/deal-send/model/DealSendSlice';
+import { APP_DEP, appActions, appReducer } from '../AppSlice';
 import { openDealPage, runDocumentToDeal } from '../document-run.thunk';
 import type { RootState } from '../store';
 
@@ -10,7 +12,11 @@ vi.mock('../../consts/app-global', async importOriginal => ({
     IS_PROD: true,
 }));
 vi.mock('@/modules/entities/complect-variant', () => ({ ensureFirstVariant: () => async () => undefined }));
-vi.mock('@/modules/features/deal-send/model/deal-send-thunk', () => ({ saveDealBeforeDocument: () => async () => undefined }));
+const mocks = vi.hoisted(() => ({ ensureNextPeriodSaved: vi.fn<() => Promise<string | null>>() }));
+vi.mock('@/modules/features/deal-send/model/deal-send-thunk', () => ({
+    saveDealBeforeDocument: () => async () => undefined,
+    ensureNextPeriodSaved: () => () => mocks.ensureNextPeriodSaved(),
+}));
 
 const DEAL_URL = 'https://gsr.bitrix24.ru/crm/deal/details/7/';
 
@@ -19,15 +25,25 @@ const makeStore = (dealId: number | null = 7) =>
         reducer: (
             current: RootState = {
                 app: { ...appReducer(undefined, { type: '@@init' }), domain: 'gsr.bitrix24.ru', dealId },
+                supplyReport: { saving: [] },
+                contractDocument: { savingField: null },
+                snapshot: { saveStatus: 'idle' },
             } as unknown as RootState,
             action: UnknownAction,
-        ): RootState => ({ ...current, app: appReducer(current.app, action) }),
+        ): RootState => ({
+            ...current,
+            app: appReducer(current.app, action),
+            dealSend: dealSendReducer(current.dealSend, action),
+            serviceOffer: serviceOfferReducer(current.serviceOffer, action),
+        }),
     });
 
 describe('документ и уход в сделку', () => {
     const replace = vi.fn<(url: string) => void>();
 
     beforeEach(() => {
+        mocks.ensureNextPeriodSaved.mockReset();
+        mocks.ensureNextPeriodSaved.mockResolvedValue(null);
         replace.mockReset();
         vi.stubGlobal('window', { top: { location: { replace } } });
     });
@@ -51,6 +67,79 @@ describe('документ и уход в сделку', () => {
 
         expect(replace).not.toHaveBeenCalled();
         expect(store.getState().app.busy).toBeNull();
+    });
+
+    it('stay по итогу: что показать менеджеру, видно только после задачи', async () => {
+        const store = makeStore();
+        const task = async () => {
+            store.dispatch(dealSendActions.failureNoted('Документы на Диск не легли'));
+            return true;
+        };
+
+        await store.dispatch(runDocumentToDeal('Формирую…', task, { stay: state => state.dealSend.failure !== null }));
+
+        expect(replace).not.toHaveBeenCalled();
+    });
+
+    it('следующий период не сохранился: документа нет, причина в объявлении', async () => {
+        mocks.ensureNextPeriodSaved.mockResolvedValue('нет прав на элемент');
+        const store = makeStore();
+        const task = vi.fn(async () => true);
+
+        expect(await store.dispatch(runDocumentToDeal('Формирую…', task))).toBe(false);
+
+        expect(task).not.toHaveBeenCalled();
+        expect(store.getState().dealSend).toMatchObject({
+            failure: 'Документ не сформирован. Следующий период не сохранён: нет прав на элемент',
+            isFailureFinal: true,
+        });
+        expect(store.getState().app.busy).toBeNull();
+    });
+
+    it('причину уже назвало само сохранение: второй раз она не пишется', async () => {
+        const store = makeStore();
+        mocks.ensureNextPeriodSaved.mockImplementation(async () => {
+            store.dispatch(dealSendActions.failed('нет прав на элемент'));
+            return 'нет прав на элемент';
+        });
+
+        await store.dispatch(runDocumentToDeal('Формирую…', async () => true));
+
+        expect(store.getState().dealSend).toMatchObject({ failure: 'нет прав на элемент', isFailureFinal: false });
+    });
+
+    it('элемент следующего периода создан перед документом: введённое до него дописывается, потом документ', async () => {
+        const store = makeStore();
+        store.dispatch(appActions.setDepartment(APP_DEP.SERVICE));
+        store.dispatch(
+            serviceOfferActions.periodOpened({ mode: 'smart', hasSnapshot: false, smartId: null, fields: [], values: {} }),
+        );
+        const typed = { ufCrm11ContractStart: '2027-01-01T00:00:00' };
+        store.dispatch(serviceOfferActions.pendingAdded(typed));
+        mocks.ensureNextPeriodSaved.mockImplementation(async () => {
+            store.dispatch(serviceOfferActions.setSmartId(77));
+            setTimeout(() => store.dispatch(serviceOfferActions.pendingWritten(typed)), 20);
+            return null;
+        });
+        const task = vi.fn(async () => {
+            expect(store.getState().serviceOffer.pending).toEqual({});
+            return true;
+        });
+
+        expect(await store.dispatch(runDocumentToDeal('Формирую…', task))).toBe(true);
+
+        expect(task).toHaveBeenCalledTimes(1);
+    });
+
+    it('открывается другой период: документ не начинается', async () => {
+        const store = makeStore();
+        store.dispatch(serviceOfferActions.switching(true));
+        const task = vi.fn(async () => true);
+
+        expect(await store.dispatch(runDocumentToDeal('Формирую…', task))).toBe(false);
+
+        expect(task).not.toHaveBeenCalled();
+        expect(mocks.ensureNextPeriodSaved).not.toHaveBeenCalled();
     });
 
     it('документ не собрался: остаёмся на экране', async () => {

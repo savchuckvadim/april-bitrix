@@ -2,13 +2,13 @@ import { configureStore, createListenerMiddleware, type UnknownAction } from '@r
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { appActions, appReducer } from '@/modules/app/model/AppSlice';
 import { setupSupplyReportListeners } from '@/modules/app/model/listeners/supply-report.listener';
-import type { RootState } from '@/modules/app/model/store';
+import type { AppThunk, RootState } from '@/modules/app/model/store';
 import { GARANT_SUPPLY_DEAL_FIELDS, NO, YES, supplyFormItems } from '../../lib/__fixtures__/supply-deal-fields';
 import { selectItemToValue } from '../../lib/supply-form.util';
 import { selectSupplySaveError } from '../selectors';
-import { supplyReportReducer } from '../SupplyReportSlice';
+import { supplyReportActions, supplyReportReducer } from '../SupplyReportSlice';
 import {
-    flushSupplyFieldsToDeal,
+    flushSupplyFields,
     pickSupplyOption,
     restoreSupplyDraft,
     saveSupplyField,
@@ -35,9 +35,14 @@ vi.mock('../../lib/api/supply-report-helper', () => ({
     },
 }));
 vi.mock('../../../deal/lib/service/deal-update.service', () => ({ updateDeal: mocks.updateDeal }));
-// запись слепка сделки: сборки здесь нет, важно, когда и сколько раз она уходит
+// запись слепка сделки: сборки здесь нет, важно, когда и сколько раз она уходит;
+// записанный черновик отмечает она сама, как и настоящая
 vi.mock('../../../snapshot/model/SnapshotThunk', () => ({
-    saveSnapshot: () => async () => mocks.saveSnapshot(),
+    saveSnapshot: (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
+        const isSaved = mocks.saveSnapshot();
+        if (isSaved) dispatch(supplyReportActions.draftSaved(getState().supplyReport.draft));
+        return isSaved;
+    },
 }));
 // запрос формы считается по сборке — здесь сборка не нужна
 vi.mock('../../lib/build-supply-report-request', async importOriginal => ({
@@ -335,7 +340,7 @@ describe('работа из компании: сделки ещё нет', () =>
         store.dispatch(setSupplyValue('sale_date', '2026-12-23'));
 
         store.dispatch(appActions.setDeal({ ID: DEAL_ID, UF_CRM_SALE_DATE: '2026-12-23T03:00:00+03:00' } as never));
-        await store.dispatch(flushSupplyFieldsToDeal());
+        await store.dispatch(flushSupplyFields());
 
         expect(mocks.updateDeal).not.toHaveBeenCalled();
     });

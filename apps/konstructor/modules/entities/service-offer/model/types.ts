@@ -6,6 +6,17 @@
 export type ServicePeriodMode = 'deal' | 'smart';
 export type ServiceOfferStatus = 'idle' | 'loading' | 'ready' | 'error';
 
+/** Где лежат поля документов периода: сама сделка или элемент смарта следующего периода. */
+export type PeriodPlace =
+    | { kind: 'deal'; dealId: number }
+    | { kind: 'smart'; dealId: number; smartId: number; entityTypeId: number };
+
+/**
+ * Где остаётся введённое в документе: сделки ещё нет, поля сделки, элемент
+ * следующего периода или он ещё не создан (значения ждут его в приложении).
+ */
+export type PeriodStore = 'no-deal' | 'deal' | 'next-period' | 'next-period-unsaved';
+
 /** Тип смарта «предложение на будущий период» в портальной схеме */
 export const SERVICE_OFFER_SMART_TYPE = 'service_offer';
 

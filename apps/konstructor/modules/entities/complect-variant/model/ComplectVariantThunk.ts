@@ -5,6 +5,8 @@ import { getComplectVariantPbxSmartEntityId } from '../../portal';
 import { buildProductRows } from '../../row-set/lib/bitrix/build-product-rows.util';
 import { findMainRow } from '../../row-set/lib/set/set-ops.util';
 import { rowSetActions } from '../../row-set/model/RowSetSlice';
+// прямым путём: баррель сервисного периода тянет слепок и поставщика
+import { selectIsPeriodSwitching } from '../../service-offer/model/ServiceOfferSlice';
 import {
     buildCurrentSnapshotV2,
     restoreSnapshotRecord,
@@ -34,6 +36,9 @@ import type {
 } from './dto';
 
 const helper = new ComplectVariantHelper();
+
+/** Сборка варианта легла бы поверх сборки периода, который вот-вот откроется. */
+const PERIOD_SWITCHING = 'Открывается другой период: повторите через несколько секунд';
 
 const errorText = (error: unknown, fallback: string): string =>
     error instanceof Error ? error.message : fallback;
@@ -242,13 +247,17 @@ const createVariant =
         );
         if (!dealId || !entityTypeId) return false;
 
+        const isAuto = mode === 'auto';
+        if (!isAuto && selectIsPeriodSwitching(state)) {
+            dispatch(complectVariantActions.actionFailed(PERIOD_SWITCHING));
+            return false;
+        }
         const snapshot = buildCurrentSnapshotV2(state);
         if (!snapshot) {
             dispatch(complectVariantActions.actionFailed('Нечего сохранять'));
             return false;
         }
 
-        const isAuto = mode === 'auto';
         dispatch(complectVariantActions.clearError());
         dispatch(complectVariantActions.busy(true));
         let item: ComplectVariantItem;
@@ -399,6 +408,7 @@ export const startNewVariant =
         ) {
             return { ok: false, message: 'Новый вариант недоступен: нет сделки или смарта вариантов' };
         }
+        if (selectIsPeriodSwitching(state)) return { ok: false, message: PERIOD_SWITCHING };
 
         dispatch(complectVariantActions.clearError());
         dispatch(complectVariantActions.busy(true));
@@ -454,6 +464,10 @@ export const openComplectVariant =
         const { openVariantSmartId } = getState().complectVariant;
         if (variantSmartId !== null && variantSmartId === openVariantSmartId) {
             return true;
+        }
+        if (selectIsPeriodSwitching(getState())) {
+            dispatch(complectVariantActions.actionFailed(PERIOD_SWITCHING));
+            return false;
         }
 
         dispatch(complectVariantActions.clearError());

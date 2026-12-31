@@ -19,7 +19,7 @@
 | `appSettings` | `entities/app-settings` | Портальные настройки приложения (`GET app-settings/konstructor?domain`, swrCache со `staleAfterMs: 0`: старое сразу, свежее в фоне на каждом старте): флаги экранов и строгость предупреждений о составе (`alertLevels`) | хардкод по домену (`withZoffer`) |
 | `zakupki` | `entities/zakupki` | «3 КП для торгов»: настройки двух поставщиков (свои/портала, `zakupki-settings`), черновик правок, генерация `zakupki-offer/create`. Карточка `ZakupkiCard` стоит во вкладке «Настройка» экрана КП при обоих способах сборки (Word и PDF) | `zoffer` |
 | `compositionView` | `features/composition-editor` | Личная настройка: вид наполнения (`cards / flat / dense / summary`) и видимость весов. При старте — копия из localStorage, затем app-cache (Redis + `app_cache`, ключ `composition-view`) как источник истины | — |
-| `serviceOffer` | `entities/service-offer` | Сервисный отдел: период «текущий» (слепок сделки) / «следующий» (слепок со serviceSmartId, смарт service_offer), smartId; отправка в смарт — через deal-send `target` | `serviceOffer`, `service-department/*` |
+| `serviceOffer` | `entities/service-offer` | Сервисный отдел: открытый период `mode` — «текущий» (слепок и поля сделки) / «следующий» (слепок со serviceSmartId и поля элемента смарта service_offer), `smartId`, поля смарта и их значения (`fields`, `values`), введённое до создания элемента (`pending`), оставленная сборка периода (`parked`); отправка в смарт — через deal-send `target`; подробно — «Два периода отдела сервиса» ниже | `serviceOffer`, `service-department/*` |
 | `portal` | `entities/portal` | pbx PortalModel: **`bitrixfields` — источник UF-id** (решение B4) | `bitrixFields` из init |
 | остальное | offer-/base-template, deal, bxrq | документы/шаблоны (перенесены ранее) | — |
 
@@ -83,13 +83,15 @@ listeners (app/model/listeners/start-store-listeners.ts):
   initPortal.fulfilled|rejected | providers.setFetched | snapshot.providerRestored → applyDealProvider: поле сделки
   document_provider → слепок сделки (providerId, потом providerName) → настройка пользователя → первый; ждёт
   портал (иначе слепок и поле сделки дали бы два пересчёта налога); выбор этой сессии (documentProvider.pinned)
-  не перебивается (и setFetched из обновлённого кэша тоже). Слепок сделки (restoreSnapshot, isDealSnapshot) кладёт поставщика ДО строк; вариант,
-  период сервисного отдела и заготовка поставщика не меняют, заготовка его и не пишет
+  не перебивается (и setFetched из обновлённого кэша тоже). Слепок сделки (restoreSnapshot, isDealSnapshot) кладёт поставщика ДО строк; вариант
+  и заготовка поставщика не меняют, заготовка его и не пишет. У периода сервисного отдела поставщик свой:
+  serviceOffer.periodOpened снимает pinned, setServicePeriod выбирает его заново по полю и слепку периода
   выбор пользователя при входе (initProviders): более свежий (savedAt) из app-cache и копии в localStorage
   (konstructor:document-provider:<domain>:<bxUserId>); сервер не ответил (401) или пуст — копия; свежий список из
   onUpdate, пришедший раньше настройки, сохранённым старым не подменяется
   выбор менеджера (setCurrentProvider): setCurrent + chosen → app-cache (очередь «последний выбор») и копия в
-  браузере (дефолт новых сделок) + поле сделки сразу (updateDealField, своя очередь; портал ещё грузится — запись
+  браузере (дефолт новых сделок) + поле сделки или смарта следующего периода сразу (writePeriodField, у каждого
+  периода своя очередь; портал ещё грузится — запись
   ждёт initPortal.fulfilled, портал упал или «Field not found» — молча; иная ошибка последнего выбора — тост из
   useChooseProvider); откат формы счёта — setDealProvider (сделка без app-cache)
   номер счёта привязан к поставщику: номер экрана КП (offerDocument.invoiceNumberProviderId), выданный в сессии
@@ -98,10 +100,13 @@ listeners (app/model/listeners/start-store-listeners.ts):
   selectInitialInvoiceNumber); поле invoice_number не стирается. Пару ставят запись номера в сделку с экрана КП,
   номер нумератора, renumber бэка (applyRenumberedInvoice) и выдача счёта (поставщик на момент запроса)
   adoptIssuedInvoiceNumber: номер, записанный сервером (isNumberWrittenByServer), правит app.bitrix.deal (patchDeal);
-  введённый менеджером, не записанный сервером и renumber PDF-КП пишутся в поле сделки отсюда; экраны КП, счёта и «Поставка» (selectDealInvoiceNumberForProvider) видят его без перезагрузки
-  persistDealProvider: слепок самой сделки перечитывается с сервера, и меняются в нём только пара и поставщик (номер,
+  введённый менеджером, не записанный сервером и renumber PDF-КП пишутся в поле сделки отсюда; экраны КП, счёта и «Поставка» (selectDealInvoiceNumberForProvider) видят его без перезагрузки.
+  Документ следующего периода (isNextPeriod в запросе) сервер в сделку не записывает: номер отсюда уходит в элемент смарта,
+  в тот период, для которого документ вышел. КП Word собирает очередь, ответа экран не ждёт: запрос несёт ещё serviceSmartId,
+  и сменённый номер в элемент пишет бэк
+  persistDealProvider: слепок открытого периода (самой сделки или запись с serviceSmartId) перечитывается с сервера, и меняются в нём только пара и поставщик (номер,
   которого в паре нет, при входе считается номером поставщика слепка) — правки менеджера, статус сохранения и варианты
-  не затронуты, период сервисного отдела пишет туда же. Зовут: snapshot.invoiceNumberOwned с новой парой и откат формы
+  не затронуты; у следующего периода без элемента смарта записи ещё нет, пара уйдёт с первым сохранением. Зовут: snapshot.invoiceNumberOwned с новой парой и откат формы
   счёта (invoice-owner.listener), смена поставщика менеджером (setupProviderChangeListener → leaveDealProvider). Пара
   сразу ложится и в браузер (konstructor:invoice-owner:<domain>:<dealId>, до 10 последних номеров сделки): слепка нет,
   он v1 или запись упала — при входе её читает restoreSnapshot (snapshot.rememberedInvoiceOwners, слабее пары слепка),
@@ -474,7 +479,7 @@ s.snapshot
   элемент сделки без записи среди загруженных усыновляется. `ensureFirstVariant` — single-flight; `runDocumentToDeal`
   вызывает его перед задачей, слушатель `saveDone` при `app.busy` ничего не запускает; слушатель на
   `complectVariantActions.loaded` догоняет сделку, созданную из компании. В режиме «следующий период» сервисного отдела
-  автосоздания нет. Сбой автосоздания показывается тостом (`notice` + `useVariantsNotice` в шапке).
+  автосоздания нет; сохранение одного черновика документа (`variantsWrittenByCaller`) вариант тоже не заводит. Сбой автосоздания показывается тостом (`notice` + `useVariantsNotice` в шапке).
 - Панель вариантов на «Ценах» (`features/complect-variant-select`) переключает варианты и режим не выбирает: «Редактировать» /
   «Закрыть», «Отклонить» (любой незакрытый вариант), «Вернуть» (только отклонённый, ставит «Черновик»), «Удалить»,
   «Создать копию варианта» (явное копирование текущей сборки). Селекта режима и бейджа «В документах» в ней нет. Кнопки «Сделать текущим» тоже нет.
@@ -795,20 +800,27 @@ s.snapshot
   сделки и `setServicePeriod`) шлёт `snapshotActions.documentsRestored` → слушатель `supply-report.listener` → `restoreSupplyDraft`
   заменяет черновик целиком; у периода сервисного отдела без слепка черновик пустой — чужой период не наследуется, открытая
   форма возвращает поля черновика к сделке и умолчаниям бэка (`defaults`). Сделка создана из компании (`appActions.setDeal`) —
-  `flushSupplyFieldsToDeal` дописывает в неё правленные поля сделки и приложенные файлы. `reset` новой сделки всё чистит.
+  `flushSupplyFields` дописывает в неё правленные поля сделки и приложенные файлы; так же введённое уходит в созданный элемент
+  следующего периода. `reset` новой сделки всё чистит, ⟳ той же сделки оставляет черновик (`keepDraft`): слепок по нему не читается.
   Новых запросов на старте нет: сделка и слепок уже загружены.
 - Черновик «Поставки» уходит в слепок сразу (31.12.2026): `persistSupplyDraft` после записи поля сравнивает `draft` с
   `savedDraft` (что уже лежит на сервере) и зовёт `saveSnapshot({ variantsWrittenByCaller: true })`. Раньше он ждал сохранения
   сделки, и закрытый конструктор терял «Дату и номер» счёта. У следующего периода без элемента смарта записи нет: слепок самой
   сделки его черновиком не перезаписывается.
 - Файлы «Поставки» (`current_contract`, `current_invoice`; `model/SupplyFileThunk.ts`, `lib/supply-file-value.util.ts`): место
-  файла — файловое поле сделки с тем же кодом (`supplyFieldStore` → `deal`), поля нет — `none`, файл только в форме.
-  `pickSupplyFile` кладёт base64 в `files` и сразу пишет в сделку (`deal-file.service`: `{ fileData: [имя, base64] }`, убрать —
-  `{ id, remove: 'Y' }`), затем перечитывает сделку: на неверный файл Битрикс ошибкой не отвечает. Имя файла `crm.deal.get` не
-  отдаёт, его помнит черновик рядом с id (`{ fileId, name }`); файл в сделке уже другой — подпись «Файл приложен». На бэк
-  приложенное в этой сессии уходит содержимым (`files[]`), лежащее в сделке — ссылкой в `value`: её временный ключ живёт около
-  часа, поэтому перед init-supply и передачей в сервис сделка перечитывается (`refreshSupplyFileLinks`). Менеджеру ссылка даётся
-  без ключа (`supplyFileHref`). В следующем периоде файловых полей сделки у блока нет (`supplyDealFieldsOf`).
+  файла — файловое поле с тем же кодом у сделки, а в следующем периоде отдела сервиса у его элемента смарта (`supplyFieldStore` →
+  `deal`), поля нет — `none`, файл только в форме. `pickSupplyFile` кладёт base64 в `files` и сразу пишет его в период
+  (`period-entity.service`: сделке `{ fileData: [имя, base64] }`, убрать — `{ id, remove: 'Y' }`; элементу смарта `[имя, base64]`,
+  убрать — пустая строка), затем перечитывает поле: на неверный файл Битрикс ошибкой не отвечает и оставляет прежний, поэтому
+  сравнивается id. Ссылки у `crm.deal.get` — `showUrl` / `downloadUrl`, у `crm.item.get` — `url` / `urlMachine`. Имени файла
+  Битрикс не отдаёт, его помнит черновик рядом с id (`{ fileId, name }`); файл в поле уже другой — подпись «Файл приложен». На бэк
+  приложенное в этой сессии уходит содержимым (`files[]`, уже записанное в поле помечено `isStored`: второй раз его писать
+  незачем), лежащее в поле — ссылкой в `value`: её временный ключ живёт около часа, поэтому перед init-supply и передачей в
+  сервис период перечитывается (`refreshSupplyFileLinks`). Отчёт ждёт файлы, которые ещё пишутся, до 15 с (`settleSupplyFiles`).
+  Менеджеру ссылка даётся без ключа (`supplyFileHref`).
+- Заявка создана, а документы на Диск или контакты в сделку дошли не все (`diskWarning`, `contactsWarning` ответа init-supply):
+  тексты лежат в `generate.warnings`, экран остаётся открытым (`stay` функцией у `runDocumentToDeal`) и показывает их
+  (`SupplyProcessWarnings`) с кнопкой «Открыть сделку».
 - Чек-лист готовности в итоге отчёта: чистые функции в `entities/supply-report-document/lib/supply-readiness.util.ts`
   (`dealFieldsProgress` и `requisitesProgress` из `contract-document`, `supplyFormProgress`,
   `buildSupplyReadiness`; контакты приходят готовыми из слайса `crmContact`), селектор `selectSupplyReadiness` собирает вход из стора, подписка — с `supplyReadinessEqual`.
@@ -819,8 +831,40 @@ s.snapshot
 - Текущий период отдела сервиса (31.12.2026): `selectIsCurrentPeriod` / `selectIsRunningComplect`
   (`entities/service-offer/model/period.selectors.ts`). Плитка отчёта о поставке закрыта (`hubDocuments`), сам отчёт держит
   `supplyReportBlocker`. Остальные входы в документы и «Сохранить сделку» идут через `useCurrentPeriodGuard` +
-  `CurrentPeriodDialog` (`features/service-period`). `saveDealIfChanged` действующий комплект не пишет: в легаси в этом периоде
-  кнопки «Документ» не было вовсе.
+  `CurrentPeriodDialog` (`features/service-period`), открытие варианта над действующим комплектом тоже. `saveDealIfChanged`
+  действующий комплект пишет только с `isConfirmed` (документ, который менеджер подтвердил): в легаси в этом периоде кнопки
+  «Документ» не было вовсе. Поля и файлы блока «Поставка» в текущем периоде не пишутся.
+- Два периода отдела сервиса (31.12.2026). У полей договора и дат, номера и срока счёта, поставщика, блока «Поставка» с файлами по
+  два значения: текущий период и обычная сделка читают и пишут поля сделки, следующий — поля своего элемента смарта с теми же
+  pbx-кодами. Общий путь один: `selectPeriodFields` / `selectPeriodValues` / `selectPeriodFieldValue` и `writePeriodField`
+  (`entities/service-offer/model`); брать для этих полей `app.bitrix.deal` и `updateDealField` напрямую нельзя. Значения смарта
+  лежат в `serviceOffer.values` по ключам `UF_CRM_…`, как у сделки, запись идёт по `bitrixCamelId`. Поле, которого у смарта на
+  портале нет, живёт в слепке периода (`contractDocument.keptFields` → `documents.contractFields`): значение сделки вместо него не
+  подставляется. Поле установили позже — первая запись переносит значение в него.
+  - Переключение (`setServicePeriod`): пока идёт действие, которое запишется в открытый период, — отказ с причиной
+    (`periodSwitchBlocker`: сохранение сделки ждёт ответа, счёт выставляется — `app.issuingInvoices`, договор варианта
+    формируется, вариант записывается); навстречу ему варианты не открываются, пока переключается период
+    (`ComplectVariantThunk`). Дальше ждём записи полей (`settlePeriodWrites`, до 10 с), читаем всё, что нужно новому периоду
+    (`loadNextPeriod`: слепок, поля смарта из портала, элемент; `withAttempts` — до трёх попыток, вместе не дольше 20 с), и
+    только потом `periodOpened`. По нему `contractDocument`, `offerDocument`, `supplyReport`, `documentProvider`, `snapshot`, `dealSend`
+    забывают значения прежнего периода. Не прочиталось — `refused`, открытый период остаётся с введённым. Пока идёт переключение
+    (`selectIsPeriodSwitching`), сохранение, плитки документов и сами документы закрыты.
+  - Бэк на запрос слепка сделки, которого нет, отдаёт запись другого периода: `loadRecord` её отбрасывает, а на входе
+    `restoreSnapshot` берёт из неё только сборку. Сборка периода без своей записи ждёт возврата в `parked`.
+  - Элемента смарта ещё нет: поля ждут его в `pending`, `saveSnapshot` отказывается (сборка легла бы в запись самой сделки).
+    Элемент создают «Сохранить сделку» и документ (`ensureNextPeriodSaved` в `runDocumentToDeal` и `issueInvoice`), после
+    `setSmartId` введённое дописывают `flushPendingPeriodFields` и `flushSupplyFields`; документ ждёт, пока оно запишется.
+  - Элемент смарта сотруднику закрыт правами Битрикса (`isBitrixAccessDenied`): период открывается по своему слепку, введённое
+    хранится в нём же, под переключателем висит причина (`ITEM_DENIED`).
+  - Начатое в одном периоде в нём и заканчивается: `writePeriodField`, `issueInvoice`, `adoptIssuedInvoiceNumber` помнят период на
+    своём старте, экран другого периода итога не видит. Сохранение периода, из которого ушли, сорвалось — `leftPeriodFailed`:
+    объявление с названием периода и без «Пересохранить» (оно записало бы уже другую сборку).
+  - Счёт следующего периода идёт без варианта комплекта (`selectInvoiceOpenVariantId` → `null`): варианты сделки — это
+    действующий комплект. Запись варианта пока одна на оба периода.
+  - Уход с формы счёта возвращает правки, только пока открыт тот же вариант (`needsRevertOnLeave`): за время ответа сервера
+    могли открыть другой.
+  - ⟳ оставляет следующий период открытым и перечитывает поля элемента (`rereadNextPeriod`); из текущего периода начатый
+    следующий тоже цел (`serviceOfferActions.reloaded`).
 - Формат отчёта о поставке «Word / PDF» (28.11.2026): `supplyReport.format` (`docx` по умолчанию, `pdf`), поле `format` запроса
   `generate-document` описано руками в `model/dto.ts` (в сгенерированных типах его пока нет; `docx` — Word и PDF через LibreOffice,
   `pdf` — сразу PDF без Word). Переключатель `SupplyReportFormatSelect` стоит в итоге рядом с «Вариантами». Выбор помнится в

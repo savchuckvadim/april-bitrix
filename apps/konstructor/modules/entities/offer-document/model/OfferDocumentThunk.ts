@@ -6,9 +6,9 @@ import { initializeWordTemplates } from '../../offer-template-word';
 import { saveSnapshot } from '../../snapshot';
 import { OfferDocumentHelper } from '../lib/api/offer-document-helper';
 import { buildOfferMultiGenerateRequest, offerWordGenerateBlocker } from '../lib/build-offer-request';
-import { resolveInvoiceDefaults, resolveRecipientDefaults } from '../lib/document-defaults.util';
+import { resolveRecipientDefaults } from '../lib/document-defaults.util';
 import { initialRecipientInn } from '../lib/recipient-inn.util';
-import { selectDealInvoiceNumberOwner } from '../lib/select-invoice';
+import { selectDealInvoiceDefaults, selectDealInvoiceNumberOwner } from '../lib/select-invoice';
 import { ensureDocumentManager } from './DocumentManagerThunk';
 import { peekInvoiceNumber, takeInvoiceNumber } from './InvoiceNumberThunk';
 import { offerDocumentActions } from './OfferDocumentSlice';
@@ -80,7 +80,7 @@ export const initOfferDocument = (): AppThunk<Promise<void>> => async (dispatch,
                     otherRequisiteInns: selectOtherRequisiteInns(state),
                 }),
             },
-            invoice: resolveInvoiceDefaults(input),
+            invoice: selectDealInvoiceDefaults(state),
             // номер сделки помнит своего поставщика: другому поставщику экран его не покажет
             invoiceNumberProviderId: selectDealInvoiceNumberOwner(state),
         }),

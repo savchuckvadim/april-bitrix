@@ -1,5 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-// прямым путём: баррель слепка тянет его thunk'и
+// прямыми путями: баррели слепка и сервисного периода тянут thunk'и
+import { serviceOfferActions } from '../../service-offer/model/ServiceOfferSlice';
 import { snapshotActions } from '../../snapshot/model/SnapshotSlice';
 import type { InvoiceDealField } from '../lib/invoice-deal-field.util';
 import {
@@ -239,6 +240,8 @@ export const offerDocumentSlice = createSlice({
         },
     },
     extraReducers: builder => {
+        // у периода отдела сервиса свой счёт и свои готовые документы: шапка заполнится заново
+        builder.addCase(serviceOfferActions.periodOpened, () => initialState);
         // чей номер сделки, выяснилось: тот же номер на экране КП и выданный в сессии получают того же поставщика
         builder.addCase(snapshotActions.invoiceNumberOwned, (state, { payload }) => {
             if (state.invoice.invoiceNumber.trim() === payload.number) state.invoiceNumberProviderId = payload.providerId;

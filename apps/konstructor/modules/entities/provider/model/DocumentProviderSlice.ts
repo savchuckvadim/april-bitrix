@@ -1,4 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+// прямым путём: баррель тянет thunk'и
+import { serviceOfferActions } from '../../service-offer/model/ServiceOfferSlice';
 import type { Provider } from './dto';
 
 export type DocumentProviderStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -97,6 +99,13 @@ export const documentProviderSlice = createSlice({
             state.status = 'error';
             state.error = action.payload;
         },
+    },
+    extraReducers: builder => {
+        // выбор, сделанный в одном периоде отдела сервиса, за другой период не держится
+        builder.addCase(serviceOfferActions.periodOpened, state => {
+            state.pinned = false;
+            state.dealWritePending = false;
+        });
     },
 });
 

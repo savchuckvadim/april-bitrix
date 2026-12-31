@@ -21,6 +21,7 @@ export const CurrentPeriodDialog = ({ dialog }: CurrentPeriodDialogProps) => (
         <DialogHeader>
             <DialogTitle>{dialog.ask.title}</DialogTitle>
             <DialogDescription>{dialog.ask.description}</DialogDescription>
+            {dialog.nextPeriodNote ? <p className="text-sm text-warning">{dialog.nextPeriodNote}</p> : null}
         </DialogHeader>
         <DialogFooter className="gap-2">
             <Button variant="outline" onClick={dialog.onConfirm}>

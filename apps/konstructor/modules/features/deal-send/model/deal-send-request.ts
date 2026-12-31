@@ -59,7 +59,8 @@ export const dealSendRequestOf = (
  *    (supply_for_contract, logins_quantity, contract_supply_prop_q…);
  *  · `companyId` (COMPANY_ID сделки), `userId` (ответственный элемента смарта),
  *    `target`, `dealId`.
- * Не входят: ключ попытки, название и OPENED (только при создании сделки).
+ * Не входят: ключ попытки, название и OPENED (только при создании сделки),
+ * номер элемента смарта (созданный этой отправкой повторной записи не требует).
  * Шаблон КП, стиль PDF, реквизит, черновики документов в сделку deal-send не
  * пишет — их пишет слепок, который документ сохраняет сам. Собрать тело
  * нельзя (нет главной строки, сбой сборщика) — null.
@@ -77,7 +78,7 @@ export const dealWritePrintOf = (state: RootState, dealId: number | null = state
             contractKind: request.contractKind ?? null,
             fields: request.fields,
             productRows: request.productRows,
-            target: request.target ?? null,
+            target: request.target ? { ...request.target, smartId: null } : null,
         });
     } catch {
         return null;

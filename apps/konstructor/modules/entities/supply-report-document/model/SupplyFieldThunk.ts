@@ -1,6 +1,8 @@
 import type { AppThunk } from '@/modules/app/model/store';
-// прямым путём: модуль берут слушатели оболочки, баррель сделки тянет хуки
-import { updateDealField } from '../../deal/model/DealThunk';
+// прямыми путями: модуль берут слушатели оболочки, баррель сервисного периода тянет слепок
+import { writePeriodField } from '../../service-offer/model/PeriodFieldThunk';
+import { selectOpenPeriod, selectPeriodValues } from '../../service-offer/model/period-fields.selectors';
+import { selectIsCurrentPeriod } from '../../service-offer/model/period.selectors';
 import { supplyDealWrite } from '../lib/supply-deal-value.util';
 import { buildSupplyDraft, normalizeSupplyDraft, supplyDraftFiles } from '../lib/supply-draft.util';
 import { supplyFieldStore } from '../lib/supply-field-store.util';
@@ -83,9 +85,10 @@ export const refreshSupplyInvoiceNumber =
     };
 
 /**
- * Поле формы → сделка, когда менеджер ушёл с поля (вариант списка — сразу
- * при выборе), тем же путём, что блок «Сделка и поставка». Поле, которому нет
- * места в сделке, тогда же уходит в слепок сделки черновиком. Записано уже то
+ * Поле формы → сделка (в следующем периоде отдела сервиса — его смарт), когда
+ * менеджер ушёл с поля (вариант списка — сразу при выборе), тем же путём, что
+ * блок «Сделка и поставка». Поле, которому нет места в сделке, тогда же уходит
+ * в слепок сделки черновиком. Записано уже то
  * же самое — запроса нет. Пока поле пишется, новый выбор ждёт: после записи
  * уходит последний. Ошибка записи видна в блоке, пока это поле не запишут,
  * значение на экране остаётся.
@@ -96,19 +99,22 @@ export const saveSupplyField =
         const state = getState();
         const dealId = state.app.dealId;
         const item = state.supplyReport.items.find(entry => entry.code === code);
-        if (!dealId || !item) return;
+        if (!dealId || !item || selectIsCurrentPeriod(state)) return;
         if (state.supplyReport.saving.includes(code)) {
             dispatch(supplyReportActions.fieldResaveQueued(code));
             return;
         }
-        const write = supplyDealWrite(item, supplyDealFieldsOf(state), state.app.bitrix.deal);
+        const period = selectOpenPeriod(state);
+        const write = supplyDealWrite(item, supplyDealFieldsOf(state), selectPeriodValues(state));
         if (write) {
             dispatch(supplyReportActions.fieldSaving(code));
-            const result = await dispatch(updateDealField({ dealId, value: write.value, fieldCode: code }));
-            if (updateDealField.rejected.match(result)) {
-                const reason = typeof result.payload === 'string' ? `: ${result.payload}` : '';
+            const written = await dispatch(writePeriodField({ dealId, code, value: write.value, period }));
+            // пока поле писалось, открыли другой период: у его блока свои значения и отметки
+            if (selectOpenPeriod(getState()) !== period) return;
+            if (written.kind !== 'saved') {
+                const reason = written.kind === 'failed' ? `: ${written.error}` : '';
                 const message = `Поле «${item.name}» не записано в сделку${reason}`;
-                console.warn('supply-report: поле не записано в сделку', code, result.payload);
+                console.warn('supply-report: поле не записано в сделку', code, reason);
                 dispatch(supplyReportActions.fieldSaveFailed({ code, message }));
             } else {
                 dispatch(supplyReportActions.fieldSaved(code));
@@ -132,12 +138,12 @@ export const pickSupplyOption =
     };
 
 /**
- * Сделка создана из компании: правленные менеджером поля блока, которые
- * живут в сделке, дописываются в неё, приложенные файлы тоже. До сделки
- * писать было некуда; поля черновика уходят со слепком, который пишет сама
- * отправка.
+ * Сделка создана из компании или создан элемент следующего периода: правленные
+ * менеджером поля блока, которые живут там, дописываются в него, приложенные
+ * файлы тоже. До этого писать было некуда; поля черновика уходят со слепком,
+ * который пишет сама отправка.
  */
-export const flushSupplyFieldsToDeal = (): AppThunk<Promise<void>> => async (dispatch, getState) => {
+export const flushSupplyFields = (): AppThunk<Promise<void>> => async (dispatch, getState) => {
     const state = getState();
     const fields = supplyDealFieldsOf(state);
     const { items, touched } = state.supplyReport;

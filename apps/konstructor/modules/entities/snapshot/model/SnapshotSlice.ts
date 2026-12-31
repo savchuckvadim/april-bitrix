@@ -1,5 +1,7 @@
 import { createSlice, PayloadAction } from '@reduxjs/toolkit';
 import type { OfferPdfSnapshot } from '../../offer-pdf/model/types';
+// прямым путём: баррель тянет thunk'и, а они — этот слайс
+import { serviceOfferActions } from '../../service-offer/model/ServiceOfferSlice';
 import type { InvoiceNumberOwner, SnapshotDocumentDrafts, SnapshotProvider } from './types';
 
 /** Сохранение слепка закончено; без данных — обычное сохранение. */
@@ -201,6 +203,15 @@ const snapshotSlice = createSlice({
         reset() {
             return initialState;
         },
+    },
+    extraReducers: builder => {
+        // у каждого периода отдела сервиса свой поставщик и свой номер счёта: их принесёт его слепок
+        builder.addCase(serviceOfferActions.periodOpened, state => {
+            state.provider = null;
+            state.invoiceNumberOwner = null;
+            state.isInvoiceOwnerGuessed = false;
+            state.journalOwnedNumber = null;
+        });
     },
 });
 

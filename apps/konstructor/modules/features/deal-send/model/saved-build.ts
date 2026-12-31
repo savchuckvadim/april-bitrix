@@ -98,6 +98,7 @@ export const SAVE_RULE_SLICES = [
     'offerPdf',
     'documentProvider',
     'supplyReport',
+    'contractDocument',
     'serviceOffer',
 ] as const satisfies readonly (keyof RootState)[];
 

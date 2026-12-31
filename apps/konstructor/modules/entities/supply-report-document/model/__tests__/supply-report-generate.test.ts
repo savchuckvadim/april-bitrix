@@ -8,7 +8,7 @@ import { resetEmployeeReads } from '../../../deal';
 import { rootStateWith } from '../../../document-payload/lib/__fixtures__/root-state';
 import { compositionOf, garantRowOf, syncedGeneral } from '../../../document-payload/lib/__fixtures__/two-garant-set';
 import type { PBXField } from '../../../portal';
-import type { InitSupplyRequest, SupplyReportGenerateRequest } from '../dto';
+import type { InitSupplyRequest, InitSupplyResult, SupplyReportGenerateRequest } from '../dto';
 import { selectHandoverReportFile } from '../light-handover.selectors';
 import { generateSupplyReport } from '../SupplyReportThunk';
 import { supplyReportActions, supplyReportReducer } from '../SupplyReportSlice';
@@ -21,7 +21,8 @@ import { formItem } from '../../lib/__fixtures__/supply-deal-fields';
 const mocks = vi.hoisted(() => ({
     getByIds: vi.fn<(ids: number[], select: string[]) => Promise<IBXUser[]>>(),
     generate: vi.fn<(request: SupplyReportGenerateRequest) => Promise<{ result: { link: string; file: string } }>>(),
-    initSupply: vi.fn<(request: InitSupplyRequest) => Promise<{ id_rpa: number }>>(),
+    initSupply:
+        vi.fn<(request: InitSupplyRequest) => Promise<Pick<InitSupplyResult, 'id_rpa' | 'diskWarning' | 'contactsWarning'>>>(),
 }));
 
 vi.mock('@bitrix/bitrix', () => ({
@@ -152,6 +153,16 @@ describe('отчёт о поставке: что идёт после отчёт�
         expect(mocks.initSupply).toHaveBeenCalledWith(expect.objectContaining({ file: 'https://api/file' }));
         expect(state.supplyReport.generate.rpaId).toBe(88);
         expect(selectHandoverReportFile(state)).toBeNull();
+    });
+
+    it('заявка создана, но дошло до неё не всё: предупреждения сервера остаются у результата', async () => {
+        mocks.initSupply.mockResolvedValue({ id_rpa: 88, diskWarning: 'Диск не принял счёт.docx ', contactsWarning: '' });
+        const state = await generated({});
+        expect(state.supplyReport.generate).toMatchObject({
+            status: 'done',
+            rpaId: 88,
+            warnings: ['Диск не принял счёт.docx'],
+        });
     });
 
     it('передача без заявки: RPA не создаётся, отчёт готов для окна передачи', async () => {

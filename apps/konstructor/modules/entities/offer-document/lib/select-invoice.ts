@@ -1,6 +1,8 @@
 import { createSelector } from '@reduxjs/toolkit';
 import type { RootState } from '@/modules/app/model/store';
 import type { InvoiceNumberOwner } from '../../snapshot/model/types';
+// прямым путём: баррель сервисного периода тянет слепок и поставщика
+import { selectPeriodFields, selectPeriodValues } from '../../service-offer/model/period-fields.selectors';
 import { resolveInvoiceDefaults } from './document-defaults.util';
 import { dealInvoiceNumberOwner, invoiceForProvider, numberForProvider } from './invoice-number-owner.util';
 import { buildRequestInvoice, hasComparisonSets, isInvoiceRequested } from './invoice-request.util';
@@ -34,19 +36,18 @@ export const selectOfferRequestInvoice = createSelector(
 export const selectInvoiceRequested = (state: RootState): boolean =>
     isInvoiceRequested(selectOfferRequestInvoice(state));
 
+/**
+ * Номер и срок оплаты счёта из полей сделки, а в следующем периоде отдела
+ * сервиса — из его элемента смарта: счёт продления не меняет счёт действующего.
+ */
+export const selectDealInvoiceDefaults = (state: RootState): ReturnType<typeof resolveInvoiceDefaults> =>
+    resolveInvoiceDefaults({ deal: selectPeriodValues(state), dealFields: selectPeriodFields(state) });
+
 /** Номер счёта из поля сделки (`invoice_number`); нет поля или значения — пусто. */
-export const selectDealInvoiceNumber = (state: RootState): string =>
-    resolveInvoiceDefaults({
-        deal: state.app.bitrix.deal,
-        dealFields: state.portal.current?.bitrixDeal?.bitrixfields ?? null,
-    }).invoiceNumber;
+export const selectDealInvoiceNumber = (state: RootState): string => selectDealInvoiceDefaults(state).invoiceNumber;
 
 /** Срок оплаты из поля сделки (`first_pay_date`, `ГГГГ-ММ-ДД`); нет поля или значения — пусто. */
-export const selectDealInvoiceDate = (state: RootState): string =>
-    resolveInvoiceDefaults({
-        deal: state.app.bitrix.deal,
-        dealFields: state.portal.current?.bitrixDeal?.bitrixfields ?? null,
-    }).invoiceDate;
+export const selectDealInvoiceDate = (state: RootState): string => selectDealInvoiceDefaults(state).invoiceDate;
 
 /** Чей номер счёта в сделке (dealInvoiceNumberOwner); null — неизвестно. */
 export const selectDealInvoiceNumberOwner = (state: RootState): string | null =>

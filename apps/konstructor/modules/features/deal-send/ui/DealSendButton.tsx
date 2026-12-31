@@ -36,7 +36,7 @@ export const DealSendButton = ({
                 size={size}
                 className={className}
                 onClick={() => guard.run(() => void deal.send())}
-                disabled={deal.isSending || deal.isLocked}
+                disabled={deal.isDisabled}
             >
                 {deal.isDone ? <Check className="h-4 w-4" /> : <Send className="h-4 w-4" />}
                 {deal.label}

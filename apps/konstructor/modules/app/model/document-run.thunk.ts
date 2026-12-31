@@ -1,17 +1,21 @@
 import { getCrmUrl } from '@workspace/bitrix';
 import { ensureFirstVariant } from '@/modules/entities/complect-variant';
-// прямым путём, мимо барреля с UI
-import { saveDealBeforeDocument } from '@/modules/features/deal-send/model/deal-send-thunk';
+import { selectIsNextPeriodUnsaved, selectIsPeriodSwitching } from '@/modules/entities/service-offer';
+// прямыми путями, мимо баррелей
+import { settlePeriodWrites } from '@/modules/entities/service-offer/lib/settle-period-writes.util';
+import { dealSendActions } from '@/modules/features/deal-send/model/DealSendSlice';
+import { ensureNextPeriodSaved, saveDealBeforeDocument } from '@/modules/features/deal-send/model/deal-send-thunk';
 import { IS_PROD } from '../consts/app-global';
 import { appActions } from './AppSlice';
-import type { AppThunk } from './store';
+import type { AppThunk, RootState } from './store';
 
 export interface DocumentRunOptions {
     /**
-     * После документа на экране есть ещё шаг (передача в отдел сервиса): в
-     * сделку не уходим, её откроет сам шаг через openDealPage.
+     * После документа на экране есть ещё шаг (передача в отдел сервиса) или
+     * результат, который нужно прочитать: в сделку не уходим, её откроет сам
+     * экран через openDealPage. Функция решает по состоянию после задачи.
      */
-    stay?: boolean;
+    stay?: boolean | ((state: RootState) => boolean);
 }
 
 /**
@@ -25,6 +29,23 @@ export const openDealPage = (): AppThunk<boolean> => (dispatch, getState) => {
     dispatch(appActions.setBusy('Открываю сделку…'));
     (window.top ?? window).location.replace(url);
     return true;
+};
+
+/**
+ * Документ следующего периода отдела сервиса ложится в его элемент смарта: без
+ * элемента файлы и номера заменили бы данные действующего договора в сделке.
+ * Элемента ещё нет — он создаётся здесь, и введённое до него дописывается, пока
+ * окно не ушло в сделку; не создался — документа нет, причину показывает
+ * объявление о сохранении сделки.
+ */
+const isPeriodReady = (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
+    const isUnsaved = selectIsNextPeriodUnsaved(getState());
+    const reason = await dispatch(ensureNextPeriodSaved());
+    if (isUnsaved && !reason) await settlePeriodWrites(getState);
+    if (reason && getState().dealSend.failure === null) {
+        dispatch(dealSendActions.failureNoted(`Документ не сформирован. Следующий период не сохранён: ${reason}`));
+    }
+    return reason === null;
 };
 
 /**
@@ -44,10 +65,12 @@ export const runDocumentToDeal =
         { stay = false }: DocumentRunOptions = {},
     ): AppThunk<Promise<boolean>> =>
     async (dispatch, getState) => {
-        if (getState().app.busy) return false;
+        // период переключается: документ собрался бы наполовину из прежнего
+        if (getState().app.busy || selectIsPeriodSwitching(getState())) return false;
         dispatch(appActions.setBusy(message));
         let ok = false;
         try {
+            if (!(await dispatch(isPeriodReady()))) return false;
             // Вариант заводится до задачи: страница уходит в сделку сразу после
             // успеха и оборвала бы создание, оставив элемент смарта без записи.
             // Сбой создания документ не останавливает (ошибка уже в слайсе и в тосте).
@@ -56,7 +79,8 @@ export const runDocumentToDeal =
             await dispatch(saveDealBeforeDocument());
             ok = await task();
         } finally {
-            const isLeaving = ok && !stay && dispatch(openDealPage());
+            const isStaying = typeof stay === 'function' ? stay(getState()) : stay;
+            const isLeaving = ok && !isStaying && dispatch(openDealPage());
             if (!isLeaving) dispatch(appActions.setBusy(null));
         }
         return ok;

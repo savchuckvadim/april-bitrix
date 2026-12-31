@@ -2,6 +2,8 @@ import { Bitrix } from '@bitrix/index';
 import type { AppThunk, RootState } from '@/modules/app/model/store';
 import { SUPPLY_REPORT_DEAL_FIELDS, fetchContractForm, initDealDocumentFields } from '../../contract-document';
 import { fetchCrmContacts } from '../../crm-contact/model/CrmContactThunk';
+import { selectIsServiceSmartMode, selectServiceSmartId } from '../../service-offer/model/ServiceOfferSlice';
+import { selectOpenPeriod } from '../../service-offer/model/period-fields.selectors';
 import { saveSnapshot } from '../../snapshot';
 import { SupplyReportHelper } from '../lib/api/supply-report-helper';
 import {
@@ -18,10 +20,10 @@ import { buildSupplyRpaFilter, pickSupplyRpaId } from '../lib/supply-rpa.util';
 import { supplyNumberSourcesOf, supplyStoredSourceOf } from '../lib/supply-sources.util';
 import { withStoredSupplyValues } from '../lib/supply-stored-values.util';
 import { selectIsLightHandover } from './light-handover.selectors';
-import { refreshSupplyFileLinks } from './SupplyFileThunk';
+import { refreshSupplyFileLinks, settleSupplyFiles } from './SupplyFileThunk';
 import { resolveSupplyManagerName } from './SupplyManagerThunk';
 import { supplyReportActions } from './SupplyReportSlice';
-import type { SupplyReportFormat } from './types';
+import type { SupplyGenerateResult, SupplyReportFormat } from './types';
 
 const helper = new SupplyReportHelper();
 
@@ -88,22 +90,28 @@ export const fetchSupplyForm = (): AppThunk<Promise<void>> => async (dispatch, g
 /**
  * Открытая заявка RPA «Поставка» этой сделки (легаси getRpaHelper): её
  * init-supply обновит, иначе создаст. Процесса на портале нет — пропускаем.
+ * У следующего периода отдела сервиса заявка своя: пока его элемент смарта не
+ * создан, искать нечего.
  */
 export const findSupplyRpa = (): AppThunk<Promise<void>> => async (dispatch, getState) => {
     const state = getState();
     const portal = state.portal.current;
     const dealId = state.app.dealId;
-    if (!portal || !dealId) return;
+    const serviceSmartId = selectServiceSmartId(state);
+    if (!portal || !dealId || (selectIsServiceSmartMode(state) && !serviceSmartId)) return;
+    const period = selectOpenPeriod(state);
     try {
         const bitrix = Bitrix.getService();
         const typeId = buildSupplyRpaFilter(portal, dealId, [])?.typeId;
         if (!typeId) return;
         const stages = await bitrix.rpaStage.listForType(typeId);
-        const query = buildSupplyRpaFilter(portal, dealId, stages);
+        const query = buildSupplyRpaFilter(portal, dealId, stages, serviceSmartId);
         if (!query) return;
         const response = (await bitrix.rpaItem.list({ typeId: query.typeId, filter: query.filter })) as
             | { items?: Array<{ id?: number | string }> }
             | null;
+        // пока заявку искали, открыли другой период: у него своя
+        if (selectOpenPeriod(getState()) !== period) return;
         dispatch(supplyReportActions.setRpaId(pickSupplyRpaId(response?.items ?? [])));
     } catch (error) {
         console.warn('supply-report: заявка RPA не найдена', error);
@@ -131,14 +139,22 @@ export const chooseSupplyReportFormat =
 const printedPairOf = (state: RootState): string =>
     JSON.stringify([state.documentProvider.current?.id ?? null, printedInvoiceNumberOf(state.supplyReport.items)]);
 
-/** Процесс поставки заявкой RPA: сама заявка, файлы, таймлайн по участникам. Отдаёт номер заявки. */
-const startSupplyProcess = async (state: RootState, reportFile: string): Promise<number | null> => {
+/**
+ * Процесс поставки заявкой RPA: сама заявка, файлы, таймлайн по участникам.
+ * Отдаёт номер заявки и то, что до неё не дошло (документы на Диск, контакты):
+ * сервер из-за этого не отказывает, а менеджеру об этом нужно знать.
+ */
+const startSupplyProcess = async (
+    state: RootState,
+    reportFile: string,
+): Promise<Pick<SupplyGenerateResult, 'rpaId' | 'warnings'>> => {
     const request = buildInitSupplyRequest(state, reportFile, supplyFilesOf(state));
     // раньше шаг молча пропускался: галка стоит, заявки нет, менеджер не знает
     if (!request) {
         throw new Error(`Отчёт сформирован, но процесс поставки не запущен. ${SUPPLY_REPORT_NO_CONTENT}`);
     }
-    return (await helper.initSupply(request)).id_rpa;
+    const { id_rpa: rpaId, diskWarning, contactsWarning } = await helper.initSupply(request);
+    return { rpaId, warnings: [diskWarning, contactsWarning].flatMap(text => (text?.trim() ? [text.trim()] : [])) };
 };
 
 /**
@@ -170,17 +186,19 @@ export const generateSupplyReport = (): AppThunk<Promise<boolean>> => async (dis
     const printedPair = printedPairOf(getState());
     const printedInvoiceNumber = printedInvoiceNumberOf(getState().supplyReport.items);
     try {
+        // приложенный файл ещё пишется: после отчёта окно уходит в сделку и оборвало бы запись
+        await settleSupplyFiles();
         await dispatch(saveSnapshot());
         const { result } = await helper.generate(request);
         const isProcessByRpa = state.supplyReport.needProcess && !selectIsLightHandover(state);
         // файлы сделки уходят в заявку ссылкой: её временный ключ обновляется прямо перед запросом
         if (isProcessByRpa) await dispatch(refreshSupplyFileLinks());
-        const rpaId = isProcessByRpa ? await startSupplyProcess(getState(), result.file) : null;
+        const process = isProcessByRpa ? await startSupplyProcess(getState(), result.file) : { rpaId: null, warnings: [] };
         dispatch(
             supplyReportActions.generateDone({
+                ...process,
                 link: result.link,
                 file: result.file,
-                rpaId,
                 printedInvoiceNumber,
             }),
         );

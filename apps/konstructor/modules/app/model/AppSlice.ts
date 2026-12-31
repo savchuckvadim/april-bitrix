@@ -59,6 +59,8 @@ const initialState = {
      * переинициализации.
      */
     expressInvoice: false as boolean,
+    /** Сколько счетов сейчас выставляется: до ответа сервера период, в который ляжет счёт, не переключается */
+    issuingInvoices: 0,
     /**
      * Вход из компании: поиск её открытой сделки «ОП Основная» прошёл, и сделки
      * нет. false — сделка есть, вход из сделки или поиск не удался (тогда,
@@ -135,6 +137,13 @@ const appSlice = createSlice({
         /** Счёт выдан или менеджер ушёл в полный поток: строка в памяти — уже сборка сделки */
         expressInvoiceEnded: (state: AppState) => {
             state.expressInvoice = false;
+        },
+        invoiceIssueStarted: (state: AppState) => {
+            state.issuingInvoices += 1;
+        },
+        /** Счёт выдан или отказ */
+        invoiceIssueEnded: (state: AppState) => {
+            state.issuingInvoices = Math.max(0, state.issuingInvoices - 1);
         },
 
         /**

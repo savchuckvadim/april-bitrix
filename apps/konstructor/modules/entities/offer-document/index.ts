@@ -9,6 +9,7 @@ export {
     applyRenumberedInvoice,
     peekInvoiceNumber,
     providerChangedError,
+    saveIssuedInvoiceDate,
     saveOfferInvoiceField,
     setOfferInvoiceNumber,
     takeInvoiceNumber,

@@ -23,7 +23,7 @@ export const useServicePeriod = () => {
             label: SERVICE_PERIOD_TITLE[mode],
         })),
         isSwitching: offer.switching || offer.status === 'loading',
-        error: offer.status === 'error' ? offer.error : null,
+        error: offer.error,
         // у «следующего периода» ещё нет слепка — он начнётся с текущей сборки
         isSmartNew: offer.mode === 'smart' && !offer.hasSmartSnapshot,
         setMode: (mode: ServicePeriodMode) => void dispatch(setServicePeriod(mode)),

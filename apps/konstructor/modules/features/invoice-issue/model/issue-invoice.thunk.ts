@@ -24,16 +24,18 @@ import {
     offerDocumentActions,
     providerChangedError,
     resolveRecipientDefaults,
+    saveIssuedInvoiceDate,
     saveOfferInvoiceField,
     selectDealInvoiceDate,
     selectDealInvoiceNumber,
     selectOfferSalesFlowFields,
     toOfferClientType,
 } from '@/modules/entities/offer-document';
+import { selectIsNextPeriodUnsaved, selectOpenPeriod, type ServicePeriodMode } from '@/modules/entities/service-offer';
 import { saveSnapshot, selectSnapshotSaveError, type SaveDonePayload } from '@/modules/entities/snapshot';
 // прямой путь, мимо барреля: селектор читают блокеры и слушатели оболочки
 import { selectCurrentRequisiteInn } from '@/modules/entities/client-inn/model/selectors';
-import { createDealForInvoice, saveDealIfChanged } from '@/modules/features/deal-send';
+import { createDealForInvoice, ensureNextPeriodSaved, saveDealIfChanged } from '@/modules/features/deal-send';
 import { buildInvoiceGenerateRequest } from '../lib/build-invoice-request.util';
 import { createdDealInvoiceError, dealNotCreatedError } from '../lib/created-deal-error.util';
 import { notifyCreatedDeal } from '../lib/notify-issued';
@@ -45,7 +47,11 @@ import { isNumberWrittenByServer } from '../lib/issued-number-write.util';
 import { keepRetry, retryStillApplies, type IssueRetry } from '../lib/issue-retry.util';
 import { liveDiffersFromRecord } from '../lib/match-open-variant.util';
 import { isRetryableFailure, pickOperationSlot, requestFingerprint } from '../lib/operation-id.util';
-import { selectHasVariantSmart, selectInvoiceIssueBlocker } from './invoice-issue.selectors';
+import {
+    selectHasVariantSmart,
+    selectInvoiceIssueBlocker,
+    selectInvoiceOpenVariantId,
+} from './invoice-issue.selectors';
 
 export interface IssueInvoiceParams {
     /** План с рендера: после записи сборки он и так верный */
@@ -65,8 +71,9 @@ export interface IssueInvoiceParams {
     retry: IssueRetry | null;
     makeOperationId: () => string;
     /**
-     * Правки формы стали частью сделки: записан слепок (first, update-current) или
-     * заведён новый вариант. Откатывать их нельзя, базовая сборка формы — нынешняя.
+     * Правки формы стали частью сделки: записан слепок (first, update-current),
+     * заведён новый вариант или сохранён следующий период отдела сервиса.
+     * Откатывать их нельзя, базовая сборка формы — нынешняя.
      */
     onBuildCommitted: () => void;
 }
@@ -190,8 +197,7 @@ const prepareBuild =
     (plan: InvoiceIssuePlan, params: IssueInvoiceParams): AppThunk<Promise<string | null>> =>
     async (dispatch, getState) => {
         if (plan === 'first') {
-            const before = getState();
-            const hasOpenVariant = selectHasVariantSmart(before) && before.complectVariant.openVariantSmartId !== null;
+            const hasOpenVariant = selectInvoiceOpenVariantId(getState()) !== null;
             // открытый вариант пишется здесь и ждётся: слушатель слепка его пропускает
             const saveError = await dispatch(saveBuild(hasOpenVariant ? { variantsWrittenByCaller: true } : {}));
             if (saveError) return saveError;
@@ -235,8 +241,11 @@ const prepareBuild =
             return null;
         }
         const state = getState();
-        const { openVariantSmartId, records } = state.complectVariant;
-        const record = records.find(item => item.variantSmartId === openVariantSmartId);
+        const openVariantSmartId = selectInvoiceOpenVariantId(state);
+        const record =
+            openVariantSmartId === null
+                ? undefined
+                : state.complectVariant.records.find(item => item.variantSmartId === openVariantSmartId);
         const { general, alternative, context } = state.rowSet;
         const live = { regionCode: context.regionCode, general, alternative };
         if (record && liveDiffersFromRecord(buildOfRecord(record), live)) {
@@ -250,35 +259,60 @@ const prepareBuild =
         return null;
     };
 
+/** Пока счёт готовился, открыли другой период отдела сервиса. */
+const PERIOD_CHANGED = 'Пока готовился счёт, открыли другой период. Выставьте счёт ещё раз.';
+
+/** Чем отправка была на своём старте: пока счёт выдавался, менеджер мог сменить и поставщика, и период. */
+interface IssuedWith {
+    sentNumber: string;
+    /** Срок оплаты из формы; пусто — без срока */
+    invoiceDate: string;
+    providerId: string | null;
+    /** Период отдела сервиса, для которого выдан счёт */
+    period: ServicePeriodMode;
+}
+
 /**
  * Номер выданного счёта: `lastIssuedInvoiceNumber` для следующей формы этой
  * сессии, поле экрана КП и поле сделки (adoptIssuedInvoiceNumber). На экране
  * КП номер меняется, только пока там номер сделки или пусто: введённое
  * менеджером остаётся. Номер помечается поставщиком, на которого выдан счёт
  * (тем, что был при отправке): сменили поставщика, пока счёт выдавался, —
- * номер новому не подставится. Отдаёт, дошёл ли номер до сделки.
+ * номер новому не подставится. Номер счёта следующего периода сервер в сделку
+ * не пишет (там номер действующего): его место, элемент смарта, пишется отсюда.
+ * Открыли другой период — его экраны этот номер не видят. Отдаёт, дошёл ли
+ * номер до сделки.
  */
 const rememberIssuedNumber =
-    (response: InvoiceGenerateResponse, sentNumber: string, providerId: string | null): AppThunk<Promise<boolean>> =>
+    (response: InvoiceGenerateResponse, { sentNumber, providerId, period }: IssuedWith): AppThunk<Promise<boolean>> =>
     async (dispatch, getState) => {
         const value = response.invoiceNumber?.trim();
         if (!value) return true;
         const state = getState();
-        const { initialized, invoice } = state.offerDocument;
-        const shown = invoice.invoiceNumber.trim();
-        if (initialized && (!shown || shown === selectDealInvoiceNumber(state).trim())) {
-            dispatch(offerDocumentActions.setInvoiceNumber({ number: value, providerId }));
+        if (selectOpenPeriod(state) === period) {
+            const { initialized, invoice } = state.offerDocument;
+            const shown = invoice.invoiceNumber.trim();
+            if (initialized && (!shown || shown === selectDealInvoiceNumber(state).trim())) {
+                dispatch(offerDocumentActions.setInvoiceNumber({ number: value, providerId }));
+            }
+            dispatch(offerDocumentActions.setLastIssuedInvoiceNumber({ number: value, providerId }));
         }
-        dispatch(offerDocumentActions.setLastIssuedInvoiceNumber({ number: value, providerId }));
-        const isWrittenByServer = isNumberWrittenByServer(response, sentNumber);
-        return dispatch(adoptIssuedInvoiceNumber({ number: value, providerId, isWrittenByServer }));
+        const isWrittenByServer = period === 'deal' && isNumberWrittenByServer(response, sentNumber);
+        return dispatch(adoptIssuedInvoiceNumber({ number: value, providerId, isWrittenByServer, period }));
     };
 
-/** Срок оплаты выданного счёта: на экран КП и в поле сделки, как с окна «Счёт» экрана КП. Пустой срок сделку не трогает. */
+/**
+ * Срок оплаты выданного счёта: на экран КП и в поле сделки (следующего периода —
+ * в его смарт), как с окна «Счёт» экрана КП. Пустой срок сделку не трогает.
+ */
 const rememberPayDate =
-    (invoiceDate: string): AppThunk =>
+    ({ invoiceDate, period }: IssuedWith): AppThunk =>
     (dispatch, getState) => {
         if (!invoiceDate) return;
+        if (selectOpenPeriod(getState()) !== period) {
+            void dispatch(saveIssuedInvoiceDate({ invoiceDate, period }));
+            return;
+        }
         dispatch(offerDocumentActions.setInvoiceDate(invoiceDate));
         if (invoiceDate !== selectDealInvoiceDate(getState())) void dispatch(saveOfferInvoiceField('invoiceDate'));
     };
@@ -296,7 +330,7 @@ const rememberPayDate =
  * изменилось; изменилось — это новая отправка с новым ключом и планом с
  * рендера.
  */
-export const issueInvoice =
+const performIssue =
     (params: IssueInvoiceParams): AppThunk<Promise<IssueInvoiceOutcome>> =>
     async (dispatch, getState) => {
         const blocker = selectInvoiceIssueBlocker(getState(), params.choice);
@@ -306,6 +340,7 @@ export const issueInvoice =
 
         const providerId = getState().documentProvider.current?.id ?? null;
         const isProviderChanged = (): boolean => (getState().documentProvider.current?.id ?? null) !== providerId;
+        const period = selectOpenPeriod(getState());
 
         const typed = { invoiceNumber: params.invoiceNumber, invoiceDate: params.invoiceDate };
         let retry = params.retry;
@@ -351,6 +386,11 @@ export const issueInvoice =
             }
             isDealCreatedNow = true;
         }
+        const isPeriodCreated = selectIsNextPeriodUnsaved(getState());
+        const periodError = await dispatch(ensureNextPeriodSaved());
+        if (periodError) return fail(`Счёт не выставлен. Следующий период не сохранён: ${periodError}`, '');
+        // период сохранён вместе с правками формы: откатывать их при уходе нельзя
+        if (isPeriodCreated) params.onBuildCommitted();
 
         if (!retry) {
             // сменили до подготовки: вариант ещё не заводим
@@ -358,9 +398,11 @@ export const issueInvoice =
             const prepareError = await dispatch(prepareBuild(frozen.plan, params));
             if (prepareError) return fail(prepareError, '');
             prepared = frozen.plan !== 'current';
-            if (frozen.plan !== 'current') frozen.variantSmartId = getState().complectVariant.openVariantSmartId;
+            if (frozen.plan !== 'current') frozen.variantSmartId = selectInvoiceOpenVariantId(getState());
             if (isProviderChanged()) return fail(providerChangedError('счёт'), '');
         }
+        // счёт собрался бы по сборке другого периода
+        if (selectOpenPeriod(getState()) !== period) return fail(PERIOD_CHANGED, '');
 
         const state = getState();
         let request: InvoiceGenerateRequest;
@@ -386,9 +428,23 @@ export const issueInvoice =
         // счёт выдан: дальнейшие сбои записи отказом не считаются, иначе менеджер выставит второй
         // поставщик тот, на которого ушёл запрос: пока он был в пути, менеджер мог выбрать другого
         dispatch(endExpressInvoice());
-        const isNumberSaved = dispatch(rememberIssuedNumber(response, frozen.invoiceNumber, providerId));
-        dispatch(rememberPayDate(frozen.invoiceDate));
-        // товары сделки — в фоне, как по «Далее» на «Ценах»: окно не уходит, счёт сохранения не ждёт
-        dispatch(saveDealIfChanged());
+        const issuedWith = { sentNumber: frozen.invoiceNumber, invoiceDate: frozen.invoiceDate, providerId, period };
+        const isNumberSaved = dispatch(rememberIssuedNumber(response, issuedWith));
+        dispatch(rememberPayDate(issuedWith));
+        // товары сделки — в фоне, как по «Далее» на «Ценах»: окно не уходит, счёт сохранения не ждёт.
+        // Открыли другой период — на экране его сборка, к счёту она не относится
+        if (selectOpenPeriod(getState()) === period) dispatch(saveDealIfChanged({ isConfirmed: true }));
         return { ok: true, response, isNumberSaved };
+    };
+
+/** «Выставить счёт» (см. performIssue); до ответа период отдела сервиса не переключается. */
+export const issueInvoice =
+    (params: IssueInvoiceParams): AppThunk<Promise<IssueInvoiceOutcome>> =>
+    async dispatch => {
+        dispatch(appActions.invoiceIssueStarted());
+        try {
+            return await dispatch(performIssue(params));
+        } finally {
+            dispatch(appActions.invoiceIssueEnded());
+        }
     };

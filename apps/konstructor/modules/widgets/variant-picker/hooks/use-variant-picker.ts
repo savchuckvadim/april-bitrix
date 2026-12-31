@@ -12,6 +12,7 @@ import {
     useNewVariant,
 } from '@/modules/features/complect-variant-select';
 import { saveDealIfChanged } from '@/modules/features/deal-send';
+import { useCurrentPeriodGuard } from '@/modules/features/service-period';
 import {
     ROUTE_KONSTRUCTOR,
     useKonstructorNavigation,
@@ -29,6 +30,7 @@ export const useVariantPicker = () => {
     const hasRows = useAppSelector(state => state.rowSet.general.rows.length > 0);
     const newVariant = useNewVariant();
     const nav = useKonstructorNavigation();
+    const guard = useCurrentPeriodGuard('variant');
 
     const items = variants.records.map(record => {
         const stage = variants.stageOf(record.variantSmartId);
@@ -57,8 +59,11 @@ export const useVariantPicker = () => {
         nav.to(ROUTE_KONSTRUCTOR.DOCUMENT);
     };
 
+    // открытый вариант становится сборкой сделки: в текущем периоде его подтвердили в окне
     const open = async (record: ComplectVariantRecordDto) => {
-        if (await variants.open(record)) toDocument();
+        if (!(await variants.open(record))) return;
+        dispatch(saveDealIfChanged({ isConfirmed: true }));
+        nav.to(ROUTE_KONSTRUCTOR.DOCUMENT);
     };
 
     return {
@@ -73,7 +78,8 @@ export const useVariantPicker = () => {
         hasUnboundBuild:
             isSnapshotRestored && hasRows && variants.openVariantSmartId === null,
         newVariant,
-        open,
+        open: (record: ComplectVariantRecordDto) => guard.run(() => void open(record)),
+        periodDialog: guard.dialog,
         continueCurrent: toDocument,
     };
 };

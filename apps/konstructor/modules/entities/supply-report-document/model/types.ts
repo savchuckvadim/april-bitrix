@@ -28,6 +28,8 @@ export interface SupplyGenerateResult {
     file: string | null;
     /** Заявка RPA «Поставка», если процесс запускали */
     rpaId: number | null;
+    /** Заявка создана, но что-то до неё не дошло: файлы на Диск, контакты в сделку */
+    warnings: string[];
     /** Номер счёта, напечатанный в готовом отчёте; пусто — номера в нём нет */
     printedInvoiceNumber: string;
 }

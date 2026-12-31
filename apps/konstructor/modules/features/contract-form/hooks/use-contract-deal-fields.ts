@@ -10,6 +10,7 @@ import {
     type ContractDealField,
     type DealFieldRowLayout,
 } from '@/modules/entities/contract-document';
+import { selectPeriodStore } from '@/modules/entities/service-offer';
 import { dealFieldsSaveNote } from '../lib/deal-fields-save-note.util';
 
 /**
@@ -26,6 +27,7 @@ export const useContractDealFields = (
     const savingField = useAppSelector(state => state.contractDocument.savingField);
     const saveError = useAppSelector(state => state.contractDocument.saveError);
     const hasDeal = useAppSelector(state => Boolean(state.app.dealId));
+    const store = useAppSelector(selectPeriodStore);
 
     const fields = definitions.map(field => ({ ...field, value: values[field.code] ?? '' }));
 
@@ -36,7 +38,7 @@ export const useContractDealFields = (
         saveError,
         // без сделки запись в Bitrix невозможна — поля только для документа
         hasDeal,
-        saveNote: dealFieldsSaveNote(hasDeal),
+        saveNote: dealFieldsSaveNote(store),
         setValue: (code: string, value: string) => dispatch(contractDocumentActions.setDealField({ code, value })),
         save: (code: string) => void dispatch(saveContractDealField(code)),
     };

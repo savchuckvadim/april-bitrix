@@ -1,9 +1,12 @@
-import { readFieldValue } from '@workspace/pbx';
+import { findPortalField } from '@workspace/pbx';
 import type { AppThunk, RootState } from '@/modules/app/model/store';
 import { requestErrorText, SERVER_ERROR_TEXT } from '@/modules/shared/lib/request-error.util';
 import { settleWithin } from '@/modules/shared/lib/settle-within.util';
-import { updateDealField } from '../../deal';
 import { toInputDate } from '../../offer-document';
+// прямыми путями: баррель сервисного периода тянет слепок и поставщика
+import { writePeriodField } from '../../service-offer/model/PeriodFieldThunk';
+import { selectOpenPeriod, selectPeriodFieldValue, selectPeriodFields } from '../../service-offer/model/period-fields.selectors';
+import { selectIsCurrentPeriod, selectIsNextPeriodUnsaved } from '../../service-offer/model/period.selectors';
 import { saveSnapshot } from '../../snapshot';
 import { ContractDocumentHelper } from '../lib/api/contract-document-helper';
 import { buildCommonContractRequest } from '../lib/build-common-contract-request';
@@ -72,23 +75,28 @@ export const initContractDocument = (): AppThunk<Promise<void>> => async (dispat
 };
 
 /**
- * Дефолты полей сделки из Bitrix по pbx-кодам — только для кодов, которых в
- * состоянии ещё нет: экраны договора и отчёта делят одно хранилище, и правка
- * менеджера на одном экране не должна перетираться входом на другой.
+ * Дефолты полей открытого периода (сделка или смарт следующего периода) из
+ * Bitrix по pbx-кодам — только для кодов, которых в состоянии ещё нет: экраны
+ * договора и отчёта делят одно хранилище, и правка менеджера на одном экране не
+ * должна перетираться входом на другой. Поля на портале нет или его установили
+ * позже и оно пустое — значение из слепка.
  */
 export const initDealDocumentFields =
     (fields: ContractDealField[]): AppThunk<void> =>
     (dispatch, getState) => {
         const state = getState();
-        const portalFields = state.portal.current?.bitrixDeal?.bitrixfields ?? null;
-        const deal = state.app.bitrix.deal;
-        const current = state.contractDocument.dealFields;
+        const portalFields = selectPeriodFields(state);
+        const { dealFields: current, keptFields } = state.contractDocument;
         const values: ContractDealFieldValues = { ...current };
         for (const field of fields) {
             if (field.code in current) continue;
-            const raw = readFieldValue(portalFields, deal, field.code);
-            values[field.code] =
-                field.type === 'date' ? toInputDate(raw) : typeof raw === 'string' ? raw.trim() : '';
+            if (!findPortalField(portalFields, field.code)) {
+                values[field.code] = keptFields[field.code] ?? '';
+                continue;
+            }
+            const raw = selectPeriodFieldValue(state, field.code);
+            const stored = field.type === 'date' ? toInputDate(raw) : typeof raw === 'string' ? raw.trim() : '';
+            values[field.code] = stored || (keptFields[field.code] ?? '');
         }
         dispatch(contractDocumentActions.setDealFieldsDefaults(values));
     };
@@ -121,8 +129,28 @@ export const fetchContractForm = (): AppThunk<Promise<void>> => async (dispatch,
 };
 
 /**
- * Поле сделки по blur → Bitrix (легаси updateDeal из PBX-карточки). Значение
- * в состоянии уже новое; ошибка записи показывается, но поле не откатываем —
+ * Значение, которому нет места на портале → слепок; то же самое уже лежит —
+ * запроса нет (`isRetry`: прошлая запись не удалась, лежит ли оно там, неизвестно).
+ * Слепок действующего комплекта отдела сервиса поле само не переписывает, а у
+ * следующего периода без элемента смарта его ещё нет: значение уйдёт с
+ * документом или первым сохранением.
+ */
+const keepField =
+    (code: string, value: string, isRetry = false): AppThunk<Promise<string | null>> =>
+    async (dispatch, getState) => {
+        if (!isRetry && (getState().contractDocument.keptFields[code] ?? '') === value) return null;
+        dispatch(contractDocumentActions.fieldKept({ code, value }));
+        if (selectIsCurrentPeriod(getState()) || selectIsNextPeriodUnsaved(getState())) return null;
+        if (await dispatch(saveSnapshot({ variantsWrittenByCaller: true }))) return null;
+        return getState().snapshot.saveError ?? 'сборка не записана';
+    };
+
+/**
+ * Поле по blur → Bitrix: в сделку, а в следующем периоде отдела сервиса — в
+ * элемент смарта (легаси updateDeal / updateServiceOfferSmart). Поля на портале
+ * нет — в слепок. Поле установили позже, а значение ещё в слепке — после записи
+ * в поле из слепка оно уходит, иначе вернулось бы в очищенное поле. Значение в
+ * состоянии уже новое; ошибка записи показывается, но поле не откатываем —
  * менеджер повторит blur.
  */
 export const saveContractDealField =
@@ -134,17 +162,21 @@ export const saveContractDealField =
         if (!field || !dealId) return;
         const raw = state.contractDocument.dealFields[code] ?? '';
         const value = field.type === 'date' ? toBitrixDate(raw) : raw.trim();
+        const period = selectOpenPeriod(state);
+        const isRetry = state.contractDocument.saveError !== null;
         dispatch(contractDocumentActions.savingField(code));
-        const result = await dispatch(updateDealField({ dealId, value, fieldCode: code }));
-        if (updateDealField.rejected.match(result)) {
-            dispatch(
-                contractDocumentActions.saveFailed(
-                    typeof result.payload === 'string' ? result.payload : `Поле «${field.label}» не записано`,
-                ),
-            );
-            return;
-        }
-        dispatch(contractDocumentActions.savingField(null));
+        const written = await dispatch(writePeriodField({ dealId, code, value, period }));
+        // пока поле писалось, открыли другой период: его экран об этой записи не знает
+        if (selectOpenPeriod(getState()) !== period) return;
+        const error =
+            written.kind === 'failed'
+                ? written.error
+                : await dispatch(written.kind === 'no-field' ? keepField(code, raw.trim(), isRetry) : keepField(code, ''));
+        dispatch(
+            error
+                ? contractDocumentActions.saveFailed(`Поле «${field.label}» не записано: ${error}`)
+                : contractDocumentActions.savingField(null),
+        );
     };
 
 /**

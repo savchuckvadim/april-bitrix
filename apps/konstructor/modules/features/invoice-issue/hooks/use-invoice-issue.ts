@@ -76,6 +76,7 @@ import type { InvoiceIssueMode } from '../model/invoice-issue-mode';
 import {
     selectHasVariantSmart,
     selectInvoiceIssueBlocker,
+    selectInvoiceOpenVariantId,
     selectWillCreateDealForInvoice,
 } from '../model/invoice-issue.selectors';
 import { issueInvoice } from '../model/issue-invoice.thunk';
@@ -116,6 +117,7 @@ export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
     const variants = useAppSelector(state => state.complectVariant);
     const stageOf = useAppSelector(selectVariantStageOf);
     const hasVariantSmart = useAppSelector(selectHasVariantSmart);
+    const openVariantSmartId = useAppSelector(selectInvoiceOpenVariantId);
     // экспресс-счёт ещё не выдан: план first и после записанного слепка (повтор после отказа)
     const isExpressActive = useAppSelector(state => state.app.expressInvoice);
     // экспресс-счёт из компании без сделки: сделку создаёт главная кнопка формы
@@ -149,7 +151,7 @@ export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
     const canMatch =
         hasVariantSmart &&
         variants.itemsStatus === 'ready' &&
-        variants.openVariantSmartId === null &&
+        openVariantSmartId === null &&
         variants.records.length > 0 &&
         !variants.isNewVariantPending;
     // разбор записей дорогой и от правок строк не зависит
@@ -176,17 +178,16 @@ export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
             isExpressActive,
             hasVariantSmart,
             variantRecordsCount: variants.records.length,
-            openVariantSmartId: variants.openVariantSmartId,
+            openVariantSmartId,
         }),
         hasVariantSmart,
-        openVariantSmartId: variants.openVariantSmartId,
+        openVariantSmartId,
         matchedVariantSmartId,
         variantRecordsCount: variants.records.length,
         isNewVariantPending: variants.isNewVariantPending,
         isDirty: baseline.isDirty,
         // вариант с подведённым итогом, открытый вручную, не меняется: правки — только новым вариантом
-        isOpenVariantFinal:
-            variants.openVariantSmartId !== null && isFinalVariantStage(stageOf(variants.openVariantSmartId)),
+        isOpenVariantFinal: openVariantSmartId !== null && isFinalVariantStage(stageOf(openVariantSmartId)),
     };
     // показанный план — главной кнопки; открытый вариант правили — у формы ещё «новый вариант»
     const plan = decideIssuePlan(planInput);

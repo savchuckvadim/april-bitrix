@@ -23,6 +23,11 @@ export interface EntryInput {
      * принимается, когда налог применён. Запрос поставщиков уже идёт на входе.
      */
     providers: LoadStatus;
+    /**
+     * Периоды отдела сервиса: какие варианты принадлежат следующему, видно только по
+     * их списку (его запрос уходит вместе с вариантами). У остальных сделок — `done`.
+     */
+    periods: LoadStatus;
 }
 
 /** Куда вести со входа; `wait` — данных для решения ещё нет. */
@@ -60,6 +65,8 @@ export const resolveEntryTarget = (input: EntryInput): EntryTarget => {
     if (input.hasVariantSmart && isPending(input.variants)) return 'wait';
 
     if (input.variants === 'done' && input.variantsCount > 0) {
+        // список периодов уходит за порталом: портал не прочитался — ждать нечего
+        if (input.portal === 'done' && isPending(input.periods)) return 'wait';
         if (input.snapshot === 'restored' && isPending(input.providers)) return 'wait';
         const isAutoOpen =
             input.snapshot === 'restored' && input.autoOpenVariantSmartId !== null;

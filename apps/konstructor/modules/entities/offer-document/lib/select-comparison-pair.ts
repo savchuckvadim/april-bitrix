@@ -1,7 +1,12 @@
 import { createSelector } from '@reduxjs/toolkit';
 import type { RootState } from '@/modules/app/model/store';
 import { selectCatalog } from '../../catalog';
-import { selectUnclosedVariants, selectVariantStageOf, selectVariantStagesLoading } from '../../complect-variant';
+import {
+    selectUnclosedVariants,
+    selectVariantRecords,
+    selectVariantStageOf,
+    selectVariantStagesLoading,
+} from '../../complect-variant';
 import { hasSetComposition } from '../../document-payload';
 import { createSet, type RowSet } from '../../row-set';
 import { buildVariantEntries, type VariantsPayloadInput } from './build-variants-payload';
@@ -54,7 +59,7 @@ const toComparisonSet = (general: RowSet): RowSet => ({
  */
 const selectSecondVariantRecord = createSelector(
     [
-        (state: RootState) => state.complectVariant.records,
+        (state: RootState) => selectVariantRecords(state),
         (state: RootState) => selectVariantStageOf(state),
         (state: RootState) => state.complectVariant.openVariantSmartId,
         (state: RootState) => selectVariantStagesLoading(state),

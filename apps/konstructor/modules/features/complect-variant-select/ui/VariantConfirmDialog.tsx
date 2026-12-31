@@ -8,20 +8,22 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@workspace/ui/components/dialog';
-import type { NewVariantState } from '../hooks/use-new-variant';
+import type { VariantConfirm } from '@/modules/entities/complect-variant';
 
-export interface NewVariantConfirmDialogProps {
-    newVariant: NewVariantState;
+export interface VariantConfirmDialogProps {
+    /** Что спросить; null — окно закрыто */
+    confirm: VariantConfirm | null;
+    onConfirm: () => void;
+    onCancel: () => void;
 }
 
-/** Подтверждение «Нового варианта»: что станет с текущей сборкой. */
-export const NewVariantConfirmDialog = ({ newVariant }: NewVariantConfirmDialogProps) => {
-    const { open, confirm, onConfirm, onCancel } = newVariant.dialog;
+/** «Новый вариант» или открытие другого: что станет с текущей сборкой. */
+export const VariantConfirmDialog = ({ confirm, onConfirm, onCancel }: VariantConfirmDialogProps) => {
     if (!confirm) return null;
 
     return (
         <GlassDialog
-            open={open}
+            open
             onOpenChange={next => (next ? undefined : onCancel())}
             size="xs"
             intensity="soft"

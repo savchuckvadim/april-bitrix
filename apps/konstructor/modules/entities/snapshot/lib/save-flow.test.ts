@@ -21,6 +21,7 @@ import {
     setupRowSetSyncListener,
 } from '@/modules/entities/row-set';
 import { setupSupplyReportListeners } from '@/modules/app/model/listeners/supply-report.listener';
+import { complectVariantReducer } from '../../complect-variant/model/ComplectVariantSlice';
 import { snapshotReducer } from '../model/SnapshotSlice';
 import { contractDocumentReducer } from '../../contract-document/model/ContractDocumentSlice';
 import { serviceOfferReducer } from '../../service-offer/model/ServiceOfferSlice';
@@ -60,6 +61,7 @@ const makeStore = () => {
             portal: portalReducer,
             supplyReport: supplyReportReducer,
             contractDocument: contractDocumentReducer,
+            complectVariant: complectVariantReducer,
         }),
         middleware: getDefault =>
             getDefault().concat(listenerMiddleware.middleware),

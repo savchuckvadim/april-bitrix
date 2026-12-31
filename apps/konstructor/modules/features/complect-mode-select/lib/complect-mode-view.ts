@@ -9,6 +9,7 @@ import {
     isSingleContractAllowed,
     selectComplectMode,
     selectUnclosedVariants,
+    selectVariantRecords,
     selectVariantStageOf,
     selectVariantStagesLoading,
     selectVariantsBusy,
@@ -68,7 +69,7 @@ export const buildComplectModeOptions = (singleContractAllowed: boolean): Comple
 export const parseComplectMode = (value: string): ComplectMode | null =>
     COMPLECT_MODE_ORDER.find(mode => mode === value) ?? null;
 
-type VariantsState = Pick<RootState, 'complectVariant'>;
+type VariantsState = Pick<RootState, 'complectVariant' | 'serviceOffer'>;
 
 /**
  * Что показывает выбор режима. Незакрытые варианты считаются по стадиям
@@ -78,7 +79,7 @@ type VariantsState = Pick<RootState, 'complectVariant'>;
  */
 export const selectComplectModeView: (state: VariantsState) => ComplectModeView = createSelector(
     [
-        (state: VariantsState) => state.complectVariant.records,
+        (state: VariantsState) => selectVariantRecords(state),
         selectVariantStageOf,
         selectComplectMode,
         selectVariantStagesLoading,

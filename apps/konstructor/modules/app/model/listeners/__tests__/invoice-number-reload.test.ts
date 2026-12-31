@@ -9,6 +9,7 @@ import { appActions, appReducer, type InitApp } from '@/modules/app/model/AppSli
 import type { AppStore } from '@/modules/app/model/store';
 import oldInit from '@/modules/entities/catalog/lib/__fixtures__/oldinit.json';
 import { catalogActions, catalogFromOldInit, catalogReducer } from '@/modules/entities/catalog';
+import { complectVariantReducer } from '@/modules/entities/complect-variant/model/ComplectVariantSlice';
 import { defaultComposition } from '@/modules/entities/composition';
 import { contractDocumentReducer } from '@/modules/entities/contract-document';
 import {
@@ -155,6 +156,7 @@ const open = async () => {
             supplyReport: supplyReportReducer,
             offerPdf: offerPdfReducer,
             serviceOffer: serviceOfferReducer,
+            complectVariant: complectVariantReducer,
         }),
         middleware: getDefault =>
             getDefault({ serializableCheck: false, immutableCheck: false }).concat(listenerMiddleware.middleware),

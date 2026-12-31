@@ -9,9 +9,10 @@ import {
     closeComplectVariant,
     createComplectVariant,
     deleteComplectVariant,
-    isVariantDeletable,
     openComplectVariant,
     selectComplectVariantState,
+    selectVariantDeleteBlocker,
+    selectVariantRecords,
     selectVariantsBusy,
     selectVariantStageOf,
     setComplectVariantStage,
@@ -32,8 +33,10 @@ export const useComplectVariants = () => {
     // смарт вариантов есть и открыта сделка: из компании без сделки варианты не показываются
     const hasSmart = useAppSelector(selectVariantsAvailable);
     const variantState = useAppSelector(selectComplectVariantState);
+    const records = useAppSelector(selectVariantRecords);
     const isBusy = useAppSelector(selectVariantsBusy);
     const stageOf = useAppSelector(selectVariantStageOf);
+    const deleteBlockerOf = useAppSelector(selectVariantDeleteBlocker);
     const [newTitle, setNewTitle] = useState('');
 
     const titleOf = (record: ComplectVariantRecordDto): string => {
@@ -45,7 +48,7 @@ export const useComplectVariants = () => {
 
     return {
         hasSmart,
-        records: variantState.records,
+        records,
         /** Активный указатель: живое состояние точно этот вариант */
         openVariantSmartId: variantState.openVariantSmartId,
         /** Подсказка из настроек сделки: какой вариант открывали в прошлый раз */
@@ -79,9 +82,8 @@ export const useComplectVariants = () => {
         close: () => dispatch(closeComplectVariant()),
         setStage: (variantSmartId: number, stage: ComplectVariantStage) =>
             dispatch(setComplectVariantStage(variantSmartId, stage)),
-        /** Открытый в редакторе вариант удалять нельзя: сначала его закрывают */
-        canDelete: (variantSmartId: number | null) =>
-            isVariantDeletable(variantSmartId, variantState.openVariantSmartId),
+        /** Почему вариант не удалить (открыт в редакторе, принадлежит другому периоду); null — можно */
+        deleteBlockerOf,
         /** Удаление насовсем: база конструктора, затем элемент в Битриксе */
         remove: (variantSmartId: number) =>
             dispatch(deleteComplectVariant(variantSmartId)),

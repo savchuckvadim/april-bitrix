@@ -30,7 +30,14 @@ export interface ServiceOfferState {
 /** Открыт период: есть ли у него своя запись, у следующего — поля и значения его элемента смарта. */
 export type PeriodOpenedPayload = { hasSnapshot: boolean } & (
     | { mode: 'deal' }
-    | { mode: 'smart'; smartId: number | null; fields: PBXField[]; values: Record<string, unknown> }
+    | {
+          mode: 'smart';
+          smartId: number | null;
+          fields: PBXField[];
+          values: Record<string, unknown>;
+          /** Вариант, открытый в слепке прежнего конструктора; новый слепок называет его сам */
+          variantSmartId?: number | null;
+      }
 );
 
 const initialState: ServiceOfferState = {

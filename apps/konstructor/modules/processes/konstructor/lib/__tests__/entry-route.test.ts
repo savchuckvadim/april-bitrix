@@ -12,6 +12,7 @@ const ready: EntryInput = {
     variantsCount: 0,
     autoOpenVariantSmartId: null,
     providers: 'done',
+    periods: 'done',
 };
 
 describe('resolveEntryTarget', () => {
@@ -63,6 +64,17 @@ describe('resolveEntryTarget', () => {
         expect(
             resolveEntryTarget({ ...ready, variantsCount: 1, providers: 'loading' }),
         ).toBe('wait');
+    });
+
+    it('варианты есть, а периоды отдела сервиса ещё грузятся — ждём; список не прочитался — вход открыт', () => {
+        const input = { ...ready, variantsCount: 1, autoOpenVariantSmartId: 11 };
+
+        expect(resolveEntryTarget({ ...input, periods: 'loading' })).toBe('wait');
+        expect(resolveEntryTarget({ ...input, periods: 'failed' })).toBe(ROUTE_KONSTRUCTOR.DOCUMENT);
+        // «Обновить» при недоступном портале: список периодов никто не запросит
+        expect(resolveEntryTarget({ ...input, portal: 'failed', periods: 'idle' })).toBe(ROUTE_KONSTRUCTOR.DOCUMENT);
+        // без вариантов делить между периодами нечего
+        expect(resolveEntryTarget({ ...ready, periods: 'loading' })).toBe(ROUTE_KONSTRUCTOR.DOCUMENT);
     });
 
     it('поставщики не загрузились — вход не блокируется', () => {

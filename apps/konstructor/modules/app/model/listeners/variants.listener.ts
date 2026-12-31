@@ -7,6 +7,7 @@ import {
     selectVariantStageOf,
     syncOpenComplectVariant,
 } from '@/modules/entities/complect-variant';
+import { serviceOfferActions } from '@/modules/entities/service-offer/model/ServiceOfferSlice';
 import type { AppDispatch, RootState } from '../store';
 
 /** Типизированная регистрация: без `as unknown as` на каждом слушателе. */
@@ -90,7 +91,9 @@ function setupFirstVariantListener(
  * Вариант, который вход открыл сам, оказался закрытым (стадии из Битрикса
  * пришли позже): указатель снимается, сборка остаётся, менеджер видит тост и
  * выбирает вариант кнопкой «Варианты». Вариант, открытый менеджером явно, не
- * трогается: признак автооткрытия снимает любое явное действие.
+ * трогается: признак автооткрытия снимает любое явное действие. Стадии могли
+ * прийти, пока был открыт следующий период отдела сервиса: проверка повторяется
+ * по возвращении.
  */
 function setupAutoOpenedVariantClosedListener(
     listenerMiddleware: ListenerMiddlewareInstance,
@@ -99,6 +102,7 @@ function setupAutoOpenedVariantClosedListener(
         matcher: isAnyOf(
             complectVariantActions.itemsLoaded,
             complectVariantActions.autoOpenVariant,
+            serviceOfferActions.periodOpened,
         ),
         effect: (_action, listenerApi) => {
             const state = listenerApi.getState();

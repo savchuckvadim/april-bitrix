@@ -1,3 +1,6 @@
+import type { IBXProductRowRow } from '@bitrix/domain/crm/product-row/interface/bx-product-row.interface';
+import type { ComplectVariantStage } from '../../complect-variant/lib/stage';
+import type { ComplectComposition } from '../../complect-variant/model/dto';
 import type { OfferPdfSnapshot } from '../../offer-pdf/model/types';
 import type { RowSet } from '../../row-set';
 import type { SupplyReportDraft } from '../../supply-report-document/model/types';
@@ -27,6 +30,36 @@ export interface InvoiceNumberOwner {
 }
 
 /**
+ * Набор варианта комплекта на следующий период отдела сервиса. Время записи,
+ * номер счёта и черновики документов есть только у слепка самого периода.
+ */
+export interface PeriodVariantBuild {
+    /** Элемент смарта «Варианты комплекта» */
+    variantSmartId: number;
+    snapshot: Omit<SnapshotV2, 'savedAt' | 'documents' | 'invoiceNumberOwner'>;
+    /** Товарные строки набора: перезаключение пишет их в копию варианта */
+    productRows: IBXProductRowRow[];
+}
+
+/** Стадия варианта на следующий период, по ней видно, закрыт ли он в нём: у элемента смарта стадия действующего комплекта. */
+export interface PeriodVariantStage {
+    variantSmartId: number;
+    stage: ComplectVariantStage;
+}
+
+/** Варианты комплекта в следующем периоде: настройки сборки с открытым вариантом, наборы и стадии. */
+export interface PeriodVariants {
+    composition: ComplectComposition;
+    builds: PeriodVariantBuild[];
+    stages: PeriodVariantStage[];
+    /**
+     * В `builds` все варианты периода: кого в списке нет, того завели в текущем
+     * периоде позже. Нет поля — список вариантов при записи не был загружен.
+     */
+    isComplete?: boolean;
+}
+
+/**
  * Черновики документов сделки: значения, которым нет места в полях сделки.
  * Пишутся только в слепок самой сделки (варианты комплекта и избранное их не
  * несут), вместе со сборкой.
@@ -36,6 +69,8 @@ export interface SnapshotDocumentDrafts {
     supplyReport?: SupplyReportDraft;
     /** Поля договора и поставки, которых на портале нет (у смарта полей меньше, чем у сделки): код → значение */
     contractFields?: Record<string, string>;
+    /** Только слепок следующего периода отдела сервиса: в самих вариантах лежит действующий комплект */
+    periodVariants?: PeriodVariants;
 }
 
 /** Результат восстановления слепка (любой версии) в доменное состояние */

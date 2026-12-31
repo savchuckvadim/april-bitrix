@@ -3,10 +3,7 @@
 import { Trash2 } from 'lucide-react';
 import { HintTooltip } from '@workspace/april-ui';
 import { IconAction } from '@workspace/april-ui/actions';
-import {
-    VARIANT_DELETE_BLOCKED_HINT,
-    type ComplectVariantRecordDto,
-} from '@/modules/entities/complect-variant';
+import type { ComplectVariantRecordDto } from '@/modules/entities/complect-variant';
 import type { ComplectVariantsState } from '../hooks/use-complect-variants';
 import { useVariantDelete } from '../hooks/use-variant-delete';
 import { ComplectVariantDeleteDialog } from './ComplectVariantDeleteDialog';
@@ -17,9 +14,9 @@ export interface ComplectVariantDeleteActionProps {
 }
 
 /**
- * Кнопка «Удалить вариант» с подтверждением. У варианта, открытого в
- * редакторе, кнопка недоступна: подсказка просит сначала его закрыть.
- * Подсказку держит обёртка: у выключенной кнопки событий мыши нет.
+ * Кнопка «Удалить вариант» с подтверждением. У варианта, который сейчас не
+ * удалить, кнопка недоступна, причину называет подсказка. Подсказку держит
+ * обёртка: у выключенной кнопки событий мыши нет.
  */
 export const ComplectVariantDeleteAction = ({
     record,
@@ -31,7 +28,7 @@ export const ComplectVariantDeleteAction = ({
 
     return (
         <>
-            {deletion.deletable ? (
+            {deletion.blocker === null ? (
                 <IconAction
                     icon={Trash2}
                     label="Удалить вариант"
@@ -41,7 +38,7 @@ export const ComplectVariantDeleteAction = ({
                     className="hover:text-destructive"
                 />
             ) : (
-                <HintTooltip title={VARIANT_DELETE_BLOCKED_HINT} align="end">
+                <HintTooltip title={deletion.blocker} align="end">
                     <span className="inline-flex" tabIndex={0}>
                         <IconAction icon={Trash2} label="Удалить вариант" disabled />
                     </span>
@@ -50,6 +47,7 @@ export const ComplectVariantDeleteAction = ({
             <ComplectVariantDeleteDialog
                 open={deletion.confirming}
                 title={deletion.title}
+                isNextPeriodAffected={deletion.isNextPeriodAffected}
                 onConfirm={() => void deletion.confirm()}
                 onCancel={deletion.cancel}
             />

@@ -2,10 +2,12 @@
 
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { useAppSelector } from '@/modules/app';
 import {
     describeVariantDeleteResult,
     type ComplectVariantRecordDto,
 } from '@/modules/entities/complect-variant';
+import { selectHasNextPeriodBuild, selectIsCurrentPeriod } from '@/modules/entities/service-offer';
 import type { ComplectVariantsState } from './use-complect-variants';
 
 /**
@@ -18,6 +20,9 @@ export const useVariantDelete = (
     variants: ComplectVariantsState,
 ) => {
     const [confirming, setConfirming] = useState(false);
+    const isNextPeriodAffected = useAppSelector(
+        state => selectIsCurrentPeriod(state) && selectHasNextPeriodBuild(state),
+    );
     const variantSmartId = record.variantSmartId;
     const title = variants.titleOf(record);
 
@@ -36,8 +41,10 @@ export const useVariantDelete = (
 
     return {
         title,
-        /** false у открытого в редакторе варианта: кнопка недоступна с подсказкой */
-        deletable: variants.canDelete(variantSmartId),
+        /** Почему вариант не удалить: подсказка у недоступной кнопки; null — удалить можно */
+        blocker: variants.deleteBlockerOf(variantSmartId),
+        /** Запись у варианта одна на два периода: из начатого следующего он уйдёт тоже */
+        isNextPeriodAffected,
         confirming,
         askConfirm: () => setConfirming(true),
         cancel: () => setConfirming(false),

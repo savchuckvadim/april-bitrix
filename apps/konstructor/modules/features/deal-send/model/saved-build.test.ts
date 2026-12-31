@@ -3,6 +3,11 @@ import type { DealSendResponseDto, DealSendStatusResponseDto } from '@workspace/
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { APP_DEP, appActions } from '@/modules/app/model/AppSlice';
 import type { AppThunk, RootState } from '@/modules/app/model/store';
+import {
+    COMPLECT_VARIANT_STAGE,
+    complectVariantActions,
+    complectVariantReducer,
+} from '@/modules/entities/complect-variant';
 import { COMPLECT_MODE } from '@/modules/entities/complect-variant/model/dto';
 import { recordOf, snapshotRowsOf } from '@/modules/entities/offer-document/lib/__fixtures__/variant-records';
 import {
@@ -10,6 +15,7 @@ import {
     rootStateWithVariants,
     twoGarantGeneral,
 } from '@/modules/entities/offer-document/lib/__fixtures__/variants-state';
+import { serviceOfferActions, serviceOfferReducer } from '@/modules/entities/service-offer';
 import type { DealSendRequest } from '../lib/build-deal-send.util';
 import { dealSendActions, dealSendReducer } from './DealSendSlice';
 import { saveDealIfChanged, sendDeal } from './deal-send-thunk';
@@ -133,6 +139,60 @@ describe('нужно ли сохранять сделку при переход�
         const serviceOffer = { ...state.serviceOffer, mode: 'smart' as const };
         const app = { ...state.app, department: APP_DEP.SERVICE };
         expect(isDealSaveNeeded(withSaved({ ...state, app, serviceOffer }))).toBe(false);
+    });
+});
+
+describe('сохранение следующего периода отдела сервиса', () => {
+    /** Открыт следующий период, вариант сделки продолжается в нём; запись варианта — действующий комплект. */
+    const nextPeriodState = (runningRows = openRows()): RootState => {
+        const state = baseState();
+        const opened = serviceOfferActions.periodOpened({
+            mode: 'smart',
+            smartId: 77,
+            fields: [],
+            values: {},
+            hasSnapshot: true,
+        });
+        const records = [recordOf(1, OPEN_ID, 'buh', runningRows)];
+        return {
+            ...state,
+            app: { ...state.app, department: APP_DEP.SERVICE },
+            serviceOffer: serviceOfferReducer(state.serviceOffer, opened),
+            complectVariant: complectVariantReducer({ ...state.complectVariant, records }, opened),
+        };
+    };
+    const withVariants = (state: RootState, action: UnknownAction): RootState => ({
+        ...state,
+        complectVariant: complectVariantReducer(state.complectVariant, action),
+    });
+    const keepBuild = (state: RootState, complectCode: string): RootState => {
+        const snapshot = JSON.parse(recordOf(1, OPEN_ID, complectCode).rows!);
+        return withVariants(
+            state,
+            complectVariantActions.keepPeriodBuild({ variantSmartId: OPEN_ID, snapshot, productRows: [] }),
+        );
+    };
+
+    it('сравнение идёт с набором периода: действующий комплект может быть другим', () => {
+        const saved = withSaved(nextPeriodState(recordOf(1, OPEN_ID, 'ur').rows!));
+
+        expect(isDealSaveNeeded(keepBuild(saved, 'ur'))).toBe(true);
+        expect(isDealSaveNeeded(keepBuild(saved, 'buh'))).toBe(false);
+    });
+
+    it('стадии и режим периода записывает само действие: сохранять после него нечего', () => {
+        const saved = withSaved(nextPeriodState());
+        const decided = { variantSmartId: OPEN_ID, stage: COMPLECT_VARIANT_STAGE.draft };
+
+        expect(isDealSaveNeeded(withVariants(saved, complectVariantActions.setPeriodStage(decided)))).toBe(false);
+    });
+
+    it('«Новый вариант» ещё не сохранён: сохранять, его заводит сохранение', () => {
+        const closed = withVariants(nextPeriodState(), complectVariantActions.setOpenVariant(null));
+        const started = withVariants(closed, complectVariantActions.setNewVariantPending(true));
+
+        expect(isDealSaveNeeded(withSaved(closed))).toBe(false);
+        expect(isDealSaveNeeded(withSaved(started))).toBe(true);
     });
 });
 

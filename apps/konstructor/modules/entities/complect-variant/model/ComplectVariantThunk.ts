@@ -5,7 +5,8 @@ import { getComplectVariantPbxSmartEntityId } from '../../portal';
 import { buildProductRows } from '../../row-set/lib/bitrix/build-product-rows.util';
 import { findMainRow } from '../../row-set/lib/set/set-ops.util';
 import { rowSetActions } from '../../row-set/model/RowSetSlice';
-// прямым путём: баррель сервисного периода тянет слепок и поставщика
+// прямыми путями: баррель сервисного периода тянет слепок и поставщика
+import { selectIsNextPeriodUnsaved } from '../../service-offer/model/period.selectors';
 import { selectIsPeriodSwitching } from '../../service-offer/model/ServiceOfferSlice';
 import {
     buildCurrentSnapshotV2,
@@ -17,18 +18,19 @@ import {
     ComplectVariantHelper,
     type ComplectVariantItem,
 } from '../lib/api/complect-variant-helper';
-import {
-    isVariantDeletable,
-    type ComplectVariantDeleteResult,
-} from '../lib/delete-variant';
+import type { ComplectVariantDeleteResult } from '../lib/delete-variant';
 import { requestErrorText } from '@/modules/shared/lib/request-error.util';
 import { mergeComposition } from '../lib/merge-composition';
+import { periodBuildOf } from '../lib/period-build.util';
 import { buildVariantStageId, type ComplectVariantStage } from '../lib/stage';
 import { buildVariantTitle, resolveVariantTitle } from '../lib/variant-title.util';
 import { selectIsVariantAwaited } from './auto-variant.selectors';
 import {
     complectVariantActions,
     selectComposition,
+    selectIsRunningVariant,
+    selectVariantDeleteBlocker,
+    selectVariantRecords,
 } from './ComplectVariantSlice';
 import type {
     ComplectComposition,
@@ -39,6 +41,12 @@ const helper = new ComplectVariantHelper();
 
 /** Сборка варианта легла бы поверх сборки периода, который вот-вот откроется. */
 const PERIOD_SWITCHING = 'Открывается другой период: повторите через несколько секунд';
+
+/** Вариант следующего периода узнают по элементу периода: без него он попал бы к действующему комплекту. */
+const PERIOD_UNSAVED = 'Сначала сохраните сделку: следующий период ещё не создан';
+
+/** Решения по вариантам пишутся со слепком периода, а слепка без строк не бывает. */
+const PERIOD_BUILD_EMPTY = 'Сначала соберите комплект или откройте вариант: решение записывается вместе со сборкой';
 
 const errorText = (error: unknown, fallback: string): string =>
     error instanceof Error ? error.message : fallback;
@@ -185,7 +193,31 @@ const loadComplectVariants =
         }
     };
 
-/** Изменение настроек сборки: пишем только их, слепок не трогаем. */
+/**
+ * Настройки и стадии вариантов следующего периода отдела сервиса лежат в его
+ * слепке, с ним и пишутся. Сборка пуста (начат новый вариант) — ждёт только
+ * указатель (`isPointerOnly`), решение по вариантам записать не с чем. Элемента
+ * периода ещё нет — всё ждёт в сторе первого сохранения сделки. Не записалось —
+ * ошибка.
+ */
+const savePeriodVariants =
+    ({ isPointerOnly = false }: { isPointerOnly?: boolean } = {}): AppThunk<Promise<void>> =>
+    async (dispatch, getState) => {
+        const state = getState();
+        if (!state.rowSet.general.rows.length) {
+            if (isPointerOnly) return;
+            throw new Error(PERIOD_BUILD_EMPTY);
+        }
+        if (selectIsNextPeriodUnsaved(state)) return;
+        // записи вариантов ведёт само действие: слушателю слепка писать нечего
+        if (await dispatch(saveSnapshot({ variantsWrittenByCaller: true }))) return;
+        throw new Error(getState().snapshot.saveError ?? 'следующий период не записан');
+    };
+
+/**
+ * Изменение настроек сборки: в текущем периоде пишем только их, слепок сделки
+ * не трогаем; настройки следующего уходят с его слепком.
+ */
 export const saveComplectComposition =
     (patch: Partial<ComplectComposition>): AppThunk<Promise<void>> =>
     async (dispatch, getState) => {
@@ -200,7 +232,12 @@ export const saveComplectComposition =
         dispatch(complectVariantActions.clearError());
         dispatch(complectVariantActions.setComposition(composition));
         try {
-            await helper.saveComposition(domain, dealId, composition);
+            if (state.complectVariant.nextPeriod) {
+                const isPointerOnly = Object.keys(patch).every(key => key === 'openVariantSmartId');
+                await dispatch(savePeriodVariants({ isPointerOnly }));
+            } else {
+                await helper.saveComposition(domain, dealId, composition);
+            }
         } catch (error) {
             // не сохранилось — возвращаем прежнее, чтобы экран не показывал
             // выбор, которого нет в базе
@@ -250,6 +287,10 @@ const createVariant =
         const isAuto = mode === 'auto';
         if (!isAuto && selectIsPeriodSwitching(state)) {
             dispatch(complectVariantActions.actionFailed(PERIOD_SWITCHING));
+            return false;
+        }
+        if (selectIsNextPeriodUnsaved(state)) {
+            if (!isAuto) dispatch(complectVariantActions.actionFailed(PERIOD_UNSAVED));
             return false;
         }
         const snapshot = buildCurrentSnapshotV2(state);
@@ -396,6 +437,8 @@ export const ensureFirstVariant =
  *    отдел остаются.
  * 4. Ставится признак «новый вариант в работе»: первое сохранение с главной
  *    строкой создаст для неё вариант (ensureFirstVariant).
+ * Следующий период отдела сервиса ещё не сохранён — отказ: пустую сборку при
+ * уходе из него отложить нельзя, и с ней пропали бы наборы остальных вариантов.
  * Возвращает итог (StartNewVariantResult): переход на «Параметры» делает
  * вызывающий, при отказе он показывает текст.
  */
@@ -409,6 +452,7 @@ export const startNewVariant =
             return { ok: false, message: 'Новый вариант недоступен: нет сделки или смарта вариантов' };
         }
         if (selectIsPeriodSwitching(state)) return { ok: false, message: PERIOD_SWITCHING };
+        if (selectIsNextPeriodUnsaved(state)) return { ok: false, message: PERIOD_UNSAVED };
 
         dispatch(complectVariantActions.clearError());
         dispatch(complectVariantActions.busy(true));
@@ -493,7 +537,7 @@ export const openComplectVariant =
             }
 
             const fresh =
-                getState().complectVariant.records.find(
+                selectVariantRecords(getState()).find(
                     candidate => candidate.variantSmartId === variantSmartId,
                 ) ?? record;
             await dispatch(restoreSnapshotRecord(fresh));
@@ -502,8 +546,9 @@ export const openComplectVariant =
                 saveComplectComposition({ openVariantSmartId: variantSmartId }),
             );
             // слепок сделки повторяет открытый вариант: так перезагрузка
-            // страницы поднимает то же состояние, на которое указывает настройка
-            await dispatch(saveSnapshot());
+            // страницы поднимает то же состояние, на которое указывает настройка.
+            // Следующий период отдела сервиса записал его вместе с настройками
+            if (!getState().complectVariant.nextPeriod) await dispatch(saveSnapshot());
             dispatch(keepLeaveWarning(leaveWarning));
             return true;
         } catch (error) {
@@ -564,6 +609,10 @@ export const closeComplectVariant =
  * общего набора. Это best-effort: сбой записи строк ставит предупреждение
  * «Товары варианта «…» не записаны в Битрикс: причина» и на результат не влияет.
  *
+ * Открыт следующий период отдела сервиса: набор остаётся в сторе и уходит со
+ * слепком периода. В запись варианта и в товары его элемента он идёт, только
+ * когда вариант завели в этом же периоде, у остальных там действующий комплект.
+ *
  * Возвращает true, когда терять нечего: вариант записан либо писать некуда
  * (вариант не открыт) или нечего (в конструкторе ещё нет строк). false —
  * сервер отказал, правки остались только в памяти; ошибка уже в слайсе.
@@ -575,6 +624,11 @@ export const syncOpenComplectVariant =
         if (!variantSmartId) return true;
         const snapshot = buildCurrentSnapshotV2(state);
         if (!snapshot) return true;
+        if (state.complectVariant.nextPeriod) {
+            const build = periodBuildOf(variantSmartId, snapshot, selectCatalog(state));
+            dispatch(complectVariantActions.keepPeriodBuild(build));
+            if (selectIsRunningVariant(state)(variantSmartId)) return true;
+        }
         try {
             const saved = await helper.saveRecord(snapshot, variantSmartId);
             dispatch(complectVariantActions.upsertRecord(saved));
@@ -611,7 +665,8 @@ export const syncOpenComplectVariant =
  * экран реагирует по нему (уведомление). Список вариантов при сбое остаётся
  * на экране.
  *
- * Открытый в редакторе вариант не удаляется: он получает правки сделки.
+ * Открытый в редакторе вариант не удаляется: он получает правки сделки. Из
+ * следующего периода отдела сервиса нельзя удалить вариант действующего комплекта.
  */
 export const deleteComplectVariant =
     (variantSmartId: number): AppThunk<Promise<ComplectVariantDeleteResult>> =>
@@ -627,14 +682,8 @@ export const deleteComplectVariant =
                 message: 'сделка или смарт «Варианты комплекта» недоступны',
             };
         }
-        if (
-            !isVariantDeletable(
-                variantSmartId,
-                state.complectVariant.openVariantSmartId,
-            )
-        ) {
-            return { status: 'blocked' };
-        }
+        const blocker = selectVariantDeleteBlocker(state)(variantSmartId);
+        if (blocker) return { status: 'blocked', message: blocker };
 
         dispatch(complectVariantActions.clearError());
         dispatch(complectVariantActions.busy(true));
@@ -671,16 +720,42 @@ export const deleteComplectVariant =
         }
     };
 
+/** Стадия варианта действующего комплекта, но только на следующий период: элемент смарта не меняется. */
+const savePeriodStage =
+    (variantSmartId: number, stage: ComplectVariantStage): AppThunk<Promise<void>> =>
+    async (dispatch, getState) => {
+        const stages = getState().complectVariant.nextPeriod?.stages ?? [];
+        const previous = stages.find(entry => entry.variantSmartId === variantSmartId)?.stage ?? null;
+        dispatch(complectVariantActions.clearError());
+        dispatch(complectVariantActions.busy(true));
+        dispatch(complectVariantActions.setPeriodStage({ variantSmartId, stage }));
+        try {
+            await dispatch(savePeriodVariants());
+        } catch (error) {
+            // только свою: стадии остальных за это время могло записать другое сохранение периода
+            dispatch(complectVariantActions.setPeriodStage({ variantSmartId, stage: previous }));
+            dispatch(complectVariantActions.actionFailed(errorText(error, 'стадия варианта не изменена')));
+        } finally {
+            dispatch(complectVariantActions.busy(false));
+        }
+    };
+
 /**
  * Стадия варианта: «Отклонён» выводит его из документов и из переезда в отдел
  * сервиса, «Черновик» возвращает отклонённый вариант. Кнопками менеджер ставит
  * только эти две, остальные стадии выставляет бэк или менеджер в Битриксе. Стадию
  * считаем от текущего stageId элемента: категорию смарта угадывать нельзя.
+ * В следующем периоде отдела сервиса решение по варианту действующего комплекта
+ * остаётся за этим периодом; в элемент оно попадает с заявкой (бэк, init-supply).
  */
 export const setComplectVariantStage =
     (variantSmartId: number, stage: ComplectVariantStage): AppThunk<Promise<void>> =>
     async (dispatch, getState) => {
         const state = getState();
+        if (selectIsRunningVariant(state)(variantSmartId)) {
+            await dispatch(savePeriodStage(variantSmartId, stage));
+            return;
+        }
         const entityTypeId = getComplectVariantPbxSmartEntityId(
             state.portal.current,
         );

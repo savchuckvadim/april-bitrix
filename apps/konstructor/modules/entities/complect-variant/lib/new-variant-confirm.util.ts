@@ -12,7 +12,8 @@ export interface NewVariantConfirmInput {
     hasRows: boolean;
 }
 
-export interface NewVariantConfirm {
+/** Вопрос о судьбе сборки, которая сейчас на экране. */
+export interface VariantConfirm {
     title: string;
     description: string;
     confirmLabel: string;
@@ -22,7 +23,7 @@ export const resolveNewVariantConfirm = ({
     openTitle,
     hasUnsavedChanges,
     hasRows,
-}: NewVariantConfirmInput): NewVariantConfirm | null => {
+}: NewVariantConfirmInput): VariantConfirm | null => {
     if (openTitle === null) {
         if (!hasRows) return null;
         return {

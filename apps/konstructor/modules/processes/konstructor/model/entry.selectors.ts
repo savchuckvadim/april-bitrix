@@ -4,8 +4,10 @@ import {
     buildOfRecord,
     isSameBuild,
     pickEntryCandidate,
+    selectVariantRecords,
 } from '@/modules/entities/complect-variant';
 import { getComplectVariantPbxSmartEntityId } from '@/modules/entities/portal';
+import { selectHasServicePeriods } from '@/modules/entities/service-offer';
 import {
     resolveEntryTarget,
     type EntryInput,
@@ -34,7 +36,7 @@ const LOAD_STATUS: Record<string, EntryInput['catalog']> = {
  */
 export const selectEntryAutoOpenVariantId = createSelector(
     [
-        (state: RootState) => state.complectVariant.records,
+        (state: RootState) => selectVariantRecords(state),
         (state: RootState) => state.complectVariant.lastOpenVariantSmartId,
         (state: RootState) => state.complectVariant.openVariantSmartId,
         (state: RootState) => state.snapshot.status,
@@ -79,7 +81,8 @@ export const selectEntryTarget = (state: RootState): EntryTarget =>
             getComplectVariantPbxSmartEntityId(state.portal.current),
         ),
         variants: LOAD_STATUS[state.complectVariant.status] ?? 'idle',
-        variantsCount: state.complectVariant.records.length,
+        variantsCount: selectVariantRecords(state).length,
         autoOpenVariantSmartId: selectEntryAutoOpenVariantId(state),
         providers: LOAD_STATUS[state.documentProvider.status] ?? 'idle',
+        periods: selectHasServicePeriods(state) ? (LOAD_STATUS[state.serviceOffer.status] ?? 'idle') : 'done',
     });

@@ -678,6 +678,11 @@ describe('период не открылся', () => {
             store => store.dispatch(complectVariantActions.busy(true)),
             store => store.dispatch(complectVariantActions.busy(false)),
         ],
+        [
+            'Варианты ещё загружаются',
+            store => store.dispatch(complectVariantActions.loading()),
+            store => store.dispatch(complectVariantActions.loaded({ records: [], composition: null })),
+        ],
     ])('«%s»: итог ляжет в свой период, переключение просит подождать', async (reason, start, finish) => {
         const store = open();
         start(store);

@@ -7,7 +7,7 @@ import { Button } from '@workspace/ui/components/button';
 import {
     ComplectVariantActions,
     ComplectVariantCreateForm,
-    NewVariantConfirmDialog,
+    VariantConfirmDialog,
 } from '@/modules/features/complect-variant-select';
 import { CurrentPeriodDialog } from '@/modules/features/service-period';
 import { Screen, ScreenHeader } from '@/modules/shared';
@@ -47,7 +47,8 @@ export const VariantPicker = () => {
                     </>
                 }
             />
-            <NewVariantConfirmDialog newVariant={picker.newVariant} />
+            <VariantConfirmDialog {...picker.newVariant.dialog} />
+            <VariantConfirmDialog {...picker.openDialog} />
             <CurrentPeriodDialog dialog={picker.periodDialog} />
             {picker.error ? (
                 <p className="text-sm text-destructive">{picker.error}</p>

@@ -12,6 +12,8 @@ import {
 export interface ComplectVariantDeleteDialogProps {
     open: boolean;
     title: string;
+    /** У сделки сервиса начат следующий период: вариант уйдёт и из него */
+    isNextPeriodAffected: boolean;
     onConfirm: () => void;
     onCancel: () => void;
 }
@@ -20,6 +22,7 @@ export interface ComplectVariantDeleteDialogProps {
 export const ComplectVariantDeleteDialog = ({
     open,
     title,
+    isNextPeriodAffected,
     onConfirm,
     onCancel,
 }: ComplectVariantDeleteDialogProps) => (
@@ -34,6 +37,7 @@ export const ComplectVariantDeleteDialog = ({
             <DialogTitle>Удалить вариант «{title}»?</DialogTitle>
             <DialogDescription>
                 Вариант и его элемент в Битриксе будут удалены насовсем. Вернуть их не получится.
+                {isNextPeriodAffected && ' Из следующего периода он тоже уйдёт, вместе с набором на продление.'}
             </DialogDescription>
         </DialogHeader>
         <DialogFooter className="gap-2">

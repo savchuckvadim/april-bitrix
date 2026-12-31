@@ -1,10 +1,10 @@
 import type { UnknownAction } from '@reduxjs/toolkit';
 import { describe, expect, it } from 'vitest';
+import type { RootState } from '@/modules/app/model/store';
 import type { ComplectVariantItem } from '@/modules/entities/complect-variant/lib/api/complect-variant-helper';
 import {
     complectVariantActions,
     complectVariantReducer,
-    type ComplectVariantState,
 } from '@/modules/entities/complect-variant/model/ComplectVariantSlice';
 import {
     COMPLECT_MODE,
@@ -13,6 +13,7 @@ import {
     type ComplectVariantRecordDto,
 } from '@/modules/entities/complect-variant/model/dto';
 import { recordOf } from '@/modules/entities/offer-document/lib/__fixtures__/variant-records';
+import { serviceOfferReducer } from '@/modules/entities/service-offer/model/ServiceOfferSlice';
 import {
     COMPLECT_MODE_FIELD_TITLE,
     MIN_VARIANTS_FOR_MODE_CHOICE,
@@ -23,7 +24,7 @@ import {
     selectComplectModeView,
 } from './complect-mode-view';
 
-type State = { complectVariant: ComplectVariantState };
+type State = Pick<RootState, 'complectVariant' | 'serviceOffer'>;
 
 /** Слепок варианта с заданным типом договора (по умолчанию в фикстуре «abonYear»). */
 const recordWithContract = (id: number, variantSmartId: number, contractCode: string): ComplectVariantRecordDto => {
@@ -45,10 +46,11 @@ const stateOf = (records: ComplectVariantRecordDto[], mode: ComplectMode = COMPL
         complectVariantActions.loaded({ records, composition: { ...DEFAULT_COMPLECT_COMPOSITION, mode } }),
     );
     complectVariant = complectVariantReducer(complectVariant, complectVariantActions.itemsLoaded(items));
-    return { complectVariant };
+    return { complectVariant, serviceOffer: serviceOfferReducer(undefined, { type: '@@init' }) };
 };
 
 const apply = (state: State, action: UnknownAction): State => ({
+    ...state,
     complectVariant: complectVariantReducer(state.complectVariant, action),
 });
 

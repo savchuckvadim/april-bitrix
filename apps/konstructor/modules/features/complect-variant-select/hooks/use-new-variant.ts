@@ -5,7 +5,7 @@ import { useStore } from 'react-redux';
 import { toast } from 'sonner';
 import { useAppDispatch, useAppSelector } from '@/modules/app';
 import type { RootState } from '@/modules/app/model/store';
-import type { NewVariantConfirm } from '@/modules/entities/complect-variant';
+import type { VariantConfirm } from '@/modules/entities/complect-variant';
 import { selectVariantsBusy, startNewVariant } from '@/modules/entities/complect-variant';
 import { ROUTE_KONSTRUCTOR, useKonstructorNavigation } from '@/modules/shared/lib/routing';
 import { selectNewVariantConfirm } from '../model/new-variant.selectors';
@@ -29,7 +29,7 @@ export const useNewVariant = () => {
             (state.snapshot.status === 'restored' || state.snapshot.status === 'none'),
     );
     const store = useStore<RootState>();
-    const [confirm, setConfirm] = useState<NewVariantConfirm | null>(null);
+    const [confirm, setConfirm] = useState<VariantConfirm | null>(null);
 
     const run = async () => {
         setConfirm(null);
@@ -54,13 +54,9 @@ export const useNewVariant = () => {
             void run();
         },
         dialog: {
-            open: confirm !== null,
             confirm,
             onConfirm: () => void run(),
             onCancel: () => setConfirm(null),
         },
     };
 };
-
-/** Данные и действия «Нового варианта» для кнопки и окна подтверждения. */
-export type NewVariantState = ReturnType<typeof useNewVariant>;

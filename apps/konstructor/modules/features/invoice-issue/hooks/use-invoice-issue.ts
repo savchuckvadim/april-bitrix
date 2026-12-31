@@ -6,6 +6,7 @@ import { selectCatalog } from '@/modules/entities/catalog';
 import {
     buildOfRecord,
     isFinalVariantStage,
+    selectVariantRecords,
     selectVariantStageOf,
 } from '@/modules/entities/complect-variant';
 import { useDealInvoices, type DealInvoice, type InvoiceGenerateResponse } from '@/modules/entities/deal-invoice';
@@ -115,6 +116,8 @@ export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
     const mainRow = findMainRow(general);
     const context = useAppSelector(state => state.rowSet.context);
     const variants = useAppSelector(state => state.complectVariant);
+    // варианты другого периода отдела сервиса к этой сборке не относятся
+    const periodRecords = useAppSelector(selectVariantRecords);
     const stageOf = useAppSelector(selectVariantStageOf);
     const hasVariantSmart = useAppSelector(selectHasVariantSmart);
     const openVariantSmartId = useAppSelector(selectInvoiceOpenVariantId);
@@ -152,19 +155,19 @@ export const useInvoiceIssue = ({ onAgain, mode }: UseInvoiceIssueParams) => {
         hasVariantSmart &&
         variants.itemsStatus === 'ready' &&
         openVariantSmartId === null &&
-        variants.records.length > 0 &&
+        periodRecords.length > 0 &&
         !variants.isNewVariantPending;
     // разбор записей дорогой и от правок строк не зависит
     const candidates = useMemo<VariantCandidate[]>(
         () =>
             canMatch
-                ? variants.records.map(record => ({
+                ? periodRecords.map(record => ({
                       variantSmartId: record.variantSmartId,
                       build: buildOfRecord(record),
                       isFinal: isFinalVariantStage(stageOf(record.variantSmartId)),
                   }))
                 : [],
-        [canMatch, variants.records, stageOf],
+        [canMatch, periodRecords, stageOf],
     );
     const matchedVariantSmartId = useMemo(
         () => (candidates.length ? findMatchingVariant(candidates, { regionCode: context.regionCode, general, alternative }) : null),

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RootState } from '@/modules/app';
+import { APP_DEP } from '@/modules/app/model/AppSlice';
 import { emptyCatalog } from '@/modules/entities/catalog/model/types';
 import {
     complectVariantActions,
@@ -41,7 +42,7 @@ const setOf = (current: number): RowSet => ({
     collapsed: false,
 });
 
-const recordOf = (variantSmartId: number, current: number): ComplectVariantRecordDto =>
+const recordOf = (variantSmartId: number, current: number, serviceSmartId: number | null = null): ComplectVariantRecordDto =>
     ({
         id: variantSmartId,
         variantSmartId,
@@ -50,7 +51,7 @@ const recordOf = (variantSmartId: number, current: number): ComplectVariantRecor
             dealId: 1,
             domain: 'p',
             userId: null,
-            serviceSmartId: null,
+            serviceSmartId,
             regionCode: '77',
             contractCode: null,
             supplyCode: null,
@@ -67,9 +68,11 @@ interface Options {
     /** Цена в живой сборке */
     live?: number;
     itemsLoaded?: boolean;
+    /** Элемент следующего периода отдела сервиса */
+    nextPeriodSmartId?: number | null;
 }
 
-const makeState = ({ records, hint = null, live = 100, itemsLoaded = false }: Options): RootState => {
+const makeState = ({ records, hint = null, live = 100, itemsLoaded = false, nextPeriodSmartId = null }: Options): RootState => {
     let variants = complectVariantReducer(undefined, { type: '@@init' });
     variants = complectVariantReducer(variants, complectVariantActions.loading());
     variants = complectVariantReducer(
@@ -100,6 +103,7 @@ const makeState = ({ records, hint = null, live = 100, itemsLoaded = false }: Op
         snapshot: { status: 'restored' },
         portal: { status: 'succeeded', current: { smarts: [{ type: 'complect_variant', entityTypeId: 5 }] } },
         documentProvider: { status: 'ready' },
+        serviceOffer: { smartId: nextPeriodSmartId },
         complectVariant: variants,
         rowSet,
     } as unknown as RootState;
@@ -160,6 +164,38 @@ describe('вход: автооткрытие варианта', () => {
         } as unknown as RootState;
 
         expect(selectEntryTarget(waiting)).toBe('wait');
+    });
+
+    it('вариант следующего периода на входе не участвует: открывается вариант действующего комплекта', () => {
+        const records = [recordOf(11, 100), recordOf(22, 100, 77)];
+
+        const state = makeState({ records, nextPeriodSmartId: 77 });
+
+        expect(selectEntryAutoOpenVariantId(state)).toBe(11);
+        expect(selectEntryTarget(state)).toBe(ROUTE_KONSTRUCTOR.DOCUMENT);
+    });
+
+    it('список периодов отдела сервиса ещё в пути: вход ждёт, чьи варианты, пока неизвестно', () => {
+        const state = makeState({ records: [recordOf(11, 100)] });
+        const smarts = [...state.portal.current!.smarts!, { type: 'service_offer', entityTypeId: 6 }];
+        const service = {
+            ...state,
+            app: { dealId: 1, department: APP_DEP.SERVICE },
+            portal: { ...state.portal, current: { smarts } },
+            serviceOffer: { status: 'loading', smartId: null },
+        } as unknown as RootState;
+
+        expect(selectEntryTarget(service)).toBe('wait');
+        expect(selectEntryTarget({ ...service, serviceOffer: { ...service.serviceOffer, status: 'ready' } })).toBe(
+            ROUTE_KONSTRUCTOR.DOCUMENT,
+        );
+    });
+
+    it('все варианты принадлежат следующему периоду: вход как у сделки без вариантов', () => {
+        const hidden = makeState({ records: [recordOf(22, 100, 77)], nextPeriodSmartId: 77 });
+
+        expect(selectEntryAutoOpenVariantId(hidden)).toBeNull();
+        expect(selectEntryTarget(hidden)).toBe(selectEntryTarget(makeState({ records: [] })));
     });
 
     it('битая запись кандидата — выбор варианта', () => {

@@ -1,9 +1,21 @@
 import { createSelector, createSlice, type PayloadAction } from '@reduxjs/toolkit';
+// прямыми путями: баррели периода и слепка тянут thunk'и, а они — этот слайс
+import { serviceOfferActions } from '../../service-offer/model/ServiceOfferSlice';
+import { snapshotActions } from '../../snapshot/model/SnapshotSlice';
+import type { PeriodVariantBuild, PeriodVariants } from '../../snapshot/model/types';
 import type { ComplectVariantItem } from '../lib/api/complect-variant-helper';
+import { variantDeleteBlocker } from '../lib/delete-variant';
 import { isSameOfferComposition, toOfferComposition } from '../lib/offer-composition';
 import { selectOfferParticipants, selectParticipants } from '../lib/participants';
 import {
+    isNextPeriodVariant,
+    recordsOfPeriod,
+    withVariantEntries,
+    withVariantEntry,
+} from '../lib/period-variants.util';
+import {
     COMPLECT_VARIANT_STAGE,
+    isFinalVariantStage,
     resolveVariantStage,
     type ComplectVariantStage,
 } from '../lib/stage';
@@ -21,8 +33,23 @@ export interface ComplectVariantNotice {
     text: string;
 }
 
+/** Что у каждого периода отдела сервиса своё: открытый вариант и настройки сборки. */
+type PeriodChoice = Pick<
+    ComplectVariantState,
+    'openVariantSmartId' | 'lastOpenVariantSmartId' | 'autoOpenedVariantSmartId' | 'composition' | 'isNewVariantPending'
+>;
+
+/** Варианты, пока открыт следующий период отдела сервиса: наборы и стадии уходят с его слепком. */
+export interface NextPeriodVariants extends Pick<PeriodVariants, 'builds' | 'stages' | 'isComplete'> {
+    /** С чем конструктор вернётся в текущий период. */
+    current: PeriodChoice;
+}
+
 export interface ComplectVariantState {
-    /** Слепки вариантов сделки, в порядке создания. */
+    /**
+     * Слепки вариантов сделки, как они лежат на сервере, в порядке создания. Что в
+     * них видит открытый период, отдаёт selectVariantRecords.
+     */
     records: ComplectVariantRecordDto[];
     /** Элементы смарта в Битриксе: заголовок и стадия (закрытая стадия выводит вариант из документов). */
     items: ComplectVariantItem[];
@@ -42,6 +69,11 @@ export interface ComplectVariantState {
     lastOpenVariantSmartId: number | null;
     /** Настройки сборки. null — сделка ведёт себя как раньше. */
     composition: ComplectComposition | null;
+    /**
+     * Открыт следующий период отдела сервиса: указатель и настройки выше — его,
+     * на сервер они уходят со слепком периода. null — обычная сделка или текущий период.
+     */
+    nextPeriod: NextPeriodVariants | null;
     /** Слепки и настройки из нашей базы — по ним вход решает, показывать ли варианты */
     status: ComplectVariantStatus;
     /**
@@ -85,12 +117,24 @@ const hasVariant = (
     variantSmartId !== null &&
     records.some(record => record.variantSmartId === variantSmartId);
 
+/** Указатель, если его вариант есть в списке. */
+const existing = (records: ComplectVariantRecordDto[], variantSmartId: number | null): number | null =>
+    hasVariant(records, variantSmartId) ? variantSmartId : null;
+
+/** Следующий период закрыт: на экран возвращается выбор текущего. */
+const backToCurrentPeriod = (state: ComplectVariantState): void => {
+    if (!state.nextPeriod) return;
+    Object.assign(state, state.nextPeriod.current);
+    state.nextPeriod = null;
+};
+
 const initialState: ComplectVariantState = {
     records: [],
     items: [],
     openVariantSmartId: null,
     lastOpenVariantSmartId: null,
     composition: null,
+    nextPeriod: null,
     status: 'idle',
     itemsStatus: 'idle',
     isBusy: false,
@@ -115,6 +159,8 @@ const complectVariantSlice = createSlice({
          * Заодно сводятся указатели. Подсказка берётся из настроек сделки, если
          * такой вариант есть в списке. Активный указатель остаётся прежним, пока
          * его запись в списке, иначе сбрасывается; на первом входе он пуст.
+         * Настройки сделки — про действующий комплект: открытому следующему периоду
+         * они не нужны и ждут возврата в текущий.
          */
         loaded(
             state,
@@ -127,11 +173,15 @@ const complectVariantSlice = createSlice({
             if (state.status === 'error') return;
             const { records, composition } = action.payload;
             state.records = records;
-            state.composition = composition;
-            const hint = composition?.openVariantSmartId ?? null;
-            state.lastOpenVariantSmartId = hasVariant(records, hint) ? hint : null;
-            if (!hasVariant(records, state.openVariantSmartId)) {
-                state.openVariantSmartId = null;
+            const dealChoice: PeriodChoice = state.nextPeriod?.current ?? state;
+            dealChoice.composition = composition;
+            dealChoice.lastOpenVariantSmartId = existing(records, composition?.openVariantSmartId ?? null);
+            dealChoice.openVariantSmartId = existing(records, dealChoice.openVariantSmartId);
+            if (state.nextPeriod) {
+                const { builds, stages } = state.nextPeriod;
+                state.openVariantSmartId = existing(records, state.openVariantSmartId);
+                state.nextPeriod.builds = builds.filter(build => hasVariant(records, build.variantSmartId));
+                state.nextPeriod.stages = stages.filter(entry => hasVariant(records, entry.variantSmartId));
             }
             state.error = null;
             state.status = 'ready';
@@ -270,9 +320,86 @@ const complectVariantSlice = createSlice({
         ) {
             state.composition = action.payload;
         },
+        /** Набор варианта на следующий период: сборка с экрана после сохранения или перед уходом из варианта. */
+        keepPeriodBuild(state, action: PayloadAction<PeriodVariantBuild>) {
+            if (!state.nextPeriod) return;
+            state.nextPeriod.builds = withVariantEntry(state.nextPeriod.builds, action.payload);
+        },
+        /** Стадия варианта на следующий период, null — своей нет: в элементе смарта остаётся стадия действующего комплекта. */
+        setPeriodStage(
+            state,
+            { payload: { variantSmartId, stage } }: PayloadAction<{ variantSmartId: number; stage: ComplectVariantStage | null }>,
+        ) {
+            if (!state.nextPeriod) return;
+            const { stages } = state.nextPeriod;
+            state.nextPeriod.stages =
+                stage === null
+                    ? stages.filter(entry => entry.variantSmartId !== variantSmartId)
+                    : withVariantEntry(stages, { variantSmartId, stage });
+        },
+        /**
+         * Варианты записаны со слепком периода. Тех, кого в нём не открывали, он
+         * дальше помнит записанными, как после открытия из слепка: действующий
+         * комплект мог с тех пор измениться. Своё остаётся: оно ушло в ту же запись
+         * либо изменилось, пока та шла, а открытый вариант ведёт экран.
+         */
+        periodVariantsSaved(state, { payload }: PayloadAction<PeriodVariants>) {
+            if (!state.nextPeriod) return;
+            state.nextPeriod.builds = withVariantEntries(payload.builds, state.nextPeriod.builds);
+            state.nextPeriod.stages = withVariantEntries(payload.stages, state.nextPeriod.stages);
+            if (payload.isComplete) state.nextPeriod.isComplete = true;
+        },
         reset() {
             return initialState;
         },
+    },
+    extraReducers: builder => {
+        // Выбор текущего периода ждёт возврата; следующий, пока своего выбора нет, продолжает открытый вариант.
+        // Ни один не открыт — и здесь тоже: сборка с экрана заменила бы набор варианта, к которому не относится
+        builder.addCase(serviceOfferActions.periodOpened, (state, { payload }) => {
+            if (payload.mode === 'deal') {
+                backToCurrentPeriod(state);
+                return;
+            }
+            const { openVariantSmartId, lastOpenVariantSmartId, autoOpenedVariantSmartId, composition, isNewVariantPending } =
+                state;
+            state.nextPeriod = {
+                builds: [],
+                stages: [],
+                current: {
+                    openVariantSmartId,
+                    lastOpenVariantSmartId,
+                    autoOpenedVariantSmartId,
+                    composition,
+                    isNewVariantPending,
+                },
+            };
+            state.openVariantSmartId = payload.variantSmartId ?? openVariantSmartId;
+            // настройки сделки не прочитались: режим неизвестен и здесь
+            if (composition || state.openVariantSmartId !== null) {
+                state.composition = {
+                    ...(composition ?? DEFAULT_COMPLECT_COMPOSITION),
+                    openVariantSmartId: state.openVariantSmartId,
+                };
+            }
+            state.lastOpenVariantSmartId = null;
+            state.autoOpenedVariantSmartId = null;
+            state.isNewVariantPending = false;
+        });
+        // слепок следующего периода помнит свои варианты; у текущего этот блок достался от прежней сделки
+        builder.addCase(snapshotActions.documentsRestored, (state, { payload: { periodVariants: saved } }) => {
+            if (!state.nextPeriod || !saved) return;
+            // удалённых с тех пор вариантов нет; список не загружен — судить рано, лишнее уберёт loaded
+            const isKept = ({ variantSmartId }: { variantSmartId: number }): boolean =>
+                state.status !== 'ready' || hasVariant(state.records, variantSmartId);
+            const variantSmartId = saved.composition.openVariantSmartId ?? null;
+            state.nextPeriod.builds = saved.builds.filter(isKept);
+            state.nextPeriod.stages = saved.stages.filter(isKept);
+            state.nextPeriod.isComplete = saved.isComplete;
+            state.openVariantSmartId = variantSmartId !== null && isKept({ variantSmartId }) ? variantSmartId : null;
+            state.composition = { ...saved.composition, openVariantSmartId: state.openVariantSmartId };
+        });
+        builder.addCase(serviceOfferActions.reset, backToCurrentPeriod);
     },
 });
 
@@ -295,6 +422,9 @@ const {
     clearNotice,
     setNewVariantPending,
     setComposition,
+    keepPeriodBuild,
+    setPeriodStage,
+    periodVariantsSaved,
     reset,
 } = complectVariantSlice.actions;
 
@@ -316,16 +446,65 @@ export const complectVariantActions = {
     clearNotice,
     setNewVariantPending,
     setComposition,
+    keepPeriodBuild,
+    setPeriodStage,
+    periodVariantsSaved,
     reset,
 };
 export const complectVariantReducer = complectVariantSlice.reducer;
 
 interface WithComplectVariant {
     complectVariant: ComplectVariantState;
+    /** Элемент следующего периода отдела сервиса; у остальных сделок его нет */
+    serviceOffer?: { smartId: number | null };
 }
 
 export const selectComplectVariantState = (state: WithComplectVariant) =>
     state.complectVariant;
+
+const selectNextPeriodSmartId = (state: WithComplectVariant): number | null => state.serviceOffer?.smartId ?? null;
+
+/**
+ * Записи вариантов открытого периода (recordsOfPeriod): что показывать, с чем
+ * сравнивать живую сборку, из чего собирать документы. `records` слайса —
+ * записи сервера, они нужны только самим действиям над вариантами.
+ */
+export const selectVariantRecords = createSelector(
+    [
+        (state: WithComplectVariant) => state.complectVariant.records,
+        (state: WithComplectVariant) => state.complectVariant.nextPeriod?.builds,
+        (state: WithComplectVariant) => state.complectVariant.nextPeriod?.isComplete,
+        selectNextPeriodSmartId,
+    ],
+    (records, builds, isComplete, nextPeriodSmartId): ComplectVariantRecordDto[] =>
+        recordsOfPeriod(records, builds ? { builds, isComplete } : null, nextPeriodSmartId),
+);
+
+/**
+ * Открыт следующий период отдела сервиса, а вариант принадлежит действующему
+ * комплекту: его запись, товары и стадию элемента следующий период не меняет.
+ * Вариант, заведённый в самом следующем периоде, живёт как в обычной сделке.
+ */
+export const selectIsRunningVariant = createSelector(
+    [
+        (state: WithComplectVariant) => state.complectVariant.records,
+        (state: WithComplectVariant) => state.complectVariant.nextPeriod !== null,
+        selectNextPeriodSmartId,
+    ],
+    (records, isNextPeriod, nextPeriodSmartId) =>
+        (variantSmartId: number | null): boolean => {
+            const record = records.find(candidate => candidate.variantSmartId === variantSmartId);
+            return isNextPeriod && !(record && isNextPeriodVariant(record, nextPeriodSmartId));
+        },
+);
+
+/** Почему вариант сейчас не удалить (variantDeleteBlocker); null — можно. */
+export const selectVariantDeleteBlocker = createSelector(
+    [(state: WithComplectVariant) => state.complectVariant.openVariantSmartId, selectIsRunningVariant],
+    (openVariantSmartId, isRunning) =>
+        (variantSmartId: number | null): string | null =>
+            variantDeleteBlocker(variantSmartId, openVariantSmartId, isRunning(variantSmartId)),
+);
 
 /** Настройки с подставленными значениями по умолчанию. */
 export const selectComposition = (
@@ -352,20 +531,27 @@ export const selectVariantsBusy = (state: WithComplectVariant): boolean =>
     state.complectVariant.itemsStatus === 'loading';
 
 /**
- * Стадия варианта по элементу смарта; элемента нет — черновик. Функция
- * пересоздаётся только при смене элементов, поэтому подписчикам и зависимым
- * селекторам её можно отдавать как есть.
+ * Стадия варианта по элементу смарта; элемента нет — черновик. Закрыт ли вариант
+ * на следующий период отдела сервиса, период решает сам (setPeriodStage); пока
+ * вариант в работе в обоих периодах, стадия и здесь по элементу. Функция
+ * пересоздаётся только при смене элементов и этих решений, поэтому подписчикам
+ * и зависимым селекторам её можно отдавать как есть.
  */
 export const selectVariantStageOf = createSelector(
-    [(state: WithComplectVariant) => state.complectVariant.items],
-    items =>
+    [
+        (state: WithComplectVariant) => state.complectVariant.items,
+        (state: WithComplectVariant) => state.complectVariant.nextPeriod?.stages ?? null,
+    ],
+    (items, periodStages) =>
         (variantSmartId: number | null): ComplectVariantStage => {
             const item = items.find(
                 candidate => candidate.id === Number(variantSmartId),
             );
-            return item
+            const live = item
                 ? resolveVariantStage(item.stageId)
                 : COMPLECT_VARIANT_STAGE.draft;
+            const decided = periodStages?.find(entry => entry.variantSmartId === variantSmartId)?.stage;
+            return decided && (isFinalVariantStage(decided) || isFinalVariantStage(live)) ? decided : live;
         },
 );
 
@@ -391,7 +577,7 @@ export const selectOfferComposition = createSelector(
  */
 export const selectOfferVariantParticipants = createSelector(
     [
-        (state: WithComplectVariant) => state.complectVariant.records,
+        selectVariantRecords,
         selectVariantStageOf,
         (state: WithComplectVariant) => state.complectVariant.openVariantSmartId,
     ],
@@ -406,7 +592,7 @@ export const selectOfferVariantParticipants = createSelector(
  */
 export const selectModeVariantParticipants = createSelector(
     [
-        (state: WithComplectVariant) => state.complectVariant.records,
+        selectVariantRecords,
         selectVariantStageOf,
         selectComplectMode,
         (state: WithComplectVariant) => state.complectVariant.openVariantSmartId,

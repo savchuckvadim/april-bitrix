@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { IconAction } from '@workspace/april-ui/actions';
 import { ThemeTogglePanel } from '@workspace/theme';
-import { NewVariantConfirmDialog } from '@/modules/features/complect-variant-select';
+import { VariantConfirmDialog } from '@/modules/features/complect-variant-select';
 import { cn } from '@workspace/ui/lib/utils';
 import { useAppShell } from '../hooks/use-app-shell';
 import { FrameExpandAction } from './FrameExpandAction';
@@ -63,7 +63,7 @@ export const ShellActions = ({ slim = false }: ShellActionsProps) => {
                         size={size}
                         side="bottom"
                     />
-                    <NewVariantConfirmDialog newVariant={shell.newVariant} />
+                    <VariantConfirmDialog {...shell.newVariant.dialog} />
                 </>
             ) : null}
             {shell.hasInvoices ? (

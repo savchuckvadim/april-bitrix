@@ -6,18 +6,21 @@
 /** Подсказка у недоступной кнопки «Удалить». */
 export const VARIANT_DELETE_BLOCKED_HINT = 'Сначала закройте вариант';
 
+/** Следующий период отдела сервиса: запись и элемент у варианта общие с действующим комплектом. */
+export const VARIANT_DELETE_RUNNING_HINT = 'Вариант есть и в текущем периоде: удалить его можно там';
+
 /**
  * Чем закончилось удаление.
  *  - deleted: варианта нет ни в базе конструктора, ни в Битриксе;
  *  - bitrix-failed: из базы вариант убран, элемент смарта в Битриксе остался;
  *  - failed: сервер отказал, ничего не удалено;
- *  - blocked: вариант открыт в редакторе, до сервера дело не дошло.
+ *  - blocked: удалять сейчас нельзя (variantDeleteBlocker), до сервера дело не дошло.
  */
 export type ComplectVariantDeleteResult =
     | { status: 'deleted' }
     | { status: 'bitrix-failed'; message: string }
     | { status: 'failed'; message: string }
-    | { status: 'blocked' };
+    | { status: 'blocked'; message: string };
 
 /**
  * Можно ли удалять вариант. Открытый в редакторе вариант получает правки и
@@ -32,6 +35,19 @@ export const isVariantDeletable = (
     Number.isInteger(variantSmartId) &&
     variantSmartId > 0 &&
     variantSmartId !== openVariantSmartId;
+
+/**
+ * Почему вариант не удалить; null — можно. `isRunning` — открыт следующий период
+ * отдела сервиса, а вариант принадлежит действующему комплекту.
+ */
+export const variantDeleteBlocker = (
+    variantSmartId: number | null,
+    openVariantSmartId: number | null,
+    isRunning: boolean,
+): string | null => {
+    if (!isVariantDeletable(variantSmartId, openVariantSmartId)) return VARIANT_DELETE_BLOCKED_HINT;
+    return isRunning ? VARIANT_DELETE_RUNNING_HINT : null;
+};
 
 /**
  * Ответ `crm.item.delete` на успех приходит пустым массивом, на сбой —
@@ -70,6 +86,6 @@ export const describeVariantDeleteResult = (
                 text: `Вариант «${title}» не удалён: ${result.message}`,
             };
         case 'blocked':
-            return { kind: 'error', text: VARIANT_DELETE_BLOCKED_HINT };
+            return { kind: 'error', text: result.message };
     }
 };

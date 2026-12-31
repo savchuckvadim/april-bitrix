@@ -18,8 +18,8 @@ export interface AutoVariantInput {
     /** В сборке есть главная строка */
     hasMainRow: boolean;
     /**
-     * Открыт «следующий период» сервисного отдела: слепок пишется в запись
-     * сервисного смарта, и вариант сделки из этой сборки заводить нельзя.
+     * Открыт «следующий период» сервисного отдела. Вариант в нём заводит только
+     * «Новый вариант»: сборка периода и без варианта лежит в его слепке.
      */
     isServiceSmartMode: boolean;
 }
@@ -27,8 +27,7 @@ export interface AutoVariantInput {
 export const shouldCreateVariantOnSave = (input: AutoVariantInput): boolean => {
     if (!input.hasSmart || !input.dealId) return false;
     if (!input.isListReady || input.isBusy || !input.hasMainRow) return false;
-    if (input.isServiceSmartMode) return false;
     // сборка уже принадлежит варианту: её сохранение пишет в него
     if (input.openVariantSmartId !== null) return false;
-    return input.isNewVariantPending || input.recordsCount === 0;
+    return input.isNewVariantPending || (!input.isServiceSmartMode && input.recordsCount === 0);
 };

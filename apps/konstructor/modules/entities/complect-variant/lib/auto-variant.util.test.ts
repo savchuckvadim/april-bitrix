@@ -26,16 +26,12 @@ describe('shouldCreateVariantOnSave', () => {
         expect(shouldCreateVariantOnSave({ ...ready, isBusy: true })).toBe(false);
     });
 
-    it('сервисный режим «следующий период» — не создаёт, даже при признаке нового', () => {
-        expect(shouldCreateVariantOnSave({ ...ready, isServiceSmartMode: true })).toBe(false);
-        expect(
-            shouldCreateVariantOnSave({
-                ...ready,
-                recordsCount: 2,
-                isNewVariantPending: true,
-                isServiceSmartMode: true,
-            }),
-        ).toBe(false);
+    it('«следующий период» сервиса: сам вариант не заводится, «Новый вариант» создаёт', () => {
+        const nextPeriod: AutoVariantInput = { ...ready, isServiceSmartMode: true };
+
+        expect(shouldCreateVariantOnSave(nextPeriod)).toBe(false);
+        expect(shouldCreateVariantOnSave({ ...nextPeriod, isNewVariantPending: true })).toBe(true);
+        expect(shouldCreateVariantOnSave({ ...nextPeriod, recordsCount: 2, isNewVariantPending: true })).toBe(true);
     });
 
     it('варианты есть — не создаёт', () => {

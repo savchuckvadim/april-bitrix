@@ -3,7 +3,8 @@ import {
     buildOfRecord,
     isSameBuild,
     resolveNewVariantConfirm,
-    type NewVariantConfirm,
+    selectVariantRecords,
+    type VariantConfirm,
 } from '@/modules/entities/complect-variant';
 
 /**
@@ -12,13 +13,13 @@ import {
  * уйдут правки, которых там ещё нет. Разбор записи дорогой, поэтому селектор
  * зовут в момент нажатия кнопки, а не подпиской на стор.
  */
-export const selectNewVariantConfirm = (state: RootState): NewVariantConfirm | null => {
-    const { records, items, openVariantSmartId } = state.complectVariant;
+export const selectNewVariantConfirm = (state: RootState): VariantConfirm | null => {
+    const { items, openVariantSmartId } = state.complectVariant;
     const { general, alternative, context } = state.rowSet;
     const open =
         openVariantSmartId === null
             ? null
-            : (records.find(record => record.variantSmartId === openVariantSmartId) ?? null);
+            : (selectVariantRecords(state).find(record => record.variantSmartId === openVariantSmartId) ?? null);
     const recordBuild = open ? buildOfRecord(open) : null;
     const live = { regionCode: context.regionCode, general, alternative };
     return resolveNewVariantConfirm({

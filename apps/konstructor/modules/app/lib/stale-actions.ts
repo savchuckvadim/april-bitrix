@@ -26,7 +26,8 @@ type VariantsState = Pick<RootState, 'complectVariant'>;
  * запрос уходит selectedTemplate, а currentTemplate запоминает слепок.
  * Состав вариантов меняют записи вариантов (загрузка, запись открытого
  * варианта), их стадии (закрытый вариант выпадает из документов), открытый
- * вариант и сброс: всё это уходит в запрос полями variants и composition.
+ * вариант и сброс: всё это уходит в запрос полями variants и composition. У
+ * следующего периода отдела сервиса наборы и стадии вариантов свои.
  * Настройки сделки (setComposition) в список не входят: КП идёт по открытому
  * варианту при любом режиме, и устаревание от них решает isOfferPreviewStale
  * по тому, что изменилось в настройках. Правки счёта (ответы, дата, номер) в
@@ -44,6 +45,8 @@ export const isOfferPreviewStaleAction = isAnyOf(
     complectVariantActions.failed,
     complectVariantActions.upsertRecord,
     complectVariantActions.setOpenVariant,
+    complectVariantActions.keepPeriodBuild,
+    complectVariantActions.setPeriodStage,
     complectVariantActions.reset,
     isRowSetContentAction,
     wordTemplateAC.setSelectedTemplate,

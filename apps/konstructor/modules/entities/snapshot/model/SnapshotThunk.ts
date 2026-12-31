@@ -17,6 +17,9 @@ import { selectIsServiceSmartMode, selectServiceSmartId } from '../../service-of
 import { offerPdfForSnapshot } from '../../offer-pdf/lib/offer-pdf-snapshot.util';
 import { selectDealInvoiceOwnerPair } from '../../offer-document/lib/select-invoice';
 import { supplyReportActions } from '../../supply-report-document/model/SupplyReportSlice';
+// прямыми путями: thunk'и вариантов зовут сохранение слепка
+import { complectVariantActions } from '../../complect-variant/model/ComplectVariantSlice';
+import { periodVariantsOf } from '../../complect-variant/model/period-variants.selectors';
 
 const snapshotHelper = new SnapshotHelper();
 
@@ -196,13 +199,18 @@ export const restoreSnapshotRecord =
         if (withDocuments) dispatch(snapshotActions.documentsRestored(restored.documents ?? {}));
     };
 
-/** Черновики документов сделки (открытого периода) для слепка; все пусты — поля в слепке нет. */
-const documentDraftsOf = (state: RootState): SnapshotDocumentDrafts | null => {
+/**
+ * Черновики документов сделки (открытого периода) для слепка `live`, у следующего
+ * периода ещё и его варианты комплекта; всё пусто — поля в слепке нет.
+ */
+const documentDraftsOf = (state: RootState, live: SnapshotV2): SnapshotDocumentDrafts | null => {
     const supplyReport = state.supplyReport.draft;
     const contractFields = state.contractDocument.keptFields;
+    const periodVariants = periodVariantsOf(state, live);
     const drafts: SnapshotDocumentDrafts = {
         ...(Object.keys(supplyReport).length ? { supplyReport } : {}),
         ...(Object.keys(contractFields).length ? { contractFields } : {}),
+        ...(periodVariants ? { periodVariants } : {}),
     };
     return Object.keys(drafts).length ? drafts : null;
 };
@@ -226,7 +234,7 @@ export const buildCurrentSnapshotV2 = (
         return null;
     }
     const main = findMainRow(general);
-    return serializeV2({
+    const snapshot = serializeV2({
         state: {
             regionCode: context.regionCode,
             contractCode: main?.refs.contractCode ?? null,
@@ -240,7 +248,6 @@ export const buildCurrentSnapshotV2 = (
             withTax: context.taxUnknown ? null : context.withTax,
             provider: toSnapshotProvider(state.documentProvider.current),
             invoiceNumberOwner: selectDealInvoiceOwnerPair(state),
-            documents: withDocuments ? documentDraftsOf(state) : null,
         },
         dealId,
         domain,
@@ -249,6 +256,8 @@ export const buildCurrentSnapshotV2 = (
         serviceSmartId: selectServiceSmartId(state),
         savedAt: new Date().toISOString(),
     });
+    const documents = withDocuments ? documentDraftsOf(state, snapshot) : null;
+    return documents ? { ...snapshot, documents } : snapshot;
 };
 
 /**
@@ -298,9 +307,11 @@ export const saveSnapshot =
                 // дождались запроса в полёте, и он записал ту же сборку (два отправителя подряд), — запроса нет
                 fingerprint: () => snapshotFingerprint(bodyNow()),
             });
-            // черновик блока «Поставка» теперь на сервере, кто бы ни сохранял; у другого периода он свой
+            // черновик блока «Поставка» и варианты периода теперь на сервере, кто бы ни сохранял; у другого периода они свои
             if (selectServiceSmartId(getState()) === selectServiceSmartId(state)) {
-                dispatch(supplyReportActions.draftSaved(snapshot.documents?.supplyReport ?? {}));
+                const { supplyReport = {}, periodVariants } = snapshot.documents ?? {};
+                dispatch(supplyReportActions.draftSaved(supplyReport));
+                if (periodVariants) dispatch(complectVariantActions.periodVariantsSaved(periodVariants));
             }
             dispatch(snapshotActions.saveDone(options.variantsWrittenByCaller ? options : undefined));
             return true;

@@ -5,6 +5,7 @@ import { useReload } from '@/modules/app/lib/hooks/app';
 import { useSmallFrameAlign } from '@/modules/app/lib/hooks/use-small-frame-align';
 import { useAppDispatch, useAppSelector } from '@/modules/app';
 import { selectInvoicesEnabled } from '@/modules/entities/app-settings';
+import { selectVariantRecords } from '@/modules/entities/complect-variant';
 import {
     useNewVariant,
     useVariantsNotice,
@@ -32,7 +33,7 @@ export const useAppShell = () => {
     useVariantsNotice();
     // список не загрузился: кнопка остаётся, причину показывает экран вариантов
     const hasVariants = useAppSelector(
-        state => state.complectVariant.records.length > 0 || state.complectVariant.status === 'error',
+        state => selectVariantRecords(state).length > 0 || state.complectVariant.status === 'error',
     );
     const invoicesEnabled = useAppSelector(selectInvoicesEnabled);
     const dealId = useAppSelector(state => state.app.dealId);

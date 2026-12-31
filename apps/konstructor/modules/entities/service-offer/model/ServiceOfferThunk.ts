@@ -1,5 +1,8 @@
 import type { AppThunk } from '@/modules/app/model/store';
 import { APP_DEP } from '@/modules/app/model/AppSlice';
+import { withAttempts } from '@/modules/shared/lib/with-attempts.util';
+// прямым путём: баррель вариантов тянет слепок и период
+import { savedPeriodVariantId } from '../../complect-variant/lib/period-variants.util';
 import { getServiceOfferPbxSmartEntityId } from '../../portal/lib/portal-util';
 // прямым путём: баррель поставщика тянет хуки
 import { applyDealProvider } from '../../provider/model/DocumentProviderThunk';
@@ -34,7 +37,8 @@ export const initServiceOffer = (): AppThunk<Promise<void>> => async (dispatch, 
 
     dispatch(serviceOfferActions.loading());
     try {
-        const records = await snapshotHelper.listSnapshots(domain, dealId);
+        // список ждёт вход, и по нему же видно, какие варианты принадлежат следующему периоду
+        const records = await withAttempts(() => snapshotHelper.listSnapshots(domain, dealId));
         const smartId = latestServiceSmartId(records);
         dispatch(
             serviceOfferActions.loaded({
@@ -95,13 +99,23 @@ export const setServicePeriod =
             const own = saved ? parseSnapshotRecord(saved, getState().catalog.catalog) : null;
             if (!isSameDeal()) return;
             isItemDenied = next?.isItemDenied ?? false;
+            const variantSmartId =
+                next && own && !own.documents?.periodVariants
+                    ? savedPeriodVariantId(getState().complectVariant.records, own, next.smartId)
+                    : null;
             const parked = getState().serviceOffer.parked[mode];
             dispatch(serviceOfferActions.periodLeft(parkedBuildOf(getState())));
             dispatch(
                 serviceOfferActions.periodOpened({
                     hasSnapshot: own !== null,
                     ...(next
-                        ? { mode: 'smart', smartId: next.smartId, fields: next.fields, values: next.values }
+                        ? {
+                              mode: 'smart',
+                              smartId: next.smartId,
+                              fields: next.fields,
+                              values: next.values,
+                              variantSmartId,
+                          }
                         : { mode: 'deal' }),
                 }),
             );

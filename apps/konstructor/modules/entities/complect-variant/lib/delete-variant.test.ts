@@ -5,6 +5,8 @@ import {
     isVariantDeletable,
     VARIANT_DELETE_BLOCKED_HINT,
     VARIANT_DELETE_MANUAL_TOAST_MS,
+    VARIANT_DELETE_RUNNING_HINT,
+    variantDeleteBlocker,
 } from './delete-variant';
 
 describe('удаление варианта: можно ли', () => {
@@ -22,6 +24,14 @@ describe('удаление варианта: можно ли', () => {
         expect(isVariantDeletable(0, null)).toBe(false);
         expect(isVariantDeletable(-3, null)).toBe(false);
         expect(isVariantDeletable(1.5, null)).toBe(false);
+    });
+
+    it('почему нельзя: вариант открыт или принадлежит действующему комплекту', () => {
+        expect(variantDeleteBlocker(5001, 5002, false)).toBeNull();
+        expect(variantDeleteBlocker(5001, 5001, false)).toBe(VARIANT_DELETE_BLOCKED_HINT);
+        expect(variantDeleteBlocker(5001, 5002, true)).toBe(VARIANT_DELETE_RUNNING_HINT);
+        // сначала то, что можно исправить тут же
+        expect(variantDeleteBlocker(5001, 5001, true)).toBe(VARIANT_DELETE_BLOCKED_HINT);
     });
 });
 
@@ -71,10 +81,9 @@ describe('удаление варианта: уведомление', () => {
         });
     });
 
-    it('открытый вариант: тот же текст, что у подсказки кнопки', () => {
+    it('удалять нельзя: тот же текст, что у подсказки кнопки', () => {
         expect(
-            describeVariantDeleteResult({ status: 'blocked' }, 'Вариант 1')
-                .text,
-        ).toBe(VARIANT_DELETE_BLOCKED_HINT);
+            describeVariantDeleteResult({ status: 'blocked', message: VARIANT_DELETE_RUNNING_HINT }, 'Вариант 1'),
+        ).toEqual({ kind: 'error', text: VARIANT_DELETE_RUNNING_HINT });
     });
 });

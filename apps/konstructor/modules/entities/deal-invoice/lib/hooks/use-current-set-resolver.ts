@@ -3,6 +3,7 @@
 import { useMemo } from 'react';
 import { useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { selectCatalog, selectCatalogReady } from '@/modules/entities/catalog';
+import { selectVariantRecords } from '@/modules/entities/complect-variant';
 import { selectAlternativeSets, selectGeneralSet } from '@/modules/entities/row-set';
 import { createCurrentSetResolver, type CurrentSetResolver } from '../current-invoice-set.util';
 
@@ -19,7 +20,7 @@ export const useCurrentSetResolver = (hasVariantSmart: boolean): CurrentSetResol
     const general = useAppSelector(selectGeneralSet);
     const alternative = useAppSelector(selectAlternativeSets);
     const regionCode = useAppSelector(state => state.rowSet.context.regionCode);
-    const records = useAppSelector(state => state.complectVariant.records);
+    const records = useAppSelector(selectVariantRecords);
     const openVariantSmartId = useAppSelector(state => state.complectVariant.openVariantSmartId);
 
     return useMemo(

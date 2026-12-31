@@ -6,11 +6,12 @@ import {
     isSameBuild,
     selectComplectMode,
     selectIsVariantAwaited,
+    selectVariantRecords,
 } from '@/modules/entities/complect-variant';
 import { selectDealProductRows } from '@/modules/entities/offer-document';
 import { findMainRow, type BitrixProductRow } from '@/modules/entities/row-set';
 import type { ServicePeriodMode } from '@/modules/entities/service-offer';
-import { buildCurrentSnapshotV2, type SnapshotV2 } from '@/modules/entities/snapshot';
+import { buildCurrentSnapshotV2, type SnapshotDocumentDrafts, type SnapshotV2 } from '@/modules/entities/snapshot';
 import { dealWritePrintOf } from './deal-send-request';
 
 /**
@@ -45,6 +46,9 @@ export const takeSavedBuild = (state: RootState, dealId: number | null = state.a
     );
 };
 
+/** Черновики без вариантов следующего периода: их настройки, наборы и стадии записывают сами действия над вариантами. */
+const draftsPrintOf = ({ periodVariants: _periodVariants, ...drafts }: SnapshotDocumentDrafts) => drafts;
+
 /**
  * Сравниваются данные: время записи, автор и номер элемента сервисного смарта
  * их не меняют. Поставщик номера счёта пишется в слепок сам, как только номер
@@ -52,18 +56,25 @@ export const takeSavedBuild = (state: RootState, dealId: number | null = state.a
  */
 const fingerprint = ({ snapshot, period, jointRows }: SavedBuild): string =>
     JSON.stringify({
-        snapshot: { ...snapshot, savedAt: null, userId: null, serviceSmartId: null, invoiceNumberOwner: null },
+        snapshot: {
+            ...snapshot,
+            documents: draftsPrintOf(snapshot.documents ?? {}),
+            savedAt: null,
+            userId: null,
+            serviceSmartId: null,
+            invoiceNumberOwner: null,
+        },
         period,
         jointRows,
     });
 
 /** Запись открытого варианта отстала от сборки: прошлое сохранение дошло до сделки, но не до варианта. */
 const isOpenVariantBehind = (state: RootState): boolean => {
-    const { records, openVariantSmartId } = state.complectVariant;
+    const { openVariantSmartId } = state.complectVariant;
     const record =
         openVariantSmartId === null
             ? undefined
-            : records.find(candidate => candidate.variantSmartId === openVariantSmartId);
+            : selectVariantRecords(state).find(candidate => candidate.variantSmartId === openVariantSmartId);
     const recorded = record ? buildOfRecord(record) : null;
     if (!recorded) return false;
     const { general, alternative, context } = state.rowSet;

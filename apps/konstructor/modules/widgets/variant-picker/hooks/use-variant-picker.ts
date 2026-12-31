@@ -10,6 +10,7 @@ import { selectSnapshotRestored } from '@/modules/entities/snapshot';
 import {
     useComplectVariants,
     useNewVariant,
+    useOpenVariantConfirm,
 } from '@/modules/features/complect-variant-select';
 import { saveDealIfChanged } from '@/modules/features/deal-send';
 import { useCurrentPeriodGuard } from '@/modules/features/service-period';
@@ -31,6 +32,7 @@ export const useVariantPicker = () => {
     const newVariant = useNewVariant();
     const nav = useKonstructorNavigation();
     const guard = useCurrentPeriodGuard('variant');
+    const openConfirm = useOpenVariantConfirm();
 
     const items = variants.records.map(record => {
         const stage = variants.stageOf(record.variantSmartId);
@@ -78,7 +80,8 @@ export const useVariantPicker = () => {
         hasUnboundBuild:
             isSnapshotRestored && hasRows && variants.openVariantSmartId === null,
         newVariant,
-        open: (record: ComplectVariantRecordDto) => guard.run(() => void open(record)),
+        open: (record: ComplectVariantRecordDto) => guard.run(() => openConfirm.run(record, () => void open(record))),
+        openDialog: openConfirm.dialog,
         periodDialog: guard.dialog,
         continueCurrent: toDocument,
     };

@@ -6,6 +6,20 @@ export interface DepartmentAlertLevels {
     service: AlertLevels;
 }
 
+/** Пустое обязательное поле отчёта о поставке: назвать под кнопкой или закрыть кнопку */
+export type SupplyReportRequiredMode = 'warn' | 'block';
+
+/** Состав экрана «Отчёт о поставке» на портале (ключи реестра supply_report_*, значения — pbx-коды полей) */
+export interface SupplyReportFieldsConfig {
+    /** Поля компании в блоке «Клиент»; пусто — блока нет */
+    companyFields: string[];
+    /** Поля сделки и формы «Поставка», которых на экране нет */
+    hiddenFields: string[];
+    /** Обязательные поля; null — бэк настройки ещё не знает, звёздочки прежние */
+    requiredFields: string[] | null;
+    requiredMode: SupplyReportRequiredMode;
+}
+
 /**
  * Настройки конструктора, которые читает фрейм (ключи реестра
  * PORTAL_APP_SETTINGS_SCHEMA[konstructor], camelCase). Дефолты — как в
@@ -26,6 +40,8 @@ export interface KonstructorAppConfig {
      * supply_light_handover_enabled)
      */
     lightHandoverEnabled: boolean;
+    /** Поля отчёта о поставке: какие показывать, какие обязательны и насколько строго */
+    supplyReport: SupplyReportFieldsConfig;
 }
 
 export const DEFAULT_KONSTRUCTOR_APP_CONFIG: KonstructorAppConfig = {
@@ -34,6 +50,7 @@ export const DEFAULT_KONSTRUCTOR_APP_CONFIG: KonstructorAppConfig = {
     requisitesLookupEnabled: false,
     alertLevels: { sales: DEFAULT_ALERT_LEVELS, service: DEFAULT_ALERT_LEVELS },
     lightHandoverEnabled: false,
+    supplyReport: { companyFields: [], hiddenFields: [], requiredFields: null, requiredMode: 'warn' },
 };
 
 export type AppSettingsStatus = 'idle' | 'loading' | 'ready' | 'error';

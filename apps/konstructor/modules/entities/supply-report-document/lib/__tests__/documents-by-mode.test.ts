@@ -13,7 +13,8 @@ import { buildOfferMultiGenerateRequest } from '../../../offer-document/lib/buil
 import { selectDealProductRows } from '../../../offer-document/lib/select-deal-product-rows';
 import { rootStateWithVariantsAndTemplate } from '../../../offer-document/lib/__fixtures__/variants-state';
 import { buildProductRows } from '../../../row-set';
-import { buildInitSupplyRequest, supplyReportBlocker } from '../build-supply-report-request';
+import { buildInitSupplyRequest } from '../build-supply-report-request';
+import { supplyReportBlocker } from '../supply-report-checks';
 import { withSupplyProcess } from '../__fixtures__/supply-process';
 
 /**

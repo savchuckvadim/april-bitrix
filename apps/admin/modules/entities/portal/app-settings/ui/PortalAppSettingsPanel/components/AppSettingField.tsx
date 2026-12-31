@@ -183,6 +183,7 @@ export const AppSettingField = ({
                    «ничего не выбрано». */
                 <AppSettingListField
                     options={descriptor.options}
+                    defaultValue={descriptor.default}
                     value={effective}
                     onChange={onChange}
                 />

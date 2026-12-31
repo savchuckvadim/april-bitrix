@@ -6,7 +6,7 @@ import type { SupplyFormItem } from '../model/dto';
 import { missingSupplyFields } from './supply-form.util';
 
 /** Блоки экрана «Отчёт о поставке», которые считаются в чек-листе итога. */
-export type SupplyReadinessId = 'deal' | 'requisites' | 'contacts' | 'supply';
+export type SupplyReadinessId = 'deal' | 'company' | 'requisites' | 'contacts' | 'supply';
 
 /** Строка чек-листа итога. */
 export interface SupplyReadinessRow {
@@ -30,6 +30,8 @@ export interface ContactsReadinessInput {
 export interface SupplyReadinessInput {
     /** Обязательные поля «Сделка и поставка» */
     deal: FillProgress;
+    /** Обязательные поля компании, которые включил портал */
+    company: FillProgress;
     /** Обязательные поля реквизита; null — реквизит не выбран */
     requisites: FillProgress | null;
     /** Обязательные видимые поля формы «Поставка» */
@@ -39,6 +41,7 @@ export interface SupplyReadinessInput {
 
 const LABEL: Record<SupplyReadinessId, string> = {
     deal: 'Сделка и поставка',
+    company: 'Клиент',
     requisites: 'Реквизиты',
     contacts: 'Контакты',
     supply: 'Поставка',
@@ -98,6 +101,7 @@ const contactsRow = ({ loadState, fill }: ContactsReadinessInput): SupplyReadine
  */
 export const buildSupplyReadiness = (input: SupplyReadinessInput): SupplyReadinessRow[] => [
     ...progressRow('deal', input.deal),
+    ...progressRow('company', input.company),
     ...requisitesRow(input.requisites),
     contactsRow(input.contacts),
     ...progressRow('supply', input.supply),

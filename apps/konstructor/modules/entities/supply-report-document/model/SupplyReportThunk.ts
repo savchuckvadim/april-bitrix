@@ -11,8 +11,8 @@ import {
     buildSupplyFormRequest,
     buildSupplyReportGenerateRequest,
     supplyFilesOf,
-    supplyReportBlocker,
 } from '../lib/build-supply-report-request';
+import { supplyReportBlocker } from '../lib/supply-report-checks';
 import { readStoredSupplyReportFormat, storeSupplyReportFormat } from '../lib/supply-report-format-storage.util';
 import { withSelectDefaults } from '../lib/supply-form.util';
 import { printedInvoiceNumberOf, withSupplyNumberDefaults } from '../lib/supply-number-defaults.util';
@@ -172,8 +172,9 @@ export const generateSupplyReport = (): AppThunk<Promise<boolean>> => async (dis
         return false;
     }
     const managerName = await dispatch(resolveSupplyManagerName());
-    // Незаполненное не блокирует (как у договора): пустые места отчёта бэк
-    // заполняет прочерками, список недостающего виден под кнопкой. Ни реквизит
+    // Незаполненное не блокирует (как у договора), если портал не включил
+    // строгий режим: пустые места отчёта бэк заполняет прочерками, список
+    // недостающего виден под кнопкой. Ни реквизит
     // клиента, ни ранее созданный договор не нужны; null здесь — только если
     // главную строку не разобрать по каталогу.
     const request = buildSupplyReportGenerateRequest(getState(), managerName);

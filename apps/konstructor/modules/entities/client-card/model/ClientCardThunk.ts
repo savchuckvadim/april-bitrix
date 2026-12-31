@@ -9,18 +9,17 @@ import {
 } from '../lib/client-card-fields';
 
 /**
- * Прогноз или статус клиента из шапки — запись в компанию Битрикса (как в
- * «Звонках»). Оптимистично: шапка меняется сразу, при ошибке — откат.
- * Возвращает, записалось ли значение.
+ * Поле-список компании по pbx-коду — запись в компанию Битрикса. Оптимистично:
+ * экран меняется сразу, при ошибке — откат. Возвращает, записалось ли значение.
  *
  * Тип клиента переключает текущий реквизит, а с ним и текущий ИНН: после
  * записи типа ИНН нового реквизита выравнивается в сделке и компании (пул
  * пополняется). Автоопределение типа при загрузке выравнивание отключает
  * (параметр syncInn равен false): открытие сделки ничего не пишет.
  */
-export const updateClientChoice =
+export const updateCompanyChoice =
     (
-        field: ClientChoiceField,
+        code: string,
         itemCode: string,
         options: { syncInn?: boolean } = {},
     ): AppThunk<Promise<boolean>> =>
@@ -29,7 +28,7 @@ export const updateClientChoice =
         const company = state.app.bitrix.company;
         const patch = buildEnumFieldPatch(
             state.portal.current?.company?.bitrixfields,
-            CLIENT_CHOICE_CODE[field],
+            code,
             itemCode,
         );
         if (!company || !patch) return false;
@@ -42,7 +41,10 @@ export const updateClientChoice =
         dispatch(appActions.patchCompany(patch));
         try {
             await Bitrix.getService().company.update(company.ID, patch);
-            if (field === 'clientType' && options.syncInn !== false) {
+            if (
+                code === CLIENT_CHOICE_CODE.clientType &&
+                options.syncInn !== false
+            ) {
                 void dispatch(syncCurrentInn());
             }
             return true;
@@ -52,3 +54,11 @@ export const updateClientChoice =
             return false;
         }
     };
+
+/** Прогноз, статус или тип клиента из шапки (как в «Звонках»). */
+export const updateClientChoice = (
+    field: ClientChoiceField,
+    itemCode: string,
+    options: { syncInn?: boolean } = {},
+): AppThunk<Promise<boolean>> =>
+    updateCompanyChoice(CLIENT_CHOICE_CODE[field], itemCode, options);

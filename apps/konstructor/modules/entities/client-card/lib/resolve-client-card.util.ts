@@ -1,9 +1,12 @@
 import { getCrmUrl } from '@workspace/bitrix';
-import { findFieldItemByBitrixId, findPortalField, ufKey } from '@workspace/pbx';
-import type { ProspectCode, ProspectItem } from '@workspace/april-ui/entity';
+import type { ProspectCode } from '@workspace/april-ui/entity';
 import { CLIENT_CHOICE_CODE } from './client-card-fields';
-
-type PortalFields = Parameters<typeof findPortalField>[0];
+import {
+    readCompanyChoice,
+    type ClientChoice,
+    type CompanyChoice,
+    type CompanyChoiceFields,
+} from './company-choice.util';
 
 export interface ClientCardInput {
     domain: string | null;
@@ -11,7 +14,7 @@ export interface ClientCardInput {
     deal: { ID: number | string; TITLE?: string } | null;
     dealId: number | null;
     /** Поля компании из слепка портала (portal.company.bitrixfields). */
-    companyFields: PortalFields;
+    companyFields: CompanyChoiceFields;
     /**
      * Текущий ИНН клиента (client-inn, `selectCurrentInn`): null — не заполнен;
      * не передан — записать некуда, блока в шапке нет.
@@ -19,19 +22,14 @@ export interface ClientCardInput {
     inn?: string | null;
 }
 
-export interface ClientChoice {
-    current: string | null;
-    items: ProspectItem[];
-}
-
 export interface ClientCard {
     company: { title: string; href: string | null } | null;
     deal: { label: string; href: string | null } | null;
     /** null — поля нет на портале (не рисуем). */
     prospect: (ClientChoice & { current: ProspectCode | null }) | null;
-    status: (ClientChoice & { currentName: string | null }) | null;
+    status: CompanyChoice | null;
     /** Тип клиента (op_client_type компании); null — поля нет на портале. */
-    clientType: (ClientChoice & { currentName: string | null }) | null;
+    clientType: CompanyChoice | null;
     /**
      * Текущий ИНН: ИНН текущего реквизита, без него op_inn компании, если он
      * не остался от другого реквизита. undefined — компании нет, ИНН записать
@@ -39,28 +37,6 @@ export interface ClientCard {
      */
     inn: string | null | undefined;
 }
-
-/** Значение enumeration-поля компании: код текущего значения и все значения. */
-const readChoice = (
-    fields: PortalFields,
-    company: Record<string, unknown>,
-    code: string,
-): (ClientChoice & { currentName: string | null }) | null => {
-    const field = findPortalField(fields, code);
-    if (!field) return null;
-    const item = findFieldItemByBitrixId(
-        field,
-        String(company[ufKey(field)] ?? ''),
-    );
-    return {
-        current: item?.code ?? null,
-        currentName: item?.name ?? null,
-        items: (field.items ?? []).map(entry => ({
-            code: entry.code,
-            name: entry.name,
-        })),
-    };
-};
 
 /**
  * Карточка клиента для шапки — те же данные, что у шапки «Звонков»:
@@ -74,13 +50,13 @@ export const resolveClientCard = (input: ClientCardInput): ClientCard => {
     const raw = (company ?? null) as Record<string, unknown> | null;
 
     const prospect = raw
-        ? readChoice(companyFields, raw, CLIENT_CHOICE_CODE.prospect)
+        ? readCompanyChoice(companyFields, raw, CLIENT_CHOICE_CODE.prospect)
         : null;
     const status = raw
-        ? readChoice(companyFields, raw, CLIENT_CHOICE_CODE.status)
+        ? readCompanyChoice(companyFields, raw, CLIENT_CHOICE_CODE.status)
         : null;
     const clientType = raw
-        ? readChoice(companyFields, raw, CLIENT_CHOICE_CODE.clientType)
+        ? readCompanyChoice(companyFields, raw, CLIENT_CHOICE_CODE.clientType)
         : null;
 
     const id = dealId ?? (deal ? Number(deal.ID) : null);

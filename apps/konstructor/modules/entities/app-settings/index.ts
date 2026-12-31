@@ -7,6 +7,7 @@ export {
     selectInvoicesEnabled,
     selectLightHandoverEnabled,
     selectRequisitesLookupEnabled,
+    selectSupplyReportFieldsConfig,
     selectZakupkiEnabled,
     type AppSettingsState,
 } from './model/AppSettingsSlice';

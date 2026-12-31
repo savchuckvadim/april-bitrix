@@ -47,6 +47,8 @@ const fill = (over: Partial<ContactsFillStats> = {}): ContactsFillStats => ({
 
 const READY: SupplyReadinessInput = {
     deal: { filled: 9, total: 9 },
+    // портал полей компании не включал: строки «Клиент» нет
+    company: { filled: 0, total: 0 },
     requisites: { filled: 6, total: 6 },
     supply: { filled: 2, total: 2 },
     contacts: { loadState: 'ready', fill: fill({ total: 2 }) },
@@ -112,6 +114,12 @@ describe('чек-лист готовности отчёта', () => {
         const rows = rowsById({ ...READY, deal: { filled: 3, total: 9 } });
         expect(rows.deal).toMatchObject({ isDone: false, text: 'заполнено 3 из 9' });
         expect(rows.requisites?.isDone).toBe(true);
+    });
+
+    it('портал включил поля компании: строка «Клиент» после сделки', () => {
+        const rows = buildSupplyReadiness({ ...READY, company: { filled: 1, total: 3 } });
+        expect(rows.map(row => row.id)).toEqual(['deal', 'company', 'requisites', 'contacts', 'supply']);
+        expect(rows[1]).toEqual({ id: 'company', label: 'Клиент', isDone: false, text: 'заполнено 1 из 3' });
     });
 
     it('реквизит не выбран: строка без счёта и неготовая', () => {

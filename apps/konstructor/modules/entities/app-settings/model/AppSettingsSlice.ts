@@ -55,3 +55,4 @@ export const selectRequisitesLookupEnabled = (state: WithAppSettings) =>
     state.appSettings.config.requisitesLookupEnabled;
 export const selectLightHandoverEnabled = (state: WithAppSettings) =>
     state.appSettings.config.lightHandoverEnabled;
+export const selectSupplyReportFieldsConfig = (state: WithAppSettings) => state.appSettings.config.supplyReport;

@@ -15,5 +15,9 @@ export type {
 // Поле одной настройки — переиспользуется карточкой хука (правка настроек
 // хука прямо на его странице, с той же семантикой черновика).
 export { AppSettingField } from './ui/PortalAppSettingsPanel/components/AppSettingField';
-export { formatSettingList, parseSettingList } from './lib/setting-list';
+export {
+    formatSettingList,
+    parseSettingList,
+    pickedSettingCodes,
+} from './lib/setting-list';
 export { PORTAL_APP_TITLE } from './consts/app-settings.const';

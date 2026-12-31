@@ -1,27 +1,18 @@
 import { salesFlowFields } from '@/modules/app/lib/sales-flow.util';
 import type { RootState } from '@/modules/app/model/store';
-import { resolveSupply, selectCatalog } from '../../catalog';
-import { selectVariantStagesLoading } from '../../complect-variant';
 import {
     SUPPLY_REPORT_DEAL_FIELDS,
     buildContractLt,
     buildDocRegions,
-    contractRequestBlocker,
     emptyContractBxRq,
-    missingDealFields,
-    missingRequisites,
     toContractBxRq,
 } from '../../contract-document';
 import { selectCrmContacts, selectCrmTraitFields } from '../../crm-contact/model/selectors';
-import { selectClientType } from '../../deal';
-import { buildDocBody, setComposition, toDocRows } from '../../document-payload';
 import { findUfKey } from '@workspace/pbx';
-import { selectModeVariantsPayload, skippedVariantsBlocker, toOfferClientType } from '../../offer-document';
+import { selectModeVariantsPayload } from '../../offer-document';
 import { RQ_TYPE_NAME, RQ_TYPE } from '../../bx-rq/model/types';
-import { findMainRow } from '../../row-set';
 import { selectServiceSmartId } from '../../service-offer/model/ServiceOfferSlice';
 import { selectPeriodFields, selectPeriodValues } from '../../service-offer/model/period-fields.selectors';
-import { selectIsCurrentPeriod } from '../../service-offer/model/period.selectors';
 import { APP_DEP } from '@/modules/app/model/AppSlice';
 import type {
     InitSupplyFile,
@@ -30,12 +21,15 @@ import type {
     SupplyFormRequest,
     SupplyReportGenerateRequest,
 } from '../model/dto';
+import { selectSupplyReportDealFields } from '../model/report-fields.selectors';
 import { RPA_ARM_COMPLECT_CODE, SUPPLY_REPORT_COMPANY_CODES, SUPPLY_REPORT_MANAGER_CODE } from '../model/types';
 import { buildPbxEntityItems, buildPresentPbxEntityItems } from './pbx-entity-items.util';
 import { toReportContact, toRpaContact } from './supply-contacts.util';
 import { isSupplyDraftFile, supplyFileNameOf } from './supply-file-value.util';
-import { missingSupplyFields, visibleSupplyItems, type SupplyFormScope } from './supply-form.util';
+import { visibleSupplyItems, type SupplyFormScope } from './supply-form.util';
 import { withInternalFreeLt } from './supply-free-lt.util';
+import { reportClientTypeOf, reportContentOf, supplyFormScope, type ReportContent } from './supply-report-content';
+import { supplyReportBlocker } from './supply-report-checks';
 
 const CLIENT_TYPE_NAME: Record<string, string> = {
     [RQ_TYPE.ORGANIZATION]: RQ_TYPE_NAME.ORGANIZATION,
@@ -44,49 +38,11 @@ const CLIENT_TYPE_NAME: Record<string, string> = {
     [RQ_TYPE.FIZ]: RQ_TYPE_NAME.FIZ,
 };
 
-const clientTypeOf = (state: RootState) =>
-    toOfferClientType(
-        selectClientType(state),
-    );
-
-/**
- * Содержание отчёта из текущей сборки — та же легаси-форма, что у договора;
- * регионы идут от объединённого наполнения общего набора.
- */
-const reportBody = (state: RootState) => {
-    const catalog = selectCatalog(state);
-    const general = state.rowSet.general;
-    const main = findMainRow(general);
-    const composition = main && setComposition(general, main);
-    if (!main || !composition) return null;
-    const supply = resolveSupply(catalog, main.refs.supplyCode);
-    const body = buildDocBody({ catalog, general, alternative: [] });
-    if (!body || !supply) return null;
-    const region = catalog.regions.byCode[state.rowSet.context.regionCode ?? ''];
-    return {
-        catalog,
-        general,
-        composition,
-        supply,
-        body: { ...body, rows: toDocRows(catalog, { ...general, collapsed: false }, []) },
-        region: region
-            ? {
-                  number: 0,
-                  abs: region.abs,
-                  name: region.code,
-                  title: region.title,
-                  // полное название законодательства региона, как у регионов состава
-                  infoblock: region.infoblock || region.title,
-              }
-            : { number: 0, abs: 1, name: '', title: '', infoblock: '' },
-    };
-};
-
 /**
  * Спецификация договора для отчёта и заявки: бесплатный LT без пакета своего
  * веса получает пометку «собран нестандартно» (withInternalFreeLt).
  */
-const reportSpecification = (state: RootState, content: NonNullable<ReturnType<typeof reportBody>>) => ({
+const reportSpecification = (state: RootState, content: ReportContent) => ({
     items: withInternalFreeLt(
         state.contractDocument.specification,
         buildContractLt(
@@ -97,18 +53,6 @@ const reportSpecification = (state: RootState, content: NonNullable<ReturnType<t
         ).freePacket,
     ),
 });
-
-/** Область формы: по ней фильтруются поля (тип клиента, договора, поставки). */
-export const supplyFormScope = (state: RootState): SupplyFormScope | null => {
-    const content = reportBody(state);
-    if (!content) return null;
-    return {
-        clientType: clientTypeOf(state),
-        contractType: content.body.contractType,
-        // тип поставки в каталоге — internet | proxima, как и в форме
-        supplyType: content.body.supply.type as SupplyFormScope['supplyType'],
-    };
-};
 
 /** Запрос состава формы: домен, поставщик и область. */
 export const buildSupplyFormRequest = (state: RootState): SupplyFormRequest | null => {
@@ -123,43 +67,11 @@ export const buildSupplyFormRequest = (state: RootState): SupplyFormRequest | nu
     };
 };
 
-/** Отчёт отдела сервиса запускает перезаключение: действующий комплект в него не отправляют. */
-const CURRENT_PERIOD_BLOCKER =
-    'Отчёт о поставке делается для следующего периода: вернитесь к документам и выберите «Следующий период»';
-
-/**
- * Почему отчёт сейчас не собрать — те же условия, что у договора, и следующий
- * период у отдела сервиса. С заявкой
- * (процесс поставки включён) отчёт ещё и отправляет участников-вариантов в
- * сервисный отдел: участник, которого собрать нельзя, блокирует формирование.
- */
-export const supplyReportBlocker = (state: RootState): string | null =>
-    (selectIsCurrentPeriod(state) ? CURRENT_PERIOD_BLOCKER : null) ??
-    contractRequestBlocker(state) ??
-    // стадии вариантов ещё в пути — кто переезжает в отдел сервиса, пока неизвестно
-    (selectVariantStagesLoading(state) ? 'Варианты КП ещё загружаются' : null) ??
-    // контакты идут в отчёт и в заявку: без них отчёт ушёл бы без людей
-    (state.crmContact.status === 'loading' ? 'Контакты ещё загружаются' : null) ??
-    (state.supplyReport.needProcess ? skippedVariantsBlocker(selectModeVariantsPayload(state).skipped) : null);
-
-/** Чего не хватает: обязательные поля сделки, реквизиты, обязательные поля формы. */
-export const supplyReportValidationErrors = (state: RootState): string[] => {
-    const scope = supplyFormScope(state);
-    const visible = scope ? visibleSupplyItems(state.supplyReport.items, scope) : [];
-    return [
-        ...missingDealFields(state.contractDocument.dealFields, SUPPLY_REPORT_DEAL_FIELDS),
-        ...missingRequisites(
-            selectClientType(state),
-            state.bxrq.current.item,
-        ),
-        ...missingSupplyFields(visible, state.supplyReport.files),
-    ];
-};
-
 /**
  * Поля «Сделки и поставки» со значениями открытого периода. У смарта следующего
  * периода полей меньше: описание недостающего берётся у сделки, а его значение —
- * только с экрана, чужое из сделки в документ не попадает.
+ * только с экрана, чужое из сделки в документ не попадает. Поля, скрытые
+ * порталом с экрана, идут сюда со значением из сделки.
  */
 const dealItemsOf = (state: RootState) =>
     buildPbxEntityItems({
@@ -167,7 +79,9 @@ const dealItemsOf = (state: RootState) =>
         entity: selectPeriodValues(state),
         codes: SUPPLY_REPORT_DEAL_FIELDS.map(field => field.code),
         overrides: state.contractDocument.dealFields,
-        requiredCodes: SUPPLY_REPORT_DEAL_FIELDS.filter(field => field.required).map(field => field.code),
+        requiredCodes: selectSupplyReportDealFields(state)
+            .filter(field => field.required)
+            .map(field => field.code),
     });
 
 const companyItemsOf = (state: RootState, overrides?: Record<string, string>) =>
@@ -204,7 +118,10 @@ const reportContactsOf = (state: RootState) => {
     return selectCrmContacts(state).map(contact => toReportContact(contact, traitFields));
 };
 
-/** Поля формы в payload: только видимые менеджеру (легаси слал всё, бэк читал по коду). */
+/**
+ * Поля формы в payload: те, что подходят сборке (легаси слал всё, бэк читал по
+ * коду). Скрытое порталом поле тоже уходит, с тем значением, что у него есть.
+ */
 const supplyItemsOf = (state: RootState, scope: SupplyFormScope) =>
     visibleSupplyItems(state.supplyReport.items, scope);
 
@@ -224,14 +141,14 @@ export const buildSupplyReportGenerateRequest = (
     managerName: string | null = null,
 ): SupplyReportGenerateRequest | null => {
     if (supplyReportBlocker(state)) return null;
-    const content = reportBody(state);
+    const content = reportContentOf(state);
     const scope = supplyFormScope(state);
     const { domain, dealId, bitrix } = state.app;
     const provider = state.documentProvider.current;
     const rq = state.bxrq.current.item;
     if (!content || !scope || !dealId || !provider) return null;
     const { body, catalog, composition, supply, region } = content;
-    const clientType = clientTypeOf(state);
+    const clientType = reportClientTypeOf(state);
 
     return {
         domain,
@@ -301,14 +218,14 @@ export const buildInitSupplyRequest = (
     fileLink: string,
     files: InitSupplyFile[],
 ): InitSupplyRequest | null => {
-    const content = reportBody(state);
+    const content = reportContentOf(state);
     const scope = supplyFormScope(state);
     const { domain, dealId, bitrix } = state.app;
     const provider = state.documentProvider.current;
     const rq = state.bxrq.current.item;
     if (!content || !scope || !dealId || !provider) return null;
     const { body, catalog, composition, region } = content;
-    const clientType = clientTypeOf(state);
+    const clientType = reportClientTypeOf(state);
     const { variants } = selectModeVariantsPayload(state);
     const dealFields = state.portal.current?.bitrixDeal?.bitrixfields ?? null;
     const armField = dealFields?.find(field => field.code === RPA_ARM_COMPLECT_CODE);

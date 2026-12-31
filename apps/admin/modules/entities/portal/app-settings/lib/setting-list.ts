@@ -28,11 +28,28 @@ export const parseSettingList = (raw: unknown): string[] => {
 };
 
 /**
+ * Отмеченные коды: ключ на портале не задан — отмечено то, что действует по
+ * умолчанию. Иначе у списка с непустым дефолтом (обязательные поля отчёта о
+ * поставке) первая же отметка записала бы один код вместо дефолта и этого кода.
+ */
+export const pickedSettingCodes = (
+    value: unknown,
+    defaultValue: unknown,
+): string[] => parseSettingList(value ?? defaultValue);
+
+/**
  * Коды → значение настройки; `null` — сбросить ключ на дефолт.
  *
- * Пустой список сохраняется именно сбросом: «ключ задан пустым» и «ключ не
- * задан» бэк различает признаком `stored`, и настройка, которая ничего не
- * значит, не должна выглядеть настроенной.
+ * У списка с пустым дефолтом пустой выбор сохраняется сбросом: «ключ задан
+ * пустым» и «ключ не задан» бэк различает признаком `stored`, и настройка,
+ * которая ничего не значит, не должна выглядеть настроенной. У списка с
+ * непустым дефолтом снятые отметки — это выбор «ничего»: он сохраняется пустой
+ * строкой, сброс вернул бы отметки дефолта.
  */
-export const formatSettingList = (codes: readonly string[]): string | null =>
-    codes.length > 0 ? codes.join(',') : null;
+export const formatSettingList = (
+    codes: readonly string[],
+    defaultValue?: unknown,
+): string | null => {
+    if (codes.length > 0) return codes.join(',');
+    return parseSettingList(defaultValue).length > 0 ? '' : null;
+};

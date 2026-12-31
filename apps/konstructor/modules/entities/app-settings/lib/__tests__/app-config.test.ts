@@ -36,6 +36,37 @@ describe('toAppConfig', () => {
         expect(toAppConfig({}).lightHandoverEnabled).toBe(false);
     });
 
+    it('поля отчёта о поставке: списки кодов и строгость; старый бэк ключей не знает — всё как раньше', () => {
+        expect(
+            toAppConfig({
+                supplyReportCompanyFields: 'op_client_type, op_category,op_category,',
+                supplyReportFieldsHidden: 'contract_present_start',
+                supplyReportFieldsRequired: 'situation_comments',
+                supplyReportRequiredMode: 'block',
+            }).supplyReport,
+        ).toEqual({
+            companyFields: ['op_client_type', 'op_category'],
+            hiddenFields: ['contract_present_start'],
+            requiredFields: ['situation_comments'],
+            requiredMode: 'block',
+        });
+        expect(toAppConfig({}).supplyReport).toEqual({
+            companyFields: [],
+            hiddenFields: [],
+            requiredFields: null,
+            requiredMode: 'warn',
+        });
+    });
+
+    it('поля отчёта о поставке: пустой список обязательных — ни одного обязательного, незнакомая строгость — предупреждать', () => {
+        const { requiredFields, requiredMode } = toAppConfig({
+            supplyReportFieldsRequired: '',
+            supplyReportRequiredMode: 'строго',
+        }).supplyReport;
+        expect(requiredFields).toEqual([]);
+        expect(requiredMode).toBe('warn');
+    });
+
     it('поиск реквизитов: ключ requisitesLookupEnabled, boolean или строка; нет ключа — выключено', () => {
         expect(toAppConfig({ requisitesLookupEnabled: true }).requisitesLookupEnabled).toBe(true);
         expect(toAppConfig({ requisitesLookupEnabled: 'true' }).requisitesLookupEnabled).toBe(true);

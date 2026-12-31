@@ -4,7 +4,11 @@ import { useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { selectMainRow } from '@/modules/entities/row-set';
 import { selectIsCurrentPeriod } from '@/modules/entities/service-offer';
-import { initSupplyReport } from '@/modules/entities/supply-report-document';
+import {
+    initSupplyReport,
+    selectSupplyCompanyFields,
+    selectSupplyReportDealFields,
+} from '@/modules/entities/supply-report-document';
 import { ROUTE_KONSTRUCTOR, useKonstructorNavigation } from '@/modules/shared/lib/routing';
 
 /**
@@ -20,6 +24,9 @@ export const useSupplyReportScreen = () => {
     const portalReady = useAppSelector(state => Boolean(state.portal.current));
 
     const isCurrentPeriod = useAppSelector(selectIsCurrentPeriod);
+    // какие поля показать и какие обязательны, решает портал
+    const dealFields = useAppSelector(selectSupplyReportDealFields);
+    const hasCompanyFields = useAppSelector(state => selectSupplyCompanyFields(state).length > 0);
 
     useEffect(() => {
         if (hasMainRow && catalogReady && portalReady && !isCurrentPeriod) void dispatch(initSupplyReport());
@@ -28,6 +35,8 @@ export const useSupplyReportScreen = () => {
     return {
         hasMainRow,
         isCurrentPeriod,
+        dealFields,
+        hasCompanyFields,
         toDocuments: () => nav.to(ROUTE_KONSTRUCTOR.DOCUMENT),
         toCreate: () => nav.to(ROUTE_KONSTRUCTOR.START),
     };

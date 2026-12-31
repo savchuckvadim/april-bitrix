@@ -1,7 +1,13 @@
 'use client';
 
+import { Button } from '@workspace/ui/components/button';
 import { Checkbox } from '@workspace/ui/components/checkbox';
-import { formatSettingList, parseSettingList } from '../../../lib/setting-list';
+import { APP_SETTINGS_TEXT } from '../../../consts/app-settings.const';
+import {
+    formatSettingList,
+    parseSettingList,
+    pickedSettingCodes,
+} from '../../../lib/setting-list';
 import type {
     PortalAppSettingOption,
     PortalAppSettingValue,
@@ -10,6 +16,8 @@ import type {
 interface AppSettingListFieldProps {
     /** Справочник допустимых кодов — его отдаёт бэк вместе с настройкой. */
     options: PortalAppSettingOption[];
+    /** Дефолт кода: он отмечен, пока ключ на портале не задан. */
+    defaultValue: unknown;
     /** Текущее действующее значение: CSV кодов либо `null`. */
     value: PortalAppSettingValue;
     onChange: (value: PortalAppSettingValue) => void;
@@ -25,10 +33,11 @@ interface AppSettingListFieldProps {
  */
 export const AppSettingListField = ({
     options,
+    defaultValue,
     value,
     onChange,
 }: AppSettingListFieldProps) => {
-    const current = parseSettingList(value);
+    const current = pickedSettingCodes(value, defaultValue);
     const picked = new Set(current);
 
     // Коды, которых нет в справочнике, сохраняются как есть: их мог
@@ -36,8 +45,14 @@ export const AppSettingListField = ({
     // значения — молчаливая правка чужого выбора.
     const toggle = (code: string, isPicked: boolean) => {
         const rest = current.filter(item => item !== code);
-        onChange(formatSettingList(isPicked ? [...rest, code] : rest));
+        onChange(
+            formatSettingList(isPicked ? [...rest, code] : rest, defaultValue),
+        );
     };
+
+    // У списка с непустым дефолтом снять отметки мало: это выбор «ничего».
+    const canReset =
+        value !== null && parseSettingList(defaultValue).length > 0;
 
     return (
         <div className="flex flex-wrap gap-x-4 gap-y-2">
@@ -55,6 +70,17 @@ export const AppSettingListField = ({
                     {option.name}
                 </label>
             ))}
+            {canReset ? (
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 px-2 text-xs"
+                    title={APP_SETTINGS_TEXT.resetToDefault}
+                    onClick={() => onChange(null)}
+                >
+                    ⟲
+                </Button>
+            ) : null}
         </div>
     );
 };

@@ -2,6 +2,7 @@ export * from './model/dto';
 export * from './model/types';
 export { supplyReportActions, supplyReportReducer, type SupplyReportState } from './model/SupplyReportSlice';
 export * from './model/selectors';
+export { selectSupplyCompanyFields, selectSupplyReportDealFields } from './model/report-fields.selectors';
 export { selectHandoverReportFile, selectIsLightHandover } from './model/light-handover.selectors';
 export {
     fetchSupplyForm,
@@ -23,10 +24,11 @@ export {
     buildSupplyFormRequest,
     buildSupplyReportGenerateRequest,
     supplyFilesOf,
-    supplyFormScope,
-    supplyReportBlocker,
-    supplyReportValidationErrors,
 } from './lib/build-supply-report-request';
+export { supplyFormScope } from './lib/supply-report-content';
+export { supplyReportBlocker, supplyReportValidationErrors } from './lib/supply-report-checks';
+export { configuredSupplyItems } from './lib/supply-report-fields.util';
+export type { SupplyCompanyField } from './lib/supply-company-fields.util';
 export {
     groupSupplyItems,
     missingSupplyFields,

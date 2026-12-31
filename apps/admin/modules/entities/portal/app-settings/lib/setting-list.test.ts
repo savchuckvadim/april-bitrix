@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { formatSettingList, parseSettingList } from './setting-list';
+import {
+    formatSettingList,
+    parseSettingList,
+    pickedSettingCodes,
+} from './setting-list';
 
 describe('setting-list: значение-список через запятую', () => {
     it('разбирает коды без повторов и не меняет их регистр', () => {
@@ -17,5 +21,22 @@ describe('setting-list: значение-список через запятую'
     it('пустой список — сброс на значение по умолчанию', () => {
         expect(formatSettingList(['34', '66'])).toBe('34,66');
         expect(formatSettingList([])).toBeNull();
+        expect(formatSettingList([], '')).toBeNull();
+    });
+
+    it('у списка с непустым дефолтом снятые отметки сохраняются пустой строкой', () => {
+        expect(formatSettingList([], 'week,month')).toBe('');
+        expect(formatSettingList(['week'], 'week,month')).toBe('week');
+    });
+
+    it('ключ не задан — отмечено то, что действует по умолчанию', () => {
+        expect(pickedSettingCodes(null, 'week,month')).toEqual([
+            'week',
+            'month',
+        ]);
+        expect(pickedSettingCodes('month', 'week,month')).toEqual(['month']);
+        // отметки сняли намеренно: дефолт не возвращается
+        expect(pickedSettingCodes('', 'week,month')).toEqual([]);
+        expect(pickedSettingCodes(null, '')).toEqual([]);
     });
 });

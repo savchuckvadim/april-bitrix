@@ -11,6 +11,8 @@ import { SupplyFormField } from './SupplyFormField';
 export const SupplyReportFieldsCard = () => {
     const form = useSupplyForm();
 
+    if (form.isEmpty) return null;
+
     return (
         <SectionCard
             title="Поставка"

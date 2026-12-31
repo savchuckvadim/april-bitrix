@@ -4,6 +4,7 @@ import { scrollToAnchor } from '@/modules/shared/lib/scroll-to-anchor.util';
 /** Якоря блоков экрана «Отчёт о поставке»: строка чек-листа в итоге прокручивает к своему блоку. */
 export const SUPPLY_REPORT_ANCHOR: Record<SupplyReadinessId, string> = {
     deal: 'supply-block-deal',
+    company: 'supply-block-company',
     requisites: 'supply-block-requisites',
     contacts: 'supply-block-contacts',
     supply: 'supply-block-supply',

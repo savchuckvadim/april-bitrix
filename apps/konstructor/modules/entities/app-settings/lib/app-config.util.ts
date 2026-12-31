@@ -11,6 +11,19 @@ const asAlertLevels = (filling: unknown, lt: unknown, fallback: AlertLevels): Al
     lt: toAlertLevel(lt) ?? fallback.lt,
 });
 
+/** Настройка-список (коды через запятую) → коды без повторов; ключа нет (старый бэк) — null. */
+const asCodes = (value: unknown): string[] | null =>
+    typeof value === 'string'
+        ? [
+              ...new Set(
+                  value
+                      .split(',')
+                      .map(code => code.trim())
+                      .filter(Boolean),
+              ),
+          ]
+        : null;
+
 /** Плоский ответ бэка → типизированный конфиг; незнакомые ключи игнорируются. */
 export const toAppConfig = (settings: KonstructorAppSettings): KonstructorAppConfig => ({
     zakupkiEnabled: asBoolean(settings.zakupkiEnabled, DEFAULT_KONSTRUCTOR_APP_CONFIG.zakupkiEnabled),
@@ -42,4 +55,11 @@ export const toAppConfig = (settings: KonstructorAppSettings): KonstructorAppCon
         settings.supplyLightHandoverEnabled,
         DEFAULT_KONSTRUCTOR_APP_CONFIG.lightHandoverEnabled,
     ),
+    // ключи реестра supply_report_*; пустой список обязательных — ни одного обязательного
+    supplyReport: {
+        companyFields: asCodes(settings.supplyReportCompanyFields) ?? [],
+        hiddenFields: asCodes(settings.supplyReportFieldsHidden) ?? [],
+        requiredFields: asCodes(settings.supplyReportFieldsRequired),
+        requiredMode: settings.supplyReportRequiredMode === 'block' ? 'block' : 'warn',
+    },
 });

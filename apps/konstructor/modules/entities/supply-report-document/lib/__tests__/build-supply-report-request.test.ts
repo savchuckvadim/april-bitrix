@@ -16,8 +16,8 @@ import {
     buildInitSupplyRequest,
     buildSupplyReportGenerateRequest,
     selectSupplyManagerId,
-    supplyReportBlocker,
 } from '../build-supply-report-request';
+import { supplyReportBlocker } from '../supply-report-checks';
 
 /** Режим «Все варианты»: в заявку и в блокер идут все незакрытые варианты. */
 const together = (records: ComplectVariantRecordDto[]) =>

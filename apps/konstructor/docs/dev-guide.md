@@ -822,12 +822,20 @@ s.snapshot
   тексты лежат в `generate.warnings`, экран остаётся открытым (`stay` функцией у `runDocumentToDeal`) и показывает их
   (`SupplyProcessWarnings`) с кнопкой «Открыть сделку».
 - Чек-лист готовности в итоге отчёта: чистые функции в `entities/supply-report-document/lib/supply-readiness.util.ts`
-  (`dealFieldsProgress` и `requisitesProgress` из `contract-document`, `supplyFormProgress`,
+  (`dealFieldsProgress` и `requisitesProgress` из `contract-document`, `companyFieldsProgress`, `supplyFormProgress`,
   `buildSupplyReadiness`; контакты приходят готовыми из слайса `crmContact`), селектор `selectSupplyReadiness` собирает вход из стора, подписка — с `supplyReadinessEqual`.
   Заполненность реквизита — `pushRqProgress` (`bx-rq`), общий с `validatePushRq` отбор полей `pushRqGroups`. Клик по строке
   прокручивает к якорю (`SUPPLY_REPORT_ANCHOR` у обёрток карточек в `SupplyReportScreen`, `scrollToAnchor` из `shared`);
   при замене карточки контактов якорь остаётся на обёртке. Пометки способа сохранения у блоков — `dealFieldsSaveNote`
   (`contract-form`) и `supplyFormSaveNote` (`supply-report-form`, по месту хранения видимых полей: `splitSupplyStores`).
+- Состав экрана отчёта по порталу (31.12.2026): `appSettings.config.supplyReport`, ключи реестра `supply_report_*`. Скрытие и
+  звёздочки считают чистые функции `lib/supply-report-fields.util.ts`; готовое отдают селекторы `selectSupplyReportDealFields`,
+  `selectSupplyCompanyFields` (`model/report-fields.selectors.ts`) и `shownSupplyItemsOf` (`lib/supply-report-content.ts`).
+  Скрытое поле уходит с экрана и из обязательных, в запросы отчёта и заявки его значение идёт как раньше. Звёздочку полей формы
+  ставит бэк, когда отдаёт форму, у полей сделки и компании — фронт; `requiredFields: null` значит, что бэк настройки ещё не знает.
+  Строгость `block` закрывает отчёт последней проверкой `supplyReportBlocker` (`lib/supply-report-checks.ts`): реквизиты и контакты
+  остаются предупреждением. Поля компании (`SupplyCompanyCard`) пишет `updateCompanyChoice` (`client-card`), тем же путём, что чипы
+  шапки: тип клиента выравнивает ИНН, а готовые документы устаревают.
 - Текущий период отдела сервиса (31.12.2026): `selectIsCurrentPeriod` / `selectIsRunningComplect`
   (`entities/service-offer/model/period.selectors.ts`). Плитка отчёта о поставке закрыта (`hubDocuments`), сам отчёт держит
   `supplyReportBlocker`. Остальные входы в документы и «Сохранить сделку» идут через `useCurrentPeriodGuard` +

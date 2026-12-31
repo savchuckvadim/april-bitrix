@@ -41,6 +41,7 @@ export const SupplyReportGenerateButton = () => {
                 </Button>
             </BlockedHint>
             <BlockerNote reason={generate.blocker} />
+            {generate.variantsNote ? <p className="text-xs text-warning">{generate.variantsNote}</p> : null}
             {missingHint ? <p className="text-xs text-muted-foreground">{missingHint}</p> : null}
             {generate.error ? <p className="text-xs text-destructive">{generate.error}</p> : null}
             {generate.isDone && generate.createdRpaId ? (

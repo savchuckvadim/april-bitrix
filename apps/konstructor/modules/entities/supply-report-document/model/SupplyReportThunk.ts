@@ -15,6 +15,7 @@ import {
     supplyFilesOf,
 } from '../lib/build-supply-report-request';
 import { supplyReportBlocker } from '../lib/supply-report-checks';
+import { newVariantBlocker } from '../lib/supply-variants-note';
 import { readStoredSupplyReportFormat, storeSupplyReportFormat } from '../lib/supply-report-format-storage.util';
 import { withSelectDefaults } from '../lib/supply-form.util';
 import { printedInvoiceNumberOf, withSupplyNumberDefaults } from '../lib/supply-number-defaults.util';
@@ -143,8 +144,9 @@ const printedPairOf = (state: RootState): string =>
 
 /**
  * Процесс поставки заявкой RPA: сама заявка, файлы, таймлайн по участникам.
- * Отдаёт номер заявки и то, что до неё не дошло (документы на Диск, контакты):
- * сервер из-за этого не отказывает, а менеджеру об этом нужно знать.
+ * Отдаёт номер заявки и то, что до неё не дошло (документы на Диск, контакты,
+ * состав в ленте): сервер из-за этого не отказывает, а менеджеру об этом нужно
+ * знать.
  */
 const startSupplyProcess = async (
     state: RootState,
@@ -155,8 +157,11 @@ const startSupplyProcess = async (
     if (!request) {
         throw new Error(`Отчёт сформирован, но процесс поставки не запущен. ${SUPPLY_REPORT_NO_CONTENT}`);
     }
-    const { id_rpa: rpaId, diskWarning, contactsWarning } = await helper.initSupply(request);
-    return { rpaId, warnings: [diskWarning, contactsWarning].flatMap(text => (text?.trim() ? [text.trim()] : [])) };
+    const { id_rpa: rpaId, diskWarning, contactsWarning, timelineWarning } = await helper.initSupply(request);
+    return {
+        rpaId,
+        warnings: [diskWarning, contactsWarning, timelineWarning].flatMap(text => (text?.trim() ? [text.trim()] : [])),
+    };
 };
 
 /**
@@ -171,7 +176,7 @@ const startSupplyProcess = async (
 export const generateSupplyReport = (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
     await settleCompanyChoices();
     const state = getState();
-    const blocker = supplyReportBlocker(state);
+    const blocker = supplyReportBlocker(state) ?? newVariantBlocker(state);
     if (blocker) {
         dispatch(supplyReportActions.generateFailed(blocker));
         return false;

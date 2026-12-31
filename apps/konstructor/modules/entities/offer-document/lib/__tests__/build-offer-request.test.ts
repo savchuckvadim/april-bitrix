@@ -7,7 +7,11 @@ import {
     OFFER_PDF_DEFAULT_SETTINGS,
     type OfferPdfSnapshot,
 } from '../../../offer-pdf/model/types';
-import { complectVariantActions, complectVariantReducer } from '../../../complect-variant/model/ComplectVariantSlice';
+import {
+    complectVariantActions,
+    complectVariantReducer,
+    selectModeVariantParticipants,
+} from '../../../complect-variant/model/ComplectVariantSlice';
 import {
     COMPLECT_MODE,
     DEFAULT_COMPLECT_COMPOSITION,
@@ -22,7 +26,7 @@ import {
     offerRequestBlocker,
     offerVariantsFields,
 } from '../build-offer-request';
-import { selectModeVariantsPayload, selectOfferVariantsPayload } from '../select-variants-payload';
+import { selectOfferVariantsPayload } from '../select-variants-payload';
 import { skippedVariantsBlocker } from '../skipped-variants-blocker';
 import { mainSetOf, recordOf, snapshotRowsOf, variantItems } from '../__fixtures__/variant-records';
 import {
@@ -158,7 +162,7 @@ describe('КП: кто идёт в запрос при любом режиме',
 
     it('участники по режиму и участники КП расходятся: «Все варианты» дают всех незакрытых, КП одного', () => {
         const state = stateOf(records(), 102, COMPLECT_MODE.multi_contract);
-        expect(idsOf(selectModeVariantsPayload(state).variants)).toEqual([101, 102]);
+        expect(idsOf(selectModeVariantParticipants(state))).toEqual([101, 102]);
         expect(idsOf(selectOfferVariantsPayload(state).variants)).toEqual([102]);
     });
 });

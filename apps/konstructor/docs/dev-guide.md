@@ -342,7 +342,7 @@ s.snapshot
   блокировки нет: бывают акции с нестандартными пакетами. Бэк для легаси-фронта (init-form отчёта о поставке,
   `legacyFreeLt`) в этом случае ставит вместо названия пакета «собран нестандартно (вес N, пакета такого веса
   нет)»; новый фронт ставит ту же пометку (`ltNonstandardFreeTitle`) только во внутренние документы:
-  `buildContractLt(…, 'internal')` — `lt` участников отчёта и заявки (`selectModeVariantsPayload`) и пункт
+  `buildContractLt(…, 'internal')` — `lt` наборов отчёта и заявки (`supply-variants.ts`) и пункт
   `specification_lt_free` спецификации (`withInternalFreeLt` в `supply-report-document`). Договор и КП идут
   с пустым названием. В UI: тост (`build-summary/hooks/use-summary-warning-toast.ts`, раз на текст за сессию) и
   подсказка, которая открывается сама (`shared/ui/AutoHint`), у строки пакетов наполнения
@@ -355,9 +355,8 @@ s.snapshot
   поставке перезапросит при входе, а без изменений сохранит ручные правки менеджера.
   Смена режима вариантов спецификацию не трогает: сбрасываются только готовые результаты договора и отчёта (см. ниже).
 - Участник документа, которого собрать нельзя (слепок не читается, нет главной строки, договора или поставки),
-  не выпадает молча: `buildVariantsPayload` возвращает его в `skipped`, `offerRequestBlocker` и `supplyReportBlocker`
-  (при включённой заявке) блокируют формирование и называют вариант. Заявка поставки шлёт `variants` участников по
-  режиму сделки («Только открытый вариант» даёт открытый, «Все варианты» все незакрытые).
+  не выпадает молча: `buildVariantEntries` возвращает его в `skipped`, `offerRequestBlocker`, `contractGenerateBlocker`,
+  `supplyReportBlocker` и `dealProductRowsBlocker` блокируют формирование или запись и называют вариант.
 
 ## Передача в отдел сервиса без заявки RPA (28.12.2026)
 
@@ -441,11 +440,28 @@ s.snapshot
   - `selectOfferVariantParticipants` для КП: режим в селектор не входит, это `selectParticipants` с режимом `compare`
     (`selectOfferParticipants`). Вход сборки `selectOfferVariantsInput` и `selectOfferVariantsPayload` (`offer-document`)
     читают Word-КП (generate-multi), PDF-КП, оба превью и `offerBlocker`;
-  - `selectModeVariantParticipants` для документов по режиму. Вход `selectModeVariantsInput` и
-    `selectModeVariantsPayload` читают единицы договора (`selectContractUnits`), отчёт о поставке (`supplyReportBlocker`),
-    заявку поставки (`buildInitSupplyRequest`) и товары сделки (`selectDealProductRows`, `buildDealProductRows`).
+  - `selectModeVariantParticipants` для документов по режиму. Вход `selectModeVariantsInput` читают единицы договора
+    (`selectContractUnits`) и товары сделки (`selectDealProductRows`, `buildDealProductRows`); отчёт о поставке и заявка
+    берут готовые единицы. Правило у всех одно: участников два и больше — каждый участник, меньше — сборка на экране.
   Запись товаров в элемент смарта варианта (`writeVariantProductRows`) участников не читает: она пишет строки одного,
   сохраняемого варианта.
+- Проданные наборы в отчёте о поставке и заявке (31.12.2026) собирает
+  `entities/supply-report-document/lib/supply-variants.ts`: единицы `selectContractUnits`, а без них сборка на экране
+  (`variantSmartId` её варианта, если он участник, иначе `null` и пустое название). Строки набора идут построчно,
+  разделы комплектов (`complects` с `rowIndex`) даёт `buildContractVariantCore`, к каждому дописан свой `lt`: бэк
+  печатает наполнение каждого комплекта отдельно. `supplyVariantsOf` читает заявка, `reportVariantsOf` отчёт. Сборка на
+  экране идёт набором, когда полей запроса мало: комплектов в ней два и больше или спецификация не прочитана; заявке набор
+  нужен ещё и ради ссылки на вариант. В заявку уходит и `compositionMode`.
+- Спецификация набора (`supply-specification.ts`): форма его единицы, если её завёл экран договора, у открытого варианта
+  запасным путём живая форма. Карточка «Спецификация» экрана отчёта (`SupplySpecificationCard`) показывает и правит ту же
+  форму (`openSpecificationFormOf`). Устаревшая форма (`idle`) не уходит: без поля бэк соберёт спецификацию из набора.
+- Варианты и кнопка отчёта. Останавливают (`supplyReportBlocker`, и без галки «Запустить процесс поставки»): список или
+  стадии грузятся, участника собрать нельзя, список не загрузился в режимах «Все варианты». Предупреждают
+  (`selectReportVariantsNote`): список не загрузился в остальных случаях, сборка на экране не участвует в продаже. Новый
+  вариант заводит само нажатие; не завёлся — отчёт на все варианты не собирается (`newVariantBlocker`). Режим сделки
+  известен и при отказе Битрикса: `loaded` берёт настройки в любом статусе, поэтому договор, отчёт и запись товаров
+  сделки (`dealProductRowsBlocker`) на все варианты закрыты. Записи ленты заявки и их метки описаны на бэке:
+  `supply/init-supply/README.md`.
 - Устаревание. Превью КП устаревает от действий из `isOfferPreviewStaleAction` и от `setComposition`, если в настройках
   изменилось то, что уходит в КП (открытый вариант, печать КП): `isOfferPreviewStale` сравнивает настройки до и после
   через `isSameOfferComposition`, режим в сравнение не входит. Результаты договора (живой и единиц) и отчёта о
@@ -819,7 +835,8 @@ s.snapshot
   незачем), лежащее в поле — ссылкой в `value`: её временный ключ живёт около часа, поэтому перед init-supply и передачей в
   сервис период перечитывается (`refreshSupplyFileLinks`). Отчёт ждёт файлы, которые ещё пишутся, до 15 с (`settleSupplyFiles`).
   Менеджеру ссылка даётся без ключа (`supplyFileHref`).
-- Заявка создана, а документы на Диск или контакты в сделку дошли не все (`diskWarning`, `contactsWarning` ответа init-supply):
+- Заявка создана, а документы на Диск, контакты в сделку или состав в ленту дошли не все (`diskWarning`, `contactsWarning`,
+  `timelineWarning` ответа init-supply):
   тексты лежат в `generate.warnings`, экран остаётся открытым (`stay` функцией у `runDocumentToDeal`) и показывает их
   (`SupplyProcessWarnings`) с кнопкой «Открыть сделку».
 - Чек-лист готовности в итоге отчёта: чистые функции в `entities/supply-report-document/lib/supply-readiness.util.ts`

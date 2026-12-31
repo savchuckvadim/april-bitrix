@@ -5,13 +5,13 @@ import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import {
     contractDocumentActions,
     fetchContractUnitForm,
-    isPrintedByGarant,
     selectContractTermPlans,
     selectContractUnitState,
     type ContractFormField,
     type ContractSpecificationItem,
     type ContractUnit,
 } from '@/modules/entities/contract-document';
+import { contractSpecificationNote } from '../lib/contract-specification-note';
 import { useSpecificationView } from './use-specification-view';
 
 const NO_ITEMS: ContractSpecificationItem[] = [];
@@ -25,7 +25,7 @@ const NO_FIELDS: ContractFormField[] = [];
 export const useContractUnitSpecification = ({ key: unitKey, general }: ContractUnit) => {
     const dispatch = useAppDispatch();
     const unit = useAppSelector(state => selectContractUnitState(state, unitKey));
-    const printedByGarant = useAppSelector(state => isPrintedByGarant(state, general));
+    const note = useAppSelector(state => contractSpecificationNote(state, general));
     const plan = useAppSelector(
         state => selectContractTermPlans(state).units.find(item => item.key === unitKey)?.plan ?? null,
     );
@@ -37,7 +37,7 @@ export const useContractUnitSpecification = ({ key: unitKey, general }: Contract
         specification: unit?.specification ?? NO_ITEMS,
         contractForm: unit?.contractForm ?? NO_FIELDS,
         plan,
-        printedByGarant,
+        note,
         onChange: (code, value) =>
             dispatch(contractDocumentActions.unitSpecificationValue({ key: unitKey, code, value })),
         onRetry: () => void dispatch(fetchContractUnitForm(unitKey)),

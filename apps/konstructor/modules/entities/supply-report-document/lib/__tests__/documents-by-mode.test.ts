@@ -13,9 +13,9 @@ import { buildOfferMultiGenerateRequest } from '../../../offer-document/lib/buil
 import { selectDealProductRows } from '../../../offer-document/lib/select-deal-product-rows';
 import { rootStateWithVariantsAndTemplate } from '../../../offer-document/lib/__fixtures__/variants-state';
 import { buildProductRows } from '../../../row-set';
-import { buildInitSupplyRequest } from '../build-supply-report-request';
+import { withSpecification } from '../__fixtures__/supply-specification';
+import { buildInitSupplyRequest, buildSupplyReportGenerateRequest } from '../build-supply-report-request';
 import { supplyReportBlocker } from '../supply-report-checks';
-import { withSupplyProcess } from '../__fixtures__/supply-process';
 
 /**
  * Один режим сделки (composition.mode) на все документы. КП идёт по открытому
@@ -27,15 +27,20 @@ import { withSupplyProcess } from '../__fixtures__/supply-process';
 const ALL_MODES: ComplectMode[] = [COMPLECT_MODE.compare, COMPLECT_MODE.single_contract, COMPLECT_MODE.multi_contract];
 const TOGETHER_MODES: ComplectMode[] = [COMPLECT_MODE.single_contract, COMPLECT_MODE.multi_contract];
 
-/** Состояние с двумя вариантами, режимом сделки, открытым вариантом 201 и выбранным Word-шаблоном КП. */
+/** Два варианта, режим сделки, открытый вариант 201, Word-шаблон КП и прочитанная спецификация. */
 const stateOf = (mode: ComplectMode, records = twoVariantRecords()): RootState =>
-    rootStateWithVariantsAndTemplate(records, unitItems, undefined, { mode, openVariantSmartId: OPEN_VARIANT_ID });
+    withSpecification(
+        rootStateWithVariantsAndTemplate(records, unitItems, undefined, { mode, openVariantSmartId: OPEN_VARIANT_ID }),
+    );
 
 const offerIds = (state: RootState) =>
     buildOfferMultiGenerateRequest(state)?.variants.map(variant => variant.variantSmartId);
 
 const supplyIds = (state: RootState) =>
     buildInitSupplyRequest(state, 'https://file', [])?.variants?.map(variant => variant.variantSmartId);
+
+const reportIds = (state: RootState) =>
+    buildSupplyReportGenerateRequest(state)?.variants?.map(variant => variant.variantSmartId);
 
 describe('КП не зависит от режима сделки', () => {
     it.each(ALL_MODES)('режим %s: в КП один вариант, открытый', mode => {
@@ -52,6 +57,11 @@ describe('документы по режиму «Только открытый �
 
     it('заявка поставки: в variants один вариант, открытый', () => {
         expect(supplyIds(state())).toEqual([OPEN_VARIANT_ID]);
+    });
+
+    it('отчёт о поставке: открытая сборка целиком в полях запроса, наборов нет', () => {
+        expect(buildSupplyReportGenerateRequest(state())).not.toBeNull();
+        expect(reportIds(state())).toBeUndefined();
     });
 
     it('товары сделки: строки живого набора', () => {
@@ -74,16 +84,18 @@ describe.each(TOGETHER_MODES)('документы по режиму «Все в�
         expect(supplyIds(state())).toEqual([OPEN_VARIANT_ID, OTHER_VARIANT_ID]);
     });
 
+    it('отчёт о поставке: в наборах все незакрытые варианты', () => {
+        expect(reportIds(state())).toEqual([OPEN_VARIANT_ID, OTHER_VARIANT_ID]);
+    });
+
     it('товары сделки: строки обоих вариантов, больше, чем у живого набора', () => {
         const current = state();
         const live = buildProductRows(current.rowSet.general, selectCatalog(current));
         expect(selectDealProductRows(current).rows.length).toBeGreaterThan(live.length);
     });
 
-    it('отчёт о поставке: нечитаемый слепок второго варианта блокирует отчёт с заявкой', () => {
-        const broken = withSupplyProcess(
-            stateOf(mode, [twoVariantRecords()[0]!, { ...twoVariantRecords()[1]!, rows: '{broken' }]),
-        );
+    it('отчёт о поставке: нечитаемый слепок второго варианта блокирует отчёт', () => {
+        const broken = stateOf(mode, [twoVariantRecords()[0]!, { ...twoVariantRecords()[1]!, rows: '{broken' }]);
         expect(supplyReportBlocker(broken)).toContain('Вариант «Юристу» нельзя включить в документ');
     });
 });

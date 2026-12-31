@@ -18,7 +18,7 @@ const titleOf = (packet: LtPacketView): string => (packet.package ? ltPackageNam
  * веса идёт без названия); internal — отчёт о поставке и заявка поставки (на
  * месте названия пометка «собран нестандартно», ltNonstandardFreeTitle).
  */
-export type LtAudience = 'client' | 'internal';
+type LtAudience = 'client' | 'internal';
 
 const freePacketName = (included: LtPacketView | undefined, audience: LtAudience): string => {
     if (!included) return '';

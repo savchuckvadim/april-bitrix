@@ -4,12 +4,12 @@ import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import {
     contractDocumentActions,
     fetchContractForm,
-    isPrintedByGarant,
     selectContractForm,
     selectContractFormStatus,
     selectContractSpecification,
     selectContractTermPlans,
 } from '@/modules/entities/contract-document';
+import { contractSpecificationNote } from '../lib/contract-specification-note';
 import { useSpecificationView } from './use-specification-view';
 
 /**
@@ -25,7 +25,7 @@ export const useContractSpecification = () => {
     const specification = useAppSelector(selectContractSpecification);
     const contractForm = useAppSelector(selectContractForm);
     const plan = useAppSelector(state => selectContractTermPlans(state).single);
-    const printedByGarant = useAppSelector(state => isPrintedByGarant(state, state.rowSet.general));
+    const note = useAppSelector(state => contractSpecificationNote(state, state.rowSet.general));
 
     return useSpecificationView({
         status,
@@ -33,7 +33,7 @@ export const useContractSpecification = () => {
         specification,
         contractForm,
         plan,
-        printedByGarant,
+        note,
         onChange: (code, value) => dispatch(contractDocumentActions.setSpecificationValue({ code, value })),
         onRetry: () => void dispatch(fetchContractForm()),
     });

@@ -11,6 +11,7 @@ import { COMPLECT_MODE, type ComplectVariantRecordDto } from '../../../complect-
 import { createSet } from '../../../row-set';
 import { recordOf, snapshotRowsOf, variantItems } from '../../../offer-document/lib/__fixtures__/variant-records';
 import { rootStateWithVariants } from '../../../offer-document/lib/__fixtures__/variants-state';
+import { withSpecification } from '../__fixtures__/supply-specification';
 import { withSupplyProcess } from '../__fixtures__/supply-process';
 import {
     buildInitSupplyRequest,
@@ -19,13 +20,20 @@ import {
 } from '../build-supply-report-request';
 import { supplyReportBlocker } from '../supply-report-checks';
 
-/** Режим «Все варианты»: в заявку и в блокер идут все незакрытые варианты. */
-const together = (records: ComplectVariantRecordDto[]) =>
-    rootStateWithVariants(records, variantItems, undefined, { mode: COMPLECT_MODE.multi_contract });
+/** Режим «Все варианты»: незакрытых два и больше — в заявку и в блокер идут все. */
+const together = (records: ComplectVariantRecordDto[], openVariantSmartId: number | null = null) =>
+    withSpecification(
+        rootStateWithVariants(records, variantItems, undefined, {
+            mode: COMPLECT_MODE.multi_contract,
+            openVariantSmartId,
+        }),
+    );
 
 /** Режим «Только открытый вариант»: участник один, открытый вариант. */
 const oneByOne = (records: ComplectVariantRecordDto[], openVariantSmartId: number | null) =>
-    rootStateWithVariants(records, variantItems, undefined, { mode: COMPLECT_MODE.compare, openVariantSmartId });
+    withSpecification(
+        rootStateWithVariants(records, variantItems, undefined, { mode: COMPLECT_MODE.compare, openVariantSmartId }),
+    );
 
 /** Формат отчёта: Word по умолчанию, PDF по выбору менеджера уходит в запрос сборки. */
 describe('отчёт о поставке: формат в запросе generate-document', () => {
@@ -89,8 +97,8 @@ describe('отчёт о поставке: наполнение общего на
 });
 
 describe('отчёт о поставке: участники-варианты', () => {
-    it('один участник — variants из одного элемента', () => {
-        const state = together([recordOf(1, 102, 'buh')]);
+    it('участник один, и он открыт — variants из одного элемента', () => {
+        const state = together([recordOf(1, 102, 'buh')], 102);
         const request = buildInitSupplyRequest(state, 'https://file', []);
         expect(request?.variants?.map(variant => variant.variantSmartId)).toEqual([102]);
     });
@@ -126,8 +134,8 @@ describe('отчёт о поставке: участники-варианты', 
         expect(request?.variants).toBeUndefined();
     });
 
-    it('нечитаемый слепок участника блокирует отчёт с заявкой и называет вариант', () => {
-        const state = withSupplyProcess(together([recordOf(1, 102, 'buh', '{broken')]));
+    it('нечитаемый слепок участника блокирует отчёт и называет вариант', () => {
+        const state = together([recordOf(1, 102, 'buh', '{broken'), recordOf(2, 104, 'ur')], 104);
         expect(supplyReportBlocker(state)).toBe(
             'Вариант «Юристу» нельзя включить в документ: слепок не читается. ' +
                 'Откройте вариант и сохраните его заново или отклоните его',
@@ -135,19 +143,18 @@ describe('отчёт о поставке: участники-варианты', 
         expect(buildSupplyReportGenerateRequest(state)).toBeNull();
     });
 
-    it('участник без главной строки блокирует отчёт с заявкой', () => {
-        const state = withSupplyProcess(
-            together([recordOf(1, 102, 'buh', snapshotRowsOf(createSet('general', 'general')))]),
-        );
+    it('участник без главной строки блокирует отчёт', () => {
+        const empty = snapshotRowsOf(createSet('general', 'general'));
+        const state = together([recordOf(1, 102, 'buh', empty), recordOf(2, 104, 'ur')], 104);
         const blocker = supplyReportBlocker(state);
         expect(blocker).toContain('Вариант «Юристу» нельзя включить в документ');
         expect(blocker).toContain('нет главной строки комплекта');
     });
 
-    it('без заявки (галка выключена, это умолчание) варианты не уходят никуда и отчёт не блокируется', () => {
-        const state = together([recordOf(1, 102, 'buh', '{broken')]);
+    it('без заявки (галка выключена, это умолчание) отчёт всё равно печатает варианты: нечитаемый его блокирует', () => {
+        const state = together([recordOf(1, 102, 'buh', '{broken'), recordOf(2, 104, 'ur')], 104);
         expect(state.supplyReport.needProcess).toBe(false);
-        expect(supplyReportBlocker(state)).toBeNull();
+        expect(supplyReportBlocker(state)).toContain('Вариант «Юристу» нельзя включить в документ');
     });
 
     it('читаемые участники не блокируют отчёт', () => {

@@ -27,6 +27,8 @@ export {
 } from './lib/build-supply-report-request';
 export { supplyFormScope } from './lib/supply-report-content';
 export { supplyReportBlocker, supplyReportValidationErrors } from './lib/supply-report-checks';
+export { selectReportVariantsNote } from './lib/supply-variants-note';
+export { openSpecificationFormOf, selectOpenSpecificationUnit } from './lib/supply-specification';
 export { configuredSupplyItems } from './lib/supply-report-fields.util';
 export type { SupplyCompanyField } from './lib/supply-company-fields.util';
 export {

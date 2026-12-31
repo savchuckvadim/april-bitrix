@@ -5,15 +5,20 @@ import type { IBXUser } from '@bitrix/domain/interfaces/bitrix.interface';
 import { APP_DEP, appActions, appReducer } from '@/modules/app/model/AppSlice';
 import type { RootState } from '@/modules/app/model/store';
 import { updateCompanyChoice } from '../../../client-card/model/ClientCardThunk';
+import { COMPLECT_MODE } from '../../../complect-variant/model/dto';
+import { twoVariantRecords, unitItems } from '../../../contract-document/lib/__fixtures__/contract-units-state';
 import { resetEmployeeReads } from '../../../deal';
 import { rootStateWith } from '../../../document-payload/lib/__fixtures__/root-state';
 import { compositionOf, garantRowOf, syncedGeneral } from '../../../document-payload/lib/__fixtures__/two-garant-set';
+import { rootStateWithVariants } from '../../../offer-document/lib/__fixtures__/variants-state';
 import type { PBXField } from '../../../portal';
 import type { InitSupplyRequest, InitSupplyResult, SupplyReportGenerateRequest } from '../dto';
 import { selectHandoverReportFile } from '../light-handover.selectors';
 import { generateSupplyReport } from '../SupplyReportThunk';
 import { supplyReportActions, supplyReportReducer } from '../SupplyReportSlice';
+import { withPendingVariant } from '../../lib/__fixtures__/pending-variant';
 import { formItem } from '../../lib/__fixtures__/supply-deal-fields';
+import { REPORT_NEW_VARIANT_BLOCKER } from '../../lib/supply-variants-note';
 
 /**
  * «Сформировать отчёт»: имя «Менеджера ОП» читается до запроса generate-document
@@ -24,7 +29,11 @@ const mocks = vi.hoisted(() => ({
     getByIds: vi.fn<(ids: number[], select: string[]) => Promise<IBXUser[]>>(),
     generate: vi.fn<(request: SupplyReportGenerateRequest) => Promise<{ result: { link: string; file: string } }>>(),
     initSupply:
-        vi.fn<(request: InitSupplyRequest) => Promise<Pick<InitSupplyResult, 'id_rpa' | 'diskWarning' | 'contactsWarning'>>>(),
+        vi.fn<
+            (
+                request: InitSupplyRequest,
+            ) => Promise<Pick<InitSupplyResult, 'id_rpa' | 'diskWarning' | 'contactsWarning' | 'timelineWarning'>>
+        >(),
 }));
 
 vi.mock('@bitrix/bitrix', () => ({
@@ -50,11 +59,18 @@ interface StoreOptions {
     /** Настройка портала «Передача в отдел сервиса без заявки» */
     lightHandover?: boolean;
     department?: APP_DEP;
+    /** Сделка, поверх которой заполняются портал и компания; по умолчанию один комплект без вариантов */
+    base?: RootState;
 }
 
+const general = syncedGeneral([garantRowOf('general_main', 'main', 'buh', compositionOf('buh'))]);
+
 /** Компания с «Менеджером ОП» = сотрудник 7; ответственный сделки — сам пользователь. */
-const makeStore = ({ lightHandover = false, department = APP_DEP.SALES }: StoreOptions = {}) => {
-    const base = rootStateWith(syncedGeneral([garantRowOf('general_main', 'main', 'buh', compositionOf('buh'))]));
+const makeStore = ({
+    lightHandover = false,
+    department = APP_DEP.SALES,
+    base = rootStateWith(general),
+}: StoreOptions = {}) => {
     const portal = base.portal.current!;
     const company = { ...base.app.bitrix.company, UF_CRM_MANAGER_OP: '7' } as RootState['app']['bitrix']['company'];
     const state: RootState = {
@@ -159,6 +175,21 @@ describe('отчёт о поставке: «Менеджер ОП» именем
     });
 });
 
+describe('отчёт о поставке: проданы все варианты', () => {
+    it('новый вариант завести не удалось: отчёт без него не собирается, причина на экране', async () => {
+        vi.resetAllMocks();
+        const sale = rootStateWithVariants(twoVariantRecords(), unitItems, general, { mode: COMPLECT_MODE.multi_contract });
+        const store = makeStore({ base: withPendingVariant(sale) });
+
+        expect(await store.dispatch(generateSupplyReport())).toBe(false);
+        expect(mocks.generate).not.toHaveBeenCalled();
+        expect(store.getState().supplyReport.generate).toMatchObject({
+            status: 'error',
+            error: REPORT_NEW_VARIANT_BLOCKER,
+        });
+    });
+});
+
 describe('отчёт о поставке: что идёт после отчёта', () => {
     beforeEach(() => {
         vi.resetAllMocks();
@@ -184,12 +215,17 @@ describe('отчёт о поставке: что идёт после отчёт�
     });
 
     it('заявка создана, но дошло до неё не всё: предупреждения сервера остаются у результата', async () => {
-        mocks.initSupply.mockResolvedValue({ id_rpa: 88, diskWarning: 'Диск не принял счёт.docx ', contactsWarning: '' });
+        mocks.initSupply.mockResolvedValue({
+            id_rpa: 88,
+            diskWarning: 'Диск не принял счёт.docx ',
+            contactsWarning: '',
+            timelineWarning: 'Состав записан не полностью',
+        });
         const state = await generated({});
         expect(state.supplyReport.generate).toMatchObject({
             status: 'done',
             rpaId: 88,
-            warnings: ['Диск не принял счёт.docx'],
+            warnings: ['Диск не принял счёт.docx', 'Состав записан не полностью'],
         });
     });
 

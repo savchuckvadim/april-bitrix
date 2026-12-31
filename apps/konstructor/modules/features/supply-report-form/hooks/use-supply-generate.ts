@@ -5,6 +5,7 @@ import { openDealPage, runDocumentToDeal } from '@/modules/app/model/document-ru
 import {
     generateSupplyReport,
     selectIsLightHandover,
+    selectReportVariantsNote,
     selectSupplyGenerate,
     selectSupplyNeedProcess,
     selectSupplyReportFormat,
@@ -30,6 +31,7 @@ export const useSupplyGenerate = () => {
     const generate = useAppSelector(selectSupplyGenerate);
     const blocker = useAppSelector(supplyReportBlocker);
     const errors = useAppSelector(supplyReportValidationErrors);
+    const variantsNote = useAppSelector(selectReportVariantsNote);
     const needProcess = useAppSelector(selectSupplyNeedProcess);
     const rpaId = useAppSelector(selectSupplyRpaId);
     const format = useAppSelector(selectSupplyReportFormat);
@@ -50,6 +52,8 @@ export const useSupplyGenerate = () => {
     return {
         blocker,
         missing: errors,
+        /** Кнопка доступна, но какие варианты продаются, неизвестно: список не загрузился */
+        variantsNote,
         needProcess,
         setNeedProcess: (value: boolean) => dispatch(supplyReportActions.setNeedProcess(value)),
         // что будет после отчёта: окно передачи или заявка RPA

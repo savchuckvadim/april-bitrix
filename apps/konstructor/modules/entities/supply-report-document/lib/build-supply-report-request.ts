@@ -7,9 +7,9 @@ import {
     emptyContractBxRq,
     toContractBxRq,
 } from '../../contract-document';
+import { selectComplectMode } from '../../complect-variant';
 import { selectCrmContacts, selectCrmTraitFields } from '../../crm-contact/model/selectors';
 import { findUfKey } from '@workspace/pbx';
-import { selectModeVariantsPayload } from '../../offer-document';
 import { RQ_TYPE_NAME, RQ_TYPE } from '../../bx-rq/model/types';
 import { selectServiceSmartId } from '../../service-offer/model/ServiceOfferSlice';
 import { selectPeriodFields, selectPeriodValues } from '../../service-offer/model/period-fields.selectors';
@@ -30,6 +30,8 @@ import { visibleSupplyItems, type SupplyFormScope } from './supply-form.util';
 import { withInternalFreeLt } from './supply-free-lt.util';
 import { reportClientTypeOf, reportContentOf, supplyFormScope, type ReportContent } from './supply-report-content';
 import { supplyReportBlocker } from './supply-report-checks';
+import { openSpecificationOf } from './supply-specification';
+import { reportVariantsOf, supplyVariantsOf } from './supply-variants';
 
 const CLIENT_TYPE_NAME: Record<string, string> = {
     [RQ_TYPE.ORGANIZATION]: RQ_TYPE_NAME.ORGANIZATION,
@@ -39,12 +41,12 @@ const CLIENT_TYPE_NAME: Record<string, string> = {
 };
 
 /**
- * Спецификация договора для отчёта и заявки: бесплатный LT без пакета своего
- * веса получает пометку «собран нестандартно» (withInternalFreeLt).
+ * Спецификация сборки на экране для отчёта и заявки: бесплатный LT без пакета
+ * своего веса получает пометку «собран нестандартно» (withInternalFreeLt).
  */
 const reportSpecification = (state: RootState, content: ReportContent) => ({
     items: withInternalFreeLt(
-        state.contractDocument.specification,
+        openSpecificationOf(state),
         buildContractLt(
             content.catalog,
             content.composition,
@@ -170,6 +172,8 @@ export const buildSupplyReportGenerateRequest = (
         rows: body.rows,
         arows: body.rows,
         total: body.total,
+        // проданные вместе варианты и комплекты набора: у каждого свои товары и наполнение
+        variants: reportVariantsOf(state),
         contractStart: state.contractDocument.dealFields['contract_start'] ?? '',
         contractEnd: state.contractDocument.dealFields['contract_end'] ?? '',
         contractNumber: state.contractDocument.contractNumber,
@@ -226,7 +230,7 @@ export const buildInitSupplyRequest = (
     if (!content || !scope || !dealId || !provider) return null;
     const { body, catalog, composition, region } = content;
     const clientType = reportClientTypeOf(state);
-    const { variants } = selectModeVariantsPayload(state);
+    const variants = supplyVariantsOf(state);
     const dealFields = state.portal.current?.bitrixDeal?.bitrixfields ?? null;
     const armField = dealFields?.find(field => field.code === RPA_ARM_COMPLECT_CODE);
     const armRaw = armField && bitrix.deal ? bitrix.deal[`UF_CRM_${armField.bitrixId}`] : undefined;
@@ -265,6 +269,7 @@ export const buildInitSupplyRequest = (
         // участники по режиму сделки («только открытый вариант» даёт открытый, «все
         // варианты» все незакрытые): бэк ставит в заявке ссылку на вариант и переводит его в «Поставку»
         variants: variants.length > 0 ? variants : undefined,
+        compositionMode: selectComplectMode(state),
         ...salesFlowFields(state.app.department),
     };
 };

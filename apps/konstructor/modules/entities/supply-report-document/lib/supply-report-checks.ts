@@ -1,9 +1,15 @@
 import type { RootState } from '@/modules/app/model/store';
 import { selectSupplyReportFieldsConfig } from '../../app-settings/model/AppSettingsSlice';
-import { selectVariantStagesLoading } from '../../complect-variant';
-import { contractRequestBlocker, missingDealFields, missingRequisites } from '../../contract-document';
+import { selectComplectMode, selectVariantStagesLoading } from '../../complect-variant';
+import { COMPLECT_MODE } from '../../complect-variant/model/dto';
+import {
+    contractRequestBlocker,
+    missingDealFields,
+    missingRequisites,
+    selectContractUnits,
+} from '../../contract-document';
 import { selectClientType } from '../../deal';
-import { selectModeVariantsPayload, skippedVariantsBlocker } from '../../offer-document';
+import { skippedVariantsBlocker } from '../../offer-document';
 import { selectIsCurrentPeriod } from '../../service-offer/model/period.selectors';
 import { selectSupplyCompanyFields, selectSupplyReportDealFields } from '../model/report-fields.selectors';
 import { missingCompanyFields } from './supply-company-fields.util';
@@ -13,6 +19,22 @@ import { shownSupplyItemsOf } from './supply-report-content';
 /** Отчёт отдела сервиса запускает перезаключение: действующий комплект в него не отправляют. */
 const CURRENT_PERIOD_BLOCKER =
     'Отчёт о поставке делается для следующего периода: вернитесь к документам и выберите «Следующий период»';
+
+/** Продаются все варианты, а их список не загрузился: отчёт по одной сборке был бы неполным. */
+export const REPORT_VARIANTS_FAILED_BLOCKER =
+    'Варианты комплекта не загрузились, отчёт на все варианты не собрать: обновите страницу';
+
+/**
+ * Проданные варианты печатаются в отчёте и уходят в заявку: пока они
+ * загружаются или одного из них собрать нельзя, отчёт был бы неполным.
+ */
+const variantsBlocker = (state: RootState): string | null => {
+    const { status } = state.complectVariant;
+    // без списка и стадий неизвестно, кто переезжает в отдел сервиса
+    if (status === 'loading' || selectVariantStagesLoading(state)) return 'Варианты ещё загружаются';
+    if (status === 'error' && selectComplectMode(state) !== COMPLECT_MODE.compare) return REPORT_VARIANTS_FAILED_BLOCKER;
+    return skippedVariantsBlocker(selectContractUnits(state).skipped);
+};
 
 /** Обязательные поля сделки и компании без значения, в порядке экрана. */
 const missingCardFields = (state: RootState): string[] => [
@@ -43,19 +65,15 @@ const requiredFieldsBlocker = (state: RootState): string | null => {
 
 /**
  * Почему отчёт сейчас не собрать — те же условия, что у договора, следующий
- * период у отдела сервиса и обязательные поля, если портал без них не
- * пропускает. С заявкой (процесс поставки включён) отчёт ещё и отправляет
- * участников-вариантов в сервисный отдел: участник, которого собрать нельзя,
- * блокирует формирование.
+ * период у отдела сервиса, проданные варианты и обязательные поля, если портал
+ * без них не пропускает.
  */
 export const supplyReportBlocker = (state: RootState): string | null =>
     (selectIsCurrentPeriod(state) ? CURRENT_PERIOD_BLOCKER : null) ??
     contractRequestBlocker(state) ??
-    // стадии вариантов ещё в пути — кто переезжает в отдел сервиса, пока неизвестно
-    (selectVariantStagesLoading(state) ? 'Варианты КП ещё загружаются' : null) ??
+    variantsBlocker(state) ??
     // контакты идут в отчёт и в заявку: без них отчёт ушёл бы без людей
     (state.crmContact.status === 'loading' ? 'Контакты ещё загружаются' : null) ??
-    (state.supplyReport.needProcess ? skippedVariantsBlocker(selectModeVariantsPayload(state).skipped) : null) ??
     requiredFieldsBlocker(state);
 
 /** Чего не хватает: обязательные поля сделки и компании, реквизиты, обязательные поля формы. */

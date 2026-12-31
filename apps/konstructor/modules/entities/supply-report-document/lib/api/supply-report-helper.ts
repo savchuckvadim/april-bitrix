@@ -2,11 +2,10 @@ import {
     getKonstructor,
     getKonstructorDocumentSupplyReport,
     type DocumentSupplyReportGenerateResponseDto,
-    type InitSupplyResponseDto,
     type SupplyReportFormRequestDto,
     type SupplyReportFormResponseDto,
 } from '@workspace/nest-konstructor-api';
-import type { InitSupplyRequest, SupplyReportGenerateRequest } from '../../model/dto';
+import type { InitSupplyRequest, InitSupplyResult, SupplyReportGenerateRequest } from '../../model/dto';
 
 /** Единственное место со сгенерированным клиентом отчёта о поставке и init-supply. */
 export class SupplyReportHelper {
@@ -24,7 +23,7 @@ export class SupplyReportHelper {
     }
 
     /** Заявка RPA «Поставка»: создать или обновить, файлы в сделку, таймлайн по участникам */
-    async initSupply(request: InitSupplyRequest): Promise<InitSupplyResponseDto> {
+    async initSupply(request: InitSupplyRequest): Promise<InitSupplyResult> {
         return this.konstructor.initSupplyInitSupply(request);
     }
 }

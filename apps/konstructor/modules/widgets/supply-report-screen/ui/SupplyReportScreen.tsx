@@ -4,15 +4,12 @@ import { PackageOpen } from 'lucide-react';
 import { EmptyState } from '@workspace/april-ui/feedback';
 import { Button } from '@workspace/ui/components/button';
 import { SUPPLY_REPORT_DEAL_FIELD_LAYOUT } from '@/modules/entities/contract-document';
-import {
-    ContractDealFieldsCard,
-    ContractRequisitesCard,
-    ContractSpecificationCard,
-} from '@/modules/features/contract-form';
+import { ContractDealFieldsCard, ContractRequisitesCard } from '@/modules/features/contract-form';
 import {
     SupplyCompanyCard,
     SupplyContactsCard,
     SupplyReportFieldsCard,
+    SupplySpecificationCard,
 } from '@/modules/features/supply-report-form';
 import { Screen, ScreenHeader, ScreenSplit } from '@/modules/shared';
 import { useSupplyReportScreen } from '../hooks/use-supply-report-screen';
@@ -83,7 +80,7 @@ export const SupplyReportScreen = () => {
                 <div id={SUPPLY_REPORT_ANCHOR.supply} className="grid scroll-mt-20">
                     <SupplyReportFieldsCard />
                 </div>
-                <ContractSpecificationCard />
+                <SupplySpecificationCard />
             </ScreenSplit>
         </Screen>
     );

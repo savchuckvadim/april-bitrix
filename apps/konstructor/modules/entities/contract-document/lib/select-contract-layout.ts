@@ -1,5 +1,6 @@
 import type { RootState } from '@/modules/app/model/store';
-import { selectComplectMode } from '../../complect-variant';
+import { selectComplectMode, selectIsSaleModeUnknown } from '../../complect-variant';
+import { VARIANTS_RELOAD_HINT } from '../../complect-variant/lib/reload-hint';
 import { COMPLECT_MODE } from '../../complect-variant/model/dto';
 import type { ContractTemplateCheck } from '../model/types';
 import { contractTemplateCheckOf } from './select-contract-template';
@@ -21,7 +22,7 @@ export const TEMPLATE_WITHOUT_SPECIFICATIONS_NOTE =
 /** Варианты не загрузились, и чего ждёт сделка, неизвестно: договор идёт по открытой сборке. */
 export const VARIANTS_UNKNOWN_NOTE =
     'Варианты комплекта не загрузились: договор пойдёт по открытой сборке. ' +
-    'Если вариантов в сделке несколько, обновите страницу.';
+    `Если вариантов в сделке несколько, ${VARIANTS_RELOAD_HINT}.`;
 
 /** Шаблон общего договора: он один на все варианты и выбирается по первому. */
 export const commonTemplateCheckOf = (state: RootState): ContractTemplateCheck | undefined => {
@@ -58,5 +59,5 @@ export const selectCommonTemplateError = (state: RootState): string | null =>
  * режим сделки: продаются ли варианты вместе, неизвестно, и решает менеджер.
  * Режим известен — «все варианты» останавливает contractGenerateBlocker.
  */
-export const selectVariantsUnknownNote = ({ complectVariant }: Pick<RootState, 'complectVariant'>): string | null =>
-    complectVariant.status === 'error' && complectVariant.composition === null ? VARIANTS_UNKNOWN_NOTE : null;
+export const selectVariantsUnknownNote = (state: Pick<RootState, 'complectVariant'>): string | null =>
+    state.complectVariant.status === 'error' && selectIsSaleModeUnknown(state) ? VARIANTS_UNKNOWN_NOTE : null;

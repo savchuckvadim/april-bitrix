@@ -1,6 +1,7 @@
 import { createSelector } from '@reduxjs/toolkit';
 import type { RootState } from '@/modules/app/model/store';
-import { selectComplectMode, selectVariantStagesLoading } from '../../complect-variant';
+import { selectComplectMode, selectIsSaleLoading, selectVariantStagesLoading } from '../../complect-variant';
+import { VARIANTS_RELOAD_HINT } from '../../complect-variant/lib/reload-hint';
 import { COMPLECT_MODE } from '../../complect-variant/model/dto';
 import { selectModeVariantsInput } from '../../offer-document/lib/select-variants-input';
 import { skippedVariantsBlocker } from '../../offer-document/lib/skipped-variants-blocker';
@@ -29,21 +30,22 @@ export const selectContractVariantsSettled = (state: RootState): boolean =>
     (selectComplectMode(state) === COMPLECT_MODE.compare || !selectVariantStagesLoading(state));
 
 /** Продаются все варианты, а их список не загрузился: договор по одной сборке был бы неполным. */
-export const VARIANTS_FAILED_BLOCKER =
-    'Варианты комплекта не загрузились, договор на все варианты не собрать: обновите страницу';
+export const VARIANTS_FAILED_BLOCKER = `Варианты комплекта не загрузились, договор на все варианты не собрать: ${VARIANTS_RELOAD_HINT}`;
 
 /**
  * Почему договор (или договоры вариантов) сейчас не собрать — подпись к
  * заблокированной кнопке; null — можно. К блокеру живого договора добавляются
- * проверки вариантов, когда они продаются вместе: пока стадии грузятся или
- * список не загрузился, неизвестно, кто участвует, а участник, которого собрать
- * нельзя, блокирует формирование тем же текстом, что в КП.
+ * проверки вариантов: пока список, режим сделки или стадии грузятся, неизвестно,
+ * кто участвует; продаются все, а список не загрузился — договор вышел бы
+ * неполным; участник, которого собрать нельзя, блокирует формирование тем же
+ * текстом, что в КП. Режим прочитать не удалось — договор по открытой сборке
+ * остаётся доступен с предупреждением (selectVariantsUnknownNote).
  */
 export const contractGenerateBlocker = (state: RootState): string | null => {
     const base = contractRequestBlocker(state);
     if (base) return base;
+    if (selectIsSaleLoading(state)) return 'Варианты ещё загружаются';
     if (selectComplectMode(state) === COMPLECT_MODE.compare) return null;
     if (state.complectVariant.status === 'error') return VARIANTS_FAILED_BLOCKER;
-    if (selectVariantStagesLoading(state)) return 'Варианты ещё загружаются';
     return skippedVariantsBlocker(selectContractUnits(state).skipped);
 };

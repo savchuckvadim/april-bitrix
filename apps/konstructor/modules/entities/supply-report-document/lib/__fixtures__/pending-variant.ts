@@ -1,15 +1,8 @@
 import type { RootState } from '@/modules/app/model/store';
-import { PBX_SMART_TYPE } from '../../../portal/model/dto';
+import { withVariantsSmart } from '../../../offer-document/lib/__fixtures__/variants-state';
 
 /** «Новый вариант» нажат и собран: элемент смарта ему заведёт ближайшее сохранение сделки. */
 export const withPendingVariant = (state: RootState): RootState => ({
-    ...state,
-    portal: {
-        ...state.portal,
-        current: {
-            ...state.portal.current,
-            smarts: [{ type: PBX_SMART_TYPE.COMPLECT_VARIANT, entityTypeId: 1050 }],
-        } as unknown as RootState['portal']['current'],
-    },
+    ...withVariantsSmart(state),
     complectVariant: { ...state.complectVariant, isNewVariantPending: true },
 });

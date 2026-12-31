@@ -3,7 +3,11 @@ import type { RootState } from '@/modules/app/model/store';
 import { complectVariantActions, complectVariantReducer } from '../../../complect-variant/model/ComplectVariantSlice';
 import { COMPLECT_MODE, type ComplectMode } from '../../../complect-variant/model/dto';
 import { recordOf, snapshotRowsOf } from '../../../offer-document/lib/__fixtures__/variant-records';
-import { oneGarantGeneral, rootStateWithVariants } from '../../../offer-document/lib/__fixtures__/variants-state';
+import {
+    oneGarantGeneral,
+    rootStateWithVariants,
+    withVariantsRefused,
+} from '../../../offer-document/lib/__fixtures__/variants-state';
 import type { RowSet } from '../../../row-set';
 import { contractDocumentActions, contractDocumentReducer } from '../../model/ContractDocumentSlice';
 import { generalOf } from '../__fixtures__/contract-general';
@@ -206,13 +210,20 @@ describe('варианты не загрузились', () => {
     });
 
     it('настройки сделки тоже не пришли: договор доступен, менеджер предупреждён', () => {
-        const base = withReadyForms(stateOf(COMPLECT_MODE.compare));
-        const failed = withVariantsFailure({
-            ...base,
-            complectVariant: { ...base.complectVariant, composition: null },
-        });
-        expect(singleContractBlocker(failed)).toBeNull();
-        expect(selectVariantsUnknownNote(failed)).toBe(VARIANTS_UNKNOWN_NOTE);
+        const refused = withVariantsRefused(withReadyForms(stateOf(COMPLECT_MODE.compare)));
+        expect(singleContractBlocker(refused)).toBeNull();
+        expect(selectVariantsUnknownNote(refused)).toBe(VARIANTS_UNKNOWN_NOTE);
+    });
+
+    it('список грузится ещё раз, а проданы все варианты: договор по одной сборке ждёт', () => {
+        for (const mode of [COMPLECT_MODE.single_contract, COMPLECT_MODE.multi_contract]) {
+            const failed = withVariantsFailure(withReadyForms(stateOf(mode)));
+            const reloading = {
+                ...failed,
+                complectVariant: complectVariantReducer(failed.complectVariant, complectVariantActions.loading()),
+            };
+            expect(singleContractBlocker(reloading)).toBe('Варианты ещё загружаются');
+        }
     });
 
     it('варианты на месте: предупреждения нет', () => {

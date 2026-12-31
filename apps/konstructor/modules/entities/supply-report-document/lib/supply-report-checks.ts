@@ -1,7 +1,7 @@
 import type { RootState } from '@/modules/app/model/store';
 import { selectSupplyReportFieldsConfig } from '../../app-settings/model/AppSettingsSlice';
-import { selectComplectMode, selectVariantStagesLoading } from '../../complect-variant';
-import { COMPLECT_MODE } from '../../complect-variant/model/dto';
+import { selectIsSaleUnknown, selectVariantStagesLoading } from '../../complect-variant';
+import { VARIANTS_RELOAD_HINT } from '../../complect-variant/lib/reload-hint';
 import {
     contractRequestBlocker,
     missingDealFields,
@@ -20,9 +20,8 @@ import { shownSupplyItemsOf } from './supply-report-content';
 const CURRENT_PERIOD_BLOCKER =
     'Отчёт о поставке делается для следующего периода: вернитесь к документам и выберите «Следующий период»';
 
-/** Продаются все варианты, а их список не загрузился: отчёт по одной сборке был бы неполным. */
-export const REPORT_VARIANTS_FAILED_BLOCKER =
-    'Варианты комплекта не загрузились, отчёт на все варианты не собрать: обновите страницу';
+/** Варианты не загрузились, а продаются вместе или их режим неизвестен: в отчёт вошла бы одна сборка. */
+export const REPORT_VARIANTS_FAILED_BLOCKER = `Варианты комплекта не загрузились, без них отчёт может выйти неполным: ${VARIANTS_RELOAD_HINT}`;
 
 /**
  * Проданные варианты печатаются в отчёте и уходят в заявку: пока они
@@ -32,7 +31,7 @@ const variantsBlocker = (state: RootState): string | null => {
     const { status } = state.complectVariant;
     // без списка и стадий неизвестно, кто переезжает в отдел сервиса
     if (status === 'loading' || selectVariantStagesLoading(state)) return 'Варианты ещё загружаются';
-    if (status === 'error' && selectComplectMode(state) !== COMPLECT_MODE.compare) return REPORT_VARIANTS_FAILED_BLOCKER;
+    if (selectIsSaleUnknown(state)) return REPORT_VARIANTS_FAILED_BLOCKER;
     return skippedVariantsBlocker(selectContractUnits(state).skipped);
 };
 

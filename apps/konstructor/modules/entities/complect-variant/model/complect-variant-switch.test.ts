@@ -13,12 +13,12 @@ import {
 import {
     closeComplectVariant,
     createComplectVariant,
-    fetchComplectVariants,
     openComplectVariant,
     setComplectVariantStage,
     startNewVariant,
     syncOpenComplectVariant,
 } from './ComplectVariantThunk';
+import { fetchComplectVariants } from './variants-loading.thunk';
 import { COMPLECT_VARIANT_STAGE } from '../lib/stage';
 import {
     DEFAULT_COMPLECT_COMPOSITION,

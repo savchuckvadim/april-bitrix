@@ -10,6 +10,7 @@ import {
     createComplectVariant,
     deleteComplectVariant,
     openComplectVariant,
+    reloadFailedVariants,
     selectComplectVariantState,
     selectVariantDeleteBlocker,
     selectVariantRecords,
@@ -23,8 +24,8 @@ import { selectVariantsAvailable } from '../model/variants-availability.selector
 
 /**
  * Данные и действия вариантов комплекта: открыть, создать, закрыть, удалить,
- * отклонить и вернуть. Список грузит слушатель на входе (start-store-listeners);
- * смарт на портале не установлен или сделки нет — `hasSmart: false`, варианты не показываются,
+ * отклонить и вернуть. Список грузит слушатель на входе (start-store-listeners), не
+ * загрузился — `reload`; смарт на портале не установлен или сделки нет — `hasSmart: false`, варианты не показываются,
  * конструктор работает как раньше. Какие варианты идут в договор и отчёт, решает
  * режим сделки на этих экранах (feature complect-mode-select).
  */
@@ -56,7 +57,10 @@ export const useComplectVariants = () => {
         isBusy,
         /** Названия и стадии из Битрикса ещё грузятся — карточки показывают загрузку */
         areDetailsLoading: variantState.itemsStatus === 'loading',
+        status: variantState.status,
         error: variantState.error,
+        /** Загрузить список ещё раз, если он не загрузился */
+        reload: () => dispatch(reloadFailedVariants()),
         stageOf,
         titleOf,
         /** «Отклонить» нужно, пока итог по варианту не подведён (финальной стадии нет) */

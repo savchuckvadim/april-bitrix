@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { APP_DEP } from '@/modules/app/model/AppSlice';
 import type { RootState } from '@/modules/app/model/store';
+import { periodBuildOf } from '../../../complect-variant/lib/period-build.util';
+import { complectVariantActions, complectVariantReducer } from '../../../complect-variant/model/ComplectVariantSlice';
 import { COMPLECT_MODE, type ComplectMode } from '../../../complect-variant/model/dto';
 import {
     OPEN_VARIANT_ID,
@@ -10,9 +13,11 @@ import {
 import { contractDocumentActions } from '../../../contract-document/model/ContractDocumentSlice';
 import { rootStateWith } from '../../../document-payload/lib/__fixtures__/root-state';
 import { compositionOf, garantRowOf, syncedGeneral } from '../../../document-payload/lib/__fixtures__/two-garant-set';
-import { recordOf } from '../../../offer-document/lib/__fixtures__/variant-records';
+import { recordOf, snapshotRowsOf, variantCatalog } from '../../../offer-document/lib/__fixtures__/variant-records';
 import { oneGarantGeneral, rootStateWithVariants } from '../../../offer-document/lib/__fixtures__/variants-state';
-import type { RowSet } from '../../../row-set';
+import { rowDocName, type RowSet } from '../../../row-set';
+import { serviceOfferActions, serviceOfferReducer } from '../../../service-offer';
+import { parseSnapshotV2 } from '../../../snapshot';
 import { withContractActions, withSpecification, withUnitSpecification } from '../__fixtures__/supply-specification';
 import { buildInitSupplyRequest, buildSupplyReportGenerateRequest } from '../build-supply-report-request';
 import { selectOpenSpecificationUnit } from '../supply-specification';
@@ -126,6 +131,76 @@ describe('проданные наборы: какие уходят в отчёт
         const several = withSpecification(rootStateWith(twoComplects()));
         expect(reportVariants(several)?.map(({ complects }) => complects?.length)).toEqual([2]);
         expect(supplyVariants(several)?.map(({ complects }) => complects?.length)).toEqual([2]);
+    });
+});
+
+/** Товары с ценами и итог: по ним видно, чей набор ушёл в документ. */
+const goodsOf = (variants: Variants) =>
+    variants?.map(({ rows, total }) => ({
+        rows: rows.map(({ name, price }) => [name, price.sum]),
+        total: total.price.sum,
+    }));
+const goodsOfSet = ({ rows }: RowSet) => ({
+    rows: rows.map(row => [rowDocName(row), row.price.sum]),
+    total: Number(rows.reduce((sum, row) => sum + row.price.sum, 0).toFixed(2)),
+});
+
+/** «Юрист» с платным пакетом Legal Tech и «Профессионал» без Legal Tech. */
+const twoComplectsWithPacket = (): RowSet =>
+    syncedGeneral([
+        garantRowOf('general_main', 'main', 'ur', compositionOf('ur', { lt: ['ltsut'], ltInPacket: ['ltdisk', 'ltconnect'] })),
+        garantRowOf('general_additional', 'additional', 'professional', compositionOf('professional', { lt: [], ltInPacket: [] })),
+    ]);
+
+describe('проданные наборы: содержимое каждого варианта', () => {
+    // виды договора уходят с отметкой времени сборки: иначе два запроса подряд различались бы на миллисекунду
+    beforeEach(() => {
+        vi.setSystemTime(new Date('2026-12-31T12:00:00Z'));
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it.each(TOGETHER_MODES)('свои товары, сумма и Legal Tech, в отчёте и заявке одинаковые (%s)', mode => {
+        const [open, other] = [twoComplects(), twoComplectsWithPacket()];
+        const state = saleOf(mode, {
+            general: open,
+            // запись открытого варианта отстала: его набор берётся с экрана
+            records: [recordOf(1, OPEN_VARIANT_ID, 'ur'), recordOf(2, OTHER_VARIANT_ID, 'ur', snapshotRowsOf(other))],
+        });
+        const variants = reportVariants(state);
+
+        expect(goodsOf(variants)).toEqual([goodsOfSet(open), goodsOfSet(other)]);
+        expect(variants?.map(({ lt }) => [lt?.freeServices.length, lt?.paidPackets?.length])).toEqual([
+            [1, 0],
+            [1, 1],
+        ]);
+        expect(variants?.map(({ complects }) => complects?.map(({ lt }) => lt?.paidPackets?.length))).toEqual([
+            [0, 0],
+            [1, 0],
+        ]);
+        expect(supplyVariants(state)).toEqual(variants);
+    });
+
+    it('следующий период отдела сервиса: у варианта в нём свой набор, в отчёт и заявку идёт он', () => {
+        const next = twoComplectsWithPacket();
+        const opened = serviceOfferActions.periodOpened({ mode: 'smart', hasSnapshot: true, smartId: 77, fields: [], values: {} });
+        const build = periodBuildOf(OTHER_VARIANT_ID, parseSnapshotV2(snapshotRowsOf(next))!, variantCatalog);
+        const running = saleOf(COMPLECT_MODE.multi_contract);
+        const state: RootState = {
+            ...running,
+            app: { ...running.app, department: APP_DEP.SERVICE },
+            serviceOffer: serviceOfferReducer(running.serviceOffer, opened),
+            complectVariant: [opened, complectVariantActions.keepPeriodBuild(build)].reduce(
+                complectVariantReducer,
+                running.complectVariant,
+            ),
+        };
+
+        expect(goodsOf(reportVariants(running))?.[1]).not.toEqual(goodsOfSet(next));
+        expect(goodsOf(reportVariants(state))).toEqual([goodsOfSet(running.rowSet.general), goodsOfSet(next)]);
+        expect(supplyVariants(state)).toEqual(reportVariants(state));
+        expect(buildInitSupplyRequest(state, 'https://file', [])?.serviceSmartId).toBe(77);
     });
 });
 

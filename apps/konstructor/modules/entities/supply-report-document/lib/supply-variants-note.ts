@@ -6,29 +6,25 @@ import {
     selectModeVariantParticipants,
     selectVariantStagesLoading,
 } from '../../complect-variant';
+import { VARIANTS_RELOAD_HINT } from '../../complect-variant/lib/reload-hint';
 import { COMPLECT_MODE, COMPLECT_MODE_TITLE } from '../../complect-variant/model/dto';
 import { selectContractUnits } from '../../contract-document/lib/select-contract-units';
-
-/** Варианты не загрузились, и продаются ли они вместе, неизвестно: отчёт идёт по открытой сборке. */
-export const REPORT_VARIANTS_UNKNOWN_NOTE =
-    'Варианты комплекта не загрузились: в отчёт и заявку пойдёт открытая сборка. ' +
-    'Если вариантов в сделке несколько, обновите страницу.';
 
 /** Продаётся открытый вариант, но списка нет: поставка с ним не связана. */
 export const REPORT_VARIANT_LINK_NOTE =
     'Варианты комплекта не загрузились: поставка уйдёт без ссылки на открытый вариант, и его стадия не изменится. ' +
-    'Чтобы связать их, обновите страницу.';
+    `Чтобы связать их, ${VARIANTS_RELOAD_HINT}.`;
 
 /** Новый вариант завести не удалось, а продаются все: отчёт вышел бы без сборки на экране. */
 export const REPORT_NEW_VARIANT_BLOCKER =
     'Новый вариант не создан в Битриксе, и отчёт на все варианты вышел бы без него. Сформируйте отчёт ещё раз.';
 
-/** Список вариантов не загрузился, а отчёт собрать можно: чего в нём или в заявке не будет. */
-const failedListNote = ({ complectVariant, supplyReport }: RootState): string | null => {
-    const { composition } = complectVariant;
-    if (composition === null) return REPORT_VARIANTS_UNKNOWN_NOTE;
-    return supplyReport.needProcess && composition.openVariantSmartId !== null ? REPORT_VARIANT_LINK_NOTE : null;
-};
+/**
+ * Список вариантов не загрузился, а отчёт собрать можно: продаётся один открытый
+ * вариант (selectIsSaleUnknown). В отчёте всё есть, заявка уйдёт без его элемента.
+ */
+const failedListNote = ({ complectVariant: { composition }, supplyReport }: RootState): string | null =>
+    supplyReport.needProcess && composition?.openVariantSmartId ? REPORT_VARIANT_LINK_NOTE : null;
 
 /**
  * Продаются все варианты, а сборка на экране стоит отдельно от них: её вариант

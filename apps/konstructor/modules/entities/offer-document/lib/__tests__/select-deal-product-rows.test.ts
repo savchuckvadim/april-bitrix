@@ -8,9 +8,20 @@ import {
     type ComplectMode,
     type ComplectVariantRecordDto,
 } from '../../../complect-variant/model/dto';
+import { rootStateWith } from '../../../document-payload/lib/__fixtures__/root-state';
 import { recordOf } from '../__fixtures__/variant-records';
-import { rootStateWithVariants } from '../__fixtures__/variants-state';
-import { DEAL_VARIANTS_FAILED_BLOCKER, dealProductRowsBlocker, selectDealProductRows } from '../select-deal-product-rows';
+import {
+    oneGarantGeneral,
+    rootStateWithVariants,
+    withVariantsRefused,
+    withVariantsRequested,
+} from '../__fixtures__/variants-state';
+import {
+    DEAL_VARIANTS_FAILED_BLOCKER,
+    DEAL_VARIANTS_LOADING_BLOCKER,
+    dealProductRowsBlocker,
+    selectDealProductRows,
+} from '../select-deal-product-rows';
 import { skippedVariantsBlocker } from '../skipped-variants-blocker';
 
 /**
@@ -121,18 +132,41 @@ describe('блокер записи сделки', () => {
         const state = stateOf(COMPLECT_MODE.multi_contract, goodRecords());
         const loading: RootState = { ...state, complectVariant: { ...state.complectVariant, itemsStatus: 'loading' } };
 
-        expect(dealProductRowsBlocker(loading)).toContain('Варианты ещё загружаются');
+        expect(dealProductRowsBlocker(loading)).toBe(DEAL_VARIANTS_LOADING_BLOCKER);
     });
 
-    it('варианты не загрузились: товары одной сборки не заменяют товары всех', () => {
-        const failed = (mode: ComplectMode): RootState => {
-            const state = stateOf(mode, goodRecords());
-            const complectVariant = complectVariantReducer(state.complectVariant, complectVariantActions.failed('сбой'));
-            return { ...state, complectVariant };
-        };
+    /** Список не загрузился, потом менеджер загрузил его ещё раз (`isReloading`). */
+    const failed = (mode: ComplectMode, isReloading = false): RootState => {
+        const state = stateOf(mode, goodRecords());
+        const actions = [complectVariantActions.failed('сбой'), ...(isReloading ? [complectVariantActions.loading()] : [])];
+        return { ...state, complectVariant: actions.reduce(complectVariantReducer, state.complectVariant) };
+    };
 
+    it('варианты не загрузились: товары одной сборки не заменяют товары всех', () => {
         expect(dealProductRowsBlocker(failed(COMPLECT_MODE.multi_contract))).toBe(DEAL_VARIANTS_FAILED_BLOCKER);
         expect(dealProductRowsBlocker(failed(COMPLECT_MODE.compare))).toBeNull();
+    });
+
+    it('после отказа список грузится ещё раз и пока пуст: это не «вариантов нет»', () => {
+        const state = failed(COMPLECT_MODE.single_contract, true);
+
+        expect(state.complectVariant.records).toEqual([]);
+        expect(dealProductRowsBlocker(state)).toBe(DEAL_VARIANTS_LOADING_BLOCKER);
+        expect(dealProductRowsBlocker(failed(COMPLECT_MODE.compare, true))).toBeNull();
+    });
+
+    it('настройки сделки ещё не прочитаны: вместе могли быть проданы и другие варианты', () => {
+        const state = rootStateWith(oneGarantGeneral());
+
+        expect(dealProductRowsBlocker(withVariantsRequested(state))).toBe(DEAL_VARIANTS_LOADING_BLOCKER);
+        expect(dealProductRowsBlocker(withVariantsRefused(state))).toBe(DEAL_VARIANTS_FAILED_BLOCKER);
+    });
+
+    it('на портале нет смарта вариантов: список не запрашивают, сделка пишется', () => {
+        const state = rootStateWith(oneGarantGeneral());
+
+        expect(state.complectVariant.status).toBe('idle');
+        expect(dealProductRowsBlocker(state)).toBeNull();
     });
 
     it('стадии грузятся, режим «Только открытый вариант»: запись не ждёт', () => {

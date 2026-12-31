@@ -1,6 +1,7 @@
 import type { AppThunk, RootState } from '@/modules/app/model/store';
 import { appActions } from '@/modules/app/model/AppSlice';
 import { selectCatalog } from '@/modules/entities/catalog';
+import { ensureSaleKnown, selectIsSaleLoading, selectIsSaleUnknown } from '@/modules/entities/complect-variant';
 import { readDeal } from '@/modules/entities/deal';
 import { dealProductRowsBlocker } from '@/modules/entities/offer-document';
 import { findMainRow } from '@/modules/entities/row-set';
@@ -25,6 +26,7 @@ import {
     type DealSendWarning,
 } from '../lib/deal-send-warnings.util';
 import { waitForDealWrite, type DealWriteOutcome } from '../lib/deal-write-status.util';
+import { lateVariantsBlocker } from '../lib/late-variants-blocker.util';
 import { resolveRequestKey } from '../lib/request-key.util';
 import { createNewDeal } from './create-new-deal';
 import type { DealSendAccepted } from './deal-create.types';
@@ -90,7 +92,7 @@ const confirmFailed =
 
 /** Что известно, когда бэк принял отправку: из этого подтверждение собирает итог. */
 interface AcceptedSend {
-    /** Состояние на начало отправки: именно оно ушло в сделку */
+    /** Состояние на момент запроса: именно оно ушло в сделку */
     state: RootState;
     mainRow: NonNullable<ReturnType<typeof findMainRow>>;
     response: DealSendAccepted;
@@ -98,11 +100,21 @@ interface AcceptedSend {
 
 /**
  * Фаза «принята»: проверки и POST deal-send (бэк ставит запись в очередь),
- * созданная сделка — в приложение. Сделки нет — её создаёт очередь бэка, а фаза
- * ждёт её номер (createNewDeal); у компании уже есть открытая — бэк откажет с её
- * номером. null — отправка не удалась, причина уже в слайсе.
+ * созданная сделка — в приложение. Какие варианты продаются, ещё неизвестно —
+ * отправка сама дожидается списка (ensureSaleKnown): обычную сделку его сбой не
+ * задерживает. Сделки нет — её создаёт очередь бэка, а фаза ждёт её номер
+ * (createNewDeal); у компании уже есть открытая — бэк откажет с её номером.
+ * null — отправка не удалась, причина уже в слайсе.
  */
 const acceptDealSend = (): AppThunk<Promise<AcceptedSend | null>> => async (dispatch, getState) => {
+    const requestKey = resolveRequestKey(getState().app.dealId, getState().dealSend.requestKey);
+    const isSaleAwaited = selectIsSaleUnknown(getState()) || selectIsSaleLoading(getState());
+    const isListAwaited = isSaleAwaited && !getState().complectVariant.records.length;
+    if (isSaleAwaited) {
+        dispatch(dealSendActions.started({ requestKey }));
+        await dispatch(ensureSaleKnown());
+    }
+
     const state = getState();
     const { domain, dealId } = state.app;
     const mainRow = findMainRow(state.rowSet.general);
@@ -112,13 +124,12 @@ const acceptDealSend = (): AppThunk<Promise<AcceptedSend | null>> => async (disp
     }
     // варианты продаются вместе: участник, которого собрать нельзя, остановил бы
     // сделку с неполной суммой, поэтому запись ждёт, пока менеджер его поправит
-    const variantsBlocker = dealProductRowsBlocker(state);
+    const variantsBlocker = dealProductRowsBlocker(state) ?? (isListAwaited ? lateVariantsBlocker(state) : null);
     if (variantsBlocker) {
         dispatch(dealSendActions.failed(variantsBlocker));
         return null;
     }
 
-    const requestKey = resolveRequestKey(dealId, state.dealSend.requestKey);
     dispatch(dealSendActions.started({ requestKey }));
     try {
         const request = dealSendRequestOf(state, mainRow, { dealId, requestKey });

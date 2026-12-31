@@ -36,6 +36,7 @@ import type {
     ComplectComposition,
     ComplectVariantRecordDto,
 } from './dto';
+import { fetchComplectVariants } from './variants-loading.thunk';
 
 const helper = new ComplectVariantHelper();
 
@@ -111,85 +112,6 @@ const keepLeaveWarning =
     (dispatch, getState) => {
         if (warning && getState().complectVariant.error === null) {
             dispatch(complectVariantActions.actionFailed(warning));
-        }
-    };
-
-/**
- * Варианты комплекта текущей сделки: слепки из базы конструктора, элементы из
- * Битрикса (ради стадии) и настройки сборки. Заодно восстанавливает, какой
- * вариант был открыт — это хранится в настройках сделки.
- *
- * Грузится двумя потоками. Слепки и настройки — из нашей базы, быстро: по ним
- * вход решает, вести ли на экран вариантов. Элементы Битрикса (названия,
- * стадии) идут рядом и вход не держат — экран показывает их, когда придут.
- * Сам thunk завершается, когда пришло всё: после правок вызывающий ждёт полное
- * обновление.
- *
- * Указатели сводит редьюсер `loaded`. Вариант из настроек сделки становится
- * подсказкой `lastOpenVariantSmartId` («открывали в прошлый раз»). Активный
- * указатель `openVariantSmartId` на входе пуст: живое состояние поднято из
- * слепка сделки и варианту равно не обязано. Его ставят только действия
- * сессии, а повторное чтение списка его сохраняет.
- *
- * Смарт на портале не установлен — слайс остаётся пустым, конструктор
- * работает как раньше.
- */
-/** Последняя начатая загрузка списка: её можно дождаться, не начиная новую. */
-let variantsLoading: Promise<void> | null = null;
-
-/**
- * Дождаться загрузки списка, которая уже идёт (статус `loading`). Второго
- * запроса нет; ничего не грузится — сразу.
- */
-export const waitComplectVariantsLoading = (): Promise<void> => variantsLoading ?? Promise.resolve();
-
-export const fetchComplectVariants =
-    (): AppThunk<Promise<void>> => (dispatch) => {
-        const run = dispatch(loadComplectVariants());
-        variantsLoading = run;
-        const release = () => {
-            if (variantsLoading === run) variantsLoading = null;
-        };
-        void run.then(release, release);
-        return run;
-    };
-
-const loadComplectVariants =
-    (): AppThunk<Promise<void>> => async (dispatch, getState) => {
-        const state = getState();
-        const { dealId, domain } = state.app;
-        const entityTypeId = getComplectVariantPbxSmartEntityId(
-            state.portal.current,
-        );
-        if (!dealId || !domain || !entityTypeId) return;
-
-        dispatch(complectVariantActions.loading());
-        const itemsLoading = helper.listItems(entityTypeId, dealId).then(
-            items => {
-                dispatch(complectVariantActions.itemsLoaded(items));
-            },
-            (error: unknown) => {
-                dispatch(
-                    complectVariantActions.failed(
-                        errorText(error, 'стадии вариантов не загружены'),
-                    ),
-                );
-            },
-        );
-        try {
-            const [records, composition] = await Promise.all([
-                helper.listRecords(domain, dealId),
-                helper.getComposition(domain, dealId),
-            ]);
-            dispatch(complectVariantActions.loaded({ records, composition }));
-        } catch (error) {
-            dispatch(
-                complectVariantActions.failed(
-                    errorText(error, 'варианты не загружены'),
-                ),
-            );
-        } finally {
-            await itemsLoading;
         }
     };
 

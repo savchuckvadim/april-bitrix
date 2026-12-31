@@ -5,7 +5,7 @@ import { useReload } from '@/modules/app/lib/hooks/app';
 import { useSmallFrameAlign } from '@/modules/app/lib/hooks/use-small-frame-align';
 import { useAppDispatch, useAppSelector } from '@/modules/app';
 import { selectInvoicesEnabled } from '@/modules/entities/app-settings';
-import { selectVariantRecords } from '@/modules/entities/complect-variant';
+import { reloadFailedVariants, selectVariantRecords } from '@/modules/entities/complect-variant';
 import {
     useNewVariant,
     useVariantsNotice,
@@ -63,8 +63,10 @@ export const useAppShell = () => {
         hasVariantList: newVariant.isAvailable && hasVariants,
         isVariants: isAt(ROUTE_KONSTRUCTOR.VARIANTS),
         toVariants: () => nav.to(ROUTE_KONSTRUCTOR.VARIANTS),
-        // «Домой» — на вход: он сам решит, где сейчас «дом» сделки
+        // «Домой» — на вход: он сам решит, где сейчас «дом» сделки. Варианты не загрузились —
+        // загружаются ещё раз, вход их дождётся
         toHome: () => {
+            dispatch(reloadFailedVariants());
             // код отправки не загрузился: сделку сохранит следующее «Далее»
             void saveOnLeave().catch(() => undefined);
             nav.to(ROUTE_KONSTRUCTOR.ENTRY);

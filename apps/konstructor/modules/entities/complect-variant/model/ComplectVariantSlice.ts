@@ -70,6 +70,11 @@ export interface ComplectVariantState {
     /** Настройки сборки. null — сделка ведёт себя как раньше. */
     composition: ComplectComposition | null;
     /**
+     * Настройки сделки прочитаны хотя бы раз. До этого `composition: null` значит
+     * «неизвестно», после — «не заданы» (selectIsSaleModeUnknown).
+     */
+    isCompositionRead: boolean;
+    /**
      * Открыт следующий период отдела сервиса: указатель и настройки выше — его,
      * на сервер они уходят со слепком периода. null — обычная сделка или текущий период.
      */
@@ -134,6 +139,7 @@ const initialState: ComplectVariantState = {
     openVariantSmartId: null,
     lastOpenVariantSmartId: null,
     composition: null,
+    isCompositionRead: false,
     nextPeriod: null,
     status: 'idle',
     itemsStatus: 'idle',
@@ -159,10 +165,11 @@ const complectVariantSlice = createSlice({
          * Заодно сводятся указатели. Подсказка берётся из настроек сделки, если
          * такой вариант есть в списке. Активный указатель остаётся прежним, пока
          * его запись в списке, иначе сбрасывается; на первом входе он пуст.
-         * Настройки сделки — про действующий комплект: открытому следующему периоду
-         * они не нужны и ждут возврата в текущий. Элементы Битрикса уже отказали —
-         * берутся одни настройки: режим сделки нужен и без списка, по нему видно,
-         * что договор и отчёт на все варианты сейчас не собрать.
+         * Настройки сделки — про действующий комплект: у открытого следующего периода
+         * свои, и эти ждут возврата в текущий. Период открыли раньше, чем они пришли, —
+         * он продолжает их, как при открытии. Список не загрузился (`failed` уже
+         * был) — берутся одни настройки: режим сделки нужен и без списка, по нему
+         * видно, что договор и отчёт на все варианты сейчас не собрать.
          */
         loaded(
             state,
@@ -174,6 +181,10 @@ const complectVariantSlice = createSlice({
             const { records, composition } = action.payload;
             const dealChoice: PeriodChoice = state.nextPeriod?.current ?? state;
             dealChoice.composition = composition;
+            state.isCompositionRead = true;
+            if (state.nextPeriod && state.composition === null && composition) {
+                state.composition = { ...composition, openVariantSmartId: state.openVariantSmartId };
+            }
             if (state.status === 'error') return;
             state.records = records;
             dealChoice.lastOpenVariantSmartId = existing(records, composition?.openVariantSmartId ?? null);

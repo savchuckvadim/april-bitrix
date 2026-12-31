@@ -1,5 +1,6 @@
 import type { RQ_TYPE } from '@/modules/entities/bx-rq/model/types';
 // прямые пути, мимо баррелей: баррели offer-document и bx-rq тянут thunk'и, стор и UI
+import { VARIANTS_RELOAD_HINT } from '@/modules/entities/complect-variant/lib/reload-hint';
 import { clientTypeBlocker } from '@/modules/entities/offer-document/lib/client-type.util';
 import { invoiceInnBlocker } from '@/modules/entities/offer-document/lib/invoice-inn.util';
 
@@ -11,8 +12,7 @@ export const NO_REGION_BLOCKER = 'Выберите регион клиента';
 export const NO_PROVIDER_BLOCKER = 'Выберите поставщика в шапке';
 export const NO_SETS_BLOCKER = 'Отметьте набор, по которому выставить счёт';
 export const VARIANTS_BUSY_BLOCKER = 'Варианты записываются, подождите';
-export const VARIANTS_FAILED_BLOCKER =
-    'Варианты комплекта не загрузились, счёт без варианта выставлять нельзя: обновите страницу';
+export const VARIANTS_FAILED_BLOCKER = `Варианты комплекта не загрузились, счёт без варианта выставлять нельзя: ${VARIANTS_RELOAD_HINT}`;
 export const SNAPSHOT_FAILED_BLOCKER = 'Не удалось загрузить сборку сделки: обновите страницу, быстрый счёт без неё не предлагается';
 export const DEAL_SENDING_BLOCKER = 'Сделка сохраняется, подождите';
 

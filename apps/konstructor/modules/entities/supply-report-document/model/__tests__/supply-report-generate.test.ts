@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { configureStore, type UnknownAction } from '@reduxjs/toolkit';
 import type { IBXDeal } from '@bitrix/index';
 import type { IBXUser } from '@bitrix/domain/interfaces/bitrix.interface';
@@ -6,7 +6,12 @@ import { APP_DEP, appActions, appReducer } from '@/modules/app/model/AppSlice';
 import type { RootState } from '@/modules/app/model/store';
 import { updateCompanyChoice } from '../../../client-card/model/ClientCardThunk';
 import { COMPLECT_MODE } from '../../../complect-variant/model/dto';
-import { twoVariantRecords, unitItems } from '../../../contract-document/lib/__fixtures__/contract-units-state';
+import {
+    OPEN_VARIANT_ID,
+    OTHER_VARIANT_ID,
+    twoVariantRecords,
+    unitItems,
+} from '../../../contract-document/lib/__fixtures__/contract-units-state';
 import { resetEmployeeReads } from '../../../deal';
 import { rootStateWith } from '../../../document-payload/lib/__fixtures__/root-state';
 import { compositionOf, garantRowOf, syncedGeneral } from '../../../document-payload/lib/__fixtures__/two-garant-set';
@@ -199,6 +204,9 @@ describe('отчёт о поставке: что идёт после отчёт�
         mocks.generate.mockResolvedValue({ result: { link: 'https://file', file: 'https://api/file' } });
         mocks.initSupply.mockResolvedValue({ id_rpa: 88 });
     });
+    afterEach(() => {
+        vi.useRealTimers();
+    });
 
     const generated = async (options: StoreOptions, needProcess = true) => {
         const store = makeStore(options);
@@ -212,6 +220,22 @@ describe('отчёт о поставке: что идёт после отчёт�
         expect(mocks.initSupply).toHaveBeenCalledWith(expect.objectContaining({ file: 'https://api/file' }));
         expect(state.supplyReport.generate.rpaId).toBe(88);
         expect(selectHandoverReportFile(state)).toBeNull();
+    });
+
+    it('проданы два варианта: в заявку уходят те же наборы, что напечатаны в отчёте', async () => {
+        // виды договора уходят с отметкой времени сборки, а запросы собираются один за другим
+        vi.setSystemTime(new Date('2026-12-31T12:00:00Z'));
+        const base = rootStateWithVariants(twoVariantRecords(), unitItems, general, {
+            mode: COMPLECT_MODE.multi_contract,
+            openVariantSmartId: OPEN_VARIANT_ID,
+        });
+        await generated({ base });
+        const report = mocks.generate.mock.lastCall?.[0];
+        const supply = mocks.initSupply.mock.lastCall?.[0];
+
+        expect(report?.variants?.map(({ variantSmartId }) => variantSmartId)).toEqual([OPEN_VARIANT_ID, OTHER_VARIANT_ID]);
+        expect(supply?.variants).toEqual(report?.variants);
+        expect(supply?.compositionMode).toBe(COMPLECT_MODE.multi_contract);
     });
 
     it('заявка создана, но дошло до неё не всё: предупреждения сервера остаются у результата', async () => {

@@ -63,7 +63,7 @@ const B = 5002;
 /** Номер, который Битрикс даст элементу нового варианта. */
 const CREATED = 5003;
 
-const mocks = vi.hoisted(() => ({ find: vi.fn(), list: vi.fn(), upsert: vi.fn(), variants: vi.fn() }));
+const mocks = vi.hoisted(() => ({ find: vi.fn(), list: vi.fn(), upsert: vi.fn(), variants: vi.fn(), settings: vi.fn() }));
 
 vi.mock('@workspace/nest-konstructor-api', async importOriginal => {
     const original = await importOriginal<typeof import('@workspace/nest-konstructor-api')>();
@@ -108,7 +108,7 @@ vi.mock('@/modules/entities/complect-variant/lib/api/complect-variant-helper', (
     ComplectVariantHelper: class {
         listRecords = async () => mocks.variants();
         listItems = async () => structuredClone(server.items);
-        getComposition = async () => structuredClone(server.settings);
+        getComposition = async () => mocks.settings();
         saveComposition = async (_domain: string, _dealId: number, settings: ComplectComposition) => {
             server.settings = structuredClone(settings);
         };
@@ -298,6 +298,7 @@ beforeEach(() => {
         server.snapshots[String(dto.serviceSmartId ?? '')] = dto;
     });
     mocks.variants.mockImplementation(async () => Object.keys(server.variants).map(id => variantRecord(Number(id))));
+    mocks.settings.mockImplementation(async () => structuredClone(server.settings));
 });
 
 /** Действующий комплект на сервере и в Битриксе: слепок сделки, варианты, их товары и стадии, настройки. */
@@ -818,8 +819,24 @@ describe('список вариантов не загрузился', () => {
         expect(savedPeriod()).toEqual(before);
     });
 
-    it('своих настроек у периода нет: режим неизвестен, как и в текущем', async () => {
+    it('не пришёл только список: период продолжает режим сделки, а наборов и стадий у него пока нет', async () => {
+        server.settings = { ...DEFAULT_COMPLECT_COMPOSITION, mode: COMPLECT_MODE.multi_contract, openVariantSmartId: A };
         mocks.variants.mockRejectedValue(new Error('нет связи'));
+        const store = await open();
+        await goTo(store, 'smart');
+
+        expect(selectVariantsUnknownNote(store.getState())).toBeNull();
+        await save(store);
+        expect(savedPeriod()).toEqual({
+            composition: { ...server.settings, openVariantSmartId: null },
+            builds: [],
+            stages: [],
+        });
+    });
+
+    it('не пришли и настройки сделки: режим неизвестен, как и в текущем', async () => {
+        mocks.variants.mockRejectedValue(new Error('нет связи'));
+        mocks.settings.mockRejectedValue(new Error('нет связи'));
         const store = await open();
         await goTo(store, 'smart');
 

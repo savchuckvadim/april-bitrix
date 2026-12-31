@@ -1,6 +1,6 @@
 'use client';
 
-import { Files, Plus } from 'lucide-react';
+import { Files, Plus, RefreshCcw } from 'lucide-react';
 import { ActionTile } from '@workspace/april-ui/actions';
 import { ToneBadge } from '@workspace/april-ui/badges';
 import { Button } from '@workspace/ui/components/button';
@@ -25,7 +25,7 @@ export const VariantPicker = () => {
         <Screen>
             <ScreenHeader
                 title="Варианты КП"
-                description={`У сделки вариантов: ${picker.items.length}. Выберите, с каким работать, или начните новый.`}
+                description={picker.description}
                 actions={
                     <>
                         {picker.hasUnboundBuild ? (
@@ -52,6 +52,12 @@ export const VariantPicker = () => {
             <CurrentPeriodDialog dialog={picker.periodDialog} />
             {picker.error ? (
                 <p className="text-sm text-destructive">{picker.error}</p>
+            ) : null}
+            {picker.reload ? (
+                <Button variant="outline" className="self-start" onClick={picker.reload}>
+                    <RefreshCcw aria-hidden />
+                    Загрузить ещё раз
+                </Button>
             ) : null}
             {picker.canCopy ? <ComplectVariantCreateForm variants={picker.variants} /> : null}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

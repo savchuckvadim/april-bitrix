@@ -18,11 +18,13 @@ import {
     ROUTE_KONSTRUCTOR,
     useKonstructorNavigation,
 } from '@/modules/shared/lib/routing';
+import { pickerDescription } from '../lib/picker-description.util';
 
 /**
  * Выбор варианта КП: открыть один из вариантов, продолжить сборку, которая ни к
  * какому варианту не привязана, или начать новый вариант. На вход экран
  * попадает, когда однозначного варианта нет, и из шапки кнопкой «Варианты».
+ * Список не загрузился — его загружают ещё раз здесь же.
  */
 export const useVariantPicker = () => {
     const dispatch = useAppDispatch();
@@ -70,12 +72,16 @@ export const useVariantPicker = () => {
 
     return {
         variants,
-        // копировать нечего, пока сборки нет
-        canCopy: hasRows,
+        description: pickerDescription(variants.status, items.length),
+        // копировать нечего, пока сборки нет; без списка неизвестны и настройки сделки,
+        // а копия записала бы вместо них свои
+        canCopy: hasRows && variants.status !== 'error',
         items,
         isBusy: variants.isBusy,
         areDetailsLoading: variants.areDetailsLoading,
         error: variants.error,
+        // список не загрузился: кнопка загружает его ещё раз
+        reload: variants.status === 'error' ? variants.reload : null,
         // сборка без варианта: правки из неё идут только в сделку
         hasUnboundBuild:
             isSnapshotRestored && hasRows && variants.openVariantSmartId === null,

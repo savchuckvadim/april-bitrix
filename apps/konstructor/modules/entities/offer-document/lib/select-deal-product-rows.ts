@@ -1,6 +1,7 @@
 import { createSelector } from '@reduxjs/toolkit';
 import type { RootState } from '@/modules/app/model/store';
-import { selectComplectMode, selectVariantStagesLoading } from '../../complect-variant';
+import { selectComplectMode, selectIsSaleLoading, selectIsSaleUnknown } from '../../complect-variant';
+import { VARIANTS_RELOAD_HINT } from '../../complect-variant/lib/reload-hint';
 import { COMPLECT_MODE } from '../../complect-variant/model/dto';
 import { buildDealProductRows, type DealProductRowsResult } from './build-deal-product-rows';
 import { selectModeVariantsInput } from './select-variants-input';
@@ -16,21 +17,21 @@ export const selectDealProductRows = createSelector(
     (input, mode): DealProductRowsResult => buildDealProductRows({ ...input, mode }),
 );
 
-/** Продаются все варианты, а их список не загрузился: в сделку ушли бы товары одного, с неполной суммой. */
-export const DEAL_VARIANTS_FAILED_BLOCKER =
-    'Варианты комплекта не загрузились, товары всех вариантов в сделку не записать: обновите страницу';
+/** Варианты не загрузились, а продаются вместе или их режим неизвестен: в сделку ушли бы товары одной сборки. */
+export const DEAL_VARIANTS_FAILED_BLOCKER = `Варианты комплекта не загрузились, без них в сделку могут попасть не все товары: ${VARIANTS_RELOAD_HINT}`;
+
+export const DEAL_VARIANTS_LOADING_BLOCKER =
+    'Варианты ещё загружаются: повторите сохранение через несколько секунд';
 
 /**
  * Почему сделку сейчас нельзя записать: подпись к ошибке отправки; null — можно.
- * Когда варианты продаются вместе, пока стадии грузятся или список не
- * загрузился, неизвестно, кто участвует, а участник, которого собрать нельзя,
+ * Пока неизвестно, какие варианты продаются (список или режим сделки грузятся
+ * либо не загрузились), товары не пишутся, а участник, которого собрать нельзя,
  * блокирует запись тем же текстом, что в документах.
  */
 export const dealProductRowsBlocker = (state: RootState): string | null => {
+    if (selectIsSaleUnknown(state)) return DEAL_VARIANTS_FAILED_BLOCKER;
+    if (selectIsSaleLoading(state)) return DEAL_VARIANTS_LOADING_BLOCKER;
     if (selectComplectMode(state) === COMPLECT_MODE.compare) return null;
-    if (state.complectVariant.status === 'error') return DEAL_VARIANTS_FAILED_BLOCKER;
-    if (selectVariantStagesLoading(state)) {
-        return 'Варианты ещё загружаются: повторите сохранение через несколько секунд';
-    }
     return skippedVariantsBlocker(selectDealProductRows(state).skipped);
 };

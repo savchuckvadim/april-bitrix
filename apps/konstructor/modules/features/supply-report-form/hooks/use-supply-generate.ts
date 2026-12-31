@@ -52,8 +52,8 @@ export const useSupplyGenerate = () => {
     return {
         blocker,
         missing: errors,
-        /** Кнопка доступна, но какие варианты продаются, неизвестно: список не загрузился */
-        variantsNote,
+        /** Что из вариантов сделки в отчёт или заявку не войдёт: подпись к доступной кнопке */
+        variantsNote: blocker ? null : variantsNote,
         needProcess,
         setNeedProcess: (value: boolean) => dispatch(supplyReportActions.setNeedProcess(value)),
         // что будет после отчёта: окно передачи или заявка RPA

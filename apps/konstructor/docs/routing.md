@@ -346,7 +346,9 @@ app/
   `/products`.
 - **Варианты КП грузятся слушателем**; эффект панели их не запрашивает: портал готов ×
   `dealId` есть → `fetchComplectVariants`
-  (`start-store-listeners.ts`).
+  (`start-store-listeners.ts`). Не загрузились — вход их больше не ждёт и
+  решает без них; «К сделке» загружает список ещё раз
+  (`reloadFailedVariants`), и вход дожидается нового ответа.
 - **Дизайн-система.** Тема — `@workspace/theme` (вместо `april-theme`),
   загрузка — один экран `BootPreloader` + `BootPreloaderGate`. Новые
   переиспользуемые куски — в `@workspace/april-ui`: `StepNav`

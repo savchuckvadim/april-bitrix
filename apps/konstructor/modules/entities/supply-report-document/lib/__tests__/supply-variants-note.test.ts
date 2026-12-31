@@ -9,13 +9,16 @@ import {
     unitItems,
 } from '../../../contract-document/lib/__fixtures__/contract-units-state';
 import { recordOf } from '../../../offer-document/lib/__fixtures__/variant-records';
-import { rootStateWithVariants } from '../../../offer-document/lib/__fixtures__/variants-state';
+import {
+    rootStateWithVariants,
+    withVariantsRefused,
+    withVariantsRequested,
+} from '../../../offer-document/lib/__fixtures__/variants-state';
 import { withPendingVariant } from '../__fixtures__/pending-variant';
 import { withSupplyProcess } from '../__fixtures__/supply-process';
 import { REPORT_VARIANTS_FAILED_BLOCKER, supplyReportBlocker } from '../supply-report-checks';
 import {
     REPORT_NEW_VARIANT_BLOCKER,
-    REPORT_VARIANTS_UNKNOWN_NOTE,
     REPORT_VARIANT_LINK_NOTE,
     newVariantBlocker,
     selectReportVariantsNote,
@@ -85,12 +88,25 @@ describe('варианты не загрузились', () => {
         expect(selectReportVariantsNote(withSupplyProcess(failed(compare, null)))).toBeNull();
     });
 
-    it('режим сделки тоже не загрузился: отчёт доступен, менеджер предупреждён', () => {
-        const state = failed(compare);
-        const unknown = { ...state, complectVariant: { ...state.complectVariant, composition: null } };
+    it('режим сделки неизвестен: вместе могли быть проданы и другие варианты, отчёт закрыт', () => {
+        const sale = withSupplyProcess(saleOf(compare, OPEN_VARIANT_ID));
 
-        expect(supplyReportBlocker(unknown)).toBeNull();
-        expect(selectReportVariantsNote(unknown)).toBe(REPORT_VARIANTS_UNKNOWN_NOTE);
+        expect(supplyReportBlocker(withVariantsRequested(sale))).toBe('Варианты ещё загружаются');
+        expect(supplyReportBlocker(withVariantsRefused(sale))).toBe(REPORT_VARIANTS_FAILED_BLOCKER);
+        expect(selectReportVariantsNote(withVariantsRefused(sale))).toBeNull();
+    });
+
+    it('список грузится ещё раз: отчёт ждёт, обычный тоже, заявке нужна ссылка на открытый вариант', () => {
+        const reloading = (mode: ComplectMode): RootState => {
+            const state = failed(mode);
+            return {
+                ...state,
+                complectVariant: complectVariantReducer(state.complectVariant, complectVariantActions.loading()),
+            };
+        };
+
+        expect(supplyReportBlocker(reloading(together))).toBe('Варианты ещё загружаются');
+        expect(supplyReportBlocker(reloading(compare))).toBe('Варианты ещё загружаются');
     });
 });
 

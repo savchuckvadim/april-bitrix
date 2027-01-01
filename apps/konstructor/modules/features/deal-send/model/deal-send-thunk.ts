@@ -1,7 +1,12 @@
 import type { AppThunk, RootState } from '@/modules/app/model/store';
 import { appActions } from '@/modules/app/model/AppSlice';
 import { selectCatalog } from '@/modules/entities/catalog';
-import { ensureSaleKnown, selectIsSaleLoading, selectIsSaleUnknown } from '@/modules/entities/complect-variant';
+import {
+    ensureSaleKnown,
+    rejectedSaleBlocker,
+    selectIsSaleLoading,
+    selectIsSaleUnknown,
+} from '@/modules/entities/complect-variant';
 import { readDeal } from '@/modules/entities/deal';
 import { dealProductRowsBlocker } from '@/modules/entities/offer-document';
 import { findMainRow } from '@/modules/entities/row-set';
@@ -359,6 +364,7 @@ export const createDealForInvoice = (): AppThunk<Promise<DealCreationOutcome>> =
  * и выставить счёт» (createDealForInvoice). Действующий комплект отдела сервиса
  * (текущий период) переход не перезаписывает: его меняет только явное сохранение
  * или документ, который менеджер подтвердил для него (`isConfirmed`).
+ * Открыт отклонённый вариант — сделку не трогает, его правки уходят только в слепок.
  */
 export const saveDealIfChanged =
     ({ isConfirmed = false }: { isConfirmed?: boolean } = {}): AppThunk<void> =>
@@ -366,6 +372,11 @@ export const saveDealIfChanged =
         const state = getState();
         if (!state.app.dealId || !findMainRow(state.rowSet.general) || !isDealSaveNeeded(state)) return;
         if (!isConfirmed && selectIsRunningComplect(state)) return;
+        if (rejectedSaleBlocker(state)) {
+            // без элемента следующего периода слепок писать некуда
+            if (!selectIsNextPeriodUnsaved(state)) void dispatch(saveSnapshot());
+            return;
+        }
         dispatch(saveDealInBackground());
     };
 

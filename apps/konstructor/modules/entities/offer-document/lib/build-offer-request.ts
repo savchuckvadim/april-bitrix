@@ -2,7 +2,7 @@ import type { OfferWordMultiGenerateDto } from '@workspace/nest-konstructor-api'
 import type { RootState } from '@/modules/app/model/store';
 import { IS_PROD } from '@/modules/app/consts/app-global';
 import { selectCatalog } from '../../catalog';
-import { selectOfferComposition, selectVariantStagesLoading } from '../../complect-variant';
+import { rejectedVariantBlocker, selectOfferComposition, selectVariantStagesLoading } from '../../complect-variant';
 import { selectClientType } from '../../deal';
 import {
     buildOfferPayload,
@@ -65,7 +65,7 @@ export const offerRequestBlocker = (state: RootState): string | null => offerBlo
 
 /**
  * Почему КП в заданном формате нельзя сформировать — подпись к кнопке
- * «Сформировать»; null — можно. К блокерам offerBlocker добавляются тип клиента
+ * «Сформировать»; null — можно. К блокерам offerBlocker добавляются отклонённый вариант, тип клиента
  * (он обязателен, по нему бэк подбирает шаблон счёта), ИНН в текущем реквизите,
  * когда просят счёт и не разрешили его без ИНН, и выбор презентации: на «Да» при нескольких презентациях
  * КП без выбора не уходит. Превью этими блокерами не закрывается: оно
@@ -73,6 +73,7 @@ export const offerRequestBlocker = (state: RootState): string | null => offerBlo
  */
 export const offerGenerateBlocker = (state: RootState, format: OfferBlockerFormat): string | null =>
     offerBlocker(state, format) ??
+    rejectedVariantBlocker(state) ??
     clientTypeBlocker(selectClientType(state)) ??
     invoiceInnBlocker(selectInvoiceInnChecked(state), selectCurrentRequisiteInn(state)) ??
     presentationBlocker(state.offerDocument.presentation);

@@ -1,6 +1,11 @@
 import { createSelector } from '@reduxjs/toolkit';
 import type { RootState } from '@/modules/app/model/store';
-import { selectComplectMode, selectIsSaleLoading, selectIsSaleUnknown } from '../../complect-variant';
+import {
+    rejectedSaleBlocker,
+    selectComplectMode,
+    selectIsSaleLoading,
+    selectIsSaleUnknown,
+} from '../../complect-variant';
 import { VARIANTS_RELOAD_HINT } from '../../complect-variant/lib/reload-hint';
 import { COMPLECT_MODE } from '../../complect-variant/model/dto';
 import { buildDealProductRows, type DealProductRowsResult } from './build-deal-product-rows';
@@ -26,12 +31,15 @@ export const DEAL_VARIANTS_LOADING_BLOCKER =
 /**
  * Почему сделку сейчас нельзя записать: подпись к ошибке отправки; null — можно.
  * Пока неизвестно, какие варианты продаются (список или режим сделки грузятся
- * либо не загрузились), товары не пишутся, а участник, которого собрать нельзя,
- * блокирует запись тем же текстом, что в документах.
+ * либо не загрузились), товары не пишутся. Отклонённый вариант на экране в сделку
+ * не идёт, а участник, которого собрать нельзя, блокирует запись тем же текстом,
+ * что в документах.
  */
 export const dealProductRowsBlocker = (state: RootState): string | null => {
     if (selectIsSaleUnknown(state)) return DEAL_VARIANTS_FAILED_BLOCKER;
     if (selectIsSaleLoading(state)) return DEAL_VARIANTS_LOADING_BLOCKER;
+    const rejected = rejectedSaleBlocker(state);
+    if (rejected) return rejected;
     if (selectComplectMode(state) === COMPLECT_MODE.compare) return null;
     return skippedVariantsBlocker(selectDealProductRows(state).skipped);
 };

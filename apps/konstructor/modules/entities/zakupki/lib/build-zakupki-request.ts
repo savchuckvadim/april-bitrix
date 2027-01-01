@@ -1,5 +1,6 @@
 import type { RootState } from '@/modules/app/model/store';
 import { selectCatalog } from '../../catalog';
+import { rejectedVariantBlocker } from '../../complect-variant';
 import { buildDocRegions } from '../../contract-document';
 import { buildDocBody, setComposition } from '../../document-payload';
 import { findMainRow } from '../../row-set';
@@ -59,7 +60,7 @@ export const zakupkiRequestBlocker = (state: RootState): string | null => {
     if (!state.contractDocument.dealFields['contract_start'] || !state.contractDocument.dealFields['contract_end']) {
         return 'Укажите период действия договора';
     }
-    return null;
+    return rejectedVariantBlocker(state);
 };
 
 /** Запрос `zakupki-offer/create`: наше КП + два вымышленных поставщика из настроек. */

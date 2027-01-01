@@ -4,6 +4,7 @@ export * from './model/ComplectVariantThunk';
 export * from './model/variants-loading.thunk';
 export * from './model/auto-variant.selectors';
 export * from './model/sale.selectors';
+export * from './model/rejected-variant.selectors';
 export * from './lib/stage';
 export * from './lib/stage-tone';
 export * from './lib/delete-variant';

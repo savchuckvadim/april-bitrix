@@ -4,6 +4,8 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
 import { Mail, Phone, MapPin } from 'lucide-react';
+import { useIsClient } from '@/modules/app/lib/hooks/useIsClient';
+import { copyrightLine } from './footer-copyright';
 
 const footerLinks = {
     services: [
@@ -33,6 +35,7 @@ const HOME_PATH = '/home';
 export const Footer: React.FC = () => {
     const pathname = usePathname();
     const router = useRouter();
+    const isClient = useIsClient();
 
     const scrollToSection = (href: string) => {
         if (!href.startsWith('#')) return;
@@ -139,7 +142,7 @@ export const Footer: React.FC = () => {
                 {/* Bottom */}
                 <div className="mt-12 pt-8 border-t flex flex-col sm:flex-row justify-between items-center gap-4">
                     <p className="text-sm text-muted-foreground">
-                        © {new Date().getFullYear()} April CRM. Все права защищены.
+                        {copyrightLine(isClient ? new Date() : null)}
                     </p>
                     <div className="flex flex-wrap gap-6">
                         {footerLinks.legal.map((link) => (

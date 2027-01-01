@@ -1,6 +1,6 @@
 import type { RootState } from '@/modules/app/model/store';
 import { selectSupplyReportFieldsConfig } from '../../app-settings/model/AppSettingsSlice';
-import { selectIsSaleUnknown, selectVariantStagesLoading } from '../../complect-variant';
+import { rejectedSaleBlocker, selectIsSaleUnknown, selectVariantStagesLoading } from '../../complect-variant';
 import { VARIANTS_RELOAD_HINT } from '../../complect-variant/lib/reload-hint';
 import {
     contractRequestBlocker,
@@ -32,7 +32,7 @@ const variantsBlocker = (state: RootState): string | null => {
     // без списка и стадий неизвестно, кто переезжает в отдел сервиса
     if (status === 'loading' || selectVariantStagesLoading(state)) return 'Варианты ещё загружаются';
     if (selectIsSaleUnknown(state)) return REPORT_VARIANTS_FAILED_BLOCKER;
-    return skippedVariantsBlocker(selectContractUnits(state).skipped);
+    return rejectedSaleBlocker(state) ?? skippedVariantsBlocker(selectContractUnits(state).skipped);
 };
 
 /** Обязательные поля сделки и компании без значения, в порядке экрана. */

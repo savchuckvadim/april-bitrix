@@ -30,7 +30,7 @@ import type { DealSendRequest } from '../lib/build-deal-send.util';
 import { DEAL_VARIANTS_LATE_BLOCKER } from '../lib/late-variants-blocker.util';
 import { dealSendReducer } from './DealSendSlice';
 import { dealSendProgress } from './deal-send-progress';
-import { sendDeal } from './deal-send-thunk';
+import { DOCUMENT_DEAL_SAVE_WAIT_MS, saveDealBeforeDocument, selectIsDealNotSaved, sendDeal } from './deal-send-thunk';
 
 /**
  * «Сохранить сделку», пока неизвестно, какие варианты продаются: отправка сама
@@ -86,6 +86,7 @@ const afterFailure = (): RootState => {
     };
 };
 const sentRows = () => mocks.send.mock.lastCall?.[0].productRows?.length;
+const sentNames = () => (mocks.send.mock.lastCall?.[0].productRows ?? []).map(row => row.productName).join('; ');
 
 beforeEach(() => {
     vi.resetAllMocks();
@@ -96,6 +97,7 @@ beforeEach(() => {
     mocks.items.mockResolvedValue(unitItems);
 });
 afterEach(() => {
+    vi.useRealTimers();
     dealSendProgress.reset();
 });
 
@@ -106,6 +108,9 @@ describe('сохранение сделки, когда список вариа�
         expect(await store.dispatch(sendDeal())).toBe(true);
         expect(store.getState().complectVariant).toMatchObject({ status: 'ready', openVariantSmartId: OPEN_VARIANT_ID });
         expect(sentRows()).toBe(LIVE_ROWS + 1);
+        // открытый вариант — со сборкой на экране, второй — из своей записи
+        expect(sentNames()).toMatch(/Бухгалтер/);
+        expect(sentNames()).toMatch(/Юрист/);
     });
 
     it('режим был неизвестен, а сделка обычная: сохранена, Битрикс с его стадиями не ждали', async () => {
@@ -134,6 +139,54 @@ describe('сохранение сделки, когда список вариа�
         expect(await store.dispatch(sendDeal())).toBe(false);
         expect(mocks.send).not.toHaveBeenCalled();
         expect(store.getState().dealSend).toMatchObject({ status: 'error', error: DEAL_VARIANTS_LATE_BLOCKER });
+    });
+});
+
+describe('документ, когда режим сделки неизвестен', () => {
+    /** Настройки сделки придут позже предела, который документ даёт ответу бэка. */
+    const SLOW_MS = DOCUMENT_DEAL_SAVE_WAIT_MS + 4_000;
+    const slowly = <T,>(answer: () => Promise<T>) =>
+        new Promise<T>((resolve, reject) => setTimeout(() => answer().then(resolve, reject), SLOW_MS));
+    /** Шаг перед документом и признак, что он закончился. */
+    const runStep = (store: ReturnType<typeof makeStore>) => {
+        const step = { isDone: false };
+        void store.dispatch(saveDealBeforeDocument()).then(() => {
+            step.isDone = true;
+        });
+        return step;
+    };
+
+    it('настройки отвечают долго: документ ждёт и их, и ответа на отправку', async () => {
+        vi.useFakeTimers();
+        mocks.composition.mockImplementation(() => slowly(async () => null));
+        const store = makeStore(withVariantsRefused(sale()));
+
+        const step = runStep(store);
+        await vi.advanceTimersByTimeAsync(SLOW_MS - 1);
+        expect(step.isDone).toBe(false);
+        expect(mocks.send).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(step.isDone).toBe(true);
+        expect(mocks.send).toHaveBeenCalledTimes(1);
+        expect(selectIsDealNotSaved(store.getState())).toBe(false);
+    });
+
+    it('настройки долго молчат и отказывают: документ начинается уже после отказа, одной загрузкой', async () => {
+        vi.useFakeTimers();
+        mocks.composition.mockImplementation(() => slowly(() => Promise.reject(new Error('нет связи'))));
+        const store = makeStore(withVariantsRefused(sale()));
+
+        const step = runStep(store);
+        await vi.advanceTimersByTimeAsync(SLOW_MS - 1);
+        expect(step.isDone).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
+
+        expect(step.isDone).toBe(true);
+        expect(store.getState().complectVariant.status).toBe('error');
+        expect(mocks.records).toHaveBeenCalledTimes(1);
+        expect(mocks.send).not.toHaveBeenCalled();
+        expect(selectIsDealNotSaved(store.getState())).toBe(true);
     });
 });
 

@@ -29,7 +29,8 @@ const failedListNote = ({ complectVariant: { composition }, supplyReport }: Root
 /**
  * Продаются все варианты, а сборка на экране стоит отдельно от них: её вариант
  * закрыт или его у неё нет. Вместе проданные варианты печатаются без неё, а
- * единственный другой уступает ей, как в договоре.
+ * единственный другой уступает ей, как в договоре. Отклонённому варианту не
+ * уступает: отчёт тогда закрыт (rejectedSaleBlocker).
  */
 const outsideSaleNote = (state: RootState): string | null => {
     const { units } = selectContractUnits(state);

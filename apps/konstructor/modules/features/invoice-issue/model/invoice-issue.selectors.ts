@@ -1,4 +1,5 @@
 import type { RootState } from '@/modules/app/model/store';
+import { rejectedVariantBlocker } from '@/modules/entities/complect-variant';
 import { selectClientType } from '@/modules/entities/deal';
 import { getComplectVariantPbxSmartEntityId } from '@/modules/entities/portal';
 import {
@@ -55,6 +56,7 @@ export const selectInvoiceIssueBlocker = (state: RootState, choice: SetsChoice):
         isNothingChosen: isNothingChosen(choice, state.rowSet.alternative),
         isVariantsBusy: state.complectVariant.isBusy,
         isVariantsFailed: selectHasVariantSmart(state) && state.complectVariant.status === 'error',
+        rejectedVariant: rejectedVariantBlocker(state),
         isSnapshotFailed: state.snapshot.status === 'error',
         isDealSending: isDealSendBlockingInvoice(state.dealSend),
     });

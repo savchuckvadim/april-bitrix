@@ -1,7 +1,12 @@
 import type { AppThunk, RootState } from '@/modules/app/model/store';
 import { appActions } from '@/modules/app/model/AppSlice';
 import { selectCatalog } from '@/modules/entities/catalog';
-import { ensureSaleKnown, selectIsSaleLoading, selectIsSaleUnknown } from '@/modules/entities/complect-variant';
+import {
+    ensureSaleKnown,
+    rejectedSaleBlocker,
+    selectIsSaleLoading,
+    selectIsSaleUnknown,
+} from '@/modules/entities/complect-variant';
 import { readDeal } from '@/modules/entities/deal';
 import { dealProductRowsBlocker } from '@/modules/entities/offer-document';
 import { findMainRow } from '@/modules/entities/row-set';
@@ -359,6 +364,7 @@ export const createDealForInvoice = (): AppThunk<Promise<DealCreationOutcome>> =
  * и выставить счёт» (createDealForInvoice). Действующий комплект отдела сервиса
  * (текущий период) переход не перезаписывает: его меняет только явное сохранение
  * или документ, который менеджер подтвердил для него (`isConfirmed`).
+ * Открыт отклонённый вариант — сделку не трогает, его правки уходят только в слепок.
  */
 export const saveDealIfChanged =
     ({ isConfirmed = false }: { isConfirmed?: boolean } = {}): AppThunk<void> =>
@@ -366,6 +372,11 @@ export const saveDealIfChanged =
         const state = getState();
         if (!state.app.dealId || !findMainRow(state.rowSet.general) || !isDealSaveNeeded(state)) return;
         if (!isConfirmed && selectIsRunningComplect(state)) return;
+        if (rejectedSaleBlocker(state)) {
+            // без элемента следующего периода слепок писать некуда
+            if (!selectIsNextPeriodUnsaved(state)) void dispatch(saveSnapshot());
+            return;
+        }
         dispatch(saveDealInBackground());
     };
 
@@ -398,18 +409,20 @@ export const ensureNextPeriodSaved = (): AppThunk<Promise<string | null>> => asy
  * deal-send в неё пишет — строки и поля сделки; шаблон, стиль PDF, реквизит и
  * черновики документ пишет в слепок сам. Шаг ждёт только ответа POST
  * deal-send (запись в очереди бэка), не дольше DOCUMENT_DEAL_SAVE_WAIT_MS;
- * слепок и опрос записи идут в фоне: уход страницы очередь бэка не обрывает,
- * вне Битрикса сбой покажет DealSaveFailureNotice.
+ * слепок и опрос записи идут в фоне: уход страницы очередь бэка не обрывает.
+ * До POST отправка узнаёт, какие варианты продаются (ensureSaleKnown): это время
+ * в предел не входит, иначе окно ушло бы в сделку раньше, чем ушёл запрос.
  *
  * Отправка уже идёт: пишет то же — ждём её ответа, повтора нет; пишет другое —
  * повтор встаёт в очередь (уходит после подтверждения идущей), ждём его.
  * Сбой документ не останавливает. Без сделки ничего не делает: создают её
  * только явные кнопки — «Создать сделку» и «Создать сделку и выставить счёт».
+ * Ответ: понадобилось ли сохранение; чем оно кончилось, говорит selectIsDealNotSaved.
  */
-export const saveDealBeforeDocument = (): AppThunk<Promise<void>> => async (dispatch, getState) => {
+export const saveDealBeforeDocument = (): AppThunk<Promise<boolean>> => async (dispatch, getState) => {
     try {
         const state = getState();
-        if (!state.app.dealId || !findMainRow(state.rowSet.general)) return;
+        if (!state.app.dealId || !findMainRow(state.rowSet.general)) return false;
         let target: number;
         if (progress.isRunning) {
             if (isSameDealWrite(state, progress.sendingBuild)) {
@@ -419,14 +432,24 @@ export const saveDealBeforeDocument = (): AppThunk<Promise<void>> => async (disp
                 target = progress.next;
             }
         } else {
-            if (!isDealWriteNeeded(state)) return;
+            if (!isDealWriteNeeded(state)) return false;
             target = progress.next;
             dispatch(saveDealInBackground());
         }
+        // загрузка вариантов уже идёт в самой отправке: ждём ту же, второй нет
+        await dispatch(ensureSaleKnown());
         await progress.wait(target, DOCUMENT_DEAL_SAVE_WAIT_MS);
     } catch (error) {
         // отправка в полёте сама покажет свой итог: чужим сбоем её объявление не перебиваем
         if (progress.isRunning) console.warn('deal-send: шаг перед документом не отработал', error);
         else dispatch(dealSendActions.failed(error instanceof Error ? error.message : 'сделка не сохранена'));
     }
+    return true;
 };
+
+/**
+ * Последняя отправка до сделки не дошла. Несохранённый слепок сборки сюда не
+ * относится: поля и товары в сделке, а слепок пишет и сам документ.
+ */
+export const selectIsDealNotSaved = ({ dealSend }: RootState): boolean =>
+    dealSend.status === 'error' && !dealSend.isBuildNotSaved;

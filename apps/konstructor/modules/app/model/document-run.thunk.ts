@@ -4,7 +4,11 @@ import { selectIsNextPeriodUnsaved, selectIsPeriodSwitching } from '@/modules/en
 // прямыми путями, мимо баррелей
 import { settlePeriodWrites } from '@/modules/entities/service-offer/lib/settle-period-writes.util';
 import { dealSendActions } from '@/modules/features/deal-send/model/DealSendSlice';
-import { ensureNextPeriodSaved, saveDealBeforeDocument } from '@/modules/features/deal-send/model/deal-send-thunk';
+import {
+    ensureNextPeriodSaved,
+    saveDealBeforeDocument,
+    selectIsDealNotSaved,
+} from '@/modules/features/deal-send/model/deal-send-thunk';
 import { IS_PROD } from '../consts/app-global';
 import { appActions } from './AppSlice';
 import type { AppThunk, RootState } from './store';
@@ -56,7 +60,9 @@ const isPeriodReady = (): AppThunk<Promise<boolean>> => async (dispatch, getStat
  * создания варианта сделки, если ему пора (ensureFirstVariant), чтобы документ
  * ушёл уже с вариантом, и того, что бэк принял сохранение сделки, если сборка
  * менялась (saveDealBeforeDocument, не дольше 8 с; подтверждение записи идёт в
- * фоне): сбой сохранения документ не останавливает.
+ * фоне): сбой сохранения документ не останавливает. Сделка при этом не записалась —
+ * в неё не уходим: документ готов, а причину и «Пересохранить» показывает
+ * DealSaveFailureNotice.
  */
 export const runDocumentToDeal =
     (
@@ -69,6 +75,7 @@ export const runDocumentToDeal =
         if (getState().app.busy || selectIsPeriodSwitching(getState())) return false;
         dispatch(appActions.setBusy(message));
         let ok = false;
+        let isSaveAwaited = false;
         try {
             if (!(await dispatch(isPeriodReady()))) return false;
             // Вариант заводится до задачи: страница уходит в сделку сразу после
@@ -76,11 +83,12 @@ export const runDocumentToDeal =
             // Сбой создания документ не останавливает (ошибка уже в слайсе и в тосте).
             await dispatch(ensureFirstVariant());
             // товары и поля сделки — в очередь бэка до документа, по тому же правилу, что «Далее» на «Ценах»
-            await dispatch(saveDealBeforeDocument());
+            isSaveAwaited = await dispatch(saveDealBeforeDocument());
             ok = await task();
         } finally {
             const isStaying = typeof stay === 'function' ? stay(getState()) : stay;
-            const isLeaving = ok && !isStaying && dispatch(openDealPage());
+            const isDealBehind = isSaveAwaited && selectIsDealNotSaved(getState());
+            const isLeaving = ok && !isStaying && !isDealBehind && dispatch(openDealPage());
             if (!isLeaving) dispatch(appActions.setBusy(null));
         }
         return ok;

@@ -1,6 +1,11 @@
 import { createSelector } from '@reduxjs/toolkit';
 import type { RootState } from '@/modules/app/model/store';
-import { selectComplectMode, selectIsSaleLoading, selectVariantStagesLoading } from '../../complect-variant';
+import {
+    rejectedSaleBlocker,
+    selectComplectMode,
+    selectIsSaleLoading,
+    selectVariantStagesLoading,
+} from '../../complect-variant';
 import { VARIANTS_RELOAD_HINT } from '../../complect-variant/lib/reload-hint';
 import { COMPLECT_MODE } from '../../complect-variant/model/dto';
 import { selectModeVariantsInput } from '../../offer-document/lib/select-variants-input';
@@ -37,14 +42,17 @@ export const VARIANTS_FAILED_BLOCKER = `Варианты комплекта не
  * заблокированной кнопке; null — можно. К блокеру живого договора добавляются
  * проверки вариантов: пока список, режим сделки или стадии грузятся, неизвестно,
  * кто участвует; продаются все, а список не загрузился — договор вышел бы
- * неполным; участник, которого собрать нельзя, блокирует формирование тем же
- * текстом, что в КП. Режим прочитать не удалось — договор по открытой сборке
- * остаётся доступен с предупреждением (selectVariantsUnknownNote).
+ * неполным; сборка на экране отклонена, а другой взять нельзя — договор ждёт;
+ * участник, которого собрать нельзя, блокирует формирование тем же текстом, что
+ * в КП. Режим прочитать не удалось — договор по открытой сборке остаётся
+ * доступен с предупреждением (selectVariantsUnknownNote).
  */
 export const contractGenerateBlocker = (state: RootState): string | null => {
     const base = contractRequestBlocker(state);
     if (base) return base;
     if (selectIsSaleLoading(state)) return 'Варианты ещё загружаются';
+    const rejected = rejectedSaleBlocker(state);
+    if (rejected) return rejected;
     if (selectComplectMode(state) === COMPLECT_MODE.compare) return null;
     if (state.complectVariant.status === 'error') return VARIANTS_FAILED_BLOCKER;
     return skippedVariantsBlocker(selectContractUnits(state).skipped);

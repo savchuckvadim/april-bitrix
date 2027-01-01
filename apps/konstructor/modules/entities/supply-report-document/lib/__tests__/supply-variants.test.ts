@@ -99,11 +99,11 @@ describe('проданные наборы: какие уходят в отчёт
         expect(setsOf(supplyVariants(state))).toEqual(setsOf(reportVariants(state)));
     });
 
-    it('участник один, и открыт другой вариант: идёт сборка на экране, как в договоре', () => {
+    it('участник один, и он не открыт: идёт сборка на экране, как в договоре', () => {
         const state = withSpecification(
             saleOf(COMPLECT_MODE.multi_contract, {
-                records: [recordOf(2, OTHER_VARIANT_ID, 'ur'), recordOf(3, REJECTED_VARIANT_ID, 'buh')],
-                openVariantSmartId: REJECTED_VARIANT_ID,
+                records: [recordOf(2, OTHER_VARIANT_ID, 'ur')],
+                openVariantSmartId: null,
             }),
         );
 
@@ -112,11 +112,17 @@ describe('проданные наборы: какие уходят в отчёт
         expect(supplyVariants(state)).toBeUndefined();
     });
 
-    it('открытый вариант отклонён: набор есть, ссылки на вариант нет', () => {
+    it.each(Object.values(COMPLECT_MODE))('открыт отклонённый вариант, незакрытый один (%s): отчёта нет', mode => {
+        const records = [recordOf(2, OTHER_VARIANT_ID, 'ur'), recordOf(3, REJECTED_VARIANT_ID, 'buh')];
+
+        expect(reportRequest(saleOf(mode, { records, openVariantSmartId: REJECTED_VARIANT_ID }))).toBeNull();
+    });
+
+    it('сборка без варианта: набор есть, ссылки на вариант нет', () => {
         const state = saleOf(COMPLECT_MODE.compare, {
             general: twoComplects(),
             records: [recordOf(3, REJECTED_VARIANT_ID, 'buh')],
-            openVariantSmartId: REJECTED_VARIANT_ID,
+            openVariantSmartId: null,
         });
 
         expect(setsOf(reportVariants(state))).toEqual([[null, '']]);

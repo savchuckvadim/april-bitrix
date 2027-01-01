@@ -38,6 +38,8 @@ export interface InvoiceIssueBlockerInput {
     isVariantsBusy: boolean;
     /** На портале есть смарт вариантов, а список не загрузился */
     isVariantsFailed: boolean;
+    /** Открыт отклонённый вариант: причина с подсказкой, как его вернуть (rejectedVariantBlocker) */
+    rejectedVariant: string | null;
     /** Слепок сделки не загрузился: сборка неизвестна */
     isSnapshotFailed: boolean;
     /** Фоновое сохранение сделки («Далее») ждёт ответа бэка: isDealSendBlockingInvoice */
@@ -71,5 +73,6 @@ export const invoiceIssueBlocker = (input: InvoiceIssueBlockerInput): string | n
     if (input.isVariantsFailed) return VARIANTS_FAILED_BLOCKER;
     if (input.isDealSending) return DEAL_SENDING_BLOCKER;
     if (input.isVariantsBusy) return VARIANTS_BUSY_BLOCKER;
+    if (input.rejectedVariant) return input.rejectedVariant;
     return clientTypeBlocker(input.clientType) ?? invoiceInnBlocker(true, input.requisiteInn);
 };

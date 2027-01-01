@@ -32,9 +32,12 @@ export const buildSupplyRpaFilter = (
     return { typeId, filter };
 };
 
-/** Первая открытая заявка — её init-supply обновит, иначе создаст новую. */
+/**
+ * Открытая заявка, которую init-supply обновит; нет ни одной — создаст новую.
+ * Открытых несколько (до 01.01.2027 повторный отчёт заводил ещё одну) — берётся
+ * последняя: в ней самый свежий состав.
+ */
 export const pickSupplyRpaId = (items: Array<{ id?: number | string }>): number | null => {
-    const first = items[0];
-    const id = Number(first?.id);
-    return Number.isFinite(id) && id > 0 ? id : null;
+    const ids = items.map(item => Number(item.id)).filter(id => Number.isFinite(id) && id > 0);
+    return ids.length ? Math.max(...ids) : null;
 };

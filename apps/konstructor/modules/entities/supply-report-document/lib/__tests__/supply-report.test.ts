@@ -117,7 +117,7 @@ describe('supply-rpa.util', () => {
         ])!;
         expect(query.typeId).toBe(7);
         expect(query.filter).toEqual({ UF_RPA_7_12: 555, logic: 'and', 0: { '!=stageId': 2 }, 1: { '!=stageId': 3 } });
-        expect(pickSupplyRpaId([{ id: '42' }, { id: 43 }])).toBe(42);
+        expect(pickSupplyRpaId([{ id: '42' }, { id: 43 }])).toBe(43);
         expect(pickSupplyRpaId([])).toBeNull();
     });
 

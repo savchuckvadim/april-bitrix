@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const innerDealFind = vi.hoisted(() => vi.fn());
 
@@ -20,6 +20,9 @@ describe('запись сделки: одинаковые запросы на в
     // без возврата значения: vitest вызвал бы возвращённый мок как уборку после теста
     beforeEach(() => {
         innerDealFind.mockReset();
+    });
+    afterEach(() => {
+        vi.useRealTimers();
     });
 
     it('пока первый в пути, второй такой же к нему присоединяется', async () => {
@@ -48,6 +51,31 @@ describe('запись сделки: одинаковые запросы на в
         void findInnerDeal({ domain: 'd', dealId: 32 });
         void findInnerDeal({ domain: 'd', dealId: 31, serviceSmartId: 3 });
         expect(innerDealFind).toHaveBeenCalledTimes(3);
+    });
+
+    it('запрос завис: через 10 секунд повтор идёт своим, поздний ответ прежнего его не сбивает', async () => {
+        vi.useFakeTimers();
+        const stuck = deferred();
+        const fresh = deferred();
+        innerDealFind.mockReturnValueOnce(stuck.promise).mockReturnValueOnce(fresh.promise);
+        const params = { domain: 'd', dealId: 51 };
+        void findInnerDeal(params);
+        vi.advanceTimersByTime(9_999);
+        void findInnerDeal(params);
+        expect(innerDealFind).toHaveBeenCalledTimes(1);
+
+        vi.advanceTimersByTime(1);
+        const repeated = findInnerDeal(params);
+        expect(innerDealFind).toHaveBeenCalledTimes(2);
+
+        stuck.resolve({ found: false });
+        await vi.advanceTimersByTimeAsync(0);
+        // к новому запросу по-прежнему присоединяются
+        const joined = findInnerDeal(params);
+        expect(innerDealFind).toHaveBeenCalledTimes(2);
+        fresh.resolve({ found: true });
+        expect(await repeated).toEqual({ found: true });
+        expect(await joined).toEqual({ found: true });
     });
 
     it('упавший запрос не застревает: следующий пробует снова', async () => {

@@ -269,7 +269,8 @@ function setupSnapshotAdoptListener(
 /**
  * Портал загружен (известно, есть ли смарт вариантов) × сделка есть →
  * варианты КП сделки. Нужны уже на входе: при вариантах менеджер сначала
- * выбирает, с каким работать (docs/routing.md §1). Однократно.
+ * выбирает, с каким работать (docs/routing.md §1). Загруженный список второй раз
+ * не читается, отказавший загружает ещё раз и ⟳.
  */
 function setupComplectVariantsListener(
     listenerMiddleware: ListenerMiddlewareInstance,
@@ -282,7 +283,8 @@ function setupComplectVariantsListener(
                 getComplectVariantPbxSmartEntityId(state.portal.current),
             );
             if (!state.app.dealId || !hasSmart) return;
-            if (state.complectVariant.status !== 'idle') return;
+            const { status } = state.complectVariant;
+            if (status === 'loading' || status === 'ready') return;
             void listenerApi.dispatch(fetchComplectVariants());
         },
     });

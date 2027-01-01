@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IBXDeal } from '@bitrix/index';
+import { complectVariantActions } from '@/modules/entities/complect-variant/model/ComplectVariantSlice';
 import { snapshotActions } from '@/modules/entities/snapshot';
 import { appActions } from '../AppSlice';
 import { setupStore } from '../store';
@@ -64,6 +65,21 @@ describe('сделка создана из компании (setDeal)', () => {
 
         expect(mocks.loadPortalSnapshot).toHaveBeenCalledTimes(1);
         expect(store.getState().portal.status).toBe('succeeded');
+        expect(mocks.fetchComplectVariants).toHaveBeenCalledTimes(1);
+    });
+
+    it('портал прочитан ещё раз (⟳): отказавший список грузится заново, загруженный остаётся', async () => {
+        const store = setupStore();
+        store.dispatch(complectVariantActions.failed('нет связи'));
+
+        store.dispatch(appActions.setDeal(DEAL));
+        await settle();
+        expect(mocks.fetchComplectVariants).toHaveBeenCalledTimes(1);
+
+        store.dispatch(complectVariantActions.loading());
+        store.dispatch(complectVariantActions.loaded({ records: [], composition: null }));
+        store.dispatch(appActions.setDeal(DEAL));
+        await settle();
         expect(mocks.fetchComplectVariants).toHaveBeenCalledTimes(1);
     });
 

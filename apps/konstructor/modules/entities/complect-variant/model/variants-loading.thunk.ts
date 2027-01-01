@@ -124,8 +124,9 @@ export const reloadFailedVariants = (): AppThunk => (dispatch, getState) => {
 /**
  * Дождаться, пока станет видно, что продаётся: не загрузившийся список грузится
  * ещё раз, идущая загрузка дожидается. Стадий из Битрикса ждут, только когда
- * варианты продаются вместе. Обычной сделке ждать нечего. Чем кончилось, говорят
- * selectIsSaleUnknown и selectIsSaleLoading.
+ * варианты продаются вместе; не дождались — следующий вызов запросит их заново, а
+ * поздний ответ до тех пор ещё пригодится. Обычной сделке ждать нечего. Чем
+ * кончилось, говорят selectIsSaleUnknown и selectIsSaleLoading.
  */
 export const ensureSaleKnown = (): AppThunk<Promise<void>> => async (dispatch, getState) => {
     const isFailed = selectIsSaleUnknown(getState());
@@ -134,5 +135,7 @@ export const ensureSaleKnown = (): AppThunk<Promise<void>> => async (dispatch, g
     const loading = current;
     if (!loading) return;
     await loading.own;
-    if (selectIsSaleLoading(getState())) await settleWithin(loading.all, STAGES_WAIT_MS);
+    if (!selectIsSaleLoading(getState())) return;
+    const { timedOut } = await settleWithin(loading.all, STAGES_WAIT_MS);
+    if (timedOut && current === loading) current = null;
 };

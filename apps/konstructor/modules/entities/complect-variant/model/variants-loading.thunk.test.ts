@@ -158,6 +158,20 @@ describe('повторная загрузка', () => {
         expect(variantsOf(store)).toMatchObject({ status: 'ready', itemsStatus: 'ready', records: RECORDS });
     });
 
+    it('опоздавший ответ прежней загрузки новую не перебивает', async () => {
+        mocks.composition.mockImplementation(refused);
+        const stale: ComplectVariantItem[] = [{ id: 11, title: 'Прежнее имя', stageId: 'DT1:NEW' }];
+        mocks.items.mockImplementationOnce(() => new Promise(resolve => setTimeout(() => resolve(stale), 30_000)));
+        const store = makeStore();
+        store.dispatch(fetchComplectVariants());
+        await vi.advanceTimersByTimeAsync(RETRIES_MS);
+
+        mocks.composition.mockResolvedValue(TOGETHER);
+        store.dispatch(reloadFailedVariants());
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(variantsOf(store)).toMatchObject({ status: 'ready', items: ITEMS });
+    });
+
     it('после загрузки ждать нечего', async () => {
         await makeStore().dispatch(fetchComplectVariants());
         await expect(waitComplectVariantsLoading()).resolves.toBeUndefined();
@@ -221,5 +235,26 @@ describe('ждём, пока станет видно, что продаётся'
         await vi.advanceTimersByTimeAsync(20_000);
         expect(stuck.isDone).toBe(true);
         expect(variantsOf(store).itemsStatus).toBe('loading');
+
+        // запрос завис: следующее ожидание спрашивает Битрикс заново
+        mocks.items.mockResolvedValue(ITEMS);
+        const again = waitSale(store);
+        await flush();
+        expect(again.isDone).toBe(true);
+        expect(variantsOf(store)).toMatchObject({ status: 'ready', itemsStatus: 'ready', items: ITEMS });
+    });
+
+    it('стадий не дождались, а ответ всё-таки пришёл: он на месте', async () => {
+        mocks.composition.mockResolvedValue(TOGETHER);
+        mocks.items.mockImplementationOnce(() => new Promise(resolve => setTimeout(() => resolve(ITEMS), 25_000)));
+        const store = makeStore();
+        store.dispatch(fetchComplectVariants());
+        const waiting = waitSale(store);
+        await vi.advanceTimersByTimeAsync(20_000);
+        expect(waiting.isDone).toBe(true);
+
+        await vi.advanceTimersByTimeAsync(5_000);
+        expect(variantsOf(store)).toMatchObject({ itemsStatus: 'ready', items: ITEMS });
+        expect(mocks.items).toHaveBeenCalledTimes(1);
     });
 });

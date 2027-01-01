@@ -14,6 +14,7 @@ import {
     isSentBuildCurrent,
     saveDealBeforeDocument,
     saveDealInBackground,
+    selectIsDealNotSaved,
     sendDeal,
 } from './deal-send-thunk';
 import { isDealSaveNeeded, isDealWriteNeeded, takeSavedBuild } from './saved-build';
@@ -217,7 +218,7 @@ describe('saveDealBeforeDocument — когда сохранять', () => {
     it('ничего не менялось с подтверждённого сохранения — запросов нет', async () => {
         const store = savedStore();
 
-        await store.dispatch(saveDealBeforeDocument());
+        expect(await store.dispatch(saveDealBeforeDocument())).toBe(false);
 
         expect(mocks.send).not.toHaveBeenCalled();
         expect(mocks.saveSnapshot).not.toHaveBeenCalled();
@@ -332,15 +333,16 @@ describe('saveDealBeforeDocument — документ ждёт только от
         mocks.send.mockRejectedValue(new Error('Network Error'));
         const store = makeStore();
 
-        await expect(store.dispatch(saveDealBeforeDocument())).resolves.toBeUndefined();
+        await expect(store.dispatch(saveDealBeforeDocument())).resolves.toBe(true);
 
         expect(store.getState().dealSend).toMatchObject({ status: 'error', failure: 'Network Error' });
+        expect(selectIsDealNotSaved(store.getState())).toBe(true);
     });
 
     it('в состоянии нет сведений об отправке — шаг не роняет документ', async () => {
         const broken = { ...dealState(), dealSend: undefined } as unknown as RootState;
 
-        await expect(saveDealBeforeDocument()(vi.fn(), () => broken, undefined)).resolves.toBeUndefined();
+        await expect(saveDealBeforeDocument()(vi.fn(), () => broken, undefined)).resolves.toBe(true);
         expect(mocks.send).not.toHaveBeenCalled();
     });
 });

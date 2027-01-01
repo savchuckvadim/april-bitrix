@@ -12,9 +12,13 @@ vi.mock('../../consts/app-global', async importOriginal => ({
     IS_PROD: true,
 }));
 vi.mock('@/modules/entities/complect-variant', () => ({ ensureFirstVariant: () => async () => undefined }));
-const mocks = vi.hoisted(() => ({ ensureNextPeriodSaved: vi.fn<() => Promise<string | null>>() }));
+const mocks = vi.hoisted(() => ({
+    ensureNextPeriodSaved: vi.fn<() => Promise<string | null>>(),
+    saveDeal: vi.fn<() => Promise<boolean>>(),
+}));
 vi.mock('@/modules/features/deal-send/model/deal-send-thunk', () => ({
-    saveDealBeforeDocument: () => async () => undefined,
+    saveDealBeforeDocument: () => () => mocks.saveDeal(),
+    selectIsDealNotSaved: ({ dealSend }: RootState) => dealSend.status === 'error' && !dealSend.isBuildNotSaved,
     ensureNextPeriodSaved: () => () => mocks.ensureNextPeriodSaved(),
 }));
 
@@ -44,6 +48,8 @@ describe('документ и уход в сделку', () => {
     beforeEach(() => {
         mocks.ensureNextPeriodSaved.mockReset();
         mocks.ensureNextPeriodSaved.mockResolvedValue(null);
+        mocks.saveDeal.mockReset();
+        mocks.saveDeal.mockResolvedValue(false);
         replace.mockReset();
         vi.stubGlobal('window', { top: { location: { replace } } });
     });
@@ -79,6 +85,55 @@ describe('документ и уход в сделку', () => {
         await store.dispatch(runDocumentToDeal('Формирую…', task, { stay: state => state.dealSend.failure !== null }));
 
         expect(replace).not.toHaveBeenCalled();
+    });
+
+    it('сделка не записалась: документ готов, окно остаётся с причиной', async () => {
+        const store = makeStore();
+        mocks.saveDeal.mockImplementation(async () => {
+            store.dispatch(dealSendActions.failed('варианты не загрузились'));
+            return true;
+        });
+
+        expect(await store.dispatch(runDocumentToDeal('Формирую…', async () => true))).toBe(true);
+
+        expect(replace).not.toHaveBeenCalled();
+        expect(store.getState().app.busy).toBeNull();
+        expect(store.getState().dealSend.failure).toBe('варианты не загрузились');
+    });
+
+    it('отказ пришёл, пока собирался документ: окно тоже остаётся', async () => {
+        const store = makeStore();
+        mocks.saveDeal.mockResolvedValue(true);
+
+        await store.dispatch(
+            runDocumentToDeal('Формирую…', async () => {
+                store.dispatch(dealSendActions.failed('нет связи'));
+                return true;
+            }),
+        );
+
+        expect(replace).not.toHaveBeenCalled();
+    });
+
+    it('поля в сделке, не сохранился только слепок: его пишет и документ, окно уходит', async () => {
+        const store = makeStore();
+        mocks.saveDeal.mockImplementation(async () => {
+            store.dispatch(dealSendActions.buildNotSaved('предложение не сохранилось'));
+            return true;
+        });
+
+        await store.dispatch(runDocumentToDeal('Формирую…', async () => true));
+
+        expect(replace).toHaveBeenCalledWith(DEAL_URL);
+    });
+
+    it('прежний сбой, а сохранять сейчас нечего: окно уходит', async () => {
+        const store = makeStore();
+        store.dispatch(dealSendActions.failed('нет связи'));
+
+        await store.dispatch(runDocumentToDeal('Формирую…', async () => true));
+
+        expect(replace).toHaveBeenCalledWith(DEAL_URL);
     });
 
     it('следующий период не сохранился: документа нет, причина в объявлении', async () => {

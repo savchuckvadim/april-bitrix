@@ -6,13 +6,22 @@ name: Deploy front (prod, per-app)
 #            (+ registry-кэш слоёв — при неизменном lockfile быстро);
 #  - deploy: на сервере pull + up -d ТОЛЬКО изменённых apps, с ожиданием
 #            healthcheck (без сборки на сервере и без слепых sleep). Упавшая
-#            попытка повторяется сама, руками перезапускать не нужно.
+#            попытка повторяется сама, руками перезапускать не нужно;
+#  - deploy-nodes: то же на узлах отказоустойчивой схемы, по одному
+#            (в репозитории бэка: infra/ha/README.md, «Выкладка на узлы»).
+# Куда раскладывать, решают переменные репозитория (Settings → Secrets and
+# variables → Actions → Variables), пуш для переключения не нужен:
+#   OLD_PROD_DEPLOY=off   старый сервер больше не обновлять (не задана —
+#                         обновляется, как раньше);
+#   HA_DEPLOY=on          обновлять узлы (не задана — узлы не трогаются).
 # Изменение в packages/**, lockfile и т.п. (фильтр shared) осознанно
 # пересобирает ВСЕ apps — общий код шарится между ними.
 #
 # Настройки репо (Settings → Secrets and variables → Actions):
 #  - secrets: GHCR_PAT (read:packages — pull приватных образов на сервере),
-#             SERVER_IP / SERVER_USER / SERVER_SSH_KEY.
+#             SERVER_IP / SERVER_USER / SERVER_SSH_KEY;
+#             для узлов — HA_DEPLOY_SSH_KEY, HA_NODE<N>_HOST, HA_NODE<N>_HOST_KEY
+#             (заводит infra/ha/ci-key.sh из репозитория бэка).
 # Несекретные build-time значения (урлы и т.п.) заданы в APP_CFG ниже.
 
 on:
@@ -250,9 +259,10 @@ jobs:
           cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache,mode=max
 
   # ---------------------------------------------------------------
+  # Старый сервер. После переезда выключается переменной OLD_PROD_DEPLOY=off.
   deploy:
     needs: [detect, build]
-    if: needs.detect.outputs.apps != '[]'
+    if: needs.detect.outputs.apps != '[]' && vars.OLD_PROD_DEPLOY != 'off'
     runs-on: ubuntu-latest
     timeout-minutes: 100
     steps:
@@ -428,3 +438,84 @@ jobs:
         uses: appleboy/ssh-action@v1.0.3
         env: *deploy_env
         with: *deploy_ssh
+
+  # ---------------------------------------------------------------
+  # Узлы отказоустойчивой схемы. Включается переменной HA_DEPLOY=on.
+  # Узлы обновляются ПО ОДНОМУ; приложение не поднялось — остановка: остальные
+  # узлы остаются на прежней версии и продолжают работать. На узле работу
+  # делает infra/ha/node/deploy-front.sh из репозитория бэка, вход — только
+  # через infra/ha/node/ci-gate.sh: ключ выкладки не даёт оболочку, им можно
+  # лишь разложить уже собранные образы.
+  # docker-compose.prod.yml на узел кладёт infra/ha/front/setup.sh с рабочей
+  # машины, выкладка его не трогает, а сверяет: на узле другая версия файла —
+  # отказ с подсказкой, приложения не трогаются.
+  deploy-nodes:
+    needs: [detect, build]
+    if: needs.detect.outputs.apps != '[]' && vars.HA_DEPLOY == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      # По одному узлу; первый же сбой отменяет остальные
+      max-parallel: 1
+      fail-fast: true
+      matrix:
+        node: [node1, node2, node3]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Подключение к узлу
+        id: node
+        env:
+          SSH_KEY: ${{ secrets.HA_DEPLOY_SSH_KEY }}
+          HOST: ${{ secrets[format('HA_{0}_HOST', matrix.node)] }}
+          HOST_KEY: ${{ secrets[format('HA_{0}_HOST_KEY', matrix.node)] }}
+          NODE: ${{ matrix.node }}
+        run: |
+          set -euo pipefail
+          [ -n "$SSH_KEY" ] && [ -n "$HOST" ] && [ -n "$HOST_KEY" ] || { echo "::error::нет секретов для $NODE"; exit 1; }
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/ha_deploy && chmod 600 ~/.ssh/ha_deploy
+          printf '%s\n' "$HOST_KEY" > ~/.ssh/known_hosts
+          {
+            echo "Host ha-node"
+            echo "    HostName $HOST"
+            echo "    User root"
+            echo "    IdentityFile ~/.ssh/ha_deploy"
+            echo "    IdentitiesOnly yes"
+            echo "    BatchMode yes"
+            echo "    StrictHostKeyChecking yes"
+            echo "    ConnectTimeout 20"
+            echo "    ServerAliveInterval 30"
+            echo "    ServerAliveCountMax 6"
+          } > ~/.ssh/config
+          answer=$(ssh ha-node ping)
+          [[ "$answer" =~ ^ok\ ([A-Za-z0-9._-]+)\ infra=([0-9a-f]{40}|unknown)\ front=([0-9a-f]{64}|none)$ ]] ||
+            { echo "::error::$NODE ответил не так, как ждали"; exit 1; }
+          echo "$NODE: ${BASH_REMATCH[1]}"
+          echo "compose=${BASH_REMATCH[3]}" >> "$GITHUB_OUTPUT"
+
+      - name: docker-compose.prod.yml на узле тот же, что в этом коммите
+        env:
+          ON_NODE: ${{ steps.node.outputs.compose }}
+          NODE: ${{ matrix.node }}
+        run: |
+          set -euo pipefail
+          here=$(git show "$GITHUB_SHA:docker-compose.prod.yml" | sha256sum | cut -c1-64)
+          if [ "$ON_NODE" != "$here" ]; then
+            echo "::error::на $NODE другая версия docker-compose.prod.yml — разложить её с рабочей машины (в репозитории бэка: infra/ha/front/setup.sh), затем повторить задание"
+            exit 1
+          fi
+          echo "docker-compose.prod.yml на $NODE тот же, что в этом коммите"
+
+      - name: Обновить приложения на узле
+        env:
+          APPS_JSON: ${{ needs.detect.outputs.apps }}
+        run: |
+          set -euo pipefail
+          apps=$(jq -r 'join(" ")' <<<"$APPS_JSON")
+          [[ "$apps" =~ ^[a-z0-9\ -]+$ ]] || { echo "::error::список приложений не разобран"; exit 1; }
+          ssh ha-node "front $GITHUB_SHA $apps"
+
+      - name: Убрать ключ
+        if: always()
+        run: rm -f ~/.ssh/ha_deploy

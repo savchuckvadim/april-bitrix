@@ -485,10 +485,24 @@ jobs:
             echo "    BatchMode yes"
             echo "    StrictHostKeyChecking yes"
             echo "    ConnectTimeout 20"
+            echo "    ConnectionAttempts 3"
             echo "    ServerAliveInterval 30"
             echo "    ServerAliveCountMax 6"
           } > ~/.ssh/config
-          answer=$(ssh ha-node ping)
+          # Связь раннера GitHub с узлом иногда не открывается с первого раза: 01.01.2027 первая попытка
+          # кончилась «Connection timed out», перезапуск задания прошёл сразу. Повторяем только сбой связи
+          # (код ssh 255): отказ ворот и любой другой ответ узла повторять незачем
+          answer=''
+          for attempt in 1 2 3 4; do
+            rc=0
+            answer=$(ssh ha-node ping) || rc=$?
+            [ "$rc" -ne 0 ] || break
+            [ "$rc" -eq 255 ] || { echo "::error::$NODE отказал на проверку связи (код $rc)"; exit 1; }
+            [ "$attempt" -lt 4 ] ||
+              { echo "::error::с $NODE нет связи по ssh, попыток 4 — перезапустить упавшие задания (Re-run failed jobs)"; exit 1; }
+            echo "$NODE: нет связи по ssh (попытка $attempt из 4), повтор через 20 с"
+            sleep 20
+          done
           [[ "$answer" =~ ^ok\ ([A-Za-z0-9._-]+)\ infra=([0-9a-f]{40}|unknown)\ front=([0-9a-f]{64}|none)$ ]] ||
             { echo "::error::$NODE ответил не так, как ждали"; exit 1; }
           echo "$NODE: ${BASH_REMATCH[1]}"

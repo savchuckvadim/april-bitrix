@@ -4,6 +4,7 @@ import type {
     HandoverPrepared,
     HandoverResult,
 } from '@/modules/entities/service-handover';
+import type { SupplyRpaSearchStatus } from '@/modules/entities/supply-report-document';
 import type { HandoverForm } from '../model/types';
 
 export interface HandoverTargetOption {
@@ -46,10 +47,13 @@ export const handoverBlocker = (form: Pick<HandoverForm, 'manager'>, isDealSavin
 };
 
 /** Открытая заявка RPA этой сделки: доведённая до конца, она создаст вторую сервисную сделку. */
-export const openRpaWarning = (rpaId: number | null): string | null =>
-    rpaId
-        ? `У сделки открыта заявка на поставку № ${rpaId}. После передачи закройте её как неуспешную: доведённая до конца, она создаст вторую сервисную сделку.`
+export const openRpaWarning = (rpaId: number | null, rpaSearch: SupplyRpaSearchStatus): string | null => {
+    const close = 'закройте её как неуспешную: доведённая до конца, она создаст вторую сервисную сделку.';
+    if (rpaId) return `У сделки открыта заявка на поставку № ${rpaId}. После передачи ${close}`;
+    return rpaSearch === 'failed'
+        ? `Битрикс не ответил, есть ли у сделки открытая заявка на поставку. Проверьте это в сделке и, если она есть, после передачи ${close}`
         : null;
+};
 
 /** «Сервисная сделка № 321 создана» */
 export const handoverResultTitle = ({ action, dealId }: Pick<HandoverResult, 'action' | 'dealId'>): string =>

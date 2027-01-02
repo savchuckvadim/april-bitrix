@@ -11,6 +11,7 @@ import {
     type SupplyGenerateResult,
     type SupplyReportDraft,
     type SupplyReportFormat,
+    type SupplyRpaSearchStatus,
 } from './types';
 
 export interface SupplyReportState {
@@ -65,6 +66,8 @@ export interface SupplyReportState {
     format: SupplyReportFormat;
     /** Открытая заявка RPA этой сделки; null — заявки нет, init-supply создаст */
     rpaId: number | null;
+    /** Чем закончился поиск открытой заявки: «нет заявки» и «Битрикс не ответил» — разные вещи */
+    rpaSearch: SupplyRpaSearchStatus;
     generate: SupplyGenerateResult;
 }
 
@@ -93,6 +96,7 @@ const initialState: SupplyReportState = {
     needProcess: false,
     format: SUPPLY_REPORT_DEFAULT_FORMAT,
     rpaId: null,
+    rpaSearch: 'pending',
     generate: initialGenerate,
 };
 
@@ -189,8 +193,14 @@ export const supplyReportSlice = createSlice({
                 state.generate = initialGenerate;
             }
         },
+        /** Поиск закончен: номер открытой заявки, null — открытой нет */
         setRpaId(state: SupplyReportState, action: PayloadAction<number | null>) {
             state.rpaId = action.payload;
+            state.rpaSearch = 'done';
+        },
+        /** Битрикс не ответил, есть ли открытая заявка: при отправке её ищет init-supply */
+        rpaSearchFailed(state: SupplyReportState) {
+            state.rpaSearch = 'failed';
         },
         generateStarted(state: SupplyReportState) {
             state.generate = { ...initialGenerate, status: 'generating' };

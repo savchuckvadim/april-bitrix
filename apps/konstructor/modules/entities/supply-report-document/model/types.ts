@@ -3,6 +3,11 @@ import { PBX_SALES_EVENT_FIELD_CODES } from '@workspace/pbx-data/entities/field/
 
 export type SupplyFormStatus = 'idle' | 'loading' | 'ready' | 'error';
 export type SupplyGenerateStatus = 'idle' | 'generating' | 'done' | 'error';
+/**
+ * Поиск открытой заявки RPA: ещё не закончен, закончен (номер лежит в `rpaId`,
+ * null — открытой нет) или Битрикс не ответил.
+ */
+export type SupplyRpaSearchStatus = 'pending' | 'done' | 'failed';
 
 /**
  * Формат отчёта о поставке (поле `format` запроса generate-document):

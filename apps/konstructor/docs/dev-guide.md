@@ -183,7 +183,8 @@ save: DealSendButton → sendDeal (deal-send) → saveSnapshot thunk → seriali
       Отчёт о поставке: `entities/supply-report-document` buildSupplyFormRequest / buildSupplyReportGenerateRequest /
       buildInitSupplyRequest (bxDealItems и bxCompanyItems — EntityFormFieldDto по pbx-кодам через buildPbxEntityItems;
       видимые поля формы — visibleSupplyItems с зависимыми группами); заявка RPA — rpaStage.listForType + rpaItem.list
-      (buildSupplyRpaFilter). Поля сделки договора и отчёта делят contractDocument.dealFields (initDealDocumentFields).
+      (buildSupplyRpaFilter; перед записью открытую заявку ищет и проверяет ещё и init-supply на бэке).
+      Поля сделки договора и отчёта делят contractDocument.dealFields (initDealDocumentFields).
 ```
 
 ## 4. Инварианты (НЕ ломать; всё покрыто тестами)
@@ -854,8 +855,12 @@ s.snapshot
   незачем), лежащее в поле — ссылкой в `value`: её временный ключ живёт около часа, поэтому перед init-supply и передачей в
   сервис период перечитывается (`refreshSupplyFileLinks`). Отчёт ждёт файлы, которые ещё пишутся, до 15 с (`settleSupplyFiles`).
   Менеджеру ссылка даётся без ключа (`supplyFileHref`).
-- Заявка создана, а документы на Диск, контакты в сделку или состав в ленту дошли не все (`diskWarning`, `contactsWarning`,
-  `timelineWarning` ответа init-supply):
+- Открытую заявку RPA экран ищет при входе (`findSupplyRpa`), итог лежит в `rpaId` и `rpaSearch` (`pending`, `done`,
+  `failed`), подпись под галкой собирает `supplyProcessNote`, предупреждение окна передачи — `openRpaWarning`. Отправка этот поиск не
+  ждёт: перед записью init-supply на бэке сам читает заявки сделки, поэтому отказ Битрикса в окне второй заявки не заводит, а
+  заявка, закрытая при открытом окне, не переписывается.
+- Заявка записана, а документы на Диск, контакты в сделку или состав в ленту дошли не все, открытая заявка не проверена либо уже закрыта
+  (`diskWarning`, `contactsWarning`, `timelineWarning`, `openRequestWarning` ответа init-supply):
   тексты лежат в `generate.warnings`, экран остаётся открытым (`stay` функцией у `runDocumentToDeal`) и показывает их
   (`SupplyProcessWarnings`) с кнопкой «Открыть сделку».
 - Чек-лист готовности в итоге отчёта: чистые функции в `entities/supply-report-document/lib/supply-readiness.util.ts`

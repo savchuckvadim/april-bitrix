@@ -129,6 +129,7 @@ export class BitrixService {
         this.initUserFieldConfig();
         this.initSmartType();
         this.initRpaItem();
+        this.initRpaStage();
         this.initFile();
     }
 

@@ -1,5 +1,7 @@
+import { Bitrix, BitrixBaseApi } from '@bitrix/index';
 import { configureStore, type UnknownAction } from '@reduxjs/toolkit';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { APP_DEP } from '@/modules/app/model/AppSlice';
 import type { RootState } from '@/modules/app/model/store';
 import { rootStateWith } from '../../../document-payload/lib/__fixtures__/root-state';
 import { compositionOf, garantRowOf, syncedGeneral } from '../../../document-payload/lib/__fixtures__/two-garant-set';
@@ -9,21 +11,16 @@ import { findSupplyRpa, generateSupplyReport } from '../SupplyReportThunk';
 import { supplyReportActions, supplyReportReducer } from '../SupplyReportSlice';
 
 /**
- * Открытая заявка RPA сделки: её повторный отчёт обновляет. Ответы Битрикса — в
- * той форме, в какой их отдаёт обёртка: стадии уже списком, заявки внутри `result`.
+ * Открытая заявка RPA сделки: её повторный отчёт обновляет. Подменён только
+ * вызов фрейма, сервисы `@workspace/bitrix` настоящие: пока тест подменял и их,
+ * он не видел, что `rpaStage` в пакете не поднят.
  */
 const mocks = vi.hoisted(() => ({
-    stages: vi.fn<() => Promise<unknown[]>>(),
-    items: vi.fn<(query: { typeId: number; filter: Record<string, unknown> }) => Promise<unknown>>(),
+    callMethod: vi.fn<(method: string, params: Record<string, unknown>) => Promise<{ getData: () => unknown }>>(),
     generate: vi.fn(),
-    initSupply: vi.fn<(request: InitSupplyRequest) => Promise<{ id_rpa: number }>>(),
+    initSupply: vi.fn<(request: InitSupplyRequest) => Promise<Record<string, unknown>>>(),
 }));
 
-vi.mock('@bitrix/bitrix', () => ({
-    Bitrix: {
-        getService: () => ({ rpaStage: { listForType: mocks.stages }, rpaItem: { list: mocks.items } }),
-    },
-}));
 vi.mock('../../lib/api/supply-report-helper', () => ({
     SupplyReportHelper: class {
         generate = mocks.generate;
@@ -40,6 +37,37 @@ const RPAS = [
     { code: 'supply', bitrixId: 9, bitrixfields: [{ code: 'rpa_crm_base_deal', bitrixId: 'UF_RPA_9_DEAL' }] },
 ] as unknown as Portal['rpas'];
 
+/** Стадии процесса, как их отдаёт портал: две последние финальные. */
+const STAGES = [{ id: 41 }, { id: 51, isSuccess: true }, { id: 53, isFail: true }];
+const STAGE_LIST = 'rpa.stage.listForType';
+const ITEM_LIST = 'rpa.item.list';
+
+type Answer = () => unknown;
+const withResult =
+    (result: unknown): Answer =>
+    () => ({ result, time: {} });
+const requests = (...ids: string[]) => withResult({ items: ids.map(id => ({ id })) });
+/** Отказ, который SDK отдаёт ответом с ошибкой: данных в нём нет. */
+const softRefusal: Answer = () => undefined;
+
+/** Ответы портала по методам. */
+const portalAnswers = (answers: Partial<Record<string, Answer>> = {}) => {
+    const all: Partial<Record<string, Answer>> = {
+        [STAGE_LIST]: withResult({ stages: STAGES }),
+        [ITEM_LIST]: requests(),
+        ...answers,
+    };
+    mocks.callMethod.mockImplementation(method => Promise.resolve({ getData: () => all[method]?.() }));
+};
+
+/** Менеджер открыл следующий период отдела сервиса */
+const NEXT_PERIOD = { type: 'test/nextPeriod' };
+const withNextPeriod = (state: RootState): RootState => ({
+    ...state,
+    app: { ...state.app, department: APP_DEP.SERVICE },
+    serviceOffer: { ...state.serviceOffer, mode: 'smart', smartId: 1455 },
+});
+
 const makeStore = () => {
     const base = rootStateWith(general);
     const state: RootState = {
@@ -48,105 +76,148 @@ const makeStore = () => {
     };
     return configureStore({
         reducer: (current: RootState = state, action: UnknownAction): RootState => ({
-            ...current,
+            ...(action.type === NEXT_PERIOD.type ? withNextPeriod(current) : current),
             supplyReport: supplyReportReducer(current.supplyReport, action),
         }),
         middleware: getDefault => getDefault({ serializableCheck: false, immutableCheck: false }),
     });
 };
-const answer = (...ids: string[]) => ({ result: { items: ids.map(id => ({ id })) }, time: {} });
-const sentRpaId = () => mocks.initSupply.mock.lastCall?.[0].rpa_id;
+
+const search = async () => {
+    const store = makeStore();
+    await store.dispatch(findSupplyRpa());
+    const { rpaId, rpaSearch } = store.getState().supplyReport;
+    return { rpaId, rpaSearch };
+};
+const methods = () => mocks.callMethod.mock.calls.map(([method]) => method);
+
+beforeAll(async () => {
+    vi.spyOn(BitrixBaseApi.prototype, 'init').mockImplementation(function (this: BitrixBaseApi) {
+        Object.assign(this, { inFrame: true, bx: { callMethod: mocks.callMethod } });
+        return Promise.resolve();
+    });
+    await Bitrix.start('gsr.bitrix24.ru', { ID: 1 } as Parameters<typeof Bitrix.start>[1]);
+});
+
+afterAll(() => {
+    Bitrix.resetInstance();
+});
 
 beforeEach(() => {
     vi.resetAllMocks();
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    mocks.stages.mockResolvedValue([{ id: 51, isSuccess: true }]);
-    mocks.items.mockResolvedValue(answer());
+    portalAnswers();
     mocks.generate.mockResolvedValue({ result: { link: 'https://file', file: 'file' } });
-    mocks.initSupply.mockResolvedValue({ id_rpa: 2219 });
+    mocks.initSupply.mockResolvedValue({ id_rpa: 2221 });
 });
 
 describe('открытая заявка сделки', () => {
-    it('ответ Битрикса лежит в result: заявка найдена', async () => {
-        mocks.items.mockResolvedValue(answer('2219'));
-        const store = makeStore();
+    it('стадии и заявки читаются через фрейм, закрытые стадии в фильтре', async () => {
+        portalAnswers({ [ITEM_LIST]: requests('2221') });
 
-        await store.dispatch(findSupplyRpa());
+        expect(await search()).toEqual({ rpaId: 2221, rpaSearch: 'done' });
 
-        expect(store.getState().supplyReport.rpaId).toBe(2219);
-        expect(mocks.items.mock.lastCall?.[0]).toMatchObject({ typeId: 9, filter: { logic: 'and', 0: { '!=stageId': 51 } } });
+        expect(methods()).toEqual([STAGE_LIST, ITEM_LIST]);
+        expect(mocks.callMethod.mock.calls[0]?.[1]).toEqual({ typeId: 9 });
+        expect(mocks.callMethod.mock.calls[1]?.[1]).toMatchObject({
+            typeId: 9,
+            filter: { logic: 'and', 0: { '!=stageId': 51 }, 1: { '!=stageId': 53 } },
+        });
     });
 
     it('открытых несколько: берётся последняя', async () => {
-        mocks.items.mockResolvedValue(answer('2217', '2219'));
-        const store = makeStore();
+        portalAnswers({ [ITEM_LIST]: requests('2217', '2221') });
 
-        await store.dispatch(findSupplyRpa());
-
-        expect(store.getState().supplyReport.rpaId).toBe(2219);
+        expect(await search()).toEqual({ rpaId: 2221, rpaSearch: 'done' });
     });
 
-    it('ответ пришёл после создания заявки отчётом: её номер остаётся', async () => {
-        let reply: (value: unknown) => void = () => undefined;
-        mocks.items.mockReturnValue(new Promise(resolve => (reply = resolve)));
-        const store = makeStore();
-
-        const search = store.dispatch(findSupplyRpa());
-        await vi.waitFor(() => expect(mocks.items).toHaveBeenCalled());
-        store.dispatch(supplyReportActions.setRpaId(2219));
-        reply(answer());
-        await search;
-
-        expect(store.getState().supplyReport.rpaId).toBe(2219);
+    it('открытых нет: поиск закончен, номера нет', async () => {
+        expect(await search()).toEqual({ rpaId: null, rpaSearch: 'done' });
     });
 
-    it('открытых нет: номера нет', async () => {
-        const store = makeStore();
+    it('стадии не пришли: закрытую заявку не отличить, заявки не читаются', async () => {
+        portalAnswers({ [STAGE_LIST]: softRefusal, [ITEM_LIST]: requests('2217') });
 
-        await store.dispatch(findSupplyRpa());
+        expect(await search()).toEqual({ rpaId: null, rpaSearch: 'failed' });
+        expect(methods()).toEqual([STAGE_LIST]);
+    });
 
-        expect(store.getState().supplyReport.rpaId).toBeNull();
+    it.each<[string, () => void]>([
+        ['ответом без данных', () => portalAnswers({ [ITEM_LIST]: softRefusal })],
+        ['ошибкой', () => mocks.callMethod.mockRejectedValue(new Error('ACCESS_DENIED'))],
+    ])('Битрикс отказал %s: экран об этом знает', async (_label, refuse) => {
+        refuse();
+
+        expect(await search()).toEqual({ rpaId: null, rpaSearch: 'failed' });
+    });
+
+    describe('ответ опоздал', () => {
+        /** Пока Битрикс думает над списком заявок, происходит `meanwhile` */
+        const searchLate = async (meanwhile: UnknownAction, answer: Answer) => {
+            let reply: (value: { getData: () => unknown }) => void = () => undefined;
+            mocks.callMethod.mockImplementation(method =>
+                method === ITEM_LIST
+                    ? new Promise(resolve => (reply = resolve))
+                    : Promise.resolve({ getData: withResult({ stages: STAGES }) }),
+            );
+            const store = makeStore();
+            const searching = store.dispatch(findSupplyRpa());
+            await vi.waitFor(() => expect(methods()).toContain(ITEM_LIST));
+            store.dispatch(meanwhile);
+            reply({ getData: answer });
+            await searching;
+            const { rpaId, rpaSearch } = store.getState().supplyReport;
+            return { rpaId, rpaSearch };
+        };
+
+        it.each<[string, Answer]>([
+            ['«открытых нет»', requests()],
+            ['отказ', softRefusal],
+        ])('заявку уже создал отчёт, пришло %s: её номер остаётся', async (_label, answer) => {
+            expect(await searchLate(supplyReportActions.setRpaId(2221), answer)).toEqual({
+                rpaId: 2221,
+                rpaSearch: 'done',
+            });
+        });
+
+        it.each<[string, Answer]>([
+            ['номер', requests('2217')],
+            ['отказ', softRefusal],
+        ])('открыт другой период, пришёл %s прежнего: ему он не достаётся', async (_label, answer) => {
+            expect(await searchLate(NEXT_PERIOD, answer)).toEqual({ rpaId: null, rpaSearch: 'pending' });
+        });
     });
 });
 
 describe('«Сформировать отчёт» с заявкой', () => {
-    afterEach(() => {
-        vi.useRealTimers();
-    });
-
     const run = async (rpaId: number | null = null) => {
         const store = makeStore();
         store.dispatch(supplyReportActions.setNeedProcess(true));
         if (rpaId !== null) store.dispatch(supplyReportActions.setRpaId(rpaId));
         await store.dispatch(generateSupplyReport());
+        return store.getState().supplyReport;
     };
 
-    it('нажали раньше, чем закончился поиск: заявка ищется перед отправкой и обновляется', async () => {
-        mocks.items.mockResolvedValue(answer('2219'));
-        await run();
-        expect(sentRpaId()).toBe(2219);
+    it('номер известен: уходит он', async () => {
+        await run(2221);
+
+        expect(mocks.initSupply.mock.lastCall?.[0].rpa_id).toBe(2221);
     });
 
-    it('номер уже известен: второго поиска нет', async () => {
-        await run(2219);
-        expect(mocks.items).not.toHaveBeenCalled();
-        expect(sentRpaId()).toBe(2219);
+    it('номера нет: отправка Битрикс не ждёт, открытую заявку ищет init-supply, его номер остаётся', async () => {
+        const report = await run();
+
+        expect(mocks.initSupply.mock.lastCall?.[0].rpa_id).toBeNull();
+        expect(methods()).not.toContain(ITEM_LIST);
+        expect(report.rpaId).toBe(2221);
     });
 
-    it('поиск завис: отчёт ждёт его 8 секунд и уходит дальше', async () => {
-        vi.useFakeTimers();
-        mocks.items.mockReturnValue(new Promise(() => undefined));
-        const done = run();
-        await vi.advanceTimersByTimeAsync(7900);
-        expect(mocks.initSupply).not.toHaveBeenCalled();
-        await vi.advanceTimersByTimeAsync(200);
-        await done;
-        expect(mocks.initSupply).toHaveBeenCalledTimes(1);
-    });
+    it('init-supply открытую заявку не проверил: причина среди предупреждений', async () => {
+        const openRequestWarning = 'Не проверено, есть ли у сделки открытая заявка';
+        mocks.initSupply.mockResolvedValue({ id_rpa: 2222, openRequestWarning, diskWarning: 'Диск принял не всё' });
 
-    it('открытой заявки нет: создаётся новая', async () => {
-        await run();
-        expect(mocks.initSupply).toHaveBeenCalledTimes(1);
-        expect(sentRpaId()).toBeNull();
+        const report = await run();
+
+        expect(report.generate.warnings).toEqual([openRequestWarning, 'Диск принял не всё']);
     });
 });

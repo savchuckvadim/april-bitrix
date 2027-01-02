@@ -46,8 +46,13 @@ describe('тексты окна передачи', () => {
     });
 
     it('открытая заявка RPA: предупреждение с номером', () => {
-        expect(openRpaWarning(88)).toContain('№ 88');
-        expect(openRpaWarning(null)).toBeNull();
+        expect(openRpaWarning(88, 'done')).toContain('№ 88');
+        expect(openRpaWarning(null, 'done')).toBeNull();
+        expect(openRpaWarning(null, 'pending')).toBeNull();
+    });
+
+    it('открытую заявку проверить не удалось: окно просит посмотреть самому', () => {
+        expect(openRpaWarning(null, 'failed')).toContain('Проверьте это в сделке');
     });
 
     it('итог по действию', () => {

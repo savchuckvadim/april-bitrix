@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '@/modules/app/lib/hooks/redux';
 import { loadHandover, sendHandover, type HandoverResult } from '@/modules/entities/service-handover';
-import { selectSupplyRpaId } from '@/modules/entities/supply-report-document';
+import { selectSupplyRpaId, selectSupplyRpaSearch } from '@/modules/entities/supply-report-document';
 import { handoverBlocker, openRpaWarning } from '../lib/handover-view.util';
 import { handoverDialogReducer, INITIAL_HANDOVER_STATE } from '../model/handover-dialog.reducer';
 import type { HandoverForm } from '../model/types';
@@ -19,6 +19,7 @@ export const useHandoverDialog = (reportFile: string, onDone: (result: HandoverR
     const [operationId] = useState(() => crypto.randomUUID());
     const isDealSaving = useAppSelector(current => current.dealSend.status === 'sending');
     const rpaId = useAppSelector(selectSupplyRpaId);
+    const rpaSearch = useAppSelector(selectSupplyRpaSearch);
 
     const load = useCallback(async () => {
         update({ type: 'load' });
@@ -62,7 +63,7 @@ export const useHandoverDialog = (reportFile: string, onDone: (result: HandoverR
     return {
         state,
         blocker,
-        rpaWarning: openRpaWarning(rpaId),
+        rpaWarning: openRpaWarning(rpaId, rpaSearch),
         change: (patch: Partial<HandoverForm>) => update({ type: 'change', patch }),
         reload: () => void load(),
         send: () => void send(),

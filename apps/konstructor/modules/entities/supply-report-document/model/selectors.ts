@@ -10,6 +10,7 @@ export const selectSupplyFiles = (state: WithSupplyReport) => state.supplyReport
 export const selectSupplyGenerate = (state: WithSupplyReport) => state.supplyReport.generate;
 export const selectSupplyNeedProcess = (state: WithSupplyReport) => state.supplyReport.needProcess;
 export const selectSupplyRpaId = (state: WithSupplyReport) => state.supplyReport.rpaId;
+export const selectSupplyRpaSearch = (state: WithSupplyReport) => state.supplyReport.rpaSearch;
 export const selectSupplyReportFormat = (state: WithSupplyReport) => state.supplyReport.format;
 /** Поле сейчас пишется в сделку: крутилка у каждого поля своя. */
 export const selectSupplyFieldSaving = (state: WithSupplyReport, code: string) =>

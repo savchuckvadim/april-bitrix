@@ -56,9 +56,10 @@ export type InitSupplyRequest = Omit<InitSupplyDto, 'variants'> &
 export type InitSupplyFile = InitSupplyFileDto & { isStored?: boolean };
 /**
  * Ответ `init-supply`. `timelineWarning` (состав записан в ленту заявки не
- * полностью) сгенерированный клиент пока не знает; после `pnpm run generate`
- * расширение можно убрать.
+ * полностью) и `openRequestWarning` (открытую заявку
+ * проверить не удалось либо присланная уже закрыта) сгенерированный клиент пока не знает; после
+ * `pnpm run generate` расширение можно убрать.
  */
-export type InitSupplyResult = InitSupplyResponseDto & { timelineWarning?: string };
+export type InitSupplyResult = InitSupplyResponseDto & { timelineWarning?: string; openRequestWarning?: string };
 /** Поле сделки/компании в легаси-форме EntityFormFieldDto (bxDealItems / bxCompanyItems) */
 export type PbxEntityItems = InitSupplyDto['bxDealItems'];

@@ -1,6 +1,5 @@
 import { Bitrix } from '@bitrix/index';
 import type { AppThunk, RootState } from '@/modules/app/model/store';
-import { settleWithin } from '@/modules/shared/lib/settle-within.util';
 // прямым путём: баррель карточки клиента тянет хуки
 import { settleCompanyChoices } from '../../client-card/model/ClientCardThunk';
 import { SUPPLY_REPORT_DEAL_FIELDS, fetchContractForm, initDealDocumentFields } from '../../contract-document';
@@ -30,9 +29,6 @@ import { supplyReportActions } from './SupplyReportSlice';
 import type { SupplyGenerateResult, SupplyReportFormat } from './types';
 
 const helper = new SupplyReportHelper();
-
-/** Дольше отправка отчёта поиск открытой заявки не ждёт: Битрикс может зависнуть. */
-const RPA_SEARCH_LIMIT_MS = 8000;
 
 const errorText = (error: unknown, fallback: string): string =>
     error instanceof Error ? error.message : fallback;
@@ -98,7 +94,8 @@ export const fetchSupplyForm = (): AppThunk<Promise<void>> => async (dispatch, g
  * Открытая заявка RPA «Поставка» этой сделки (легаси getRpaHelper): её
  * init-supply обновит, иначе создаст. Процесса на портале нет — пропускаем.
  * У следующего периода отдела сервиса заявка своя: пока его элемент смарта не
- * создан, искать нечего.
+ * создан, искать нечего. Отказ Битрикса отправку не держит: перед записью
+ * открытую заявку ищет и проверяет сам init-supply.
  */
 export const findSupplyRpa = (): AppThunk<Promise<void>> => async (dispatch, getState) => {
     const state = getState();
@@ -107,21 +104,26 @@ export const findSupplyRpa = (): AppThunk<Promise<void>> => async (dispatch, get
     const serviceSmartId = selectServiceSmartId(state);
     if (!portal || !dealId || (selectIsServiceSmartMode(state) && !serviceSmartId)) return;
     const period = selectOpenPeriod(state);
+    // ответ опоздал: открыли другой период (у него своя заявка) или её номер уже
+    // известен — нашли раньше либо создали отчётом
+    const isLate = () => selectOpenPeriod(getState()) !== period || getState().supplyReport.rpaId !== null;
     try {
         const bitrix = Bitrix.getService();
         const typeId = buildSupplyRpaFilter(portal, dealId, [])?.typeId;
         if (!typeId) return;
         const stages = await bitrix.rpaStage.listForType(typeId);
+        // без стадий закрытую заявку не отличить: отчёт записался бы в неё
+        if (!stages.length) throw new Error('Битрикс не отдал стадии процесса «Поставка»');
         const query = buildSupplyRpaFilter(portal, dealId, stages, serviceSmartId);
         if (!query) return;
         const response = await bitrix.rpaItem.list({ typeId: query.typeId, filter: query.filter });
-        // пока заявку искали, открыли другой период: у него своя
-        if (selectOpenPeriod(getState()) !== period) return;
-        // ответ опоздал: заявку уже нашли или создали отчётом, её номер свежее
-        if (getState().supplyReport.rpaId !== null) return;
-        dispatch(supplyReportActions.setRpaId(pickSupplyRpaId(response?.result?.items ?? [])));
+        // отказ Битрикса может прийти ответом без `result`
+        const items = response?.result?.items;
+        if (!items) throw new Error('Битрикс не отдал список заявок');
+        if (!isLate()) dispatch(supplyReportActions.setRpaId(pickSupplyRpaId(items)));
     } catch (error) {
-        console.warn('supply-report: заявка RPA не найдена', error);
+        console.warn('supply-report: открытая заявка RPA не проверена', error);
+        if (!isLate()) dispatch(supplyReportActions.rpaSearchFailed());
     }
 };
 
@@ -161,10 +163,18 @@ const startSupplyProcess = async (
     if (!request) {
         throw new Error(`Отчёт сформирован, но процесс поставки не запущен. ${SUPPLY_REPORT_NO_CONTENT}`);
     }
-    const { id_rpa: rpaId, diskWarning, contactsWarning, timelineWarning } = await helper.initSupply(request);
+    const {
+        id_rpa: rpaId,
+        openRequestWarning,
+        diskWarning,
+        contactsWarning,
+        timelineWarning,
+    } = await helper.initSupply(request);
     return {
         rpaId,
-        warnings: [diskWarning, contactsWarning, timelineWarning].flatMap(text => (text?.trim() ? [text.trim()] : [])),
+        warnings: [openRequestWarning, diskWarning, contactsWarning, timelineWarning].flatMap(text =>
+            text?.trim() ? [text.trim()] : [],
+        ),
     };
 };
 
@@ -208,10 +218,6 @@ export const generateSupplyReport = (): AppThunk<Promise<boolean>> => async (dis
         const isProcessByRpa = state.supplyReport.needProcess && !selectIsLightHandover(state);
         // файлы сделки уходят в заявку ссылкой: её временный ключ обновляется прямо перед запросом
         if (isProcessByRpa) await dispatch(refreshSupplyFileLinks());
-        // на входе заявку могли не успеть найти или Битрикс отказал: без номера появилась бы вторая
-        if (isProcessByRpa && getState().supplyReport.rpaId === null) {
-            await settleWithin(dispatch(findSupplyRpa()), RPA_SEARCH_LIMIT_MS);
-        }
         const process = isProcessByRpa ? await startSupplyProcess(getState(), result.file) : { rpaId: null, warnings: [] };
         dispatch(
             supplyReportActions.generateDone({

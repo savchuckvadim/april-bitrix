@@ -10,6 +10,7 @@ import {
     selectSupplyNeedProcess,
     selectSupplyReportFormat,
     selectSupplyRpaId,
+    selectSupplyRpaSearch,
     supplyReportActions,
     supplyReportBlocker,
     supplyReportLinkLabel,
@@ -34,6 +35,7 @@ export const useSupplyGenerate = () => {
     const variantsNote = useAppSelector(selectReportVariantsNote);
     const needProcess = useAppSelector(selectSupplyNeedProcess);
     const rpaId = useAppSelector(selectSupplyRpaId);
+    const rpaSearch = useAppSelector(selectSupplyRpaSearch);
     const format = useAppSelector(selectSupplyReportFormat);
     const isLightHandover = useAppSelector(selectIsLightHandover);
     const handover = useServiceHandover();
@@ -57,7 +59,7 @@ export const useSupplyGenerate = () => {
         needProcess,
         setNeedProcess: (value: boolean) => dispatch(supplyReportActions.setNeedProcess(value)),
         // что будет после отчёта: окно передачи или заявка RPA
-        processNote: supplyProcessNote({ needProcess, isLightHandover, rpaId }),
+        processNote: supplyProcessNote({ needProcess, isLightHandover, rpaId, rpaSearch }),
         handover,
         isGenerating: generate.status === 'generating',
         isDone: generate.status === 'done',
